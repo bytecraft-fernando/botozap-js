@@ -88,7 +88,7 @@ export function registerTemplateTools(register: Register): void {
 
   register(
     "sync_templates",
-    "O Sincronizar da tela de Templates: traz da Meta status, categoria, conteúdo e rejection_reason dos templates das conexões ativas (ou só de um Cliente, com customer_id), importa os criados direto no WhatsApp Manager e tira daqui os excluídos lá. Use quando um status parecer parado (ex.: PENDING muito depois do normal): avisos de status da Meta podem se perder, e a listagem traz o estado real. Devolve connections, synced, removed, skipped_without_token (conexões sem autorização, reconecte o número) e automations_outdated. Autorização recusada pela Meta responde 409 reconnect_required. Exige scope templates:write. Retorna { data }.",
+    "O Sincronizar da tela de Templates: traz da Meta status, categoria, conteúdo e rejection_reason dos templates das conexões ativas (ou só de um Cliente, com customer_id), importa os criados direto no WhatsApp Manager e tira daqui os excluídos lá. Use quando um status parecer parado (ex.: PENDING muito depois do normal): avisos de status da Meta podem se perder, e a listagem traz o estado real. Devolve connections, synced, removed, skipped_without_token (conexões sem autorização, reconecte o número) e automations_outdated. Autorização recusada pela Meta responde 409 reconnect_required; sem número conectado (na conta ou no Cliente), 422 no_phone: peça para reconectar o número em Canais antes de sincronizar de novo; customer_id que não é da conta responde 422 invalid_customer. Exige scope templates:write. Retorna { data }.",
     { customer_id: z.string().uuid().optional().describe("Só as conexões deste Cliente (uuid).") },
     templateSyncResultSchema,
     async (client, args) => ({
