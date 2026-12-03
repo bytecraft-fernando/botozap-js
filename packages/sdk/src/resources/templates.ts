@@ -145,7 +145,9 @@ export class Templates {
    * conteúdo e `rejection_reason` dos templates das conexões ativas (ou de um
    * Cliente), importa os criados no WhatsApp Manager e tira daqui os excluídos
    * lá. Use quando um status parecer parado. Autorização recusada pela Meta
-   * responde 409 `reconnect_required`. Scope `templates:write`.
+   * responde 409 `reconnect_required`; sem número conectado (na conta ou no
+   * Cliente), 422 `no_phone`: reconecte o número antes de chamar de novo.
+   * Scope `templates:write`.
    */
   sync(params: SyncTemplatesParams = {}): Promise<TemplateSyncResult> {
     return this.client.requestItem<TemplateSyncResult>("POST", "/templates/sync", { body: params });
