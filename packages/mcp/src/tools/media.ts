@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { UploadMediaParams } from "@botozap/sdk";
 import type { Register } from "../register.js";
 import { FREE_SEND_NOTE } from "../free-plan-notes.js";
+import { CLOSED_CONVERSATION_SEND_NOTE } from "../message-notes.js";
 import {
   mediaUploadResultSchema,
   fullSendMessageResultSchema,
@@ -126,7 +127,7 @@ export const sendMediaSchema = z.discriminatedUnion("type", [
 export function registerMediaTools(register: Register): void {
   register(
     "send_media_message",
-    "Recomendado: use prepare_send_intent uma vez e reutilize idempotency_key em retries. Recusas confirmadas liberam a chave; após aguardar/corrigir, repita com a mesma chave. Resultado desconhecido exige conferir o histórico. Chamadas sem chave continuam aceitas, com o comportamento anterior sem deduplicação. Envia image, video, audio ou document por URL https (ou image/video/document por file_id, um arquivo pronto da biblioteca do agente) pelo endpoint canônico de mensagens, no WhatsApp ou no Instagram (`to` = IGSID); isso pode entregar uma mensagem real ao destinatário. image/video/document aceitam caption no WhatsApp; audio não, e o Instagram não aceita caption (422 unsupported_caption). filename é exclusivo de document. voice=true (só audio, WhatsApp) manda mensagem de voz: arquivo .ogg com Opus mono. reply_to={ message_id } responde citando uma mensagem da mesma conversa (UUID ou wamid/mid; 422 reply_target_not_found fora dela). O processo MCP não baixa o arquivo. Retorna `id` (UUID interno do BotoZap), `wamid` (ID da Meta no WhatsApp; null no Instagram) e, fora do WhatsApp, `channel` e `external_id` (o mid), além de `to` e `status`. " + FREE_SEND_NOTE,
+    "Recomendado: use prepare_send_intent uma vez e reutilize idempotency_key em retries. Recusas confirmadas liberam a chave; após aguardar/corrigir, repita com a mesma chave. Resultado desconhecido exige conferir o histórico. Chamadas sem chave continuam aceitas, com o comportamento anterior sem deduplicação. Envia image, video, audio ou document por URL https (ou image/video/document por file_id, um arquivo pronto da biblioteca do agente) pelo endpoint canônico de mensagens, no WhatsApp ou no Instagram (`to` = IGSID); isso pode entregar uma mensagem real ao destinatário. image/video/document aceitam caption no WhatsApp; audio não, e o Instagram não aceita caption (422 unsupported_caption). filename é exclusivo de document. voice=true (só audio, WhatsApp) manda mensagem de voz: arquivo .ogg com Opus mono. reply_to={ message_id } responde citando uma mensagem da mesma conversa (UUID ou wamid/mid; 422 reply_target_not_found fora dela). O processo MCP não baixa o arquivo. Retorna `id` (UUID interno do BotoZap), `wamid` (ID da Meta no WhatsApp; null no Instagram) e, fora do WhatsApp, `channel` e `external_id` (o mid), além de `to` e `status`. " + FREE_SEND_NOTE + " " + CLOSED_CONVERSATION_SEND_NOTE,
     sendMediaShape,
     fullSendMessageResultSchema,
     (client, args) => {
