@@ -24,6 +24,7 @@ describe("resubscribe_phone_number_webhooks", () => {
     expect(TOOL_ROUTES.resubscribe_phone_number_webhooks).toEqual([ROUTE]);
     expect(ASSISTANT_TOOLS.has("resubscribe_phone_number_webhooks")).toBe(false);
     expect(byName.get("phone_number_health")?.description).toContain("webhook_subscription");
+    expect(byName.get("phone_number_health")?.description).toContain("checks.meta_payment_method");
   });
 
   it("faz POST sem corpo e devolve a conferência", async () => {

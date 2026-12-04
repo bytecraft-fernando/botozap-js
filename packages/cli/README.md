@@ -319,6 +319,9 @@ botozap setup-links update <linkId> --customer <customerId> --clear-color
 botozap numbers list
 botozap numbers update <id> --label "Recepção"   # --clear-label remove
 botozap numbers health <phoneNumberId>
+# Forma de pagamento travada na Meta (readiness meta_payment_method): depois de
+# corrigir no WhatsApp Manager, o health confere de novo e tira o bloqueio se a
+# Meta já liberou (checks.meta_payment_method "cleared").
 # Mensagens pararam de chegar com a autorização valendo (checks.webhook_subscription
 # "missing"): inscreve o BotoZap de novo na Meta, sem refazer a conexão.
 botozap numbers resubscribe-webhooks <phoneNumberId>

@@ -479,7 +479,10 @@ export class PhoneNumbers {
   /**
    * Prontidão do número. Com a conexão ativa, confere ao vivo o token
    * (`checks.token_validity`) e se a Meta manda as mensagens para o BotoZap
-   * (`checks.webhook_subscription`).
+   * (`checks.webhook_subscription`). Com a forma de pagamento da conta travada
+   * na Meta (`readiness.reason` `meta_payment_method`), confere também se a
+   * Meta já liberou e, se liberou, tira o bloqueio na hora
+   * (`checks.meta_payment_method`: `cleared`, `blocked` ou `unknown`).
    */
   health(id: string): Promise<Record<string, unknown>> {
     return this.client.requestItem<Record<string, unknown>>(
