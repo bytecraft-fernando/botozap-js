@@ -318,6 +318,9 @@ botozap setup-links update <linkId> --customer <customerId> --clear-color
 # (402 free_number_cap ou free_cap). Assine ou desconecte o outro número.
 botozap numbers list
 botozap numbers update <id> --label "Recepção"   # --clear-label remove
+# O Sincronizar de Canais: número, nome verificado e qualidade da Meta, com o nome
+# aprovado aplicado e o bloqueio de pagamento já liberado fechado.
+botozap numbers sync                       # --customer-id <id> limita a um cliente
 botozap numbers health <phoneNumberId>
 # Forma de pagamento travada na Meta (readiness meta_payment_method): depois de
 # corrigir no WhatsApp Manager, o health confere de novo e tira o bloqueio se a
