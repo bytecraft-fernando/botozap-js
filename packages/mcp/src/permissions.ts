@@ -175,6 +175,9 @@ write(["create_qr_code"], "numbers:write", false,
 // Apagar o QR é sem volta (o impresso dá "expirado"); bloquear/desbloquear só se refaz com nova mensagem do contato.
 write(["delete_qr_code", "block_contact", "unblock_contact"], "numbers:write", false,
   { destructiveHint: true, idempotentHint: true, openWorldHint: true });
+// Traz da Meta o estado dos números, aplica o nome aprovado e fecha o bloqueio liberado; repetir não muda nada.
+write(["sync_phone_numbers"], "numbers:write", false,
+  { destructiveHint: false, idempotentHint: true, openWorldHint: true });
 // Reinscreve o app na WABA (Meta): repetir não muda nada.
 write(["resubscribe_phone_number_webhooks"], "numbers:write", false,
   { destructiveHint: false, idempotentHint: true, openWorldHint: true });

@@ -1,0 +1,45 @@
+/**
+ * sync_phone_numbers: o Sincronizar da tela de Canais pelo MCP. Tudo o que se faz no painel se
+ * faz pela API e pelo MCP (04/12/2026).
+ */
+import { describe, expect, it } from "vitest";
+import { ASSISTANT_TOOLS } from "../src/catalog-profile.js";
+import { MCP_TOOL_POLICIES } from "../src/permissions.js";
+import { TOOL_ROUTES } from "../src/tool-routes.js";
+import { connectWithFakeApi } from "./helpers/fake-api.js";
+
+const ROUTE = "POST /v1/phone_numbers/sync";
+const RESULT = { connections: 2, synced: 2, failed: 0, updated: 3 };
+const CUSTOMER = "c1000000-0000-4000-8000-0000000000c1";
+
+describe("sync_phone_numbers", () => {
+  it("existe com anotações, scope e rota do contrato, fora do perfil assistant", async () => {
+    const { client } = await connectWithFakeApi(() => Response.json({ data: RESULT }));
+    const tool = (await client.listTools()).tools.find((t) => t.name === "sync_phone_numbers");
+    expect(tool?.annotations).toEqual({ readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true });
+    expect(tool?.description).toContain("reconnect_required");
+    expect(tool?.description).toContain("rate_limited");
+    expect(MCP_TOOL_POLICIES.sync_phone_numbers?.requiredScopes).toEqual(["numbers:write"]);
+    expect(MCP_TOOL_POLICIES.sync_phone_numbers?.requiredRoutes).toEqual([ROUTE]);
+    expect(TOOL_ROUTES.sync_phone_numbers).toEqual([ROUTE]);
+    expect(ASSISTANT_TOOLS.has("sync_phone_numbers")).toBe(false);
+  });
+
+  it("sem argumento sincroniza a conta toda; com customer_id, só o Cliente", async () => {
+    const { client, captured } = await connectWithFakeApi(() => Response.json({ data: RESULT }));
+    const all = await client.callTool({ name: "sync_phone_numbers", arguments: {} });
+    expect(all.structuredContent).toEqual({ data: RESULT });
+    await client.callTool({ name: "sync_phone_numbers", arguments: { customer_id: CUSTOMER } });
+    expect(captured).toEqual([
+      { method: "POST", path: "/v1/phone_numbers/sync", body: {} },
+      { method: "POST", path: "/v1/phone_numbers/sync", body: { customer_id: CUSTOMER } },
+    ]);
+  });
+
+  it("customer_id que não é uuid é recusado sem chamar a API", async () => {
+    const { client, captured } = await connectWithFakeApi(() => Response.json({ data: RESULT }));
+    const result = await client.callTool({ name: "sync_phone_numbers", arguments: { customer_id: "x" } });
+    expect(result.isError).toBe(true);
+    expect(captured).toEqual([]);
+  });
+});

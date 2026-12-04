@@ -901,6 +901,17 @@ const qrCodeSchema = z
 export const qrCodeResultSchema = itemResultSchemaFor(qrCodeSchema);
 export const listQrCodesResultSchema = itemResultSchemaFor(z.array(qrCodeSchema));
 
+export const phoneNumberSyncResultSchema = itemResultSchemaFor(
+  z
+    .object({
+      connections: z.number().int().describe("Conexões ativas do WhatsApp percorridas."),
+      synced: z.number().int().describe("Conexões que a Meta respondeu."),
+      failed: z.number().int().describe("Conexões que não sincronizaram (Meta fora ou autorização recusada)."),
+      updated: z.number().int().describe("Números atualizados com o que a Meta devolveu."),
+    })
+    .strip(),
+);
+
 export const webhookSubscriptionResultSchema = itemResultSchemaFor(
   z
     .object({

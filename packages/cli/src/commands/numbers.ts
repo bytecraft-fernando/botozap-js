@@ -101,6 +101,23 @@ export function registerNumbers(program: Command): void {
     });
 
   numbers
+    .command("sync")
+    .description(
+      "Sincroniza com a Meta (o Sincronizar de Canais): número, nome verificado e qualidade, com o nome aprovado " +
+        "aplicado e o bloqueio de pagamento já liberado fechado",
+    )
+    .option("--customer-id <id>", "só as conexões deste cliente")
+    .action(async (opts, cmd: Command) => {
+      const { client, format } = context(cmd);
+      const data = await client.phoneNumbers.sync(opts.customerId ? { customer_id: opts.customerId as string } : {});
+      if (format === "json") return printJson(data);
+      printLine(`${data.updated} número(s) atualizado(s) em ${data.synced} de ${data.connections} conexão(ões).`);
+      if (data.failed > 0) {
+        printLine(`${data.failed} conexão(ões) não sincronizaram: confira com \`botozap numbers health\`.`);
+      }
+    });
+
+  numbers
     .command("resubscribe-webhooks <id>")
     .description("Volta a receber as mensagens do número sem refazer a conexão (inscreve o BotoZap de novo na Meta)")
     .action(async (id: string, _opts, cmd: Command) => {

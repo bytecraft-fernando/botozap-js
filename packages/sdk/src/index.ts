@@ -89,6 +89,8 @@ export type {
 export type {
   ListPhoneNumbersParams,
   UpdatePhoneNumberParams,
+  SyncPhoneNumbersParams,
+  PhoneNumberSyncResult,
   WhatsAppBusinessVertical,
   WhatsAppBusinessProfile,
   UpdateWhatsAppProfileParams,

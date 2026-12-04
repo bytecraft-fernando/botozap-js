@@ -21,6 +21,7 @@ import {
   webhookSubscriptionResultSchema,
   listFullPhoneNumbersResultSchema,
   phoneNumberHealthResultSchema,
+  phoneNumberSyncResultSchema,
 } from "../schemas.js";
 
 export function registerPhoneNumberTools(register: Register): void {
@@ -70,6 +71,16 @@ export function registerPhoneNumberTools(register: Register): void {
     { id: z.string().describe("UUID interno do número ou `phone_number_id` da Meta.") },
     phoneNumberHealthResultSchema,
     async (client, args) => ({ data: await client.phoneNumbers.health(String(args.id)) }),
+  );
+
+  register(
+    "sync_phone_numbers",
+    "O Sincronizar da tela de Canais: em cada conexão ativa do WhatsApp (ou só de um Cliente, com customer_id), traz da Meta o número exibido, o nome verificado e quality_rating, aplica o nome de exibição que a Meta aprovou, tira o bloqueio de pagamento que a Meta já liberou e confere o token e a inscrição do app. Use quando a qualidade, o nome ou um bloqueio parecerem desatualizados: a checagem diária faz o mesmo de madrugada. Devolve connections, synced, failed (conexões que não sincronizaram) e updated (números atualizados). Nenhuma conexão sincronizou: 409 reconnect_required (peça para reconectar o número em Canais) ou 502 meta_error (a Meta não respondeu; tente de novo em instantes). Sem número conectado (na conta ou no Cliente), 422 no_phone; customer_id que não é da conta, 422 invalid_customer. O limite é o do botão: 5 por minuto por conta (429 rate_limited). Exige scope numbers:write. Retorna { data }.",
+    { customer_id: z.string().uuid().optional().describe("Só as conexões deste Cliente (uuid).") },
+    phoneNumberSyncResultSchema,
+    async (client, args) => ({
+      data: await client.phoneNumbers.sync(args.customer_id ? { customer_id: String(args.customer_id) } : {}),
+    }),
   );
 
   register(

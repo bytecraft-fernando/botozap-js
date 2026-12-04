@@ -320,6 +320,23 @@ export class PhoneNumberBlockedUsers {
   }
 }
 
+export interface SyncPhoneNumbersParams {
+  /** Só as conexões deste Cliente; sem ele, todas as conexões ativas da conta. */
+  customer_id?: string;
+}
+
+/** Resultado de `phoneNumbers.sync()`. */
+export interface PhoneNumberSyncResult {
+  /** Conexões ativas do WhatsApp percorridas. */
+  connections: number;
+  /** Conexões que a Meta respondeu. */
+  synced: number;
+  /** Conexões que não sincronizaram (Meta fora ou autorização recusada). */
+  failed: number;
+  /** Números atualizados com o que a Meta devolveu. */
+  updated: number;
+}
+
 /** Números conectados de cada cliente. */
 export class PhoneNumbers {
   /** QR codes com mensagem pronta e link curto `wa.me/message`. */
@@ -352,6 +369,21 @@ export class PhoneNumbers {
       "GET",
       `/phone_numbers/${enc(id)}`,
     );
+  }
+
+  /**
+   * O Sincronizar da tela de Canais: em cada conexão ativa (ou de um Cliente),
+   * traz da Meta o número exibido, o nome verificado e `quality_rating`, aplica
+   * o nome de exibição que a Meta aprovou, tira o bloqueio de pagamento que ela
+   * já liberou e confere o token e a inscrição do app. Nenhuma conexão
+   * sincronizou: 409 `reconnect_required` (reconecte o número) ou 502
+   * `meta_error`; sem número conectado (na conta ou no Cliente), 422
+   * `no_phone`; `customer_id` que não é da conta, 422 `invalid_customer`. O
+   * limite é o do botão, 5 por minuto por conta (429 `rate_limited`). Scope
+   * `numbers:write`.
+   */
+  sync(params: SyncPhoneNumbersParams = {}): Promise<PhoneNumberSyncResult> {
+    return this.client.requestItem<PhoneNumberSyncResult>("POST", "/phone_numbers/sync", { body: params });
   }
 
   /**

@@ -433,6 +433,8 @@ import { isFreeCap, isFreeNumberCap } from "@botozap/sdk";
 
 const numeros = await boto.phoneNumbers.list();
 const ativos = numeros.data.filter((n) => !n.plan_suspended);
+// O Sincronizar de Canais: traz da Meta número, nome verificado e qualidade.
+const { updated, failed } = await boto.phoneNumbers.sync(); // { customer_id } limita a um Cliente
 
 catch (err) {
   if (isFreeNumberCap(err)) avisar("Número suspenso no Free: assine ou desconecte o outro número.");
