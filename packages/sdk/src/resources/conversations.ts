@@ -313,6 +313,17 @@ export class Conversations {
     return this.client.request<void>("DELETE", `/conversations/${enc(id)}`);
   }
 
+  /**
+   * Encerra (`status: "ended"`) ou reabre (`status: "active"`) a conversa, como
+   * os botões Encerrar e Reabrir do painel. Encerrar preenche `closed_at` e tira
+   * a conversa da lista padrão da caixa de entrada; ela volta sozinha quando o
+   * contato escreve de novo. Se a mensagem do contato chegar no mesmo instante,
+   * a conversa continua aberta e a API responde 409 `conversation_changed`.
+   * Reabrir limpa `closed_at` e pode ser repetido. Nenhum dos dois mexe na
+   * janela de 24h da Meta: o `status` devolvido segue a janela e pode continuar
+   * `"ended"` depois de reabrir. Outro valor é 422 `invalid_status`. Scope
+   * `conversations:write`.
+   */
   update(id: string, params: Record<string, unknown>): Promise<Conversation> {
     return this.client.requestItem<Conversation>(
       "PATCH",
