@@ -63,8 +63,8 @@ export function registerConversations(program: Command): void {
 
   conv
     .command("update <id>")
-    .description("Atualiza o status de uma conversa (active | ended)")
-    .requiredOption("--status <status>", "active | ended")
+    .description("Encerra ou reabre uma conversa, como Encerrar e Reabrir no painel")
+    .requiredOption("--status <status>", "ended encerra; active reabre")
     .action(async (id: string, opts, cmd: Command) => {
       const { client, format } = context(cmd);
       const data = await client.conversations.update(id, {
