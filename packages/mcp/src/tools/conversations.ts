@@ -82,7 +82,7 @@ export function registerConversationTools(register: Register): void {
 
   register(
     "update_conversation",
-    "Encerra ou reabre uma conversa, como os botões Encerrar e Reabrir do painel. status='ended' encerra: a conversa ganha closed_at, sai da lista padrão da caixa de entrada e volta sozinha quando o contato escrever de novo; se uma mensagem do contato chegar no mesmo instante, ela continua aberta e a resposta é 409 conversation_changed. status='active' reabre (limpa closed_at; repetir não muda nada). Nenhum dos dois mexe na janela de 24h da Meta, que só reabre com nova mensagem do contato: o status devolvido segue a janela e pode continuar 'ended' depois de reabrir. Exige scope conversations:write. Retorna { data }.",
+    "Encerra ou reabre uma conversa, como os botões Fechar e Reabrir do painel. status='ended' encerra: a conversa ganha closed_at, sai da lista padrão da caixa de entrada e volta sozinha quando o contato escrever de novo; se uma mensagem do contato chegar no mesmo instante, ela continua aberta e a resposta é 409 conversation_changed. status='active' reabre (limpa closed_at; repetir não muda nada). Nenhum dos dois mexe na janela de 24h da Meta, que só reabre com nova mensagem do contato: o status devolvido segue a janela e pode continuar 'ended' depois de reabrir. Exige scope conversations:write. Retorna { data }.",
     {
       id: z.string().describe("ID da conversa (uuid interno)."),
       status: z.enum(["active", "ended"]).describe("Novo status da conversa."),

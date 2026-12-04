@@ -63,7 +63,7 @@ export function registerConversations(program: Command): void {
 
   conv
     .command("update <id>")
-    .description("Encerra ou reabre uma conversa, como Encerrar e Reabrir no painel")
+    .description("Encerra ou reabre uma conversa, como Fechar e Reabrir no painel")
     .requiredOption("--status <status>", "ended encerra; active reabre")
     .action(async (id: string, opts, cmd: Command) => {
       const { client, format } = context(cmd);

@@ -15,3 +15,10 @@ export const MESSAGE_FIELDS_NOTE =
 /** Responder uma conversa citando uma mensagem dela. */
 export const REPLY_CONVERSATION_NOTE =
   "reply_to_message_id (opcional) responde citando uma mensagem desta conversa: UUID interno ou wamid/mid da citada (422 reply_target_not_found fora da conversa; 422 reply_target_unavailable para reação, apagada ou envio que não saiu).";
+
+/**
+ * Enviar não reabre a conversa fechada: só a mensagem do contato ou o Reabrir (`update_conversation`)
+ * limpam `closed_at`. Reabrir antes de o contato responder evita o recomeço da IA na volta dele.
+ */
+export const CLOSED_CONVERSATION_SEND_NOTE =
+  "Enviar não reabre conversa fechada (closed_at): ela continua fora da lista padrão da caixa de entrada até o contato responder; para reabrir, use update_conversation com status='active' (reabrir antes da resposta do contato evita o recomeço da IA).";
