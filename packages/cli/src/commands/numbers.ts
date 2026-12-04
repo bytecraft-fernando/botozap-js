@@ -104,7 +104,7 @@ export function registerNumbers(program: Command): void {
     .command("sync")
     .description(
       "Sincroniza com a Meta (o Sincronizar de Canais): número, nome verificado e qualidade, com o nome aprovado " +
-        "aplicado e o bloqueio de pagamento já liberado fechado",
+        "aplicado nos números que o BotoZap registrou e o bloqueio de pagamento já liberado fechado",
     )
     .option("--customer-id <id>", "só as conexões deste cliente")
     .action(async (opts, cmd: Command) => {

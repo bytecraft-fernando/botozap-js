@@ -374,12 +374,13 @@ export class PhoneNumbers {
   /**
    * O Sincronizar da tela de Canais: em cada conexão ativa (ou de um Cliente),
    * traz da Meta o número exibido, o nome verificado e `quality_rating`, aplica
-   * o nome de exibição que a Meta aprovou, tira o bloqueio de pagamento que ela
-   * já liberou e confere o token e a inscrição do app. Nenhuma conexão
+   * o nome de exibição aprovado nos números que o BotoZap registrou (a
+   * coexistência fica de fora), tira o bloqueio de pagamento que a Meta já
+   * liberou e confere o token e a inscrição do app. Nenhuma conexão
    * sincronizou: 409 `reconnect_required` (reconecte o número) ou 502
    * `meta_error`; sem número conectado (na conta ou no Cliente), 422
    * `no_phone`; `customer_id` que não é da conta, 422 `invalid_customer`. O
-   * limite é o do botão, 5 por minuto por conta (429 `rate_limited`). Scope
+   * limite é o do botão de Canais, somado a ele: 5 por minuto por conta (429 `rate_limited`). Scope
    * `numbers:write`.
    */
   sync(params: SyncPhoneNumbersParams = {}): Promise<PhoneNumberSyncResult> {
