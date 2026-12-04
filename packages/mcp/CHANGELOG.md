@@ -1,5 +1,33 @@
 # @botozap/mcp
 
+## 0.29.0
+
+### Minor Changes
+
+- e550899: Agente em vários canais (#1593): `channel_account_ids` na configuração do agente (SDK e MCP), `channels` no agente (situação por canal), `channel_sync` no retorno de `ai.agents.publish` e `skipped` no retorno de `ai.agents.operation` (canais que ficaram de fora ao ativar).
+- 960b22e: Cor de marca da página do link de setup: `theme_config` deixa de ser reservado. `customers.createSetupLink` e `customers.updateSetupLink` aceitam `theme_config: { primary_color: "#RRGGBB" }` (formato da Kapso; as outras chaves são aceitas e ignoradas; `null` no update volta às cores padrão), e o `SetupLink` devolve `theme_config` como `SetupLinkTheme | null`. No MCP, `create_setup_link` e `update_setup_link` ganham `theme_config`; na CLI, `setup-links create --primary-color` e `setup-links update --primary-color` ou `--clear-color`.
+
+  Tipos: `SetupLink.theme_config` deixa de ser `unknown` e passa a `SetupLinkTheme | null`. Quem monta um `SetupLink` à mão (num mock, por exemplo) com outro valor precisa ajustar.
+
+  Publicação: numa API sem `theme_config`, a cor é ignorada em silêncio no create e no update que também leve `status` ou `expires_at`, e o link volta com `theme_config: null`; um update só com `theme_config` (`--primary-color` ou `--clear-color` sozinhos na CLI) recebe `422 no_fields`. O schema de saída do MCP aceita os dois, então não há ordem de publicação obrigatória.
+
+- 52fae66: Id da chamada nos logs da API: `request_id` (o mesmo `x-request-id` da resposta) no tipo `ApiLog` do SDK, na saída de `list_api_logs` do MCP e na coluna "ID DA CHAMADA" de `botozap logs list`.
+- 0443c46: Avisos da Meta contados por hora (`GET /v1/api_logs/meta_hourly`): `apiLogs.metaHourly` no SDK, a ferramenta `list_meta_webhook_hourly` no MCP e `botozap logs meta` na CLI. Cada item é uma hora, com o total recebido, os que o BotoZap não conseguiu processar e a conta de cada número ou conta do Instagram.
+
+### Patch Changes
+
+- 16ae51b: "Digitando…" (`conversations.typing`, `botozap conversations typing`, ferramenta `conversation_typing`): o texto avisa que, enquanto a integração chama, o agente de IA da conversa espera em vez de responder por cima (até uns 45 s depois da última chamada, no máximo 5 minutos).
+- 55ab75b: Os Eventos do stream ficam 90 dias: o tipo do cursor no SDK, a descrição do resource de Eventos no MCP e os dois READMEs dizem o prazo; um `after` anterior ao mais antigo guardado continua dele, sem erro.
+- c0c689d: Sincronizar templates (`templates.sync`, ferramenta `sync_templates`): sem número do WhatsApp conectado, na conta ou no Cliente do `customer_id`, a API responde 422 `no_phone`, o mesmo código das outras rotas, em vez de 404 `not_found`. Um `customer_id` que não é da conta recebe 422 `invalid_customer`, como nas outras rotas. O texto do método e da ferramenta passa a citar os dois códigos.
+- Updated dependencies [e550899]
+- Updated dependencies [960b22e]
+- Updated dependencies [16ae51b]
+- Updated dependencies [55ab75b]
+- Updated dependencies [52fae66]
+- Updated dependencies [0443c46]
+- Updated dependencies [c0c689d]
+  - @botozap/sdk@0.32.0
+
 ## 0.28.0
 
 ### Minor Changes
