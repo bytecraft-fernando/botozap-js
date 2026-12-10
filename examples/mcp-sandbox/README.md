@@ -4,13 +4,14 @@ Configuração mínima do servidor MCP do BotoZap (`@botozap/mcp`) usando uma
 **chave sandbox** (`bz_sandbox_…`) — nenhuma credencial real, nenhum custo,
 nenhum número de WhatsApp de verdade.
 
-O pacote está publicado no npm. Fixamos `0.2.6` abaixo para que a configuração
-seja reproduzível.
+O pacote está publicado no npm. Os exemplos abaixo usam a versão mais recente;
+para uma configuração reproduzível, fixe a versão exata (`@botozap/mcp@<versão>`,
+a lista está no [CHANGELOG](../../packages/mcp/CHANGELOG.md)).
 
 ## 1. Verifique o pacote
 
 ```bash
-pnpm dlx @botozap/mcp@0.2.6
+pnpm dlx @botozap/mcp
 ```
 
 ## 2. Configuração no cliente MCP
@@ -25,7 +26,7 @@ Claude Code (`.mcp.json` do seu projeto):
   "mcpServers": {
     "botozap": {
       "command": "pnpm",
-      "args": ["dlx", "@botozap/mcp@0.2.6"],
+      "args": ["dlx", "@botozap/mcp"],
       "env": {
         "BOTOZAP_API_KEY": "bz_sandbox_SUA_CHAVE_AQUI"
       }
