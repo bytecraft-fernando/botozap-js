@@ -8,16 +8,17 @@ export interface JourneyStep {
 export interface JourneyConfig {
   customer_id: string;
   name: string;
-  status?: "active" | "paused";
-  target_kind?: "contact" | "opportunity" | "demand";
+  status?: "active" | "paused" | (string & {});
+  target_kind?: "contact" | "opportunity" | "demand" | (string & {});
   trigger_kind?:
     | "contact_date"
     | "stage_entered"
     | "appointment"
-    | "demand_status";
+    | "demand_status"
+    | (string & {});
   date_field_key?: string | null;
   stage_id?: string | null;
-  demand_status?: "open" | "in_progress" | "waiting_customer" | null;
+  demand_status?: "open" | "in_progress" | "waiting_customer" | (string & {}) | null;
   /** Serviço da Agenda que dispara a régua quando `trigger_kind` é `appointment`. */
   appointment_service_id?: string | null;
   offset_days?: number;

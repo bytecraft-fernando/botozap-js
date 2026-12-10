@@ -19,7 +19,7 @@ export interface ConversationReminder {
   assigned_user_id: string | null;
   body: string;
   due_at: string;
-  status: "pending" | "done" | "cancelled";
+  status: "pending" | "done" | "cancelled" | (string & {});
   completed_at: string | null;
   version: number;
   created_at: string;

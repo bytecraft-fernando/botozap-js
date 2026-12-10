@@ -176,14 +176,15 @@ export type HistoryImportStatus =
   | "failed"
   | "expired"
   | "unconfirmed"
-  | "skipped";
+  | "skipped"
+  | (string & {});
 
 /**
  * Inscrição do BotoZap para receber as mensagens do número na Meta:
  * `subscribed` (recebe), `missing` (a Meta parou de mandar) ou `unknown`
  * (a Meta não respondeu).
  */
-export type WebhookSubscriptionState = "subscribed" | "missing" | "unknown";
+export type WebhookSubscriptionState = "subscribed" | "missing" | "unknown" | (string & {});
 
 /** Resultado de `resubscribeWebhooks`. */
 export interface WebhookSubscription {

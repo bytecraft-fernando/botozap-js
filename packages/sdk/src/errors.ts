@@ -1,9 +1,7 @@
 /**
- * Erro lançado quando a API responde fora da faixa 2xx. Carrega o envelope
- * de erro da BotoZap: { error: { code, message } }, mais o status HTTP e, quando
- * houve resposta HTTP (status > 0), os headers dela — úteis num 429 para ler
- * `Retry-After` / `X-RateLimit-*`. Os headers são só os da RESPOSTA; nenhum
- * header de request (que carrega a apiKey) entra aqui.
+ * Detalhes da recusa de um envio. `outcome` e `retry` decidem se repetir é
+ * seguro, então o SDK só repassa os valores desta lista: um valor que ele não
+ * conhece chega como `undefined`, e se trata como `unknown`.
  */
 export type SendFailureDetails = {
   outcome?: "rejected" | "accepted" | "unknown";
@@ -16,6 +14,13 @@ export type SendFailureDetails = {
   metaCode?: number;
 };
 
+/**
+ * Toda falha de uma chamada do SDK. Da API, carrega o envelope de erro
+ * `{ error: { code, message } }`, o status HTTP e os headers da resposta (úteis
+ * num 429 para ler `Retry-After` / `X-RateLimit-*`; nenhum header do request,
+ * que carrega a chave, entra aqui). Sem resposta HTTP (rede, cancelamento,
+ * validação local), `status` é 0 e não há headers. Ramifique pelo `code`.
+ */
 export class BotoZapError extends Error {
   readonly code: string;
   readonly status: number;

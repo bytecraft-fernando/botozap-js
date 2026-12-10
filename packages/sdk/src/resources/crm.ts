@@ -11,14 +11,14 @@ export interface CrmFields {
 }
 export interface OpportunityFields extends CrmFields {
   stage_id?: string | null;
-  status?: "open" | "won" | "lost";
+  status?: "open" | "won" | "lost" | (string & {});
   value_cents?: number;
   currency?: string;
   outcome_reason?: string | null;
 }
 export interface DemandFields extends CrmFields {
   opportunity_id?: string | null;
-  status?: "open" | "in_progress" | "waiting_customer" | "resolved" | "closed";
+  status?: "open" | "in_progress" | "waiting_customer" | "resolved" | "closed" | (string & {});
   due_at?: string | null;
   outcome?:
     | "resolved"
@@ -27,6 +27,7 @@ export interface DemandFields extends CrmFields {
     | "customer_cancelled"
     | "lost"
     | "no_response"
+    | (string & {})
     | null;
 }
 export type CreateOpportunity = OpportunityFields & {

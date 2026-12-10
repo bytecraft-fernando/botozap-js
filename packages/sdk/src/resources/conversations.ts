@@ -93,7 +93,7 @@ export interface ConversationReadResult {
  */
 export interface PendingSend {
   id: string;
-  status: "unconfirmed";
+  status: "unconfirmed" | (string & {});
   /** Tipo da mensagem guardada no envio (`text`, `template`, `image`...), quando há. */
   kind: string | null;
   /** O texto que identifica o envio (corpo, legenda ou nome do template), quando há. */
@@ -104,7 +104,7 @@ export interface PendingSend {
 /** Resposta de `conversations.markPendingSend` (200). */
 export interface PendingSendMarkResult {
   id: string;
-  status: "sent" | "not_sent";
+  status: "sent" | "not_sent" | (string & {});
 }
 
 /** Conversas (read + status) e atribuições a membros. */

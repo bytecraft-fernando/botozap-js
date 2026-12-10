@@ -87,7 +87,7 @@ export interface ListWebhookDeliveriesParams extends CursorParams {
 /** Resultado de `webhookDeliveries.replay`: a entrega voltou para a fila. */
 export interface WebhookDeliveryReplay {
   id: string;
-  status: "pending";
+  status: "pending" | (string & {});
   replayed: true;
 }
 

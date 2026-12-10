@@ -287,7 +287,7 @@ export type ConsentChannel = "whatsapp" | "instagram";
 export type ConsentPurpose = "marketing" | "utility";
 
 /** Estado de um Consentimento: `granted` (aceitou) ou `revoked` (recusou). */
-export type ConsentState = "granted" | "revoked";
+export type ConsentState = "granted" | "revoked" | (string & {});
 
 /**
  * Como o Consentimento foi registrado. `manual` (painel), `import` (planilha),
@@ -358,7 +358,7 @@ export interface ConsentRequestResult {
   /** Canal do envio. */
   channel: ConsentChannel;
   type: "interactive";
-  status: "sent";
+  status: "sent" | (string & {});
   /** Destinatário efetivamente usado. */
   sent_to: string;
   /** Finalidades pedidas. */
@@ -533,7 +533,8 @@ export type WebhookDeliveryStatus =
   | "success"
   | "failed"
   | "exhausted"
-  | "limited";
+  | "limited"
+  | (string & {});
 
 export interface WebhookDelivery {
   id: string;
@@ -595,7 +596,7 @@ export interface BotoZapEvent {
 
 /** Automação confirmada no evento instagram.comment.replied. */
 export interface InstagramCommentAiAutomation {
-  kind: "instagram_comment_ai";
+  kind: "instagram_comment_ai" | (string & {});
   execution_id: string;
   comment_id: string;
 }

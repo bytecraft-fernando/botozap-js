@@ -5,7 +5,8 @@ export type AppointmentStatus =
   | "confirmed"
   | "cancelled"
   | "completed"
-  | "no_show";
+  | "no_show"
+  | (string & {});
 export interface AppointmentFields {
   title?: string;
   scheduled_at: string;
@@ -77,7 +78,7 @@ export interface AppointmentExceptionInput {
   local_date: string;
   start_minute: number;
   end_minute: number;
-  kind: "available" | "busy";
+  kind: "available" | "busy" | (string & {});
   reason?: string | null;
 }
 export type AgendaRecord<T> = T & {
