@@ -54,6 +54,30 @@ export function collect(value: string, previous: string[] | undefined): string[]
   return [...(previous ?? []), value];
 }
 
+/**
+ * `--input-file <path>`, o nome da flag de arquivo JSON em todos os comandos,
+ * mais `--input <arquivo>`, o nome antigo em 7 comandos, descontinuado (sai na
+ * 2.0). Leia o caminho com `inputFilePath`.
+ */
+export function inputFileOptions(command: Command, description: string): Command {
+  return command
+    .option("--input-file <path>", description)
+    .option("--input <arquivo>", "descontinuada: use --input-file (sai na 2.0)");
+}
+
+/**
+ * Caminho do arquivo JSON: `--input-file` ou, com aviso no stderr (o stdout fica
+ * limpo para o `-o json`), o `--input` descontinuado.
+ */
+export function inputFilePath(opts: { inputFile?: string; input?: string }): string | undefined {
+  if (opts.input === undefined) return opts.inputFile;
+  if (opts.inputFile !== undefined) {
+    throw new Error("Use só --input-file: --input é o nome antigo da mesma flag.");
+  }
+  process.stderr.write("Aviso: --input está descontinuada e sai na 2.0; use --input-file.\n");
+  return opts.input;
+}
+
 /** Texto e descrição da flag `--yes` dos comandos que apagam. */
 export const YES_FLAG = "--yes";
 export const YES_HELP = "confirma sem perguntar (obrigatório fora de um terminal)";
