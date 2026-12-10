@@ -29,8 +29,8 @@ botozap channel-accounts comment-rules create "$CONTA" --dm-text "Toque para rec
   --delivery-media "https://botozap.com.br/brand/v2/botozap-verificacao-og.png"
 botozap channel-accounts comment-rules update "$CONTA" "$REGRA" \
   --clear-dm-button-title --clear-delivery-text --clear-delivery-media
-botozap channel-accounts comment-rules create "$CONTA" --input comentario.json
-botozap channel-accounts comment-rules update "$CONTA" "$REGRA" --input patch.json
+botozap channel-accounts comment-rules create "$CONTA" --input-file comentario.json
+botozap channel-accounts comment-rules update "$CONTA" "$REGRA" --input-file patch.json
 ```
 
 Create/update também aceitam `--json` ou `--stdin`. Escolha uma fonte JSON ou
@@ -87,12 +87,13 @@ aberto) inclui `instagram.message_rule.failed` para falhas de automação.
 ```sh
 botozap channel-accounts message-rules list "$CONTA" --page 1 --per-page 20
 botozap channel-accounts message-rules get "$CONTA" "$REGRA"
-botozap channel-accounts message-rules create "$CONTA" --input mensagem.json
+botozap channel-accounts message-rules create "$CONTA" --input-file mensagem.json
 botozap channel-accounts message-rules update "$CONTA" "$REGRA" --json '{"is_active":false}'
-botozap channel-accounts message-rules delete "$CONTA" "$REGRA"
+botozap channel-accounts message-rules delete "$CONTA" "$REGRA" --yes
 ```
 
-Create/update exigem uma fonte `--input`, `--json` ou `--stdin` com objeto JSON.
+Create/update exigem uma fonte `--input-file`, `--json` ou `--stdin` com objeto JSON
+(`--input`, nome antigo de `--input-file`, sai na 2.0). Delete pede `--yes` fora de um terminal.
 MCP: `list_message_rules`, `get_message_rule`, `create_message_rule`,
 `update_message_rule`, `delete_message_rule`; usam `channel_account_id` e,
 quando necessário, `rule_id`. Scopes: `message-rules:read/write`; sandbox
