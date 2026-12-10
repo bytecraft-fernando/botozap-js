@@ -366,7 +366,9 @@ try {
 
 Toda falha de uma chamada sai como `BotoZapError`, inclusive as que não tiveram
 resposta HTTP, com `status` 0: `network_error` (falha de rede, também no meio da
-leitura da resposta), `aborted` (o `signal` que você passou cancelou),
+leitura da resposta), `timeout` (o `signal` que você passou venceu o prazo,
+como `AbortSignal.timeout(5000)`; pode repetir), `aborted` (o `signal` foi
+cancelado por outro motivo; não repita),
 `access_token_error` (o provider de `accessToken` falhou), `invalid_request`
 (parâmetro que o SDK recusa antes de chamar a API, como `sendMedia` sem `link`
 nem `file_id`) e `malformed_response` (resposta fora do formato que o método
@@ -743,7 +745,9 @@ controller.abort(); // interrompe o I/O se a assinatura deixou de existir
 ```
 
 O cancelamento sai como `BotoZapError` com `code: "aborted"`, antes ou depois de a
-resposta começar a chegar.
+resposta começar a chegar. Um `signal` de prazo (`AbortSignal.timeout(ms)`, ou um
+`AbortSignal.any` que o inclua) que vence sai com `code: "timeout"`, que se pode
+repetir como um `network_error`.
 
 ```ts
 // Transmissão: template_name + template_language são obrigatórios.

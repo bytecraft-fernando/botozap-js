@@ -72,6 +72,63 @@ describe("leitura do corpo", () => {
   });
 });
 
+describe("prazo do signal", () => {
+  /** Servidor que recebe a requisição e nunca responde. */
+  async function silentServer(): Promise<string> {
+    server = createServer(() => {});
+    await new Promise<void>((resolve) => server!.listen(0, "127.0.0.1", resolve));
+    return `http://127.0.0.1:${(server!.address() as AddressInfo).port}/v1`;
+  }
+
+  afterEach(() => server?.closeAllConnections());
+
+  it("AbortSignal.timeout vencido antes dos headers sai como timeout, não aborted", async () => {
+    const boto = new BotoZap({ apiKey: API_KEY, baseUrl: await silentServer() });
+
+    const error = await failure(boto.events.list({ signal: AbortSignal.timeout(50) }));
+
+    expect(error).toMatchObject({ code: "timeout", status: 0 });
+    expect(error.message).toContain("TimeoutError");
+  });
+
+  it("prazo vencido no meio do corpo também é timeout", async () => {
+    const baseUrl = await halfBodyServer(() => {});
+    const boto = new BotoZap({ apiKey: API_KEY, baseUrl });
+
+    const error = await failure(boto.events.list({ signal: AbortSignal.timeout(100) }));
+
+    expect(error).toMatchObject({ code: "timeout", status: 0 });
+  });
+
+  it("AbortSignal.any: quem cancelou primeiro decide o código", async () => {
+    const baseUrl = await silentServer();
+    const boto = new BotoZap({ apiKey: API_KEY, baseUrl });
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(), 20);
+
+    const error = await failure(
+      boto.events.list({ signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5_000)]) }),
+    );
+
+    expect(error).toMatchObject({ code: "aborted", status: 0 });
+  });
+
+  it("motivo próprio do abort vai na mensagem do aborted", async () => {
+    const controller = new AbortController();
+    const fetch = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+      controller.abort(new Error("assinatura encerrada"));
+      init?.signal?.throwIfAborted();
+      return Response.json({});
+    });
+    const boto = new BotoZap({ apiKey: API_KEY, fetch });
+
+    const error = await failure(boto.events.list({ signal: controller.signal }));
+
+    expect(error).toMatchObject({ code: "aborted", status: 0 });
+    expect(error.message).toContain("assinatura encerrada");
+  });
+});
+
 describe("cancelamento antes da resposta", () => {
   it("signal abortado antes dos headers é aborted, não network_error", async () => {
     const controller = new AbortController();

@@ -116,7 +116,9 @@ export function invalidRequest(message: string): BotoZapError {
  *
  * Do próprio SDK, sempre com `status` 0 (não houve resposta HTTP), exceto
  * `http_error` e `invalid_credential`: `network_error` (falha de rede, também
- * no meio da leitura da resposta), `aborted` (o `signal` do chamador cancelou),
+ * no meio da leitura da resposta), `timeout` (o `signal` do chamador venceu o
+ * prazo, como `AbortSignal.timeout`; pode repetir), `aborted` (o `signal` do
+ * chamador cancelou por outro motivo; não repita),
  * `malformed_response` (resposta fora do formato que o método espera),
  * `http_error` (resposta de erro sem o envelope `{ error }`, com o status
  * HTTP), `invalid_request` (parâmetro recusado antes de chamar a API; da API,
@@ -126,6 +128,7 @@ export function invalidRequest(message: string): BotoZapError {
  */
 export type BotoZapErrorCode =
   | "network_error"
+  | "timeout"
   | "aborted"
   | "malformed_response"
   | "http_error"

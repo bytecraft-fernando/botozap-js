@@ -12,15 +12,17 @@ nada.
 
 ### Mudanças que podem pedir ajuste
 
-**Cancelamento tem `code: "aborted"`.** O `AbortSignal` passado em `events.list` ou em
-`client.request()` cancelava com `network_error` antes de a resposta chegar e com um
-`AbortError` cru depois dos headers. Agora os dois casos saem como `BotoZapError` com
-`code: "aborted"` e `status: 0`.
+**Cancelamento tem `code: "aborted"`, e prazo vencido tem `code: "timeout"`.** O
+`AbortSignal` passado em `events.list` ou em `client.request()` cancelava com
+`network_error` antes de a resposta chegar e com um `AbortError` cru depois dos headers. Agora
+os dois casos saem como `BotoZapError` com `status: 0` e um código que diz o motivo:
+`timeout` quando o signal venceu o prazo (`AbortSignal.timeout(ms)`, também dentro de um
+`AbortSignal.any`) e `aborted` quando foi cancelado por outro motivo.
 
 ```ts
-// Antes: if (err instanceof BotoZapError && err.code === "network_error") { /* cancelou ou caiu */ }
+// Antes: if (err instanceof BotoZapError && err.code === "network_error") { /* cancelou, venceu ou caiu */ }
 if (err instanceof BotoZapError && err.code === "aborted") return; // você cancelou
-if (err instanceof BotoZapError && err.code === "network_error") tentarDeNovo();
+if (err instanceof BotoZapError && (err.code === "timeout" || err.code === "network_error")) tentarDeNovo();
 ```
 
 **Toda falha de uma chamada é `BotoZapError`.** Antes escapavam:
@@ -108,6 +110,6 @@ não tem método, use `client.request()`, que segue no contrato.
   `Conversations` e outras) passam a ser, para você poder nomeá-las ou usar `instanceof`.
   `PhoneNumberQrCodes` e `PhoneNumberBlockedUsers` constavam nos tipos, mas não existiam no
   JS: o import compilava e falhava ao rodar. Agora existem.
-- `BotoZapErrorCode` lista também os códigos do próprio SDK: `network_error`, `aborted`,
+- `BotoZapErrorCode` lista também os códigos do próprio SDK: `network_error`, `timeout`, `aborted`,
   `malformed_response`, `http_error`, `invalid_credential`, `access_token_error`,
   `invalid_upload_url` e `upload_transport_error`.

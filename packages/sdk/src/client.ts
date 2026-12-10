@@ -383,17 +383,16 @@ function serializeBody(body: unknown): FormData | string | undefined {
  * (DNS, conexão recusada, offline, abort) com um TypeError ou AbortError, e a
  * leitura do corpo também pode cair no meio. Nada disso é resposta HTTP: vira
  * `BotoZapError` com status 0, para o chamador tratar um tipo só e distinguir
- * pelo `code`. O cancelamento pelo `signal` do chamador é `aborted`; o resto,
- * `network_error`.
+ * pelo `code`. O `signal` que venceu o prazo (`AbortSignal.timeout`, motivo
+ * `TimeoutError`) é `timeout`, que se pode repetir; cancelado por outro motivo,
+ * `aborted`, que não se repete; o resto, `network_error`.
  */
 async function transport<T>(signal: AbortSignal | undefined, step: () => Promise<T>): Promise<T> {
   try {
     return await step();
   } catch (cause) {
     if (cause instanceof BotoZapError) throw cause;
-    if (signal?.aborted) {
-      throw new BotoZapError("aborted", "requisição cancelada pelo AbortSignal", 0);
-    }
+    if (signal?.aborted) throw abortError(signal.reason);
     throw new BotoZapError(
       "network_error",
       `falha de rede ao chamar a API: ${describe(cause)}`,
@@ -437,6 +436,15 @@ function throwIfErrorResponse(res: Response, data: unknown): void {
       metaCode: Number.isSafeInteger(envelope?.error?.meta_code) ? envelope?.error?.meta_code as number : undefined,
     },
   );
+}
+
+function abortError(reason: unknown): BotoZapError {
+  const name = typeof reason === "object" && reason !== null ? (reason as { name?: unknown }).name : undefined;
+  if (name === "TimeoutError") {
+    return new BotoZapError("timeout", "tempo esgotado: o AbortSignal venceu o prazo (TimeoutError)", 0);
+  }
+  const detail = reason === undefined || name === "AbortError" ? "" : `: ${describe(reason)}`;
+  return new BotoZapError("aborted", `requisição cancelada pelo AbortSignal${detail}`, 0);
 }
 
 function parseUrl(value: unknown): URL | undefined {
