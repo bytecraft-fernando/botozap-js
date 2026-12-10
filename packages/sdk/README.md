@@ -694,7 +694,7 @@ operações em uma integração:
 
 ```ts
 const identity = await boto.me.get();
-// { account_id: "…", environment: "live", scopes: ["messages:write"] }
+// { account_id: "…", environment: "live", scopes: ["messages:send"] }
 ```
 
 Inbound e mudanças de status compartilham um stream crescente. Guarde
@@ -905,18 +905,24 @@ guardada antes da primeira tentativa: dois processos que geram cada um a sua
 não se enxergam, e as duas mensagens saem.
 
 `sendTemplate`, `sendMedia`, `sendInteractive`, `sendLocation`, `sendReaction` e
-`conversations.reply` aceitam a mesma opção como último argumento. O servidor retorna a resposta original; payload diferente ou
-tentativa pendente retornam 409. Resultados terminais ficam disponíveis por 24h.
-Pendências desconhecidas não reabrem automaticamente. Depois de 24h, confira o
-histórico antes de reenviar; nunca troque a chave para contornar uma pendência.
-Requer a API com suporte a `Idempotency-Key` em `POST /v1/messages`.
+`conversations.reply` aceitam a mesma opção como último argumento.
 
-Recusas confirmadas (`outcome: rejected`) liberam a chave. Aguarde o backoff ou
-corrija a causa e repita com a mesma chave; após liberação, outro payload é uma
-nova intenção. `unknown` ou `accepted` exigem conciliação antes de considerar
-outro envio. SDK e MCP preservam `outcome`, `retry` e o código da Meta (`metaCode`) da API. Resultados concluídos
-vencidos são removidos pelo cron a cada minuto; claims incertas não são removidas
-por tempo, conforme o runbook `botozap/docs/ops/message-send-receipts.md`.
+- Mesma chave e mesmo corpo: a API devolve a resposta original, sem enviar de
+  novo, por 24 horas depois do envio. Passado esse prazo, a mesma chave envia de
+  novo: confira o histórico antes de repetir.
+- Mesma chave com outro corpo: 409 `idempotency_conflict`, e nada é enviado.
+- Primeiro pedido ainda em andamento, ou sem resultado conhecido: 409
+  `idempotency_pending`, e a mensagem pode ter saído. A chave fica presa nesse
+  estado, sem prazo para liberar. Não troque de chave para tentar de novo às
+  cegas: concilie antes (histórico da conversa, Eventos, `messages.get`). Se
+  concluir que a mensagem não saiu e decidir reenviar, use outra chave.
+- Recusa confirmada (`outcome: "rejected"`) libera a chave: aguarde o backoff ou
+  corrija a causa e repita com a mesma chave. Depois da liberação, outro corpo é
+  uma intenção nova.
+- `outcome: "unknown"` ou `"accepted"` pedem conciliação antes de qualquer outro
+  envio.
+
+SDK e MCP preservam `outcome`, `retry` e o código da Meta (`metaCode`) da API.
 
 ## Instagram — onda 2
 
