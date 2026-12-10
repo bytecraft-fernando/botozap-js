@@ -164,8 +164,15 @@ export const PLAN_ERROR_CODES = [
   "free_cap",
 ] as const;
 
-/** True quando o erro é recusa por plano (upgrade resolve; retry não). */
-export function isPlanError(error: unknown): error is BotoZapError {
+/**
+ * True quando o erro é recusa por plano (upgrade resolve; retry não).
+ *
+ * Esta e as outras funções `is*` estreitam para `BotoZapError` com aquele `code`:
+ * depois de um `instanceof BotoZapError`, o ramo falso continua `BotoZapError`.
+ */
+export function isPlanError(
+  error: unknown,
+): error is BotoZapError & { readonly code: (typeof PLAN_ERROR_CODES)[number] } {
   return (
     error instanceof BotoZapError &&
     (PLAN_ERROR_CODES as readonly string[]).includes(error.code)
@@ -177,7 +184,9 @@ export function isPlanError(error: unknown): error is BotoZapError {
  * slot venceu há mais de 7 dias. Pagar a fatura libera na hora; repetir antes
  * disso não adianta. Não é recusa de plano ({@link isPlanError} é `false`).
  */
-export function isBusinessPaymentRequired(error: unknown): error is BotoZapError {
+export function isBusinessPaymentRequired(
+  error: unknown,
+): error is BotoZapError & { readonly code: "business_payment_required" } {
   return error instanceof BotoZapError && error.code === "business_payment_required";
 }
 
@@ -190,7 +199,7 @@ export function isBusinessPaymentRequired(error: unknown): error is BotoZapError
  * libera a vaga. Repetir antes disso não adianta. É recusa de plano
  * ({@link isPlanError} é `true`).
  */
-export function isFreeCap(error: unknown): error is BotoZapError {
+export function isFreeCap(error: unknown): error is BotoZapError & { readonly code: "free_cap" } {
   return error instanceof BotoZapError && error.code === "free_cap";
 }
 
@@ -202,7 +211,9 @@ export function isFreeCap(error: unknown): error is BotoZapError {
  * repetir antes disso não adianta. É recusa de plano ({@link isPlanError} é
  * `true`).
  */
-export function isFreeNumberCap(error: unknown): error is BotoZapError {
+export function isFreeNumberCap(
+  error: unknown,
+): error is BotoZapError & { readonly code: "free_number_cap" } {
   return error instanceof BotoZapError && error.code === "free_number_cap";
 }
 
@@ -212,7 +223,9 @@ export function isFreeNumberCap(error: unknown): error is BotoZapError {
  * gravado e repetir não adianta: só o próprio contato volta a aceitar (botão do
  * pedido de consentimento ou Palavra de volta cadastrada pelo Cliente).
  */
-export function isConsentOptedOut(error: unknown): error is BotoZapError {
+export function isConsentOptedOut(
+  error: unknown,
+): error is BotoZapError & { readonly code: "consent_opted_out" } {
   return error instanceof BotoZapError && error.code === "consent_opted_out";
 }
 
@@ -222,7 +235,9 @@ export function isConsentOptedOut(error: unknown): error is BotoZapError {
  * para quem recusou por outro número da mesma Conta. `consent_basis` não desfaz
  * a recusa; só o contato volta a aceitar.
  */
-export function isConsentRevoked(error: unknown): error is BotoZapError {
+export function isConsentRevoked(
+  error: unknown,
+): error is BotoZapError & { readonly code: "consent_revoked" } {
   return error instanceof BotoZapError && error.code === "consent_revoked";
 }
 
@@ -231,6 +246,8 @@ export function isConsentRevoked(error: unknown): error is BotoZapError {
  * acesso (409 `not_connected`): envio, mídia, pedido de consentimento, transmissão ou template.
  * Reconecte o número em Canais; repetir antes disso não adianta.
  */
-export function isNotConnected(error: unknown): error is BotoZapError {
+export function isNotConnected(
+  error: unknown,
+): error is BotoZapError & { readonly code: "not_connected" } {
   return error instanceof BotoZapError && error.code === "not_connected";
 }
