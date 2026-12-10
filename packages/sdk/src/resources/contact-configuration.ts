@@ -22,6 +22,7 @@ export interface ContactField {
   created_at: string;
 }
 export class ContactStages {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   list(params: { customer_id?: string } = {}): Promise<ContactStage[]> {
     return this.client.requestItem("GET", "/contact-stages", {
@@ -69,6 +70,7 @@ export class ContactStages {
   }
 }
 export class ContactFields {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   list(): Promise<ContactField[]> {
     return this.client.requestItem("GET", "/contact-fields");

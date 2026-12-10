@@ -216,6 +216,25 @@ export type {
   EventList,
 } from "./types.js";
 
+// Classes dos recursos que o `BotoZap` monta (`client.messages`, `client.ai`…),
+// exportadas para tipar. O construtor delas é @internal: use o recurso do cliente.
+export type { Messages } from "./resources/messages.js";
+export type { Customers } from "./resources/customers.js";
+export type { Templates } from "./resources/templates.js";
+export type { Broadcasts } from "./resources/broadcasts.js";
+export type { Contacts } from "./resources/contacts.js";
+export type { Conversations } from "./resources/conversations.js";
+export type { Webhooks } from "./resources/webhooks.js";
+export type { PhoneNumbers } from "./resources/phone-numbers.js";
+export type { Media } from "./resources/media.js";
+export type { Events } from "./resources/events.js";
+export type { Usage } from "./resources/usage.js";
+export type { BillingResource, BillingSlots } from "./resources/billing.js";
+export type { Exports } from "./resources/exports.js";
+export type { TeamEvents } from "./resources/team-events.js";
+export type { Users, ApiLogs, WebhookDeliveries } from "./resources/read-only.js";
+export type { MeResource } from "./resources/me.js";
+
 export * from "./resources/channel-accounts.js";
 export * from "./resources/saved-replies.js";
 export * from "./resources/inbox.js";

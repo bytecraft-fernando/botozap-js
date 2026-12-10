@@ -13,6 +13,7 @@ import type {
 
 /** Membros da conta (somente leitura via API). */
 export class Users {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
 
   /** Lista os membros da conta (paginação por offset/página). */
@@ -43,6 +44,7 @@ export interface ListMetaHourlyParams extends CursorParams {
 
 /** Logs de requisições à API (somente leitura, paginação por cursor). */
 export class ApiLogs {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
 
   /** Os avisos da Meta contados por hora, da hora mais nova para a mais antiga (cursor pela hora). */
@@ -96,6 +98,7 @@ export interface WebhookDeliveryReplay {
  * arquivo; `users` e `apiLogs` seguem só leitura.
  */
 export class WebhookDeliveries {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
 
   list(

@@ -310,6 +310,7 @@ export interface SendOptions {
 
 /** Endpoints de mensagem (POST /v1/messages, GET /v1/messages/:id). */
 export class Messages {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
 
   /** Envia uma mensagem de texto. */

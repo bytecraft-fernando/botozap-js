@@ -75,6 +75,7 @@ export type InboxMutationResult =
   | ConversationReminder;
 /** Notes, reminders and operator state. Drafts are deliberately session-only. */
 export class Inbox {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   get(conversationId: string, params: OffsetParams = {}): Promise<InboxTools> {
     return this.client.requestItem(

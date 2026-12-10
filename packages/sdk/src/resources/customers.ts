@@ -132,6 +132,7 @@ function enc(id: string): string {
  * (`/v1/customers/:id/setup_links`).
  */
 export class Customers {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
 
   /** Lista os clientes da conta (paginação por offset/página). */

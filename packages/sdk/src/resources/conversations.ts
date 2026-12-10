@@ -109,6 +109,7 @@ export interface PendingSendMarkResult {
 
 /** Conversas (read + status) e atribuições a membros. */
 export class Conversations {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
 
   /** Pausa/retoma o agente nesta conversa. agents:write; retomar pode gerar respostas. */

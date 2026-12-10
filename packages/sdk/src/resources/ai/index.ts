@@ -161,6 +161,7 @@ function named(group: string, name: string): AiOperation {
   return op;
 }
 export class AiAgentsResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** GET /ai/agents */
   list(input: AiPage): Promise<OffsetList<AiAgent>> {
@@ -250,6 +251,7 @@ export class AiAgentsResource {
   }
 }
 export class AiCredentialsResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** GET /ai/credentials */
   list(input: AiScope): Promise<AiCredential[]> {
@@ -284,6 +286,7 @@ export class AiCredentialsResource {
   }
 }
 export class AiProvidersResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /**
    * GET /ai/providers. A lista `providers` traz só `openai` e `anthropic`;
@@ -338,6 +341,7 @@ export class AiProvidersResource {
   }
 }
 export class AiExecutionsResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** GET /ai/executions */
   list(
@@ -383,6 +387,7 @@ export class AiKnowledgeResource {
     return request(this.client, AI_OPERATIONS[102]!, input);
   }
 
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** GET /ai/knowledge */
   list(input: AiScope): Promise<AiKnowledgeSource[]> {
@@ -496,6 +501,7 @@ export class AiMemoryResource {
     return request(this.client, AI_OPERATIONS[105]!, input);
   }
 
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** GET /ai/memory */
   get(input: AiScope): Promise<AiMemory> {
@@ -565,6 +571,7 @@ export class AiSkillsResource {
     return request(this.client, AI_OPERATIONS[104]!, input);
   }
 
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** GET /ai/skills */
   list(input: AiScope): Promise<AiSkill[]> {
@@ -633,6 +640,7 @@ export class AiSkillsResource {
   }
 }
 export class AiFollowupFlowsResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** GET /ai/followup-flows */
   list(input: AiScope): Promise<AiFlow[]> {
@@ -686,6 +694,7 @@ export class AiFollowupFlowsResource {
   }
 }
 export class AiFollowupsResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** GET /ai/followups/enrollments */
   list(
@@ -802,6 +811,7 @@ export class AiFollowupsResource {
   }
 }
 export class AiRoutersResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** GET /ai/routers */
   list(input: AiScope): Promise<AiRouter[]> {
@@ -874,6 +884,7 @@ export class AiCasesResource {
     return request(this.client, AI_OPERATIONS[98]!, input);
   }
 
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** GET /ai/cases */
   list(
@@ -919,6 +930,7 @@ export class AiCasesResource {
   }
 }
 export class AiAlertsResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** GET /ai/alerts */
   list(
@@ -947,6 +959,7 @@ export class AiAlertsResource {
   }
 }
 export class AiNoticesResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** GET /ai/notices */
   get(input: AiScope): Promise<AiNoticeSettings> {
@@ -990,6 +1003,7 @@ export class AiNoticesResource {
   }
 }
 export class AiProposalsResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** GET /ai/proposals */
   list(
@@ -1025,6 +1039,7 @@ export class AiProposalsResource {
   }
 }
 export class AiUsageResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** Medições e estimativas de consumo BYOK, sem cobrança ou crédito BotoZap. */
   get(
@@ -1066,6 +1081,7 @@ export class AiUsageResource {
   }
 }
 export class AiUploadsResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   prepare(input: AiArtifactUploadInput): Promise<AiPreparedUpload> {
     return request(this.client, AI_OPERATIONS[106]!, input);
@@ -1077,6 +1093,7 @@ export class AiUploadsResource {
   }
 }
 export class AiCommercialProposalsResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** Propostas de próxima ação; status decided reúne approved e dismissed. */
   list(
@@ -1123,6 +1140,7 @@ export class AiCommercialProposalsResource {
   }
 }
 export class AiEligibilityResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** Configurações e gate de cada canal. */
   get(input: AiScope): Promise<AiEligibilityOverview> {
@@ -1172,6 +1190,7 @@ export class AiEligibilityResource {
   }
 }
 export class AiInferencesResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** Chamadas de modelo do ledger BYOK; meta.summary agrega falhas e pontos do período. */
   list(
@@ -1191,6 +1210,7 @@ export class AiInferencesResource {
   }
 }
 export class AiOperatorResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** Promessas por agente (days 1–90, padrão 30). */
   metrics(
@@ -1210,6 +1230,7 @@ export class AiOperatorResource {
   }
 }
 export class AiEvolutionResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** Cada fonte volta com status próprio; falha nunca vira zero. */
   get(
@@ -1219,6 +1240,7 @@ export class AiEvolutionResource {
   }
 }
 export class AiStyleAdjustmentsResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   list(input: AiScope): Promise<{ adjustments: AiStyleAdjustment[] }> {
     return request(this.client, named("styleAdjustments", "list"), input);
@@ -1232,6 +1254,7 @@ export class AiStyleAdjustmentsResource {
 }
 /** Biblioteca de fotos, vídeos e PDFs que o agente manda na conversa (#1447). */
 export class AiFilesResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** GET /ai/files */
   list(input: AiScope): Promise<AiAgentFile[]> {
@@ -1283,6 +1306,7 @@ export class Ai {
   readonly operator: AiOperatorResource;
   readonly evolution: AiEvolutionResource;
   readonly styleAdjustments: AiStyleAdjustmentsResource;
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {
     this.uploads = new AiUploadsResource(client);
     this.files = new AiFilesResource(client);

@@ -150,6 +150,7 @@ export interface JourneyModelEnableResult {
 }
 
 export class Journeys {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   list(params: JourneyQuery = {}): Promise<CursorList<Journey>> {
     return this.client.requestCursorList("GET", "/journeys", {

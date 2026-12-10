@@ -22,6 +22,7 @@ export interface Me {
 
 /** Introspecção da identidade da chave autenticada. */
 export class MeResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
 
   /** Retorna a Conta, o ambiente e os scopes efetivos da chave. */

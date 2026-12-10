@@ -339,6 +339,7 @@ export interface MessengerProfile {
 
 /** Contas de canal e configurações do Instagram. */
 export class ChannelAccounts {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
 
   /** Lista as Contas de canal da conta (paginação por offset/página). numbers:read. */

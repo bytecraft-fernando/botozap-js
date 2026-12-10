@@ -87,6 +87,7 @@ export type AgendaRecord<T> = T & {
   revision: number;
 };
 export class AgendaConfiguration<T> {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(
     protected readonly client: BotoZap,
     private readonly kind: "services" | "schedules" | "exceptions",
@@ -117,6 +118,7 @@ export class AgendaConfiguration<T> {
   }
 }
 export class AgendaExceptions extends AgendaConfiguration<AppointmentExceptionInput> {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(client: BotoZap) {
     super(client, "exceptions");
   }
@@ -152,6 +154,7 @@ export class Appointments {
   readonly services: AgendaConfiguration<AppointmentServiceInput>;
   readonly schedules: AgendaConfiguration<AppointmentScheduleInput>;
   readonly exceptions: AgendaExceptions;
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {
     this.services = new AgendaConfiguration(client, "services");
     this.schedules = new AgendaConfiguration(client, "schedules");

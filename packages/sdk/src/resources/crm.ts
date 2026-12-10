@@ -74,6 +74,7 @@ export interface CrmConversation {
   [key: string]: unknown;
 }
 export class CrmResource<F extends CrmFields, R> {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(
     private readonly client: BotoZap,
     private readonly path: "/opportunities" | "/demands",
@@ -201,6 +202,7 @@ export type RadarPage = OffsetList<RadarEntry> & {
   meta: { counts: Record<RadarEntry["bucket"], number> };
 };
 export class Radar {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   list(params: RadarQuery): Promise<RadarPage> {
     return this.client.requestOffsetList("GET", "/radar", {

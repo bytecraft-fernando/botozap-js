@@ -228,6 +228,7 @@ export interface SetHistoryImportParams {
  * `phone_number_id` da Meta. Lido e gravado direto na Meta.
  */
 export class PhoneNumberQrCodes {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
 
   /** Lista os QR codes do número (sem a imagem; use `get`). Scope `numbers:read`. */
@@ -279,6 +280,7 @@ export class PhoneNumberQrCodes {
 
 /** Contatos bloqueados no número (`/v1/phone_numbers/{id}/blocked-users`), direto na Meta. */
 export class PhoneNumberBlockedUsers {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
 
   /**
@@ -345,6 +347,7 @@ export class PhoneNumbers {
   /** Contatos bloqueados no número. */
   readonly blockedUsers: PhoneNumberBlockedUsers;
 
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {
     this.qrCodes = new PhoneNumberQrCodes(client);
     this.blockedUsers = new PhoneNumberBlockedUsers(client);
