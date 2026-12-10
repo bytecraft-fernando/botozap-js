@@ -1343,3 +1343,25 @@ export class Ai {
     return request(this.client, op, input);
   }
 }
+
+/** Grupo de `client.ai` que tem métodos: `"agents"`, `"cases"`, `"knowledge"`… */
+export type AiResourceName = {
+  [K in keyof Ai]: Ai[K] extends (...args: never) => unknown ? never : K;
+}[keyof Ai];
+
+/** Método do grupo `G` de `client.ai`: `AiMethodName<"agents">` inclui `"get"` e `"publish"`. */
+export type AiMethodName<G extends AiResourceName> = {
+  [K in keyof Ai[G]]: Ai[G][K] extends (...args: never) => unknown ? K : never;
+}[keyof Ai[G]];
+
+/**
+ * Entrada de `client.ai[G][M]`. Muitos métodos de IA declaram a entrada por
+ * extenso (`AiScope & { id: string }`); este tipo dá nome a ela:
+ * `AiInput<"agents", "get">` é a entrada de `client.ai.agents.get`.
+ */
+export type AiInput<G extends AiResourceName, M extends AiMethodName<G>> =
+  Ai[G][M & keyof Ai[G]] extends (input: infer I) => unknown ? I : never;
+
+/** Resultado de `client.ai[G][M]`, sem a `Promise`: `AiOutput<"agents", "get">`. */
+export type AiOutput<G extends AiResourceName, M extends AiMethodName<G>> =
+  Ai[G][M & keyof Ai[G]] extends (...args: never) => Promise<infer O> ? O : never;

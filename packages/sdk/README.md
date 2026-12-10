@@ -869,6 +869,17 @@ inferências, promessas do operador, catálogo de modelos, execuções e uso. Sc
 owner/admin ainda autorizado. Prévia não envia WhatsApp. Não há carteira, créditos
 ou compra de vagas de IA. [Contratos e exemplos IA](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/ai.md).
 
+Muitos métodos de `client.ai` declaram a entrada por extenso
+(`AiScope & { id: string }`, por exemplo). Para dar nome à entrada ou ao
+resultado de um método, use `AiInput` e `AiOutput` com o grupo e o método:
+
+```ts
+import type { AiInput, AiOutput } from "@botozap/sdk";
+
+type AbrirAgente = AiInput<"agents", "get">; // { customer_id, id }
+type AgenteAberto = AiOutput<"agents", "get">; // { agent, versions }
+```
+
 ### Tarifas próprias de transcrição
 
 `client.ai.usage.saveRate` aceita `audio_pricing` separado das tarifas de texto.

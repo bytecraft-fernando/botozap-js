@@ -80,6 +80,8 @@ export type {
   RequestConsentParams,
   ConversationTypingResult,
   ConversationReadResult,
+  PendingSend,
+  PendingSendMarkResult,
 } from "./resources/conversations.js";
 export type {
   CreateWebhookParams,
