@@ -32,8 +32,15 @@ serviço e o app que roda o MCP). A lista completa do que os pacotes expõem hoj
    resources, mostrar telas de MCP Apps, começar um turno novo do modelo. O pacote garante o que
    o servidor anuncia e responde; o que o app faz com isso é do app.
 
-O serviço também tem compromisso com os pacotes: enquanto uma série tiver suporte (veja
-[Manutenção](#manutenção)), mudanças na API preservam o que a última versão dessa série usa.
+O serviço também tem compromisso com os pacotes: mudanças na API preservam o que a última versão
+de cada série usa, durante toda a série atual e por 12 meses depois da major seguinte (veja
+[Manutenção](#manutenção)). Campos novos e valores novos de enum podem aparecer nas respostas da
+API a qualquer momento, e os pacotes de uma série tratam isso sem quebrar (veja
+[Valores novos nas respostas](#valores-novos-nas-respostas)).
+
+O MCP remoto do BotoZap roda sempre a série atual, e quem o usa não escolhe versão. Por isso uma
+2.0 só chega ao remoto depois do prazo de [descontinuação](#descontinuação): o que sai foi
+anunciado pelo menos 6 meses antes.
 
 ### Entrega de eventos e envios
 
@@ -41,7 +48,9 @@ A 1.0 não muda as garantias de entrega. Elas são do serviço e estão em
 [Confiabilidade](https://botozap.com.br/docs/confiabilidade):
 
 - **Webhooks** chegam pelo menos uma vez (at-least-once). Duplicata acontece: deduplique pelo
-  header `X-Idempotency-Key`. Não há ordem global; ordene pelo horário do evento.
+  header `X-Idempotency-Key`. Não há ordem global: não deduza o estado pela ordem de chegada.
+  Use o timestamp do payload, o `wamid` e a máquina de estados do seu sistema (um `read` vale
+  mais que um `sent` que chegou depois).
 - **Stream de Eventos** (`events.list` no SDK, resource `botozap://events{?after,limit}` no MCP)
   é lido em ordem crescente pelo cursor `after`, que é contínuo por Conta e ambiente. Guarde o
   `paging.cursor` depois de processar a página; após uma queda, releia a partir dele. Uma
@@ -55,7 +64,10 @@ A 1.0 não muda as garantias de entrega. Elas são do serviço e estão em
   [Endpoint durável](./examples/agent-endpoint).
 - **Envio** não é exactly-once. Com chave de idempotência (`idempotencyKey` no SDK,
   `--idempotency-key` na CLI, `idempotency_key` no MCP), repetir a mesma intenção com o mesmo
-  corpo devolve a resposta original, nos prazos que a API documenta. Sem chave, um erro ambíguo
+  corpo devolve a resposta original, sem enviar de novo. Enquanto o primeiro pedido está em
+  andamento, ou se ele falhou sem resultado conhecido, a resposta é 409 `idempotency_pending`, e
+  a mensagem pode ter saído. Prazos e os outros casos estão em
+  [Mensagens](https://botozap.com.br/docs/mensagens#idempotencia). Sem chave, um erro ambíguo
   (timeout, por exemplo) pode esconder uma mensagem que saiu.
 
 ## O contrato de cada pacote
@@ -71,10 +83,16 @@ Faz parte do contrato:
 - `BotoZapError` e os campos `code`, `status`, `headers`, `outcome`, `retry` e `metaCode`.
 - O formato das respostas: item desembrulhado (a entidade), lista por cursor `{ data, paging }`,
   lista por página `{ data, meta }` e o recibo direto de `messages.send` e afins.
-- O comportamento nos erros: toda falha sai como `BotoZapError`; falha de rede tem
-  `code: "network_error"` e `status: 0`; resposta fora do formato esperado tem
-  `code: "malformed_response"`. O `AbortSignal` passado em `signal` cancela a requisição.
-- `client.request()`, para chamar uma rota da API que ainda não tem método.
+- O comportamento nos erros. Opção inválida no construtor lança `Error` comum, na criação do
+  cliente. Depois disso, toda falha de uma chamada sai como `BotoZapError`, inclusive validação
+  local dos parâmetros, cancelamento e erro do provider de `accessToken`. Falha de rede, mesmo
+  no meio da leitura da resposta, tem `code: "network_error"` e `status: 0`; resposta fora do
+  formato que o método espera tem `code: "malformed_response"`.
+- O `AbortSignal` em `signal`, aceito por `events.list` e `client.request()`, cancela a
+  requisição.
+- `client.request()`, para chamar uma rota da API que ainda não tem método. Erro HTTP e
+  envelope `{ error }` viram `BotoZapError` como nos outros métodos, mas o corpo de sucesso volta
+  como a API mandou, sem validar o formato.
 
 Fica fora do contrato:
 
@@ -82,18 +100,19 @@ Fica fora do contrato:
 - Criar à mão as classes de recurso exportadas (`new Calendar(client)`, por exemplo). Elas são
   exportadas para tipar; use os recursos que o `BotoZap` já monta.
 - O texto de `message` nos erros. Ramifique por `code`, nunca pela mensagem.
-- Valores novos em uniões abertas: tipos com `(string & {})` ou `| string`, como
-  `BotoZapErrorCode` e `MessageStatus`, ganham valores numa minor. Trate o valor desconhecido.
 
-Duas regras para os tipos:
+Regras para os tipos:
 
 - **Tipos de resposta** (o que o SDK devolve) podem ganhar campos numa minor. Se você monta
   esses objetos à mão, num teste por exemplo, um campo novo pode pedir ajuste no teste; isso
   não conta como quebra.
+- **Tipo corrigido para o que a API sempre devolveu** sai numa patch, mesmo que peça ajuste de
+  compilação. Exemplo: um campo tipado `string` que a API já mandava como `null` passa a
+  `string | null`. O CHANGELOG avisa. Se é a resposta da API que muda, a mudança é major.
 - **Tipos de entrada** (`*Params`, `*Input`) podem aceitar mais numa minor: campo opcional novo,
   campo que passa a ser opcional, valor novo aceito. Código que lê esses tipos, em vez de
   montá-los, pode precisar tratar o caso novo; isso também não conta como quebra. Exemplo real:
-  na 0.27.0, `link` passou a ser opcional em `SendImageParams` para aceitar `file_id`. Na 1.x,
+  na 0.30.0, `link` passou a ser opcional em `SendImageParams` para aceitar `file_id`. Na 1.x,
   isso sai numa minor.
 
 ### CLI (`@botozap/cli`)
@@ -106,13 +125,13 @@ Faz parte do contrato:
   `BOTOZAP_API_KEY`, `BOTOZAP_API_URL` e `BOTOZAP_CONFIG_DIR`; o arquivo
   `~/.botozap/cli/config.json`, com as chaves `apiKey` e `baseUrl`, gravado com permissão
   `0600`.
-- A saída com `-o json`: vai inteira para o stdout, é JSON válido e segue a API (lista com
-  `{ data, paging }` ou `{ data, meta }`, item desembrulhado). Campos podem entrar; nenhum sai
-  nem muda de tipo na 1.x.
-- Os erros de execução (API, rede, configuração) vão para o stderr. Com `-o json`, saem como
-  `{ "error": { "code", "message", "status" } }`, com `meta_code` e `rate_limit` quando houver.
-  Erro de uso, encontrado antes de executar (flag desconhecida, argumento faltando), sai em
-  texto.
+- A saída com `-o json`, em todos os comandos, inclusive `login` e `config`: vai inteira para o
+  stdout, é JSON válido e segue a API (lista com `{ data, paging }` ou `{ data, meta }`, item
+  desembrulhado). Campos podem entrar; nenhum sai nem muda de tipo na 1.x.
+- Os erros de execução (API, rede, configuração, confirmação recusada) vão para o stderr. Com
+  `-o json`, saem como `{ "error": { "code", "message", "status" } }`, com `meta_code` e
+  `rate_limit` quando houver. Erro sem resposta HTTP tem `status: 0`. Erro de uso, encontrado
+  antes de executar (flag desconhecida, argumento faltando), sai em texto.
 - O código de saída: `0` no sucesso e `1` em qualquer falha.
 - A chave de API nunca aparece na saída; `botozap config get` mostra a chave mascarada.
 - A confirmação de comandos que apagam: o que hoje pede confirmação continua pedindo, `--yes`
@@ -134,14 +153,17 @@ Faz parte do contrato:
   `BOTOZAP_MCP_RATE_LIMIT_GLOBAL`, `BOTOZAP_MCP_TRUSTED_PROXY_CIDRS` e
   `BOTOZAP_EVENT_BUS_DATABASE_URL` no HTTP. E `BOTOZAP_MCP_UI_ENABLED`, que liga as telas.
 - As ferramentas: nome, argumentos (`inputSchema`), formato da saída (`outputSchema`, entregue
-  em `structuredContent` e repetido como JSON em `content[].text`) e as quatro dicas
-  (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`).
+  em `structuredContent`) e as quatro dicas (`readOnlyHint`, `destructiveHint`,
+  `idempotentHint`, `openWorldHint`). O `content[].text` repete a saída em JSON, com duas
+  exceções: nas operações sem corpo de resposta ele traz `null`, e as ferramentas de imagem
+  acrescentam a imagem.
 - Os erros das ferramentas: `isError: true`, com `{ "error": { "code", "message", "status" } }`
   em `structuredContent`.
 - O resource de Eventos: o template `botozap://events{?after,limit}`, a assinatura por
   `resources/subscribe` e o aviso `notifications/resources/updated`.
-- As versões do protocolo MCP aceitas: `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05` e
-  `2024-10-07`.
+- As versões do protocolo MCP aceitas hoje, que são as do SDK oficial do MCP: `2025-11-25`,
+  `2025-06-18`, `2025-03-26` e `2024-11-05`, mais a `2024-10-07`, anterior à primeira revisão
+  publicada da especificação.
 - Com a mesma credencial e os mesmos escopos, uma ferramenta que aparece no catálogo continua
   aparecendo em toda a 1.x.
 
@@ -163,6 +185,17 @@ Fica fora do contrato:
   recolher uma sessão abandonada) podem subir em qualquer versão. Descer, só numa major ou por
   segurança.
 
+### Valores novos nas respostas
+
+Vale para os três pacotes. Campos de enum nas respostas (`status`, `kind`, `outcome`, códigos de
+erro e afins) podem ganhar valores numa minor, ou direto pela API, sem versão nova dos pacotes.
+Trate o valor desconhecido: um `default` no `switch`, um texto genérico na tela.
+
+- No SDK, essas uniões aceitam qualquer `string` além dos valores conhecidos, como já fazem
+  `BotoZapErrorCode` e `MessageStatus`, para o compilador não prometer uma lista fechada.
+- Na CLI, o JSON repassa o valor que a API mandou.
+- No MCP, a saída das ferramentas aceita o valor novo em vez de responder com erro.
+
 ## Como numeramos as versões
 
 Seguimos o [SemVer 2.0.0](https://semver.org/lang/pt-BR/). Cada versão é comparada com a última
@@ -172,7 +205,8 @@ publicada da mesma série.
 
 Corrige sem mudar o contrato.
 
-- SDK: um tipo de retorno que não batia com a resposta da API passa a bater.
+- SDK: um tipo de retorno que não batia com a resposta da API passa a bater, mesmo que peça
+  ajuste de compilação (veja as [regras para os tipos](#sdk-botozapsdk)).
 - CLI: o `-o json` deixava de imprimir um campo que a API devolve e passa a imprimir.
 - MCP: o `outputSchema` recusava uma resposta válida da API e passa a aceitá-la.
 - Todos: descrição, ajuda ou mensagem de erro mais clara; dependência atualizada sem efeito no
@@ -185,10 +219,12 @@ Corrige sem mudar o contrato.
 Acrescenta sem quebrar.
 
 - SDK: método novo (como `phoneNumbers.sync`), parâmetro opcional novo, campo novo numa
-  resposta, código de erro novo, valor novo numa união aberta.
+  resposta, código de erro novo, valor novo num campo de enum.
 - CLI: comando novo (como `botozap numbers sync`), flag opcional nova, campo novo no JSON.
 - MCP: ferramenta nova (como `sync_phone_numbers`), argumento opcional novo, campo novo na
   saída, resource novo, versão nova do protocolo.
+- MCP: deixa de aceitar uma versão do protocolo que a especificação ou o SDK oficial do MCP
+  abandonou, com 60 dias de aviso.
 - Todos: algo passa a ser descontinuado e continua funcionando (veja
   [Descontinuação](#descontinuação)); uma linha nova do Node entra; uma linha que chegou ao fim
   do suporte oficial sai (veja [Runtimes](#runtimes)).
@@ -199,9 +235,10 @@ Qualquer mudança que faça uma integração que segue o contrato parar de funci
 compilar. Exigiriam uma 2.0:
 
 - SDK: remover ou renomear método, export ou campo de resposta; tornar obrigatório um parâmetro
-  opcional; mudar o tipo de um campo (`id: string` passar a `string | null`); mudar o formato da
-  paginação; lançar outro tipo de erro no lugar de `BotoZapError`; deixar de publicar o build
-  CJS; trocar a URL base padrão por um endereço que não atende como o anterior.
+  opcional; mudar o tipo de um campo porque a resposta da API mudou (`id` passar a vir `null`,
+  por exemplo); mudar o formato da paginação; lançar outro tipo de erro no lugar de
+  `BotoZapError`; deixar de publicar o build CJS; trocar a URL base padrão por um endereço que
+  não atende como o anterior.
 - CLI: remover ou renomear comando ou flag; mudar o formato do `-o json` (tirar ou renomear
   campo, embrulhar o item em `data`); mudar o significado do código de saída; mudar a ordem de
   prioridade da chave ou o lugar do `config.json` sem migração; tornar `-o json` o padrão;
@@ -209,7 +246,7 @@ compilar. Exigiriam uma 2.0:
 - MCP: remover ou renomear ferramenta; criar argumento obrigatório; aceitar menos valores num
   argumento (um `enum` que encolhe); tirar campo da saída ou mudar seu tipo; mudar o template de
   Eventos ou o significado do cursor; tirar um transporte; renomear variável de ambiente; deixar
-  de aceitar uma versão do protocolo MCP listada acima.
+  de aceitar uma versão do protocolo que a especificação e o SDK oficial do MCP ainda aceitam.
 - Todos: deixar de suportar uma linha do Node que ainda está dentro do suporte oficial.
 
 ### Exceções
@@ -218,9 +255,11 @@ Estas mudanças podem sair numa patch ou minor, sempre com o motivo no CHANGELOG
 
 - **Segurança.** Para fechar uma falha, um pacote pode recusar uma entrada que antes aceitava,
   como um argumento grande demais.
-- **Meta.** Quando a Meta tira um recurso do ar, a API passa a responder com erro documentado.
-  O método e a ferramenta continuam existindo até a próxima major; um campo que deixa de ter
-  dado é descontinuado.
+- **Meta.** Quando a Meta tira um recurso do ar, a API passa a responder com erro documentado,
+  e o método e a ferramenta continuam existindo até a próxima major. Um campo que perde o dado
+  continua na resposta, passa a vir `null` e é descontinuado. Se o tipo não aceitava `null`,
+  passa a aceitar nessa mesma versão. É a única mudança de tipo de resposta fora de uma major,
+  porque a alternativa seria o dado sumir sem aviso.
 
 ## Runtimes
 
@@ -242,9 +281,10 @@ Em 10/12/2026:
 - Uma linha nova entra numa minor quando vira LTS, em outubro. Antes disso ela pode funcionar,
   sem garantia.
 - Uma linha que chega ao fim do suporte oficial sai numa minor, depois da data, com aviso no
-  CHANGELOG e no README pelo menos 60 dias antes. Exemplo: o Node 22 sai de suporte em
-  30/04/2027; a primeira minor depois dessa data pode exigir o Node 24. Quem precisa continuar
-  no 22 fixa a série anterior (`~1.N.0`).
+  CHANGELOG e no README pelo menos 60 dias antes. A saída acontece nos três pacotes ao mesmo
+  tempo. Exemplo: o Node 22 sai de suporte em 30/04/2027; a primeira minor depois dessa data
+  pode exigir o Node 24. Quem precisa continuar no 22 fixa no lockfile a versão dos três
+  pacotes, inclusive o SDK que a CLI e o MCP trazem, porque eles aceitam qualquer SDK `^1`.
 - Deixar uma linha que ainda tem suporte oficial, só numa major.
 - Bun, Deno, navegador e runtimes de borda não são testados. O SDK só depende de `fetch` e
   aceita um `fetch` injetado, mas isso não é garantia.
@@ -275,18 +315,22 @@ pelo menos 6 meses depois do aviso.
 - As correções saem na última minor da série atual. Não há correção em minors antigas da mesma
   série: atualize dentro da 1.x, que é compatível.
 - Quando sair uma 2.0, a última 1.x recebe correções de segurança e de defeitos graves por 6
-  meses, e a API preserva o que ela usa por pelo menos 12 meses.
+  meses, e a API preserva o que ela usa por pelo menos 12 meses. Defeito grave é perda ou
+  duplicação de mensagem, dado ou credencial exposto, ou envio, leitura ou recebimento de
+  Eventos parado sem contorno.
 - Versão publicada no npm não muda nem é apagada. Erro de publicação se corrige com uma versão
   nova e, quando preciso, com o ajuste da dist-tag `latest`.
 - Dist-tags no npm: `latest` é a versão estável; `next` é a candidata (`1.0.0-rc.1`, por
-  exemplo).
+  exemplo). Depois de uma 2.0, as correções da série anterior saem com a dist-tag da série
+  (`v1`), para não tirar o `latest` da 2.0.
 
 ## Versões entre os pacotes
 
 - A 1.0.0 sai junta nos três pacotes. Depois, cada um segue o próprio número: uma correção só
   no MCP gera só uma patch do MCP.
 - CLI e MCP dependem do SDK por faixa compatível (`^1.x`) e recebem as correções do SDK sem
-  esperar uma versão própria.
+  esperar uma versão própria. Para isso funcionar, CLI e MCP usam só o contrato público do SDK,
+  nunca o que é `@internal`.
 - O número dos pacotes não acompanha a versão da API. A API é a `/api/v1` e evolui como
   descrito em [Três coisas diferentes](#três-coisas-diferentes).
 
