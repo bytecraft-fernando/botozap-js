@@ -112,23 +112,21 @@ it("login no pipe não acrescenta quebra de linha extra depois da pergunta", asy
   expect(r.stdout).not.toMatch(/Cole sua API key: \n/);
 });
 
-// Com -o json o stdout leva só o resultado; instruções, pergunta e aviso vão ao stderr.
-it("login -o json imprime só o resultado no stdout, com a chave mascarada", async () => {
+// Com -o json o stdout leva só o resultado e o stderr fica vazio (só o JSON de erro
+// sairia ali). A exceção é a pergunta quando o stdin é um terminal.
+it("login -o json por pipe imprime só o resultado, com a chave mascarada, e nada no stderr", async () => {
   const r = await login("sk_chave_de_outro_formato_77\n", false, ["-o", "json"]);
   expect(r.error).toBeUndefined();
   expect(JSON.parse(r.stdout)).toEqual({ saved: true, path: configPath(), apiKey: "sk_chave…o_77" });
-  expect(r.stderr).toContain("Cole sua API key: ");
-  expect(r.stderr).toContain("Aviso: a chave não começa com `bz_`.");
-  expect(r.stdout + r.stderr).not.toContain("sk_chave_de_outro_formato_77");
+  expect(r.stderr).toBe("");
   expect(stored()).toEqual({ apiKey: "sk_chave_de_outro_formato_77" });
 });
 
-it("login -o json no terminal pergunta pelo stderr, sem ecoar a chave", async () => {
-  const r = await login("bz_live_terminal_json_42\n", true, ["-o", "json"]);
-  expect(JSON.parse(r.stdout)).toEqual({ saved: true, path: configPath(), apiKey: "bz_live_…n_42" });
-  expect(r.stderr).toContain("Cole sua API key: ");
-  expect(r.stderr).toMatch(/\n$/);
-  expect(r.stderr).not.toContain("bz_live_terminal_json_42");
+it("login -o json no terminal só pergunta, pelo stderr, sem instruções, aviso nem eco da chave", async () => {
+  const r = await login("sk_terminal_json_4242\n", true, ["-o", "json"]);
+  expect(JSON.parse(r.stdout)).toEqual({ saved: true, path: configPath(), apiKey: "sk_termi…4242" });
+  // O readline do terminal acrescenta códigos de cursor; tirados, sobra só a pergunta.
+  expect(r.stderr.replace(/\u001b\[[0-9;]*[A-Za-z]/g, "")).toBe("Cole sua API key: \n");
 });
 
 it("login -o json --api-key grava sem perguntar", async () => {

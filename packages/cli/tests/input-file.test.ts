@@ -1,8 +1,9 @@
 /**
  * Arquivo JSON de entrada (botozap#423, item 13): `--input-file <path>` é o nome
  * da flag em todos os comandos. `--input <arquivo>`, o nome antigo em 7 comandos,
- * continua aceito até a 2.0, com aviso no stderr (nunca no stdout, para não
- * quebrar o `-o json`).
+ * continua aceito até a 2.0. No formato humano, avisa no stderr. Com `-o json`
+ * não avisa: o stdout leva só o resultado e o stderr fica só com o JSON de erro,
+ * quando houver.
  */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,7 +17,8 @@ import { run } from "./helpers.js";
 
 const ACCOUNT = "10000000-0000-4000-8000-000000000001";
 const RULE = "20000000-0000-4000-8000-000000000002";
-const json = ["--api-key", "bz_live_unit", "--api-url", "https://api.test/v1", "-o", "json"];
+const auth = ["--api-key", "bz_live_unit", "--api-url", "https://api.test/v1"];
+const json = [...auth, "-o", "json"];
 const WARNING = "Aviso: --input está descontinuada e sai na 2.0; use --input-file.";
 
 /** Os 7 comandos que tinham `--input`, com o JSON do arquivo e onde ele chega no corpo. */
@@ -92,11 +94,19 @@ describe.each(CASES.map((testCase, index) => [NAMES[index], testCase] as const))
     JSON.parse(result.stdout);
   });
 
-  it("--input continua aceito, com aviso só no stderr", async () => {
-    const result = await run(register, [...argv, "--input", file(payload), ...json]);
+  it("--input continua aceito e, no formato humano, avisa só no stderr", async () => {
+    const result = await run(register, [...argv, "--input", file(payload), ...auth]);
     expect(result.error).toBeUndefined();
     expect(at(sentBody())).toEqual(payload);
     expect(result.stderr.trim()).toBe(WARNING);
+    expect(result.stdout).not.toContain("Aviso");
+  });
+
+  it("--input com -o json não escreve no stderr: só o JSON no stdout", async () => {
+    const result = await run(register, [...argv, "--input", file(payload), ...json]);
+    expect(result.error).toBeUndefined();
+    expect(at(sentBody())).toEqual(payload);
+    expect(result.stderr).toBe("");
     JSON.parse(result.stdout);
   });
 

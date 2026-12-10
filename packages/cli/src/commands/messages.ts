@@ -130,7 +130,7 @@ export function registerMessages(program: Command): void {
       // POST /messages responde o objeto DIRETO (sem envelope `data`); ambos os
       // caminhos devolvem o mesmo shape { id, wamid|external_id, to, status }.
       let result: SendResult;
-      const file = inputFilePath(opts);
+      const file = inputFilePath(opts, format);
       if (file || opts.stdin) {
         if (quickReplies) {
           throw new Error("Com --input-file/--stdin, inclua quick_replies no próprio JSON.");
@@ -239,7 +239,7 @@ export function registerMessages(program: Command): void {
       if (opts.tag !== undefined && opts.tag !== "human_agent") throw new Error("--tag deve ser human_agent.");
       const interactive = (opts.json
         ? parseInline(opts.json)
-        : readRawBody(inputFilePath(opts), opts.stdin)) as InteractivePayload;
+        : readRawBody(inputFilePath(opts, format), opts.stdin)) as InteractivePayload;
       const result = await client.messages.sendInteractive({
         to: opts.to,
         interactive,

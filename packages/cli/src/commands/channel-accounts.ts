@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import type { UpdateCommentAiParams, CreateCommentRuleParams, UpdateCommentRuleParams, UpdateMessengerProfileParams, CreateMessageRuleParams, UpdateMessageRuleParams } from "@botozap/sdk";
 import { YES_FLAG, YES_HELP, confirmDestructive, context, inputFileOptions, inputFilePath, toInt } from "./shared.js";
 import {
+  type OutputFormat,
   printJson,
   printTable,
   printDetail,
@@ -79,8 +80,8 @@ function followFields(opts: { requireFollow?: string; nonFollowerText?: string; 
 interface JsonSource { json?: string; file?: string; stdin?: boolean }
 
 /** Lê a fonte uma vez por comando (o aviso do `--input` sai uma vez só). */
-function jsonSource(opts: { json?: string; inputFile?: string; input?: string; stdin?: boolean }): JsonSource {
-  return { json: opts.json, file: inputFilePath(opts), stdin: opts.stdin };
+function jsonSource(opts: { json?: string; inputFile?: string; input?: string; stdin?: boolean }, format: OutputFormat): JsonSource {
+  return { json: opts.json, file: inputFilePath(opts, format), stdin: opts.stdin };
 }
 
 function hasJsonSource(source: JsonSource): boolean {
@@ -289,7 +290,7 @@ export function registerChannelAccounts(program: Command): void {
     .option("--inactive", "cria a regra desligada")
     .action(async (channelAccountId: string, opts, cmd: Command) => {
       const { client, format } = context(cmd);
-      const params = commentPayload(jsonSource(opts), {
+      const params = commentPayload(jsonSource(opts, format), {
         ...ruleExtensions(opts),
         ...(opts.dmText !== undefined ? { dm_text: opts.dmText } : {}),
         ...(opts.keyword !== undefined ? { keyword: opts.keyword } : {}),
@@ -339,7 +340,7 @@ export function registerChannelAccounts(program: Command): void {
       const replyText = nullable(opts.replyText, opts.clearReplyText, "reply-text");
       const mediaId = nullable(opts.mediaId, opts.clearMediaId, "media-id");
       const active = parseActive(opts.active);
-      const params = commentPayload(jsonSource(opts), {
+      const params = commentPayload(jsonSource(opts, format), {
         ...ruleExtensions(opts),
         ...(opts.dmText !== undefined ? { dm_text: opts.dmText } : {}),
         ...(keyword !== undefined ? { keyword } : {}),
@@ -422,8 +423,8 @@ export function registerChannelAccounts(program: Command): void {
       if (operation === "delete") await confirmDestructive(`Isto exclui a Regra de mensagem ${ruleId}.`, opts.yes);
       const data = operation === "get" ? await client.channelAccounts.getMessageRule(id, ruleId!)
         : operation === "delete" ? await client.channelAccounts.deleteMessageRule(id, ruleId!)
-        : operation === "create" ? await client.channelAccounts.createMessageRule(id, messagePayload(jsonSource(opts), opts) as unknown as CreateMessageRuleParams)
-        : await client.channelAccounts.updateMessageRule(id, ruleId!, messagePayload(jsonSource(opts), opts) as UpdateMessageRuleParams);
+        : operation === "create" ? await client.channelAccounts.createMessageRule(id, messagePayload(jsonSource(opts, format), opts) as unknown as CreateMessageRuleParams)
+        : await client.channelAccounts.updateMessageRule(id, ruleId!, messagePayload(jsonSource(opts, format), opts) as UpdateMessageRuleParams);
       if (format === "json") return printJson(data);
       printDetail(data as unknown as Record<string, unknown>);
     });
@@ -445,7 +446,7 @@ export function registerChannelAccounts(program: Command): void {
       const id = opts.channelAccountId;
       if (operation === "delete") await confirmDestructive("Isto remove as perguntas e o menu do Instagram.", opts.yes);
       const data = operation === "get" ? await client.channelAccounts.getMessengerProfile(id)
-        : operation === "update" ? await client.channelAccounts.updateMessengerProfile(id, jsonObject(jsonSource(opts)) as UpdateMessengerProfileParams)
+        : operation === "update" ? await client.channelAccounts.updateMessengerProfile(id, jsonObject(jsonSource(opts, format)) as UpdateMessengerProfileParams)
         : operation === "delete" ? await client.channelAccounts.deleteMessengerProfile(id)
         : await client.channelAccounts.syncMessengerProfile(id);
       if (format === "json") return printJson(data);

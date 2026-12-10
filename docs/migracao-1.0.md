@@ -76,7 +76,8 @@ Com `-o json`, esses três imprimiam texto. Agora respondem em JSON, com a chave
 | `config path` | `{ "path" }` |
 | `login` | `{ "saved": true, "path", "apiKey" }`, ou `{ "saved": false, "path" }` sem chave |
 
-No `login`, as instruções, a pergunta e o aviso de chave fora do formato `bz_` vão para o stderr.
+No `login`, o stdout leva só o JSON e o stderr fica vazio: as instruções e o aviso de chave fora
+do formato `bz_` não saem. A pergunta da chave só aparece, no stderr, quando o stdin é um terminal.
 
 **O que fazer:** nada, se o script não usa `-o json` nesses comandos.
 
@@ -98,8 +99,9 @@ a trazer `success` também e mantêm o campo antigo até a 2.0:
 A entrada por arquivo JSON se chama `--input-file` em todos os comandos. Sete comandos usavam
 `--input`: `messages send`, `messages send-interactive`, `channel-accounts comment-rules create`
 e `update`, `channel-accounts message-rules create` e `update`, e
-`channel-accounts messenger-profile update`. Neles, `--input` continua aceito, com aviso no
-stderr, e sai na 2.0. Passar as duas flags juntas é recusado.
+`channel-accounts messenger-profile update`. Neles, `--input` continua aceito e sai na 2.0. No
+formato humano, avisa no stderr; com `-o json`, não avisa, para o stderr continuar só com o JSON
+de erro. Passar as duas flags juntas é recusado.
 
 **O que fazer:** troque `--input` por `--input-file`.
 

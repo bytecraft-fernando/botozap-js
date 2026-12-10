@@ -13,14 +13,15 @@ import pc from "picocolors";
  * pergunta, então a chave não aparece na tela nem fica no scrollback. Trocar
  * `rl._writeToOutput` não funciona: o readline do Node escreve por um método
  * interno. Num pipe/redirect não há eco, então não mascaramos — o
- * `botozap login < chave.txt` / `echo … | botozap login` funciona.
+ * `botozap login < chave.txt` / `echo … | botozap login` funciona. Sem `screen`,
+ * a pergunta não aparece.
  */
-async function askKey(screen: NodeJS.WritableStream): Promise<string> {
+async function askKey(screen: NodeJS.WritableStream | undefined): Promise<string> {
   const interativo = Boolean(stdin.isTTY);
   let mudo = false;
   const output = new Writable({
     write(chunk, _encoding, done) {
-      if (!mudo) screen.write(chunk);
+      if (!mudo) screen?.write(chunk);
       done();
     },
   });
@@ -31,7 +32,7 @@ async function askKey(screen: NodeJS.WritableStream): Promise<string> {
     mudo = interativo;
     const key = (await pergunta).trim();
     // O Enter final também foi suprimido pela máscara: reponha a quebra.
-    if (interativo) screen.write("\n");
+    if (interativo) screen?.write("\n");
     return key;
   } finally {
     rl.close();
@@ -44,8 +45,10 @@ async function askKey(screen: NodeJS.WritableStream): Promise<string> {
  * O BotoZap ainda não tem login OAuth por navegador.
  * Por isso este comando apenas (1) explica como criar uma API key no painel,
  * em /chaves, e (2) oferece colar a chave para gravá-la no config local.
- * Com `-o json`, o stdout leva só o resultado; instruções, pergunta e avisos
- * vão para o stderr.
+ * Com `-o json`, o stdout leva só o resultado e o stderr fica só com o JSON de
+ * erro, quando houver: sem instruções nem avisos. A única exceção é a pergunta
+ * quando o stdin é um terminal, no stderr, porque alguém precisa vê-la para
+ * responder.
  */
 export function registerLogin(program: Command): void {
   program
@@ -55,8 +58,9 @@ export function registerLogin(program: Command): void {
     .action(async (_opts, cmd: Command) => {
       const globals = cmd.optsWithGlobals();
       const json = resolveFormat(globals.output) === "json";
-      const screen = json ? stderr : stdout;
-      const say = (line: string) => screen.write(line + "\n");
+      const say = (line: string) => {
+        if (!json) stdout.write(line + "\n");
+      };
 
       say(pc.bold("Autenticação do BotoZap CLI"));
       say("");
@@ -68,7 +72,9 @@ export function registerLogin(program: Command): void {
 
       // O programa também declara `--api-key` global, e o commander entrega o valor
       // a ela mesmo depois de `login`; por isso a chave vem de `optsWithGlobals`.
-      const key = (globals.apiKey as string | undefined) || (await askKey(screen));
+      // Com -o json, a pergunta só aparece (no stderr) quando há alguém no terminal.
+      const promptTo = !json ? stdout : stdin.isTTY ? stderr : undefined;
+      const key = (globals.apiKey as string | undefined) || (await askKey(promptTo));
 
       if (!key) {
         if (json) return printJson({ saved: false, path: configPath() });

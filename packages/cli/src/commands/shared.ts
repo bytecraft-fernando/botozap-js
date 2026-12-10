@@ -66,15 +66,22 @@ export function inputFileOptions(command: Command, description: string): Command
 }
 
 /**
- * Caminho do arquivo JSON: `--input-file` ou, com aviso no stderr (o stdout fica
- * limpo para o `-o json`), o `--input` descontinuado.
+ * Caminho do arquivo JSON: `--input-file` ou o `--input` descontinuado. No
+ * formato humano, o `--input` avisa no stderr. Com `-o json` não avisa: o stderr
+ * fica só com o JSON de erro, quando houver, e a descontinuação aparece no
+ * `--help`.
  */
-export function inputFilePath(opts: { inputFile?: string; input?: string }): string | undefined {
+export function inputFilePath(
+  opts: { inputFile?: string; input?: string },
+  format: OutputFormat,
+): string | undefined {
   if (opts.input === undefined) return opts.inputFile;
   if (opts.inputFile !== undefined) {
     throw new Error("Use só --input-file: --input é o nome antigo da mesma flag.");
   }
-  process.stderr.write("Aviso: --input está descontinuada e sai na 2.0; use --input-file.\n");
+  if (format === "human") {
+    process.stderr.write("Aviso: --input está descontinuada e sai na 2.0; use --input-file.\n");
+  }
   return opts.input;
 }
 

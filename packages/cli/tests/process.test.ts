@@ -9,7 +9,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { createServer, type Server } from "node:http";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -203,6 +203,19 @@ describe("-o json nos erros locais e no valor da flag", () => {
     expect(error).toMatchObject({ code: "confirmation_required", status: 0 });
     expect(error.message).toContain("--yes");
     expect(calls).toBe(0);
+  });
+
+  it("--input descontinuada com -o json: o erro da API é o único conteúdo do stderr", async () => {
+    responder = () => ({ status: 401, json: { error: { code: "unauthorized", message: "chave inválida" } } });
+    const payload = join(home, "mensagem.json");
+    writeFileSync(payload, JSON.stringify({ to: "5511999999999", type: "text", text: { body: "Oi" } }));
+    const r = await cli(
+      ["messages", "send", "--input", payload, "-o", "json", "--api-url", baseUrl, "--api-key", "bz_live_test"],
+      home,
+    );
+    expect(r.status).toBe(1);
+    expect(r.stdout).toBe("");
+    expect(JSON.parse(r.stderr).error).toMatchObject({ code: "unauthorized", status: 401 });
   });
 
   it("erro genérico sai com code error e status 0", async () => {

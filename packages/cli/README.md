@@ -75,8 +75,9 @@ botozap config path    # caminho do config.json
 Com `-o json`, `login`, `config set` e `config path` também respondem em JSON,
 sempre com a chave mascarada: `config get` traz `{ "apiKey", "baseUrl" }`,
 `config set` acrescenta `"path"`, `config path` traz `{ "path" }` e `login` traz
-`{ "saved", "path", "apiKey" }`. No `login`, as instruções e a pergunta vão para
-o stderr, e o stdout leva só o JSON.
+`{ "saved", "path", "apiKey" }`. No `login`, o stdout leva só o JSON e o stderr
+fica vazio, sem instruções nem avisos; a pergunta da chave só aparece, no stderr,
+quando o stdin é um terminal.
 
 > **`botozap login` é um stub.** O BotoZap ainda não tem login OAuth por navegador;
 > o comando apenas instrui a criar a chave em `/chaves` e grava
@@ -205,7 +206,7 @@ botozap ai files                list | get | update | remove | upload
 - Arquivo JSON de entrada: `--input-file <arquivo>`. Em `messages send`,
   `messages send-interactive`, `comment-rules create`/`update`, `message-rules
   create`/`update` e `messenger-profile update`, o nome antigo `--input` continua
-  aceito até a 2.0, com aviso no stderr.
+  aceito até a 2.0. No formato humano, ele avisa no stderr; com `-o json`, não.
 
 ### Comandos que apagam
 
@@ -487,6 +488,10 @@ Com `-o json`, erros saem **estruturados no stderr** (stdout fica limpo para
 pipes): `{ "error": { "code", "message", "status", "meta_code"?, "rate_limit"? } }`. O exit
 code é **1** para qualquer erro (`0` só no sucesso) — trate classes de erro pelo
 `code` do JSON, não pelo exit code.
+
+Com `-o json`, o stderr só leva esse JSON: avisos, como o de flag descontinuada,
+não saem. A exceção é a pergunta de confirmação ou da chave do `login`, quando o
+stdin é um terminal (alguém digitando).
 
 Erro que não teve resposta da API sai com `status: 0`: falha de rede
 (`network_error`), falta de chave (`config_error`), confirmação recusada
