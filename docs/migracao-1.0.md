@@ -68,7 +68,7 @@ function rotulo(status: AiCase["status"]): string {
 }
 ```
 
-Quando o tipo tem nome (`ConsentState`, `AppointmentStatus`, `ExportStatus`,
+Quando o tipo tem nome (`ConsentState`, `AppointmentStatus`, `AiCaseKind`,
 `HistoryImportStatus`, `WebhookDeliveryStatus` e outros), é o tipo nomeado que aceita o valor
 novo: quem guarda o campo numa variável desse tipo continua compilando. Onde a entrada usa o
 mesmo tipo da resposta (`RecordConsentParams.state`, `status` de oportunidade, demanda,
