@@ -213,7 +213,7 @@ describe("no terminal, a pergunta", () => {
   /** Troca o stdin por um terminal falso com o que a pessoa digitaria e cala o stderr. */
   async function inTerminal(typed: string) {
     const stdin = Object.assign(new PassThrough(), { isTTY: true });
-    const stdinSpy = vi.spyOn(process, "stdin", "get").mockReturnValue(stdin as unknown as NodeJS.ReadStream);
+    const stdinSpy = vi.spyOn(process, "stdin", "get").mockReturnValue(stdin as unknown as typeof process.stdin);
     const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
     try {
       stdin.end(typed);
