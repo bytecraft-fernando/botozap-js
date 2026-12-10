@@ -36,25 +36,47 @@ export function createClient(options: ClientOptions): Client {
   return new BotoZap({
     apiKey: options.apiKey,
     baseUrl: options.baseUrl,
-    fetch: options.resolveRequestAuth ? async (input, init) => {
-      const url = new URL(String(input));
-      // SDK putArtifact sends only a signed storage URL, never our credential.
-      if (init?.method === "PUT" && init.credentials === "omit" &&
-          init.redirect === "error" && !new Headers(init.headers).has("Authorization")) {
-        return (options.fetch ?? globalThis.fetch)(input, init);
-      }
-      const auth = await options.resolveRequestAuth!();
-      const base = new URL(options.baseUrl ?? DEFAULT_API_URL);
-      if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname.replace(/\/$/, "") + "/")) {
+    fetch: options.resolveRequestAuth
+      ? remoteFetch(options.resolveRequestAuth, new URL(options.baseUrl ?? DEFAULT_API_URL), options.fetch ?? globalThis.fetch)
+      : options.fetch,
+  });
+}
+
+/**
+ * Rota `/v1/...` de um destino dentro da base da API, ou `null` fora dela.
+ * Só esse destino recebe a credencial e passa pela lista de rotas.
+ */
+function apiRoute(url: URL, base: URL): string | null {
+  const prefix = base.pathname.replace(/\/$/, "");
+  if (url.origin !== base.origin || !url.pathname.startsWith(prefix + "/")) return null;
+  return "/v1" + url.pathname.slice(prefix.length);
+}
+
+/**
+ * Fetch do modo remoto. A decisão é pelo destino, não pela forma do pedido do
+ * SDK: dentro da base da API vai a credencial da requisição, depois de conferir
+ * a rota; fora dela (o upload numa URL assinada) o pedido segue sem credencial,
+ * sem cookies e sem redirecionamento, e é recusado se levar `Authorization`.
+ */
+export function remoteFetch(
+  resolveRequestAuth: () => Promise<RequestAuthContext>,
+  base: URL,
+  send: typeof fetch,
+): typeof fetch {
+  return async (input, init) => {
+    const route = apiRoute(new URL(String(input)), base);
+    if (route === null) {
+      if (new Headers(init?.headers).has("Authorization")) {
         throw new BotoZapError("invalid_api_target", "Destino da API inválido.", 403);
       }
-      const path = "/v1" + url.pathname.slice(base.pathname.replace(/\/$/, "").length);
-      if (!routeAllowed(auth.identity, init?.method ?? "GET", path)) {
-        throw new BotoZapError("forbidden_scope", "Esta autorização não permite a operação.", 403);
-      }
-      const headers = new Headers(init?.headers);
-      headers.set("Authorization", `Bearer ${auth.credential}`);
-      return (options.fetch ?? globalThis.fetch)(input, { ...init, headers, redirect: "error" });
-    } : options.fetch,
-  });
+      return send(input, { ...init, credentials: "omit", redirect: "error" });
+    }
+    const auth = await resolveRequestAuth();
+    if (!routeAllowed(auth.identity, init?.method ?? "GET", route)) {
+      throw new BotoZapError("forbidden_scope", "Esta autorização não permite a operação.", 403);
+    }
+    const headers = new Headers(init?.headers);
+    headers.set("Authorization", `Bearer ${auth.credential}`);
+    return send(input, { ...init, headers, redirect: "error" });
+  };
 }
