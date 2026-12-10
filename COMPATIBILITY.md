@@ -132,6 +132,9 @@ Faz parte do contrato:
   `-o json`, saem como `{ "error": { "code", "message", "status" } }`, com `meta_code` e
   `rate_limit` quando houver. Erro sem resposta HTTP tem `status: 0`. Erro de uso, encontrado
   antes de executar (flag desconhecida, argumento faltando), sai em texto.
+- Com `-o json`, o stdout traz só o JSON do resultado, e o stderr só o JSON do erro, quando
+  houver. Nenhum aviso (de descontinuação ou qualquer outro) sai em texto nesse modo. A única
+  exceção é o erro de uso, descrito acima.
 - O código de saída: `0` no sucesso e `1` em qualquer falha.
 - A chave de API nunca aparece na saída; `botozap config get` mostra a chave mascarada.
 - A confirmação de comandos que apagam: o que hoje pede confirmação continua pedindo, `--yes`
@@ -301,8 +304,9 @@ Como avisamos que algo vai sair:
 
 - **SDK:** `@deprecated` no tipo, com o substituto e a versão em que sai. O editor mostra o
   aviso.
-- **CLI:** aviso no stderr quando o comando ou a flag é usado (nunca no stdout, para não quebrar
-  o `-o json`) e no `--help`.
+- **CLI:** aviso no stderr quando o comando ou a flag é usado na saída humana, e no `--help`.
+  Com `-o json` o aviso não sai, para o stdout e o stderr terem só JSON; quem usa a CLI em
+  script acompanha pelo CHANGELOG.
 - **MCP:** a descrição da ferramenta ou do argumento começa com "Descontinuada:" e diz o
   substituto.
 - **Todos:** entrada no CHANGELOG da minor que descontinua.
