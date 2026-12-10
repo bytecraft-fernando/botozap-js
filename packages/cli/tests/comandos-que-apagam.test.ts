@@ -10,6 +10,11 @@
  * com volta (`ai agents archive`, que desarquiva com `"archived": false`, e
  * `ai memory archive-entry`, desfeito por `reactivate-entry`), desfazer vínculo
  * (`unlink-conversation`) e desbloquear não pedem.
+ *
+ * A trava pega também nomes que ainda não existem na árvore (`archive*`,
+ * `purge`, `reset`, `destroy`, `wipe`, `erase`, `drop`, `truncate`): um comando
+ * novo com esses nomes precisa de `--yes` ou de entrar, com o motivo, em
+ * `WITH_WAY_BACK`.
  */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -52,7 +57,14 @@ const CONFIRMED = [
   "botozap billing slots cancel",
 ].sort();
 
-const DESTRUCTIVE_NAME = /^(delete|remove|cancel|revoke|disconnect|clear)(-|$)/;
+const DESTRUCTIVE_NAME =
+  /^(delete|remove|cancel|revoke|disconnect|clear|archive|purge|reset|destroy|wipe|erase|drop|truncate)(-|$)/;
+
+/** Comandos com nome destrutivo que têm volta e por isso não pedem `--yes`. */
+const WITH_WAY_BACK: Readonly<Record<string, string>> = {
+  "botozap ai agents archive": "o próprio comando desarquiva, com \"archived\": false",
+  "botozap ai memory archive-entry": "ai memory reactivate-entry devolve a entrada",
+};
 
 interface Leaf {
   path: string;
@@ -75,10 +87,18 @@ function leaves(): Leaf[] {
 const hasYes = (command: Command) => command.options.some((option) => option.long === "--yes");
 
 describe("quais comandos pedem --yes", () => {
-  it("todo comando que apaga, remove, cancela, revoga, desconecta ou limpa pede --yes", () => {
+  it("todo comando com nome destrutivo pede --yes, salvo os que têm volta", () => {
     const missing = leaves().filter(({ path, command }) =>
-      DESTRUCTIVE_NAME.test(path.split(" ").at(-1)!) && !hasYes(command));
+      DESTRUCTIVE_NAME.test(path.split(" ").at(-1)!) && !hasYes(command) && !(path in WITH_WAY_BACK));
     expect(missing.map(({ path }) => path)).toEqual([]);
+  });
+
+  it("as exceções com volta existem na árvore e não pedem --yes", () => {
+    const byPath = new Map(leaves().map((leaf) => [leaf.path, leaf.command]));
+    for (const path of Object.keys(WITH_WAY_BACK)) {
+      expect(byPath.has(path), path).toBe(true);
+      expect(hasYes(byPath.get(path)!), path).toBe(false);
+    }
   });
 
   it("a lista dos que pedem --yes é exatamente a do contrato", () => {
