@@ -1,0 +1,17 @@
+---
+"@botozap/cli": minor
+---
+
+Superfície da 1.0 (botozap#423, fase 2). Mudanças que quebram, feitas ainda na `0.x`; o que fazer em cada uma está no [guia de migração](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/migracao-1.0.md#cli-botozapcli).
+
+- Todo comando que apaga, remove, cancela, revoga, desconecta ou limpa pede `--yes`, e o `ai routers archive` também: 27 comandos, contra 3 antes. Num terminal a CLI pergunta; fora dele, recusa sem chamar a API, com o código `confirmation_required` (antes, `error`).
+- Erros locais (`config_error`, `confirmation_required` e o `error` genérico) saem com `status: 0` no `-o json`.
+- `-o` aceita maiúsculas (`-o JSON`) e recusa formato desconhecido como erro de uso, em vez de cair calado no formato humano.
+- `login`, `config set` e `config path` respondem em JSON com `-o json`, sempre com a chave mascarada. No `login`, instruções e pergunta vão para o stderr.
+
+Descontinuado, funciona até a 2.0:
+
+- Operação sem corpo de resposta imprime `{ "success": true }`, como o MCP. `contacts`, `customers`, `webhooks`, `conversations` e `numbers qr delete` mantêm `"deleted": true`, e `billing slots cancel` mantém `"canceled": true`; leia `success`.
+- `--input` vira `--input-file` em `messages send`, `messages send-interactive`, `comment-rules create`/`update`, `message-rules create`/`update` e `messenger-profile update`. `--input` continua aceito, com aviso no stderr.
+
+O README lista todos os comandos (faltavam `ai`, `appointments`, `saved-replies`, `inbox-tools`, `opportunities`, `demands`, `radar`, `journeys`, `assignments`, `calendar`, `contact-stages`, `contact-fields`, `numbers sync` e `numbers resubscribe-webhooks`), e o pacote passa a levar o `CHANGELOG.md`.
