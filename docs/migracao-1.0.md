@@ -93,9 +93,7 @@ não tem método, use `client.request()`, que segue no contrato.
 
 **Construtor das classes de recurso fica fora do contrato.** Todas as classes de recurso
 (`Calendar`, `Messages`, `AiAgentsResource`…) têm o construtor `@internal`. Use o recurso que o
-`BotoZap` monta (`boto.calendar`) em vez de `new Calendar(boto)`. As 19 classes que não eram
-exportadas (`Messages`, `Customers`, `Templates`, `Conversations` e outras) passam a ser
-exportadas só como tipo, para você poder nomeá-las.
+`BotoZap` monta (`boto.calendar`) em vez de `new Calendar(boto)`.
 
 ### Acréscimos, sem ajuste
 
@@ -106,6 +104,10 @@ exportadas só como tipo, para você poder nomeá-las.
 - `AiInput<"agents", "get">` e `AiOutput<"agents", "get">` dão nome à entrada e ao resultado
   de qualquer método de `client.ai`, cujas entradas muitas vezes são declaradas por extenso.
 - `PendingSend` e `PendingSendMarkResult` são exportados.
+- As 19 classes de recurso que não eram exportadas (`Messages`, `Customers`, `Templates`,
+  `Conversations` e outras) passam a ser, para você poder nomeá-las ou usar `instanceof`.
+  `PhoneNumberQrCodes` e `PhoneNumberBlockedUsers` constavam nos tipos, mas não existiam no
+  JS: o import compilava e falhava ao rodar. Agora existem.
 - `BotoZapErrorCode` lista também os códigos do próprio SDK: `network_error`, `aborted`,
   `malformed_response`, `http_error`, `invalid_credential`, `access_token_error`,
   `invalid_upload_url` e `upload_transport_error`.

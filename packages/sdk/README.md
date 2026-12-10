@@ -680,7 +680,7 @@ new BotoZap({
 
 O SDK cobre os recursos da API `/v1`. Use os recursos que o `BotoZap` monta
 (`boto.messages`, `boto.calendar`…): as classes deles (`Messages`, `Calendar`…)
-são exportadas para tipar, e criar uma à mão (`new Calendar(boto)`) fica fora do
+são exportadas para tipar ou usar em `instanceof`, e criar uma à mão (`new Calendar(boto)`) fica fora do
 contrato.
 
 - `messages` — enviar texto (com `quick_replies` no Instagram), template e mídia por link, **listar** e buscar por id; `reply_to` (responder citando) em todos os envios menos reação, `voice: true` em áudio (mensagem de voz); leituras trazem `reply_to`, `played_at` e `transcription`
