@@ -12,8 +12,9 @@ descontinuadas continuam funcionando até a 2.0.
 
 Antes, só `conversations delete`, `numbers qr delete` e `templates delete` pediam confirmação.
 Agora pedem todos os comandos que apagam, removem, cancelam, revogam, desconectam ou limpam algo,
-e o `ai routers archive`. Num terminal, a CLI pergunta e só segue com "sim"; fora de um terminal
-(script, CI, pipe), recusa sem chamar a API.
+e o `ai routers archive`. Num terminal, a CLI pergunta e só segue com "sim"; outra resposta ou
+Ctrl+D recusam. Fora de um terminal (script, CI, pipe), recusa sem chamar a API. "Terminal" quer
+dizer stdin interativo: um agente que roda a CLI num pseudo-terminal também recebe a pergunta.
 
 Passaram a pedir:
 
@@ -41,7 +42,9 @@ Arquivar com volta (`ai agents archive`, `ai memory archive-entry`), desfazer v�
 ### Confirmação recusada tem código próprio
 
 Com `-o json`, a recusa por falta de `--yes` saía com `"code": "error"`. Agora sai com
-`"code": "confirmation_required"`.
+`"code": "confirmation_required"`. O mesmo vale para a resposta negativa e para o Ctrl+D na
+pergunta. Antes, o Ctrl+D saía como `error`, ou, com o stderr redirecionado, a CLI terminava com
+código 0 sem fazer nada.
 
 **O que fazer:** se o script reconhecia a recusa pelo `code` `error`, troque por
 `confirmation_required`.

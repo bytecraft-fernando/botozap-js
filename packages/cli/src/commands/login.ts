@@ -1,9 +1,10 @@
 import { Command } from "commander";
-import { createInterface } from "node:readline/promises";
+import { createInterface } from "node:readline";
 import { stdin, stdout, stderr } from "node:process";
 import { Writable } from "node:stream";
 import { setConfigValue, configPath, maskKey } from "../config.js";
 import { printJson, resolveFormat, dim } from "../output.js";
+import { ask } from "./shared.js";
 import pc from "picocolors";
 
 /**
@@ -14,7 +15,7 @@ import pc from "picocolors";
  * `rl._writeToOutput` não funciona: o readline do Node escreve por um método
  * interno. Num pipe/redirect não há eco, então não mascaramos — o
  * `botozap login < chave.txt` / `echo … | botozap login` funciona. Sem `screen`,
- * a pergunta não aparece.
+ * a pergunta não aparece. Ctrl+D ou stdin vazio valem como nenhuma chave.
  */
 async function askKey(screen: NodeJS.WritableStream | undefined): Promise<string> {
   const interativo = Boolean(stdin.isTTY);
@@ -28,9 +29,9 @@ async function askKey(screen: NodeJS.WritableStream | undefined): Promise<string
   const rl = createInterface({ input: stdin, output, terminal: interativo });
   try {
     // A pergunta é escrita já na chamada; só o que vem depois fica mudo.
-    const pergunta = rl.question("Cole sua API key: ");
+    const pergunta = ask(rl, "Cole sua API key: ");
     mudo = interativo;
-    const key = (await pergunta).trim();
+    const key = ((await pergunta) ?? "").trim();
     // O Enter final também foi suprimido pela máscara: reponha a quebra.
     if (interativo) screen?.write("\n");
     return key;

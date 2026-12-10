@@ -14,6 +14,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { PassThrough } from "node:stream";
 import type { Command } from "commander";
 import { AI_CONFIGURABLE_PURPOSES, AI_OPERATIONS } from "@botozap/sdk";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -183,6 +184,48 @@ describe("sem --yes e sem terminal", () => {
     const error = await runLeaf(leaf, ["--yes"]);
     expect(error).not.toBeInstanceOf(ConfirmationError);
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("no terminal, a pergunta", () => {
+  const contacts = leaves().find(({ path }) => path === "botozap contacts delete")!;
+
+  /** Troca o stdin por um terminal falso com o que a pessoa digitaria e cala o stderr. */
+  async function inTerminal(typed: string) {
+    const stdin = Object.assign(new PassThrough(), { isTTY: true });
+    const stdinSpy = vi.spyOn(process, "stdin", "get").mockReturnValue(stdin as unknown as NodeJS.ReadStream);
+    const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    try {
+      stdin.end(typed);
+      const error = await runLeaf(contacts);
+      return { error, stderr: stderr.mock.calls.map(([chunk]) => String(chunk)).join("") };
+    } finally {
+      stdinSpy.mockRestore();
+      stderr.mockRestore();
+    }
+  }
+
+  it.each(["sim\n", "s\n", " SIM \n", "sim"])("%j confirma e chama a API", async (typed) => {
+    const { error, stderr } = await inTerminal(typed);
+    expect(error).toBeUndefined();
+    expect(stderr).toContain('Digite "sim" para confirmar: ');
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("outra resposta cancela com confirmation_required, sem chamar a API", async () => {
+    const { error } = await inTerminal("nao\n");
+    expect(error).toBeInstanceOf(ConfirmationError);
+    expect(error).toMatchObject({ code: "confirmation_required", message: "Cancelado. Nada mudou." });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("Ctrl+D (stdin fechado sem resposta) é a mesma recusa de quem não passou --yes", async () => {
+    const withoutTerminal = await runLeaf(contacts);
+    const { error, stderr } = await inTerminal("");
+    expect(error).toBeInstanceOf(ConfirmationError);
+    expect(error).toMatchObject({ code: "confirmation_required", message: (withoutTerminal as Error).message });
+    expect(stderr).toMatch(/\n$/);
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
 

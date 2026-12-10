@@ -143,6 +143,24 @@ it("login -o json sem chave responde saved false e não grava", async () => {
   expect(existsSync(configPath())).toBe(false);
 });
 
+it("login com o stdin fechado sem chave (Ctrl+D, vazio) não grava e sai sem erro", async () => {
+  const human = await login("");
+  expect(human.error).toBeUndefined();
+  expect(human.stdout).toContain("Nenhuma chave informada. Nada foi gravado.");
+  input.stream = new PassThrough() as unknown as NodeJS.ReadStream;
+  const json = await login("", false, ["-o", "json"]);
+  expect(json.error).toBeUndefined();
+  expect(JSON.parse(json.stdout)).toEqual({ saved: false, path: configPath() });
+  expect(json.stderr).toBe("");
+  expect(existsSync(configPath())).toBe(false);
+});
+
+it("login lê a chave sem quebra de linha no fim (printf chave | botozap login)", async () => {
+  const r = await login("bz_live_sem_quebra_0004", false, ["-o", "json"]);
+  expect(JSON.parse(r.stdout)).toEqual({ saved: true, path: configPath(), apiKey: "bz_live_…0004" });
+  expect(stored()).toEqual({ apiKey: "bz_live_sem_quebra_0004" });
+});
+
 // --- config ----------------------------------------------------------------------
 
 it("config set apiKey grava e mostra a chave mascarada", async () => {

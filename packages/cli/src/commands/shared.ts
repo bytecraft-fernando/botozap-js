@@ -1,5 +1,5 @@
 import { Command } from "commander";
-import { createInterface } from "node:readline/promises";
+import { createInterface, type Interface } from "node:readline";
 import type { BotoZap } from "@botozap/sdk";
 import { ConfirmationError, createClient, type GlobalOptions } from "../client.js";
 import { resolveFormat, type OutputFormat } from "../output.js";
@@ -90,23 +90,42 @@ export const YES_FLAG = "--yes";
 export const YES_HELP = "confirma sem perguntar (obrigatório fora de um terminal)";
 
 /**
+ * Faz uma pergunta e devolve a resposta, ou `null` quando o stdin fecha sem
+ * resposta (Ctrl+D, EOF). Sem tratar o fechamento, a pergunta ficava pendente
+ * e o Node saía com 0 sem fazer nada. A última linha sem quebra (`printf chave |`)
+ * chega pelo evento `line`, não pelo callback da pergunta, e também conta.
+ */
+export function ask(rl: Interface, query: string): Promise<string | null> {
+  return new Promise((resolve) => {
+    rl.once("line", resolve);
+    rl.once("close", () => resolve(null));
+    rl.question(query, resolve);
+  });
+}
+
+/**
  * Confirma uma ação sem volta. `--yes` confirma direto; sem ele, num terminal
  * pergunta (padrão: não) e, sem terminal (script, pipe), recusa com a instrução
- * de usar `--yes`: nunca apaga sem confirmação. A recusa sai como
- * `confirmation_required`.
+ * de usar `--yes`: nunca apaga sem confirmação. Ctrl+D na pergunta é a mesma
+ * recusa de quem não passou `--yes`. Toda recusa sai como `confirmation_required`.
  */
 export async function confirmDestructive(
   message: string,
   yes: boolean | undefined,
 ): Promise<void> {
   if (yes) return;
-  if (!process.stdin.isTTY) {
-    throw new ConfirmationError(`${message} Confirme com --yes.`);
-  }
+  const refused = () => new ConfirmationError(`${message} Confirme com --yes.`);
+  if (!process.stdin.isTTY) throw refused();
   const rl = createInterface({ input: process.stdin, output: process.stderr });
   try {
-    const answer = (await rl.question(`${message} Digite "sim" para confirmar: `)).trim().toLowerCase();
-    if (answer !== "sim" && answer !== "s") {
+    const answer = await ask(rl, `${message} Digite "sim" para confirmar: `);
+    if (answer === null) {
+      // O Ctrl+D não pula linha: o erro começaria colado na pergunta.
+      process.stderr.write("\n");
+      throw refused();
+    }
+    const normalized = answer.trim().toLowerCase();
+    if (normalized !== "sim" && normalized !== "s") {
       throw new ConfirmationError("Cancelado. Nada mudou.");
     }
   } finally {
