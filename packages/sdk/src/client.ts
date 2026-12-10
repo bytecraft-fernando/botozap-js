@@ -152,7 +152,11 @@ export class BotoZap {
     this.me = new MeResource(this);
   }
 
-  /** PUT de artefato em URL assinada, sem token BotoZap nem cookies. Não segue redirecionamentos. */
+  /**
+   * PUT de artefato em URL assinada, sem token BotoZap nem cookies. Não segue redirecionamentos.
+   * @internal Usado pelos recursos do SDK; fora do contrato e pode mudar em
+   * qualquer versão. Para uma rota sem método, use {@link BotoZap.request}.
+   */
   async putArtifact(
     url: string,
     contentType: string,
@@ -189,7 +193,12 @@ export class BotoZap {
       );
   }
 
-  /** Faz uma requisição autenticada e devolve o corpo já parseado. */
+  /**
+   * Faz uma requisição autenticada a uma rota da API e devolve o corpo já
+   * parseado, como a API mandou, sem validar o formato. Serve para a rota que
+   * ainda não tem método. Erro HTTP e envelope `{ error }` viram `BotoZapError`
+   * como nos outros métodos.
+   */
   async request<T>(
     method: string,
     path: string,
@@ -198,7 +207,11 @@ export class BotoZap {
     return this.requestResponse<T>(method, path, opts);
   }
 
-  /** Baixa um arquivo autenticado, preservando os erros JSON e headers da API. */
+  /**
+   * Baixa um arquivo autenticado, preservando os erros JSON e headers da API.
+   * @internal Usado pelos recursos do SDK; fora do contrato e pode mudar em
+   * qualquer versão. Para uma rota sem método, use {@link BotoZap.request}.
+   */
   requestBinary(method: string, path: string, opts: RequestOptions = {}): Promise<ArrayBuffer> {
     return this.requestResponse<ArrayBuffer>(method, path, opts, true);
   }
@@ -251,6 +264,8 @@ export class BotoZap {
    * o contrato conhecido do endpoint, declarado por quem chama este método (as
    * rotas de LISTA usam `request` e devolvem `{ data, paging|meta }` inteiro; a
    * rota POST /messages responde direto e também usa `request`).
+   * @internal Usado pelos recursos do SDK; fora do contrato e pode mudar em
+   * qualquer versão. Para uma rota sem método, use {@link BotoZap.request}.
    */
   async requestItem<T>(
     method: string,
@@ -273,7 +288,11 @@ export class BotoZap {
     return (env as { data: T }).data;
   }
 
-  /** Resposta JSON direta que precisa ser um objeto (ex.: POST /messages). */
+  /**
+   * Resposta JSON direta que precisa ser um objeto (ex.: POST /messages).
+   * @internal Usado pelos recursos do SDK; fora do contrato e pode mudar em
+   * qualquer versão. Para uma rota sem método, use {@link BotoZap.request}.
+   */
   async requestObject<T>(
     method: string,
     path: string,
@@ -286,7 +305,11 @@ export class BotoZap {
     return value as T;
   }
 
-  /** Lista paginada por cursor: exige `{ data: [], paging: {} }`. */
+  /**
+   * Lista paginada por cursor: exige `{ data: [], paging: {} }`.
+   * @internal Usado pelos recursos do SDK; fora do contrato e pode mudar em
+   * qualquer versão. Para uma rota sem método, use {@link BotoZap.request}.
+   */
   async requestCursorList<T>(
     method: string,
     path: string,
@@ -305,7 +328,11 @@ export class BotoZap {
     return value as T;
   }
 
-  /** Lista paginada por offset: exige `{ data: [], meta: {} }`. */
+  /**
+   * Lista paginada por offset: exige `{ data: [], meta: {} }`.
+   * @internal Usado pelos recursos do SDK; fora do contrato e pode mudar em
+   * qualquer versão. Para uma rota sem método, use {@link BotoZap.request}.
+   */
   async requestOffsetList<T>(
     method: string,
     path: string,
