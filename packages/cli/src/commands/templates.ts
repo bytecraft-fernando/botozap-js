@@ -1,6 +1,6 @@
 import { Command } from "commander";
 import { readFileSync } from "node:fs";
-import { collect, confirmDestructive, context, toInt } from "./shared.js";
+import { YES_FLAG, YES_HELP, collect, confirmDestructive, context, toInt } from "./shared.js";
 import {
   printJson,
   printTable,
@@ -134,7 +134,7 @@ export function registerTemplates(program: Command): void {
   templates
     .command("delete <id>")
     .description("Exclui o template na Meta e no BotoZap SEM VOLTA. Scope templates:write")
-    .option("--yes", "confirma sem perguntar (obrigatório fora de um terminal)")
+    .option(YES_FLAG, YES_HELP)
     .action(async (id: string, opts, cmd: Command) => {
       const { client, format } = context(cmd);
       await confirmDestructive(

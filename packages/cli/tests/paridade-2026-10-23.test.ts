@@ -213,7 +213,7 @@ describe("numbers: perfil, perguntas, QR e bloqueados", () => {
     ]);
     expect(result.error).toBeUndefined();
     expect(request().body).toEqual({ prompts: ["Ver horários"], commands: [{ command_name: "/cardapio", command_description: "Cardápio" }] });
-    await run(registerNumbers, ["numbers", "prompts", "clear", "p1", ...base]);
+    await run(registerNumbers, ["numbers", "prompts", "clear", "p1", "--yes", ...base]);
     expect(request(1)).toMatchObject({ method: "DELETE", path: "/phone_numbers/p1/conversational-automation" });
   });
 

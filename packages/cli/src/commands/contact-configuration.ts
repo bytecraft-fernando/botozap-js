@@ -30,6 +30,8 @@ export function registerContactConfiguration(program: Command) {
     "delete <id>",
     "Exclui etapa do Cliente; customer_id recomendado",
     (c, id, p) => c.contactStages.delete(id!, p),
+    [],
+    { confirm: "Isto exclui a etapa do funil." },
   );
   operation(
     stages,
@@ -63,7 +65,12 @@ export function registerContactConfiguration(program: Command) {
     "Altera label e position; tipo e chave são imutáveis",
     (c, id, p) => c.contactFields.update(id!, p),
   );
-  operation(fields, "delete <id>", "Exclui definição do campo", (c, id) =>
-    c.contactFields.delete(id!),
+  operation(
+    fields,
+    "delete <id>",
+    "Exclui definição do campo",
+    (c, id) => c.contactFields.delete(id!),
+    [],
+    { confirm: "Isto exclui a definição do campo personalizado." },
   );
 }

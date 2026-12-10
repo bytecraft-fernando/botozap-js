@@ -1,5 +1,5 @@
 import { Command, Option } from "commander";
-import { collect, confirmDestructive, context, toInt } from "./shared.js";
+import { YES_FLAG, YES_HELP, collect, confirmDestructive, context, toInt } from "./shared.js";
 import {
   printJson,
   printTable,
@@ -179,7 +179,7 @@ export function registerConversations(program: Command): void {
       "Exclui a conversa SEM VOLTA: mensagens, notas, atribuições, vínculos com CRM e o que a IA guardou dela, " +
         "e apaga a mídia. O contato fica, com a recusa e o consentimento. Só Administrador",
     )
-    .option("--yes", "confirma sem perguntar (obrigatório fora de um terminal)")
+    .option(YES_FLAG, YES_HELP)
     .action(async (id: string, opts, cmd: Command) => {
       const { client, format } = context(cmd);
       await confirmDestructive(

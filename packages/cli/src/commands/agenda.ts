@@ -44,6 +44,8 @@ export function registerAgenda(program: Command) {
     "delete <id>",
     "Exclui compromisso; Google deve estar cancelado e sincronizado antes",
     (c, id) => c.appointments.delete(id!),
+    [],
+    { confirm: "Isto exclui o compromisso." },
   );
   operation(group, "history <id>", "Histórico paginado (page)", (c, id, p) =>
     c.appointments.history(id!, p),
@@ -143,6 +145,7 @@ export function registerAgenda(program: Command) {
         (c, id, p) =>
           c.appointments.exceptions.delete(id!, Number(p.expected_revision)),
         ["expected_revision"],
+        { confirm: "Isto exclui a exceção da jornada." },
       );
   }
 }

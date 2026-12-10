@@ -8,7 +8,7 @@
  */
 import { Command } from "commander";
 import { spawn } from "node:child_process";
-import { addGlobalOptions } from "../src/global-options.js";
+import { addGlobalOptions } from "../src/program.js";
 
 /** Constrói um programa como o `index.ts` (opções globais + comandos pedidos). */
 export function buildProgram(register: (p: Command) => void): Command {

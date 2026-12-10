@@ -1,7 +1,7 @@
 import { Command, Option } from "commander";
 import { readFileSync, writeFileSync } from "node:fs";
 import type { UpdateCommentAiParams, CreateCommentRuleParams, UpdateCommentRuleParams, UpdateMessengerProfileParams, CreateMessageRuleParams, UpdateMessageRuleParams } from "@botozap/sdk";
-import { context, toInt } from "./shared.js";
+import { YES_FLAG, YES_HELP, confirmDestructive, context, toInt } from "./shared.js";
 import {
   printJson,
   printTable,
@@ -160,16 +160,20 @@ export function registerChannelAccounts(program: Command): void {
 
   const connection = accounts.command("connection").description("Estado e operações da conexão Instagram (sem sandbox)");
   for (const operation of ["get", "resubscribe", "disconnect"] as const) {
-    connection.command(`${operation} <channel_account_id>`)
-      .description({ get: "Lê estado e diagnóstico", resubscribe: "Refaz a assinatura com a autorização existente", disconnect: "Desconecta a conta (chave de API; OAuth somente painel)" }[operation])
-      .action(async (id: string, _opts, cmd: Command) => {
-        const { client, format } = context(cmd);
-        const data = operation === "get" ? await client.channelAccounts.getConnection(id)
-          : operation === "resubscribe" ? await client.channelAccounts.resubscribeConnection(id)
-          : await client.channelAccounts.disconnect(id);
-        if (format === "json") return printJson(data);
-        printDetail({ ...data });
-      });
+    const command = connection.command(`${operation} <channel_account_id>`)
+      .description({ get: "Lê estado e diagnóstico", resubscribe: "Refaz a assinatura com a autorização existente", disconnect: "Desconecta a conta (chave de API; OAuth somente painel)" }[operation]);
+    if (operation === "disconnect") command.option(YES_FLAG, YES_HELP);
+    command.action(async (id: string, opts: { yes?: boolean }, cmd: Command) => {
+      const { client, format } = context(cmd);
+      if (operation === "disconnect") {
+        await confirmDestructive("Isto desconecta a conta do Instagram; para voltar, conecte de novo no painel.", opts.yes);
+      }
+      const data = operation === "get" ? await client.channelAccounts.getConnection(id)
+        : operation === "resubscribe" ? await client.channelAccounts.resubscribeConnection(id)
+        : await client.channelAccounts.disconnect(id);
+      if (format === "json") return printJson(data);
+      printDetail({ ...data });
+    });
   }
 
   const commentAi = accounts.command("comment-ai").description("IA de comentários do Instagram (sem sandbox)");
@@ -344,8 +348,10 @@ export function registerChannelAccounts(program: Command): void {
   rules
     .command("delete <channel_account_id> <rule_id>")
     .description("Exclui uma Regra de comentário")
-    .action(async (channelAccountId: string, ruleId: string, _opts, cmd: Command) => {
+    .option(YES_FLAG, YES_HELP)
+    .action(async (channelAccountId: string, ruleId: string, opts: { yes?: boolean }, cmd: Command) => {
       const { client, format } = context(cmd);
+      await confirmDestructive(`Isto exclui a Regra de comentário ${ruleId}.`, opts.yes);
       const data = await client.channelAccounts.deleteCommentRule(channelAccountId, ruleId);
       if (format === "json") return printJson(data);
       printLine("Regra de comentário excluída.");
@@ -396,11 +402,13 @@ export function registerChannelAccounts(program: Command): void {
       .option("--require-follow <bool>", "true | false")
       .option("--non-follower-text <texto>", "resposta para quem não segue")
       .option("--clear-non-follower-text", "remove a resposta para quem não segue");
+    if (operation === "delete") command.option(YES_FLAG, YES_HELP);
     command.action(async (...args: unknown[]) => {
       const id = args[0] as string;
       const ruleId = operation === "create" ? undefined : args[1] as string;
-      const opts = args[args.length - 2] as Parameters<typeof messagePayload>[0];
+      const opts = args[args.length - 2] as Parameters<typeof messagePayload>[0] & { yes?: boolean };
       const { client, format } = context(args[args.length - 1] as Command);
+      if (operation === "delete") await confirmDestructive(`Isto exclui a Regra de mensagem ${ruleId}.`, opts.yes);
       const data = operation === "get" ? await client.channelAccounts.getMessageRule(id, ruleId!)
         : operation === "delete" ? await client.channelAccounts.deleteMessageRule(id, ruleId!)
         : operation === "create" ? await client.channelAccounts.createMessageRule(id, messagePayload(opts) as unknown as CreateMessageRuleParams)
@@ -421,9 +429,11 @@ export function registerChannelAccounts(program: Command): void {
       .option("--input <arquivo>", "arquivo JSON com o patch")
       .option("--stdin", "lê o patch JSON do stdin")
       .option("--json <patch>", "patch JSON inline");
+    if (operation === "delete") command.option(YES_FLAG, YES_HELP);
     command.action(async (opts, cmd: Command) => {
       const { client, format } = context(cmd);
       const id = opts.channelAccountId;
+      if (operation === "delete") await confirmDestructive("Isto remove as perguntas e o menu do Instagram.", opts.yes);
       const data = operation === "get" ? await client.channelAccounts.getMessengerProfile(id)
         : operation === "update" ? await client.channelAccounts.updateMessengerProfile(id, jsonObject(opts) as UpdateMessengerProfileParams)
         : operation === "delete" ? await client.channelAccounts.deleteMessengerProfile(id)

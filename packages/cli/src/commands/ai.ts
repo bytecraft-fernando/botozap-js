@@ -5,6 +5,23 @@ import { AI_CONFIGURABLE_PURPOSES, AI_OPERATIONS } from "@botozap/sdk";
 import { operation } from "./attendance.js";
 const kebab = (value: string) =>
   value.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+/**
+ * Operações que removem, cancelam, revogam ou arquivam sem comando de volta:
+ * pedem `--yes`. Arquivar agente e entrada de memória tem volta (`restore`,
+ * `reactivate-entry`) e não pede.
+ */
+export const AI_CONFIRM: Readonly<Record<string, string>> = {
+  "credentials.remove": "Isto remove a credencial do provedor de IA.",
+  "providers.removeBinding":
+    "Isto remove o provedor e o modelo configurados para a finalidade.",
+  "knowledge.remove": "Isto remove a fonte de conhecimento.",
+  "skills.remove": "Isto remove a skill.",
+  "files.remove": "Isto remove o arquivo da biblioteca do agente.",
+  "followups.cancelPromise": "Isto cancela o retorno prometido.",
+  "routers.archive": "Isto desativa e arquiva o roteador (o histórico fica).",
+  "eligibility.revokeAuthorization":
+    "Isto revoga a autorização na hora: resposta ainda não admitida para envio não sai.",
+};
 /** Every command maps to one declared /ai endpoint; inputs preserve exact revisions. */
 export function registerAi(program: Command) {
   const root = program
@@ -76,6 +93,7 @@ export function registerAi(program: Command) {
         fields,
         {
           maxBytes: 1024 * 1024,
+          confirm: AI_CONFIRM[`${group}.${op.name}`],
           validate(input) {
             for (const [name, field] of Object.entries(op.fields)) {
               const value = input[name];

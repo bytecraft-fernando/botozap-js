@@ -171,6 +171,7 @@ describe("resposta 204 (contacts delete)", () => {
       "contacts",
       "delete",
       "ct_1",
+      "--yes",
     ]);
     expect(error).toBeUndefined();
     expect(del).toHaveBeenCalledWith("ct_1");
@@ -185,6 +186,7 @@ describe("resposta 204 (contacts delete)", () => {
       "contacts",
       "delete",
       "ct_1",
+      "--yes",
       "-o",
       "json",
     ]);

@@ -1,5 +1,5 @@
 import { Command, Option } from "commander";
-import { collect, context, toInt, toBool } from "./shared.js";
+import { YES_FLAG, YES_HELP, collect, confirmDestructive, context, toInt, toBool } from "./shared.js";
 import {
   printJson,
   printTable,
@@ -185,8 +185,13 @@ export function registerContacts(program: Command): void {
       "Remove um contato e o que é dele (conversas, mensagens, CRM, consentimentos), e apaga a mídia. " +
         "A recusa fica guardada como código cifrado (hash) e vale se o contato voltar",
     )
-    .action(async (id: string, _opts, cmd: Command) => {
+    .option(YES_FLAG, YES_HELP)
+    .action(async (id: string, opts, cmd: Command) => {
       const { client, format } = context(cmd);
+      await confirmDestructive(
+        `Isto apaga o contato ${id} e o que é dele (conversas, mensagens, CRM e mídia).`,
+        opts.yes as boolean | undefined,
+      );
       await client.contacts.delete(id);
       if (format === "json") return printJson({ deleted: true });
       printLine("Contato removido.");
