@@ -1,3 +1,4 @@
+import { invalidRequest } from "../../errors.js";
 import type { AiAudioPricing } from "./types.js";
 /** Validate at the shared boundary used by typed SDK, CLI and generic invoke. */
 export function assertAudioPricing(
@@ -5,7 +6,7 @@ export function assertAudioPricing(
 ): asserts value is AiAudioPricing | null {
   if (value === null) return;
   const fail = () => {
-    throw new Error(
+    throw invalidRequest(
       "audio_pricing inválido: informe tarifas de áudio e unidade compatíveis.",
     );
   };

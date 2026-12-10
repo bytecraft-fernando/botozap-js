@@ -44,6 +44,16 @@ export class BotoZapError extends Error {
 }
 
 /**
+ * Falha local, antes de qualquer requisição: parâmetro que o SDK recusa (por
+ * exemplo `sendMedia` sem `link` nem `file_id`). Mesmo `code` da recusa da API
+ * para pedido inválido, com `status` 0 porque não houve resposta HTTP.
+ * @internal
+ */
+export function invalidRequest(message: string): BotoZapError {
+  return new BotoZapError("invalid_request", message, 0);
+}
+
+/**
  * Códigos de erro conhecidos da API (não exaustivo; valores novos podem surgir).
  * Envio (POST /v1/messages): `invalid_reaction`, `missing_reaction_target`,
  * `reaction_target_not_found`, `reaction_target_invalid`,
@@ -98,8 +108,26 @@ export class BotoZapError extends Error {
  * entrega não está `exhausted` nem `limited`), `forward_limit_reached` (409,
  * entrega `limited` e o limite de repasse do mês acabou),
  * `replay_rate_limited` (429, muitos reenvios seguidos).
+ *
+ * Do próprio SDK, sempre com `status` 0 (não houve resposta HTTP), exceto
+ * `http_error` e `invalid_credential`: `network_error` (falha de rede, também
+ * no meio da leitura da resposta), `aborted` (o `signal` do chamador cancelou),
+ * `malformed_response` (resposta fora do formato que o método espera),
+ * `http_error` (resposta de erro sem o envelope `{ error }`, com o status
+ * HTTP), `invalid_request` (parâmetro recusado antes de chamar a API; da API,
+ * vem com o status HTTP), `invalid_credential` (status 401, a chave ou o token
+ * vazio ou com espaço), `access_token_error` (o provider de `accessToken`
+ * falhou), `invalid_upload_url` e `upload_transport_error` (upload direto da IA).
  */
 export type BotoZapErrorCode =
+  | "network_error"
+  | "aborted"
+  | "malformed_response"
+  | "http_error"
+  | "invalid_credential"
+  | "access_token_error"
+  | "invalid_upload_url"
+  | "upload_transport_error"
   | "invalid_request"
   | "unsupported_type"
   | "invalid_reaction"

@@ -108,13 +108,15 @@ import type {
   AiStyleAdjustmentId,
 } from "./types.js";
 import type { OffsetMeta } from "../../types.js";
+import { invalidRequest } from "../../errors.js";
 import { assertAudioPricing } from "./audio-pricing.js";
 import { uploadArtifact } from "./upload.js";
 import { AI_OPERATIONS, type AiOperation } from "./operations.js";
 export * from "./types.js";
 export * from "./operations.js";
 
-function request<T>(client: BotoZap, op: AiOperation, raw: object): Promise<T> {
+/** Valida a entrada antes do HTTP. É `async`: a recusa local sai como promessa rejeitada. */
+async function request<T>(client: BotoZap, op: AiOperation, raw: object): Promise<T> {
   const input = { ...raw } as Record<string, unknown>;
   if (
     op.group === "usage" &&
@@ -125,17 +127,17 @@ function request<T>(client: BotoZap, op: AiOperation, raw: object): Promise<T> {
   const path = op.path.replace(/:([a-z_]+)/g, (_, key: string) => {
     const value = input[key];
     if (typeof value !== "string" || !value)
-      throw new Error(`Campo obrigatório: ${key}`);
+      throw invalidRequest(`Campo obrigatório: ${key}`);
     delete input[key];
     return encodeURIComponent(value);
   });
   if (op.shape === "multipart") {
     const { file, file_name, ...fields } = input;
     if (!(file instanceof Blob) || typeof file_name !== "string")
-      throw new Error("Informe file Blob e file_name.");
+      throw invalidRequest("Informe file Blob e file_name.");
     const limit = op.group === "skills" ? 5 * 1024 * 1024 : 20 * 1024 * 1024;
     if (!file.size || file.size > limit)
-      throw new Error("Arquivo vazio ou excede o limite do upload.");
+      throw invalidRequest("Arquivo vazio ou excede o limite do upload.");
     return uploadArtifact<T>(client, {
       ...fields,
       file,
@@ -1252,8 +1254,8 @@ export class AiFilesResource {
    * assinada, complete). Repetir com os mesmos bytes e dados reaproveita o envio. Vídeo do iPhone e foto
    * grande voltam `processing` e ficam `ready` depois da conversão.
    */
-  upload(input: AiScope & { file: Blob; file_name: string; name: string; description: string; caption?: string | null; onUploadPrepared?: AiUploadReceiptCallback }): Promise<AiAgentFile> {
-    if (!input.file.size || input.file.size > 25 * 1024 * 1024) throw new Error("Arquivo vazio ou maior que 25 MiB.");
+  async upload(input: AiScope & { file: Blob; file_name: string; name: string; description: string; caption?: string | null; onUploadPrepared?: AiUploadReceiptCallback }): Promise<AiAgentFile> {
+    if (!(input.file instanceof Blob) || !input.file.size || input.file.size > 25 * 1024 * 1024) throw invalidRequest("Arquivo vazio ou maior que 25 MiB.");
     return uploadArtifact<AiAgentFile>(this.client, { ...input, kind: "file" });
   }
 }
@@ -1307,13 +1309,13 @@ export class Ai {
     this.styleAdjustments = new AiStyleAdjustmentsResource(client);
   }
   /** Executes only a declared operation. Prefer typed module methods in application code. */
-  invoke(
+  async invoke(
     group: string,
     name: string,
     input: Record<string, unknown>,
   ): Promise<unknown> {
     const op = AI_OPERATIONS.find((o) => o.group === group && o.name === name);
-    if (!op) throw new Error("Operação IA desconhecida.");
+    if (!op) throw invalidRequest(`Operação IA desconhecida: ${group}.${name}.`);
     return request(this.client, op, input);
   }
 }

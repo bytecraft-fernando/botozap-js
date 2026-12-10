@@ -364,6 +364,16 @@ try {
 }
 ```
 
+Toda falha de uma chamada sai como `BotoZapError`, inclusive as que não tiveram
+resposta HTTP, com `status` 0: `network_error` (falha de rede, também no meio da
+leitura da resposta), `aborted` (o `signal` que você passou cancelou),
+`access_token_error` (o provider de `accessToken` falhou), `invalid_request`
+(parâmetro que o SDK recusa antes de chamar a API, como `sendMedia` sem `link`
+nem `file_id`) e `malformed_response` (resposta fora do formato que o método
+espera). Ramifique pelo `code`, nunca pela `message`. Opção inválida no
+construtor, como uma `baseUrl` que não é URL http(s), lança `Error` comum na
+criação do cliente.
+
 Quando houve resposta HTTP (`status > 0`), o erro expõe também `err.headers` (os headers da resposta). Útil num `429`, para ler `Retry-After` / `X-RateLimit-*` e decidir quando reenviar:
 
 ```ts
@@ -728,6 +738,9 @@ const page = await boto.events.list({
 });
 controller.abort(); // interrompe o I/O se a assinatura deixou de existir
 ```
+
+O cancelamento sai como `BotoZapError` com `code: "aborted"`, antes ou depois de a
+resposta começar a chegar.
 
 ```ts
 // Transmissão: template_name + template_language são obrigatórios.

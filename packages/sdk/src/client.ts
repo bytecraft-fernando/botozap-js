@@ -16,7 +16,7 @@ import {
   type DemandFields,
   type Demand,
 } from "./resources/crm.js";
-import { BotoZapError } from "./errors.js";
+import { BotoZapError, invalidRequest } from "./errors.js";
 import { Messages } from "./resources/messages.js";
 import { Customers } from "./resources/customers.js";
 import { Templates } from "./resources/templates.js";
@@ -110,7 +110,7 @@ export class BotoZap {
       throw new Error("BotoZap: informe apenas apiKey ou accessToken.");
     }
     this.credential = options.accessToken ?? options.apiKey!;
-    this.baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
+    this.baseUrl = normalizeBaseUrl(options.baseUrl ?? DEFAULT_BASE_URL);
 
     const resolvedFetch = options.fetch ?? globalThis.fetch;
     if (typeof resolvedFetch !== "function") {
@@ -158,8 +158,8 @@ export class BotoZap {
     contentType: string,
     file: Blob,
   ): Promise<void> {
-    const target = new URL(url);
-    if (target.protocol !== "https:" || target.username || target.password)
+    const target = parseUrl(url);
+    if (!target || target.protocol !== "https:" || target.username || target.password)
       throw new BotoZapError(
         "invalid_upload_url",
         "URL de upload inválida.",
@@ -204,100 +204,44 @@ export class BotoZap {
   }
 
   private async requestResponse<T>(method: string, path: string, opts: RequestOptions, binary = false): Promise<T> {
-    const url = new URL(this.baseUrl + path);
-    if (opts.query) {
-      for (const [key, value] of Object.entries(opts.query)) {
-        if (value !== undefined) url.searchParams.set(key, String(value));
-      }
-    }
-
-    const credential = typeof this.credential === "function"
-      ? await this.credential() : this.credential;
-    if (!credential || /[\s,]/.test(credential)) {
-      throw new BotoZapError("invalid_credential", "Credencial Bearer inválida.", 401);
-    }
-
-    let res: Awaited<ReturnType<typeof fetch>>;
-    try {
-      res = await this.fetchImpl(url.toString(), {
-        method,
-        headers: {
-          Authorization: `Bearer ${credential}`,
-          ...(opts.body instanceof FormData
-            ? {}
-            : { "Content-Type": "application/json" }),
-          Accept: binary ? "image/png, image/svg+xml, application/json" : "application/json",
-          ...(opts.idempotencyKey
-            ? { "Idempotency-Key": opts.idempotencyKey }
-            : {}),
-        },
-        body:
-          opts.body instanceof FormData
-            ? opts.body
-            : opts.body === undefined
-              ? undefined
-              : JSON.stringify(opts.body),
-        signal: opts.signal,
-      });
-    } catch (cause) {
-      if (cause instanceof BotoZapError) throw cause;
-      // `fetch` REJEITA (DNS, conexão recusada, offline, abort) com um TypeError
-      // — não é uma resposta HTTP. Se vazasse cru, o chamador teria dois tipos de
-      // erro pra tratar (BotoZapError vs. TypeError). Embrulhamos num BotoZapError
-      // de rede: um único tipo pra capturar, com `code` distinguindo rede de HTTP.
-      // status 0 = não houve resposta HTTP.
-      const detail = cause instanceof Error ? cause.message : String(cause);
-      throw new BotoZapError(
-        "network_error",
-        `falha de rede ao chamar a API: ${detail}`,
-        0,
-      );
-    }
-
+    const url = this.buildUrl(path, opts.query);
+    const credential = await this.resolveCredential();
+    const init = {
+      method,
+      headers: requestHeaders(credential, opts, binary),
+      body: serializeBody(opts.body),
+      signal: opts.signal,
+    };
+    const res = await transport(opts.signal, () => this.fetchImpl(url, init));
     if (binary && res.ok && !res.headers.get("content-type")?.includes("json")) {
-      return await res.arrayBuffer() as T;
+      return await transport(opts.signal, () => res.arrayBuffer()) as T;
     }
-    const raw = await res.text();
+    // A leitura do corpo também é rede: queda no meio ou cancelamento depois dos
+    // headers chegam aqui, e não podem sair crus.
+    const raw = await transport(opts.signal, () => res.text());
     const data = raw ? safeJson(raw) : undefined;
-
-    const envelope = data as
-      { error?: { code?: string; message?: string; outcome?: unknown; retry?: unknown; meta_code?: unknown } } | undefined;
-    // Um corpo `{ error: {...} }` é um ERRO ainda que o status seja 2xx. A rota
-    // `GET /v1/media/:id` usa exatamente isso: quando a mídia ainda está sendo
-    // espelhada, responde 202 + `{error:{code:"media_not_ready"}}` + `Retry-After`
-    // (o dev deve retentar). Sem tratar o envelope aqui, o 202 passaria como
-    // "sucesso" e o desempacote de item viraria um `malformed_response` genérico
-    // — o dev não conseguiria distinguir o "retente em instantes".
-    const hasErrorEnvelope =
-      typeof envelope === "object" &&
-      envelope !== null &&
-      typeof envelope.error === "object" &&
-      envelope.error !== null;
-
-    if (!res.ok || hasErrorEnvelope) {
-      // Expõe os headers da RESPOSTA no erro — num 429 (ou no 202 media_not_ready)
-      // o chamador precisa de `Retry-After`/`X-RateLimit-*` para saber quando
-      // reenviar. Só headers da resposta; nada do request (que carrega a apiKey)
-      // toca este objeto.
-      const headers: Record<string, string> = {};
-      res.headers.forEach((value, key) => {
-        headers[key] = value;
-      });
-      throw new BotoZapError(
-        envelope?.error?.code ?? "http_error",
-        envelope?.error?.message ?? `HTTP ${res.status}`,
-        res.status,
-        headers,
-        {
-          outcome: envelope?.error?.outcome === "rejected" || envelope?.error?.outcome === "accepted" || envelope?.error?.outcome === "unknown" ? envelope.error.outcome : undefined,
-          retry: envelope?.error?.retry === "backoff" || envelope?.error?.retry === "after_correction" || envelope?.error?.retry === "reconcile_first" || envelope?.error?.retry === "unknown" ? envelope.error.retry : undefined,
-          metaCode: Number.isSafeInteger(envelope?.error?.meta_code) ? envelope?.error?.meta_code as number : undefined,
-        },
-      );
-    }
-
+    throwIfErrorResponse(res, data);
     if (binary) throw malformed("resposta JSON em endpoint de arquivo binário");
     return data as T;
+  }
+
+  private buildUrl(path: string, query: RequestOptions["query"]): string {
+    const url = parseUrl(this.baseUrl + path);
+    if (!url) throw invalidRequest(`caminho inválido para a API: ${path}`);
+    for (const [key, value] of Object.entries(query ?? {})) {
+      if (value !== undefined) url.searchParams.set(key, String(value));
+    }
+    return url.toString();
+  }
+
+  /** A chave, ou o token atual do provider de `accessToken`. */
+  private async resolveCredential(): Promise<string> {
+    const source = this.credential;
+    const credential: unknown = typeof source === "function" ? await callAccessTokenProvider(source) : source;
+    if (typeof credential !== "string" || !credential || /[\s,]/.test(credential)) {
+      throw new BotoZapError("invalid_credential", "Credencial Bearer inválida.", 401);
+    }
+    return credential;
   }
 
   /**
@@ -377,6 +321,120 @@ export class BotoZap {
     }
     return value as T;
   }
+}
+
+function normalizeBaseUrl(value: string): string {
+  const url = parseUrl(value);
+  if (url?.protocol !== "https:" && url?.protocol !== "http:") {
+    throw new Error(
+      `BotoZap: baseUrl inválida. Use uma URL http(s) absoluta, como ${DEFAULT_BASE_URL}.`,
+    );
+  }
+  return String(value).replace(/\/+$/, "");
+}
+
+function requestHeaders(credential: string, opts: RequestOptions, binary: boolean): Record<string, string> {
+  return {
+    Authorization: `Bearer ${credential}`,
+    ...(opts.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+    Accept: binary ? "image/png, image/svg+xml, application/json" : "application/json",
+    ...(opts.idempotencyKey ? { "Idempotency-Key": opts.idempotencyKey } : {}),
+  };
+}
+
+function serializeBody(body: unknown): FormData | string | undefined {
+  if (body === undefined || body instanceof FormData) return body;
+  try {
+    return JSON.stringify(body);
+  } catch (cause) {
+    throw invalidRequest(`corpo da requisição não serializável em JSON: ${describe(cause)}`);
+  }
+}
+
+/**
+ * Executa uma etapa de I/O (o `fetch` ou a leitura do corpo). `fetch` REJEITA
+ * (DNS, conexão recusada, offline, abort) com um TypeError ou AbortError, e a
+ * leitura do corpo também pode cair no meio. Nada disso é resposta HTTP: vira
+ * `BotoZapError` com status 0, para o chamador tratar um tipo só e distinguir
+ * pelo `code`. O cancelamento pelo `signal` do chamador é `aborted`; o resto,
+ * `network_error`.
+ */
+async function transport<T>(signal: AbortSignal | undefined, step: () => Promise<T>): Promise<T> {
+  try {
+    return await step();
+  } catch (cause) {
+    if (cause instanceof BotoZapError) throw cause;
+    if (signal?.aborted) {
+      throw new BotoZapError("aborted", "requisição cancelada pelo AbortSignal", 0);
+    }
+    throw new BotoZapError(
+      "network_error",
+      `falha de rede ao chamar a API: ${describe(cause)}`,
+      0,
+    );
+  }
+}
+
+/**
+ * Um corpo `{ error: {...} }` é um ERRO ainda que o status seja 2xx. A rota
+ * `GET /v1/media/:id` usa exatamente isso: quando a mídia ainda está sendo
+ * espelhada, responde 202 + `{error:{code:"media_not_ready"}}` + `Retry-After`
+ * (o dev deve retentar). Sem tratar o envelope aqui, o 202 passaria como
+ * "sucesso" e o desempacote de item viraria um `malformed_response` genérico.
+ */
+function throwIfErrorResponse(res: Response, data: unknown): void {
+  const envelope = data as
+    { error?: { code?: string; message?: string; outcome?: unknown; retry?: unknown; meta_code?: unknown } } | undefined;
+  const hasErrorEnvelope =
+    typeof envelope === "object" &&
+    envelope !== null &&
+    typeof envelope.error === "object" &&
+    envelope.error !== null;
+  if (res.ok && !hasErrorEnvelope) return;
+  // Expõe os headers da RESPOSTA no erro — num 429 (ou no 202 media_not_ready)
+  // o chamador precisa de `Retry-After`/`X-RateLimit-*` para saber quando
+  // reenviar. Só headers da resposta; nada do request (que carrega a apiKey)
+  // toca este objeto.
+  const headers: Record<string, string> = {};
+  res.headers.forEach((value, key) => {
+    headers[key] = value;
+  });
+  throw new BotoZapError(
+    envelope?.error?.code ?? "http_error",
+    envelope?.error?.message ?? `HTTP ${res.status}`,
+    res.status,
+    headers,
+    {
+      outcome: envelope?.error?.outcome === "rejected" || envelope?.error?.outcome === "accepted" || envelope?.error?.outcome === "unknown" ? envelope.error.outcome : undefined,
+      retry: envelope?.error?.retry === "backoff" || envelope?.error?.retry === "after_correction" || envelope?.error?.retry === "reconcile_first" || envelope?.error?.retry === "unknown" ? envelope.error.retry : undefined,
+      metaCode: Number.isSafeInteger(envelope?.error?.meta_code) ? envelope?.error?.meta_code as number : undefined,
+    },
+  );
+}
+
+function parseUrl(value: unknown): URL | undefined {
+  try {
+    return new URL(String(value));
+  } catch {
+    return undefined;
+  }
+}
+
+/** O erro do provider é do app, mas sai como `BotoZapError`, como toda falha de uma chamada. */
+async function callAccessTokenProvider(provider: () => string | Promise<string>): Promise<unknown> {
+  try {
+    return await provider();
+  } catch (cause) {
+    throw new BotoZapError(
+      "access_token_error",
+      `o provider de accessToken falhou: ${describe(cause)}`,
+      0,
+    );
+  }
+}
+
+function describe(cause: unknown): string {
+  return cause instanceof Error ? cause.message : String(cause);
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
