@@ -10,7 +10,8 @@ rede passa por ele.
 > Requer **Node ≥ 22.12**. Projeto usa **pnpm** (nunca npm/npx/yarn/bun).
 
 > **Status: preview `0.x`.** Sem promessa de
-> estabilidade de comandos/flags até a `1.0`. A [API REST](https://botozap.com.br/docs)
+> estabilidade de comandos/flags até a `1.0`. O que muda até lá está no
+> [guia de migração para a 1.0](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/migracao-1.0.md). A [API REST](https://botozap.com.br/docs)
 > é a interface oficial e estável — se algo faltar na CLI, chame
 > `https://botozap.com.br/api/v1` direto (`curl` + `Authorization: Bearer`).
 > A CLI cobre hoje um SUBCONJUNTO da API: transmissões (`broadcasts`) existem
@@ -71,6 +72,12 @@ botozap config get     # mostra config (apiKey mascarada)
 botozap config path    # caminho do config.json
 ```
 
+Com `-o json`, `login`, `config set` e `config path` também respondem em JSON,
+sempre com a chave mascarada: `config get` traz `{ "apiKey", "baseUrl" }`,
+`config set` acrescenta `"path"`, `config path` traz `{ "path" }` e `login` traz
+`{ "saved", "path", "apiKey" }`. No `login`, as instruções e a pergunta vão para
+o stderr, e o stdout leva só o JSON.
+
 > **`botozap login` é um stub.** O BotoZap ainda não tem login OAuth por navegador;
 > o comando apenas instrui a criar a chave em `/chaves` e grava
 > a chave colada no config local.
@@ -100,46 +107,129 @@ botozap messages list -o json | jq '.data[].id'
 > métodos de item do SDK já entregam a entidade. `messages send` sempre respondeu o
 > objeto direto (a rota `POST /messages` não usa envelope).
 
+O valor de `-o` aceita maiúsculas (`-o JSON`). Um formato desconhecido (`-o xml`) é
+erro de uso: a CLI sai com código 1 sem rodar o comando.
+
+Operação **sem corpo de resposta** (a API responde 204) imprime `{ "success": true }`,
+como o MCP. `contacts`, `customers`, `webhooks`, `conversations` e `numbers qr delete`
+também trazem `"deleted": true`, e `billing slots cancel` traz `"canceled": true`:
+são os campos que esses comandos imprimiam antes, descontinuados (saem na 2.0). Leia
+`success`.
+
 ## Comandos
 
 ```
-botozap messages      send | send-media | send-interactive | send-location | react | list | get
-botozap conversations list | get | update | typing | read | request-consent | delete
-botozap contacts      list | get | create | update | delete | consents | record-consent
-botozap media         ingest
-botozap customers     list | get | create | update | delete
-botozap setup-links   list | create | update      (--customer <id>)
-botozap numbers       list | get | update | health
+botozap messages       send | send-media | send-interactive | send-location | react | list | get
+botozap conversations  list | get | update | typing | read | pending-sends | mark-send | request-consent | delete
+botozap assignments    list | create | get | update        (atribuições de conversa)
+botozap inbox-tools    get | mutate                         (notas, retornos, arquivo e adiamento)
+botozap saved-replies  list | get | create | update | delete
+botozap contacts       list | get | create | update | delete | consents | record-consent
+botozap contact-stages list | create | update | delete | reorder   (etapas do funil)
+botozap contact-fields list | create | update | delete             (campos personalizados)
+botozap opportunities  list | get | create | update | activities | conversations | link-conversation | unlink-conversation
+botozap demands        list | get | create | update | activities | conversations | link-conversation | unlink-conversation
+botozap radar          list | stage-rules | stage-rule      (pendências do CRM)
+botozap journeys       list | catalog | enable-model | get | create | update | delete | control | runs | enroll | get-run | control-run
+botozap appointments   list | get | create | update | delete | history | availability
+botozap appointments services   list | create | update
+botozap appointments schedules  list | create | update
+botozap appointments exceptions list | create | update | delete
+botozap calendar       connections | disconnect | calendars | refresh | select | jobs | retry-job | resolve-conflict   (Google Calendar)
+botozap ai             conversation-control e os grupos da IA (lista abaixo)
+botozap media          ingest
+botozap customers      list | get | create | update | delete
+botozap setup-links    list | create | update      (--customer <id>)
+botozap numbers        list | get | update | health | sync | resubscribe-webhooks
 botozap numbers profile get | update | photo        (perfil do WhatsApp)
 botozap numbers prompts get | update | clear        (perguntas prontas e comandos)
 botozap numbers qr      list | create | get | update | delete
 botozap numbers blocked list | block | unblock
 botozap numbers history-import get | set          (conversas antigas do app, coexistência)
 botozap channel-accounts list | get
+botozap channel-accounts connection get | resubscribe | disconnect   (Instagram)
 botozap channel-accounts comment-ai get | set | runs   (Instagram)
 botozap channel-accounts comment-rules list | get | create | update | delete | metrics   (Instagram)
-botozap channel-accounts message-rules list | get | create | update | delete   (Instagram)
+botozap channel-accounts message-rules list | qr | get | create | update | delete   (Instagram)
 botozap channel-accounts messenger-profile get | update | delete | sync   (Instagram)
-botozap templates     list | get | create | update | delete | sync
-botozap webhooks      list | get | create | update | delete | test
-botozap deliveries    list | replay                 (webhook_deliveries)
-botozap logs          list, meta                    (api_logs; meta = avisos da Meta por hora)
-botozap users         list
-botozap usage         meta-costs                    (custo aproximado da Meta)
-botozap billing       (plano, slots e garantia) | slots create | slots cancel
-botozap exports       create | list | get           (exportação de dados da Conta)
-botozap team-events   list                          (registro de atividades; só Administrador)
-botozap config        set | get | path
+botozap templates      list | get | create | update | delete | sync
+botozap webhooks       list | get | create | update | delete | test
+botozap deliveries     list | replay                 (webhook_deliveries)
+botozap logs           list | meta                   (api_logs; meta = avisos da Meta por hora)
+botozap users          list
+botozap usage          meta-costs                    (custo aproximado da Meta)
+botozap billing        (plano, slots e garantia) | slots create | slots cancel
+botozap exports        create | list | get           (exportação de dados da Conta)
+botozap team-events    list                          (registro de atividades; só Administrador)
+botozap config         set | get | path
 botozap login
 botozap status
+```
+
+IA (`botozap ai`, BYOK; scopes `agents:read`/`agents:write`). Cada operação lê os
+campos de `--input-file` e mostra os campos em `--help`:
+
+```
+botozap ai conversation-control <id>
+botozap ai agents               list | get | create | save-draft | publish | restore | duplicate | operation | archive | preview | capability-usage | diagnostic
+botozap ai credentials          list | get | create | update | revalidate | remove
+botozap ai providers            get | save-binding | remove-binding | models | catalog | sync-catalog
+botozap ai executions           list | get | decide
+botozap ai knowledge            list | get | create | update | remove | reindex | chunks | search | upload | import-source | conversations | conversation-permission | conversation-preview | search-diagnostics | catalog-items | sync-catalog | citations | coverage
+botozap ai memory               get | publish | set-enabled | versions | entries | create-entry | update-entry | archive-entry | approve-entry | checkpoints | entry-events | reactivate-entry
+botozap ai skills               list | get | create | update | remove | versions | reference | import-zip | catalog | install | near-misses | decide-near-miss | composition
+botozap ai followup-flows       list | get | create | update | control | publish | versions | rollback | models | install-model
+botozap ai followups            list | get | enroll | control | decide-effect | resolve-effect | queue | promises | schedule-promise | get-promise | cancel-promise | resolve-promise
+botozap ai routers              list | get | create | update | archive | operation | test | activate-member
+botozap ai cases                list | get | messages | update | reply | consult | chat-history | events
+botozap ai alerts               list | update | resolve-bulk
+botozap ai notices              get | update | options | jobs | test | retry | diagnostics | effect
+botozap ai proposals            list | decide | analyze | settings | save-settings
+botozap ai usage                get | budget | save-budget | rates | save-rate | reprice
+botozap ai uploads              prepare | complete
+botozap ai commercial-proposals list | request | decide | jobs | settings | save-settings
+botozap ai eligibility          get | save-settings | channel | save-channel | authorizations | revoke-authorization
+botozap ai inferences           list
+botozap ai operator             metrics | promises
+botozap ai evolution            get
+botozap ai style-adjustments    list | save
+botozap ai files                list | get | update | remove | upload
 ```
 
 ### Flags globais
 
 - `--api-key <chave>` / `--api-url <url>` — sobrepõem env e config.
-- `-o, --output <human|json>` — formato de saída (padrão `human`).
+- `-o, --output <human|json>` — formato de saída (padrão `human`; aceita maiúsculas).
 - Listas por **cursor**: `--limit`, `--after`, `--before`.
 - Listas por **offset**: `--page`, `--per-page`.
+- Arquivo JSON de entrada: `--input-file <arquivo>`. Em `messages send`,
+  `messages send-interactive`, `comment-rules create`/`update`, `message-rules
+  create`/`update` e `messenger-profile update`, o nome antigo `--input` continua
+  aceito até a 2.0, com aviso no stderr.
+
+### Comandos que apagam
+
+Pedem confirmação os comandos que apagam, removem, cancelam, revogam, desconectam ou
+limpam algo, e o `ai routers archive`. Num terminal, a CLI pergunta e só segue com
+"sim". Fora de um terminal (script, CI, pipe), recusa sem chamar a API: passe
+`--yes` para confirmar. A recusa sai com o código `confirmation_required`.
+
+```
+appointments delete             appointments exceptions delete   saved-replies delete
+journeys delete                 calendar disconnect              contact-stages delete
+contact-fields delete           conversations delete             contacts delete
+customers delete                numbers prompts clear            numbers qr delete
+templates delete                webhooks delete                  billing slots cancel
+channel-accounts connection disconnect          channel-accounts comment-rules delete
+channel-accounts message-rules delete           channel-accounts messenger-profile delete
+ai credentials remove           ai providers remove-binding      ai knowledge remove
+ai skills remove                ai files remove                  ai followups cancel-promise
+ai routers archive              ai eligibility revoke-authorization
+```
+
+Arquivar com volta (`ai agents archive` e `restore`, `ai memory archive-entry` e
+`reactivate-entry`), desfazer vínculo (`unlink-conversation`) e desbloquear
+(`numbers blocked unblock`) não pedem.
 
 ### Exemplos
 
@@ -148,16 +238,16 @@ botozap status
 botozap messages send --to 5511999999999 --text "Olá do BotoZap!"
 
 # Enviar payload completo (template, mídia, etc.) via arquivo ou stdin
-botozap messages send --input ./mensagem.json
+botozap messages send --input-file ./mensagem.json
 cat ./mensagem.json | botozap messages send --stdin
 
 # Repetir sem mandar em dobro: a mesma chave com o mesmo corpo devolve a
 # resposta original. Derive a chave do evento, não gere uma nova a cada chamada.
 # Vale em send, send-media, send-interactive, send-location e react.
-botozap messages send --input ./entrega.json --idempotency-key entrega-123-2026-10-20
+botozap messages send --input-file ./entrega.json --idempotency-key entrega-123-2026-10-20
 
 # Botões/lista/link (objeto interactive da Cloud API), localização e reação
-botozap messages send-interactive --to 5511999999999 --input ./botoes.json
+botozap messages send-interactive --to 5511999999999 --input-file ./botoes.json
 botozap messages send-location --to 5511999999999 --latitude -3.119 --longitude -60.0217 --name "Loja"
 botozap messages react --to 5511999999999 --message-id <uuid-ou-wamid> --emoji 👍
 botozap messages react --to 5511999999999 --message-id <uuid-ou-wamid> --remove
@@ -184,7 +274,7 @@ botozap conversations list --channel instagram --channel-account-id <uuid>
 botozap channel-accounts comment-rules list <conta>
 botozap channel-accounts comment-rules create <conta> --keyword preço --dm-text "Te mandei os valores!" --reply-text "Te chamei no direct!"
 botozap channel-accounts comment-rules update <conta> <regra> --active false
-botozap channel-accounts comment-rules delete <conta> <regra>
+botozap channel-accounts comment-rules delete <conta> <regra> --yes
 
 # Listas JSON preservam frases; [] limpa. next-post true aguarda o próximo post.
 botozap channel-accounts comment-rules create <conta> --dm-text "Oi!" \
@@ -193,7 +283,7 @@ botozap channel-accounts comment-rules create <conta> --dm-text "Oi!" \
 botozap channel-accounts comment-rules update <conta> <regra> --keywords '[]' --next-post false
 
 # Instagram: interactive button (web_url/postback) ou generic (1–10 cards)
-botozap messages send-interactive --to 17841400000000123 --from <conta> --input ./cards.json
+botozap messages send-interactive --to 17841400000000123 --from <conta> --input-file ./cards.json
 cat cards.json | botozap messages send-interactive --to 17841400000000123 --from <conta> --stdin
 # --tag human_agent é opcional, sujeito à flag e janela da API.
 
@@ -201,12 +291,12 @@ cat cards.json | botozap messages send-interactive --to 17841400000000123 --from
 botozap channel-accounts messenger-profile get --channel-account-id <conta>
 botozap channel-accounts messenger-profile update --channel-account-id <conta> \
   --json '{"ice_breakers":[{"question":"Horários?","payload":"horarios"}]}'
-botozap channel-accounts messenger-profile update --channel-account-id <conta> --input ./perfil.json
+botozap channel-accounts messenger-profile update --channel-account-id <conta> --input-file ./perfil.json
 cat perfil.json | botozap channel-accounts messenger-profile update --channel-account-id <conta> --stdin
 # PATCH: ausente preserva; null ou [] remove a seção.
 botozap channel-accounts messenger-profile update --channel-account-id <conta> --json '{"persistent_menu":null}'
 botozap channel-accounts messenger-profile sync --channel-account-id <conta>
-botozap channel-accounts messenger-profile delete --channel-account-id <conta>
+botozap channel-accounts messenger-profile delete --channel-account-id <conta> --yes
 
 # Listar mensagens com filtro e paginação por cursor (coluna ORIGEM = source)
 botozap messages list --direction inbound --limit 20
@@ -242,7 +332,7 @@ botozap templates delete <id> --yes
 botozap templates sync                      # --customer-id <id> limita a um cliente
 # Excluir conversa: SEM VOLTA (mensagens, notas, vínculos e mídia; o contato fica).
 # Só Administrador; pede confirmação (use --yes fora de um terminal).
-botozap conversations delete <id>
+botozap conversations delete <id> --yes
 
 # "Digitando…" enquanto prepara a resposta (só com mensagem recebida e janela aberta;
 # repetir em menos de 20 s não chama a Meta de novo; a IA da conversa espera) e marcar como lida (tiques azuis):
@@ -340,7 +430,7 @@ botozap billing
 # slot_limit (pague uma fatura em aberto), billing_customer_required (fale com o suporte).
 botozap billing slots create --idempotency-key compra-2026-10-17
 # Cancela um slot vazio, sem reembolso (ocupado: slot_in_use, desconecte o negócio antes).
-botozap billing slots cancel <slotId>
+botozap billing slots cancel <slotId> --yes
 
 # Templates (componentes via arquivo JSON)
 botozap templates create --name boas_vindas --language pt_BR \
@@ -398,11 +488,18 @@ pipes): `{ "error": { "code", "message", "status", "meta_code"?, "rate_limit"? }
 code é **1** para qualquer erro (`0` só no sucesso) — trate classes de erro pelo
 `code` do JSON, não pelo exit code.
 
+Erro que não teve resposta da API sai com `status: 0`: falha de rede
+(`network_error`), falta de chave (`config_error`), confirmação recusada
+(`confirmation_required`) e validação local dos argumentos (`error`). Erro de uso
+encontrado antes de executar (flag desconhecida, argumento faltando, `-o xml`) sai
+em texto, mesmo com `-o json`.
+
 ## Estrutura
 
 ```
 src/
-  index.ts            # entrada (bin), parsing com commander, tratamento de erro
+  index.ts            # entrada (bin): roda o programa e trata o erro
+  program.ts          # monta o programa: opções globais e todos os comandos
   client.ts           # resolve config e instancia `BotoZap` de @botozap/sdk
   config.ts           # leitura/escrita de ~/.botozap/cli/config.json + resolução
   output.ts           # formatação human/json (tabelas, detalhes, paginação)
@@ -455,7 +552,7 @@ métricas de comentário recebem `from`/`to` (`comment-rules:read`).
 ```sh
 botozap channel-accounts connection get CONTA
 botozap channel-accounts connection resubscribe CONTA
-botozap channel-accounts connection disconnect CONTA
+botozap channel-accounts connection disconnect CONTA --yes
 botozap channel-accounts message-rules qr CONTA REGRA --out campanha.png --format png
 botozap channel-accounts message-rules qr CONTA REGRA --out campanha.svg --format svg
 botozap channel-accounts comment-rules update CONTA REGRA --live true
