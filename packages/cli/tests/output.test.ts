@@ -178,7 +178,7 @@ describe("resposta 204 (contacts delete)", () => {
     expect(stdout).toContain("Contato removido.");
   });
 
-  it("json: `{ success: true, deleted: true }` (deleted descontinuado)", async () => {
+  it("json: `{ success: true, deleted: true }` (deleted continua)", async () => {
     hoisted.client = {
       contacts: { delete: vi.fn().mockResolvedValue(undefined) },
     };

@@ -27,11 +27,11 @@ export function printJson(value: unknown): void {
 
 /**
  * JSON de operação sem corpo de resposta (204): `{ "success": true }`, como no
- * MCP. `legacy` mantém o campo que o comando imprimia antes (`deleted`,
- * `canceled`), descontinuado: sai na 2.0.
+ * MCP. `field` mantém o campo que o comando já imprimia (`deleted`,
+ * `canceled`), que continua valendo.
  */
-export function printSuccess(legacy?: "deleted" | "canceled"): void {
-  printJson(legacy ? { success: true, [legacy]: true } : { success: true });
+export function printSuccess(field?: "deleted" | "canceled"): void {
+  printJson(field ? { success: true, [field]: true } : { success: true });
 }
 
 /** Mensagem informativa simples (stderr não; vai pro stdout). */

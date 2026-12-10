@@ -113,9 +113,9 @@ erro de uso: a CLI sai com código 1 sem rodar o comando.
 
 Operação **sem corpo de resposta** (a API responde 204) imprime `{ "success": true }`,
 como o MCP. `contacts`, `customers`, `webhooks`, `conversations` e `numbers qr delete`
-também trazem `"deleted": true`, e `billing slots cancel` traz `"canceled": true`:
-são os campos que esses comandos imprimiam antes, descontinuados (saem na 2.0). Leia
-`success`.
+também trazem `"deleted": true`, e `billing slots cancel` traz `"canceled": true`, os
+campos que já imprimiam. Comando cuja API devolve corpo imprime o corpo: `templates
+delete`, `comment-rules delete` e `message-rules delete` trazem `{ "id", "deleted": true }`.
 
 ## Comandos
 

@@ -5,8 +5,8 @@ Depois da 1.0, vale a [política de compatibilidade](../COMPATIBILITY.md): quebr
 
 ## CLI (`@botozap/cli`)
 
-As mudanças abaixo saem numa `0.x` antes da 1.0. As que quebram algo vêm primeiro; as
-descontinuadas continuam funcionando até a 2.0.
+As mudanças abaixo saem numa `0.x` antes da 1.0. As que quebram algo vêm primeiro, depois o que
+só acrescenta; as descontinuadas, no fim, continuam funcionando até a 2.0.
 
 ### Comandos que apagam pedem `--yes`
 
@@ -84,18 +84,21 @@ do formato `bz_` não saem. A pergunta da chave só aparece, no stderr, quando o
 
 **O que fazer:** nada, se o script não usa `-o json` nesses comandos.
 
-### Descontinuado: `deleted` e `canceled` no JSON
+### `success` nas respostas sem corpo
 
 Operação sem corpo de resposta (a API responde 204) imprime `{ "success": true }`, como o MCP.
-Cinco comandos imprimiam `{ "deleted": true }` e um imprimia `{ "canceled": true }`. Eles passam
-a trazer `success` também e mantêm o campo antigo até a 2.0:
+Seis comandos imprimiam outro campo: passam a trazer `success` e mantêm o que já tinham.
 
 | Comando | JSON |
 | --- | --- |
 | `contacts delete`, `customers delete`, `webhooks delete`, `conversations delete`, `numbers qr delete` | `{ "success": true, "deleted": true }` |
 | `billing slots cancel` | `{ "success": true, "canceled": true }` |
 
-**O que fazer:** leia `success`. `deleted` e `canceled` saem na 2.0.
+Comando cuja API devolve corpo continua imprimindo o corpo: `templates delete`,
+`channel-accounts comment-rules delete` e `channel-accounts message-rules delete` trazem
+`{ "id", "deleted": true }`, sem `success`.
+
+**O que fazer:** nada. `deleted` e `canceled` continuam.
 
 ### Descontinuado: `--input`
 

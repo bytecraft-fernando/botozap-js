@@ -232,9 +232,9 @@ describe("no terminal, a pergunta", () => {
 // --- JSON das operações sem corpo (item 12) ----------------------------------------
 
 describe("operação sem corpo de resposta responde { success: true }", () => {
-  // `deleted`/`canceled` são os campos que esses comandos imprimiam antes: ficam,
-  // descontinuados, até a 2.0. Os demais sem corpo já respondiam só `success`.
-  const legacy: Record<string, Record<string, true>> = {
+  // `deleted`/`canceled` são os campos que esses comandos já imprimiam: continuam,
+  // ao lado de `success`. Os demais sem corpo respondem só `success`.
+  const previous: Record<string, Record<string, true>> = {
     "botozap contacts delete": { deleted: true },
     "botozap customers delete": { deleted: true },
     "botozap webhooks delete": { deleted: true },
@@ -243,7 +243,7 @@ describe("operação sem corpo de resposta responde { success: true }", () => {
     "botozap billing slots cancel": { canceled: true },
   };
   const noBody = leaves().filter(({ path }) =>
-    path in legacy || ["botozap calendar disconnect", "botozap contact-fields delete", "botozap ai files remove"].includes(path));
+    path in previous || ["botozap calendar disconnect", "botozap contact-fields delete", "botozap ai files remove"].includes(path));
 
   it.each(noBody.map((leaf) => [leaf.path, leaf] as const))("%s", async (path, leaf) => {
     const out = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
@@ -251,7 +251,7 @@ describe("operação sem corpo de resposta responde { success: true }", () => {
       const error = await runLeafCapturing(leaf, ["--yes"]);
       expect(error).toBeUndefined();
       const printed = out.mock.calls.map(([chunk]) => String(chunk)).join("");
-      expect(JSON.parse(printed)).toEqual({ success: true, ...legacy[path] });
+      expect(JSON.parse(printed)).toEqual({ success: true, ...previous[path] });
     } finally {
       out.mockRestore();
     }
