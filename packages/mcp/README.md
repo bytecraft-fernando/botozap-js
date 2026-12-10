@@ -81,10 +81,12 @@ identificou remoção de campo público na projeção final. O segredo HMAC de w
 continua disponível apenas em `create_webhook`. Conteúdo dinâmico de mensagens,
 metadados de contatos e payloads de IA preservam seus objetos de negócio.
 
-Campos de enum na saída (`status`, `type`, `role`, `outcome`, `retry` e afins)
-anunciam no `outputSchema` os valores conhecidos e aceitam qualquer texto: um valor
-novo da API chega na resposta em vez de virar erro. Trate o valor desconhecido com
-um caso padrão. Nas listas com um `type` que define o formato do item (ações de
+Campos de enum na saída (`status`, `type`, `role` e afins) anunciam no
+`outputSchema` os valores conhecidos e aceitam qualquer texto: um valor novo da API
+chega na resposta em vez de virar erro. Trate o valor desconhecido com um caso
+padrão. `outcome` e `retry` do erro estruturado seguem o mesmo formato; neles o SDK
+repassa só os valores que conhece, e o MCP aceita os que uma versão mais nova do SDK
+trouxer. Nas listas com um `type` que define o formato do item (ações de
 regra, itens de menu do Instagram, escopo da exportação), um tipo novo chega só com
 o campo `type`. Campos novos que o schema ainda não declara são removidos da saída.
 O perfil `assistant` (sessões OAuth do app no ChatGPT) mantém os schemas revisados

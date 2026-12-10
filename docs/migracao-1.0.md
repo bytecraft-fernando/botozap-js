@@ -14,8 +14,8 @@ nada; o ajuste, quando existe, é em código que gera tipos a partir do `outputS
 ### Valor novo num campo de enum chega na resposta
 
 Antes, quando a API mandava um valor fora da lista conhecida (um `status` de conversa novo,
-um papel de usuário novo, um `outcome` novo no erro de envio), o MCP recusava a própria saída
-e a ferramenta respondia `isError`, mesmo com a chamada feita na API. Agora o valor passa.
+um papel de usuário novo), o MCP recusava a própria saída e a ferramenta respondia `isError`,
+mesmo com a chamada feita na API. Agora o valor passa.
 
 O `outputSchema` anuncia os valores conhecidos e aceita qualquer texto. No `get_conversation`,
 por exemplo:
@@ -28,9 +28,12 @@ por exemplo:
 ```
 
 Vale para os campos de lista conhecida das saídas (`status`, `type`, `role`, `direction`,
-`channel`, `purpose`, `state`, origem, plano e afins) e para `outcome` e `retry` em
-`structuredContent.error`. A entrada não muda: os argumentos continuam aceitando só os
-valores listados.
+`channel`, `purpose`, `state`, origem, plano e afins). `outcome` e `retry` em
+`structuredContent.error` passam a ser anunciados do mesmo jeito, mas chegam por outro
+caminho: o SDK repassa só os valores que conhece e descarta os outros. Um valor novo ali
+aparece quando uma versão mais nova do SDK, dentro da mesma major, passar a conhecê-lo, e o
+MCP já o aceita. A entrada não muda: os argumentos continuam aceitando só os valores
+listados.
 
 **O que fazer:** se você gera tipos a partir do `outputSchema` (com `json-schema-to-typescript`,
 por exemplo), esses campos passam a sair como `string`, ou como a lista conhecida unida a
