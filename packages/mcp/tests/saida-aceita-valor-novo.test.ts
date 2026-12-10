@@ -212,7 +212,7 @@ describe("erro estruturado por perfil", () => {
   const clientId = "e948ea06-d925-41b6-980c-d7ea3538a4ac";
   const oauth: ApiIdentity = {
     ...fullAccessIdentity, auth_type: "oauth", client_id: clientId, user_id: "operator", grant_id: "grant",
-    allowed_routes: getToolPolicy("get_message").requiredRoutes,
+    allowed_routes: [...(getToolPolicy("get_message").requiredRoutes ?? [])],
   };
 
   /** Ferramenta de teste (nome de uma do perfil assistant) que falha com outcome e retry novos. */
