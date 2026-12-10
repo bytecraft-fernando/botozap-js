@@ -117,3 +117,23 @@ describe.each(CASES.map((testCase, index) => [NAMES[index], testCase] as const))
     expect(fetch).not.toHaveBeenCalled();
   });
 });
+
+describe("uma fonte só nos comandos de mensagem", () => {
+  const interactive = CASES[1]!;
+  it.each([
+    ["--json e --input-file", ["--json", "{}", "--input-file", "PATH"]],
+    ["--json e --input", ["--json", "{}", "--input", "PATH"]],
+    ["--input-file e --stdin", ["--input-file", "PATH", "--stdin"]],
+  ])("send-interactive recusa %s antes da API", async (_name, flags) => {
+    const path = file(interactive.payload);
+    const result = await run(register, [...interactive.argv, ...flags.map((flag) => flag === "PATH" ? path : flag), ...json]);
+    expect(String((result.error as Error).message)).toBe("Use uma fonte só: --json, --input-file ou --stdin.");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("send recusa --input-file com --stdin antes da API", async () => {
+    const result = await run(register, ["messages", "send", "--input-file", file(CASES[0]!.payload), "--stdin", ...json]);
+    expect(String((result.error as Error).message)).toBe("Use uma fonte só: --input-file ou --stdin.");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});

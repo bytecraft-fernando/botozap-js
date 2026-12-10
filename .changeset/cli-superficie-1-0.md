@@ -6,6 +6,7 @@ Superfície da 1.0 (botozap#423, fase 2), ainda na `0.x`. Algumas mudanças queb
 
 - Todo comando que apaga, remove, cancela, revoga, desconecta ou limpa pede `--yes`, e o `ai routers archive` também: 27 comandos, contra 3 antes. Num terminal a CLI pergunta; fora dele, recusa sem chamar a API, com o código `confirmation_required` (antes, `error`). Resposta negativa e Ctrl+D na pergunta também recusam com esse código; antes, o Ctrl+D saía como `error` ou, com o stderr redirecionado, terminava com código 0.
 - Erros locais (`config_error`, `confirmation_required` e o `error` genérico) saem com `status: 0` no `-o json`.
+- `messages send` e `messages send-interactive` recusam duas fontes de JSON ao mesmo tempo (`--json`, `--input-file`, `--stdin`), em vez de ignorar uma delas calados.
 - `-o` aceita maiúsculas (`-o JSON`) e recusa formato desconhecido como erro de uso, em vez de cair calado no formato humano.
 - `login` lê a chave sem quebra de linha no fim (`printf %s "$CHAVE" | botozap login`) e trata stdin vazio ou Ctrl+D como nenhuma chave. Antes, a chave sem quebra e o stdin vazio terminavam com código 0 sem gravar nem avisar.
 - `login`, `config set` e `config path` respondem em JSON com `-o json`, sempre com a chave mascarada. No `login`, o stderr fica vazio: só a pergunta da chave aparece ali, e só quando o stdin é um terminal.

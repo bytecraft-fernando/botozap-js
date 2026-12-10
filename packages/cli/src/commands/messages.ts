@@ -10,8 +10,9 @@ import {
   printLine,
 } from "../output.js";
 
-/** Lê JSON cru de um arquivo (--input-file) ou do stdin (--stdin). */
+/** Lê JSON cru de um arquivo (--input-file) ou do stdin (--stdin), nunca dos dois. */
 function readRawBody(file?: string, fromStdin?: boolean): unknown {
+  if (file && fromStdin) throw new Error("Use uma fonte só: --input-file ou --stdin.");
   let raw: string;
   if (file) {
     raw = readFileSync(file, "utf8");
@@ -237,9 +238,13 @@ export function registerMessages(program: Command): void {
     .action(async (opts, cmd: Command) => {
       const { client, format } = context(cmd);
       if (opts.tag !== undefined && opts.tag !== "human_agent") throw new Error("--tag deve ser human_agent.");
-      const interactive = (opts.json
+      const file = inputFilePath(opts, format);
+      if ([opts.json !== undefined, file !== undefined, Boolean(opts.stdin)].filter(Boolean).length > 1) {
+        throw new Error("Use uma fonte só: --json, --input-file ou --stdin.");
+      }
+      const interactive = (opts.json !== undefined
         ? parseInline(opts.json)
-        : readRawBody(inputFilePath(opts, format), opts.stdin)) as InteractivePayload;
+        : readRawBody(file, opts.stdin)) as InteractivePayload;
       const result = await client.messages.sendInteractive({
         to: opts.to,
         interactive,

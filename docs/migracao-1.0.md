@@ -69,6 +69,15 @@ sai com código 1, em texto, sem rodar o comando.
 
 **O que fazer:** use `-o json` ou `-o human`.
 
+### Uma fonte de JSON só em `messages send` e `send-interactive`
+
+Com duas fontes de JSON ao mesmo tempo, esses comandos usavam uma e ignoravam a outra sem
+avisar: em `send-interactive`, `--json` ganhava de `--input` e `--stdin`; em `send`, o arquivo
+ganhava do `--stdin`. Agora recusam antes de chamar a API, como os comandos de
+`channel-accounts` já faziam.
+
+**O que fazer:** passe uma fonte só: `--json`, `--input-file` ou `--stdin`.
+
 ### `login`, `config set` e `config path` respondem em JSON
 
 Com `-o json`, esses três imprimiam texto. Agora respondem em JSON, com a chave sempre mascarada:
