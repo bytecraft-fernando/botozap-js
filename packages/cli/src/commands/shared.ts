@@ -1,7 +1,7 @@
 import { Command } from "commander";
 import { createInterface } from "node:readline/promises";
 import type { BotoZap } from "@botozap/sdk";
-import { createClient, type GlobalOptions } from "../client.js";
+import { ConfirmationError, createClient, type GlobalOptions } from "../client.js";
 import { resolveFormat, type OutputFormat } from "../output.js";
 
 /** Opções globais combinadas (herdadas do programa raiz) de um comando. */
@@ -54,10 +54,15 @@ export function collect(value: string, previous: string[] | undefined): string[]
   return [...(previous ?? []), value];
 }
 
+/** Texto e descrição da flag `--yes` dos comandos que apagam. */
+export const YES_FLAG = "--yes";
+export const YES_HELP = "confirma sem perguntar (obrigatório fora de um terminal)";
+
 /**
  * Confirma uma ação sem volta. `--yes` confirma direto; sem ele, num terminal
  * pergunta (padrão: não) e, sem terminal (script, pipe), recusa com a instrução
- * de usar `--yes`: nunca apaga sem confirmação.
+ * de usar `--yes`: nunca apaga sem confirmação. A recusa sai como
+ * `confirmation_required`.
  */
 export async function confirmDestructive(
   message: string,
@@ -65,13 +70,13 @@ export async function confirmDestructive(
 ): Promise<void> {
   if (yes) return;
   if (!process.stdin.isTTY) {
-    throw new Error(`${message} Confirme com --yes.`);
+    throw new ConfirmationError(`${message} Confirme com --yes.`);
   }
   const rl = createInterface({ input: process.stdin, output: process.stderr });
   try {
     const answer = (await rl.question(`${message} Digite "sim" para confirmar: `)).trim().toLowerCase();
     if (answer !== "sim" && answer !== "s") {
-      throw new Error("Cancelado. Nada foi apagado.");
+      throw new ConfirmationError("Cancelado. Nada mudou.");
     }
   } finally {
     rl.close();

@@ -65,6 +65,24 @@ export function setConfigValue(key: keyof StoredConfig, value: string): void {
   writeConfig(current);
 }
 
+/** Mascara a API key, mostrando só o prefixo e os últimos 4 caracteres. */
+export function maskKey(key?: string): string {
+  if (!key) return "(não definida)";
+  if (key.length <= 12) return key.slice(0, 4) + "…";
+  return key.slice(0, 8) + "…" + key.slice(-4);
+}
+
+/** A config gravada como sai no `-o json`: chave mascarada, ausente = `null`. */
+export function storedConfigJson(stored: StoredConfig): {
+  apiKey: string | null;
+  baseUrl: string | null;
+} {
+  return {
+    apiKey: stored.apiKey ? maskKey(stored.apiKey) : null,
+    baseUrl: stored.baseUrl ?? null,
+  };
+}
+
 export interface ResolvedAuth {
   apiKey?: string;
   baseUrl: string;

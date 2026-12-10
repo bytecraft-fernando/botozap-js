@@ -8,16 +8,12 @@
  */
 import { Command } from "commander";
 import { spawn } from "node:child_process";
+import { addGlobalOptions } from "../src/global-options.js";
 
 /** Constrói um programa como o `index.ts` (opções globais + comandos pedidos). */
 export function buildProgram(register: (p: Command) => void): Command {
   const program = new Command();
-  program
-    .name("botozap")
-    .exitOverride()
-    .option("--api-key <chave>")
-    .option("--api-url <url>")
-    .option("-o, --output <formato>", "human | json", "human");
+  addGlobalOptions(program.name("botozap").exitOverride());
   register(program);
   return program;
 }

@@ -2,6 +2,7 @@
 import { createRequire } from "node:module";
 import { Command } from "commander";
 import pc from "picocolors";
+import { addGlobalOptions } from "./global-options.js";
 import { resolveFormat, type OutputFormat } from "./output.js";
 import { renderErrorText, renderErrorJson } from "./render-error.js";
 import { registerContactConfiguration } from "./commands/contact-configuration.js";
@@ -42,17 +43,8 @@ program
     "CLI dev-first do BotoZap — WhatsApp Cloud API multi-tenant.",
   )
   .version(VERSION, "-v, --version", "mostra a versão")
-  .option(
-    "--api-key <chave>",
-    "API key (sobrepõe env e config; prefira BOTOZAP_API_KEY ou `botozap login` — argv fica no histórico do shell)",
-  )
-  .option("--api-url <url>", "URL base da API (sobrepõe env e config)")
-  .option(
-    "-o, --output <formato>",
-    "formato de saída: human | json",
-    "human",
-  )
   .showHelpAfterError("(use --help para ver as opções)");
+addGlobalOptions(program);
 
 // Captura o formato de saída resolvido (flag global -o/--output) antes de cada
 // ação, para o handler central de erro renderizar human vs. json de forma
