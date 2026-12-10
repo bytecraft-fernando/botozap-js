@@ -107,7 +107,7 @@ describe("anúncio do catálogo completo", () => {
 const conversationWithNewValues = {
   id: CONVERSATION_ID,
   phone_number_id: PHONE_ID,
-  phone_number_meta_id: "1279498075235551",
+  phone_number_meta_id: "100000000000001",
   display_phone_number: "+55 11 99999-9999",
   contact_id: CONTACT_ID,
   contact: { name: "Contato Teste", phone: "+55 11 99999-9999", username: null },
