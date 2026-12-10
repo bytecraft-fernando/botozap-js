@@ -19,6 +19,7 @@ import {
   printOffsetFooter,
   printCursorFooter,
   printLine,
+  printSuccess,
 } from "../output.js";
 
 export function registerNumbers(program: Command): void {
@@ -432,7 +433,7 @@ function registerNumberSettings(numbers: Command): void {
         opts.yes as boolean | undefined,
       );
       await client.phoneNumbers.qrCodes.delete(id, code);
-      if (format === "json") return printJson({ deleted: true });
+      if (format === "json") return printSuccess("deleted");
       printLine("QR code apagado.");
     });
 

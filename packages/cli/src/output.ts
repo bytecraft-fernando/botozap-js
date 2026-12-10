@@ -25,6 +25,15 @@ export function printJson(value: unknown): void {
   process.stdout.write(JSON.stringify(value, null, 2) + "\n");
 }
 
+/**
+ * JSON de operação sem corpo de resposta (204): `{ "success": true }`, como no
+ * MCP. `legacy` mantém o campo que o comando imprimia antes (`deleted`,
+ * `canceled`), descontinuado: sai na 2.0.
+ */
+export function printSuccess(legacy?: "deleted" | "canceled"): void {
+  printJson(legacy ? { success: true, [legacy]: true } : { success: true });
+}
+
 /** Mensagem informativa simples (stderr não; vai pro stdout). */
 export function printLine(line: string): void {
   process.stdout.write(line + "\n");

@@ -1,7 +1,8 @@
 /**
- * Confirmação dos comandos que apagam (botozap#423, item 11). Pedir `--yes` num
- * comando que hoje roda sem ele é mudança major depois da 1.0, então a lista
- * fica travada aqui, sobre a mesma árvore do binário (`createProgram`).
+ * Comandos que apagam (botozap#423, itens 11 e 12): a confirmação e o JSON da
+ * resposta sem corpo. Pedir `--yes` num comando que hoje roda sem ele é mudança
+ * major depois da 1.0, então a lista fica travada aqui, sobre a mesma árvore do
+ * binário (`createProgram`).
  *
  * Regra: pede `--yes` todo comando cujo nome apaga, remove, cancela, revoga,
  * desconecta ou limpa (`delete`, `remove*`, `cancel*`, `revoke*`, `disconnect`,
@@ -145,16 +146,24 @@ function argvFor({ path, command }: Leaf): string[] {
   return [...argv, "--api-key", "bz_live_unit", "--api-url", "https://api.test/v1", "-o", "json"];
 }
 
-async function runLeaf(leaf: Leaf, extra: string[] = []) {
+/** Roda o comando na árvore do binário; devolve o erro lançado (ou undefined). */
+async function runLeafCapturing(leaf: Leaf, extra: string[] = []) {
   const program = createProgram();
   const all = (command: Command): Command[] => [command, ...command.commands.flatMap(all)];
   for (const command of all(program)) command.exitOverride();
-  const silent = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
   try {
     await program.parseAsync(["node", "botozap", ...argvFor(leaf), ...extra]);
     return undefined;
   } catch (error) {
     return error;
+  }
+}
+
+/** Como `runLeafCapturing`, sem deixar a saída chegar ao terminal do teste. */
+async function runLeaf(leaf: Leaf, extra: string[] = []) {
+  const silent = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+  try {
+    return await runLeafCapturing(leaf, extra);
   } finally {
     silent.mockRestore();
   }
@@ -174,5 +183,34 @@ describe("sem --yes e sem terminal", () => {
     const error = await runLeaf(leaf, ["--yes"]);
     expect(error).not.toBeInstanceOf(ConfirmationError);
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+// --- JSON das operações sem corpo (item 12) ----------------------------------------
+
+describe("operação sem corpo de resposta responde { success: true }", () => {
+  // `deleted`/`canceled` são os campos que esses comandos imprimiam antes: ficam,
+  // descontinuados, até a 2.0. Os demais sem corpo já respondiam só `success`.
+  const legacy: Record<string, Record<string, true>> = {
+    "botozap contacts delete": { deleted: true },
+    "botozap customers delete": { deleted: true },
+    "botozap webhooks delete": { deleted: true },
+    "botozap conversations delete": { deleted: true },
+    "botozap numbers qr delete": { deleted: true },
+    "botozap billing slots cancel": { canceled: true },
+  };
+  const noBody = leaves().filter(({ path }) =>
+    path in legacy || ["botozap calendar disconnect", "botozap contact-fields delete", "botozap ai files remove"].includes(path));
+
+  it.each(noBody.map((leaf) => [leaf.path, leaf] as const))("%s", async (path, leaf) => {
+    const out = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    try {
+      const error = await runLeafCapturing(leaf, ["--yes"]);
+      expect(error).toBeUndefined();
+      const printed = out.mock.calls.map(([chunk]) => String(chunk)).join("");
+      expect(JSON.parse(printed)).toEqual({ success: true, ...legacy[path] });
+    } finally {
+      out.mockRestore();
+    }
   });
 });

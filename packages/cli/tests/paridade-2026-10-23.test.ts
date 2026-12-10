@@ -229,7 +229,7 @@ describe("numbers: perfil, perguntas, QR e bloqueados", () => {
     expect(request(1)).toMatchObject({ method: "GET", path: "/phone_numbers/p1/qr-codes/ABC123", query: { image_format: "PNG" } });
     const deleted = await run(registerNumbers, ["numbers", "qr", "delete", "p1", "ABC123", "--yes", ...json]);
     expect(request(2)).toMatchObject({ method: "DELETE", path: "/phone_numbers/p1/qr-codes/ABC123" });
-    expect(JSON.parse(deleted.stdout)).toEqual({ deleted: true });
+    expect(JSON.parse(deleted.stdout)).toEqual({ success: true, deleted: true });
   });
 
   it("qr delete sem --yes e sem terminal não chama a API", async () => {

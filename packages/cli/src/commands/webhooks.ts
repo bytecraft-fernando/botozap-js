@@ -8,6 +8,7 @@ import {
   printCursorFooter,
   printLine,
   dim,
+  printSuccess,
 } from "../output.js";
 
 /** Acumula `--channel-account-id` repetido; cada valor aceita lista por vírgula. */
@@ -209,7 +210,7 @@ export function registerWebhooks(program: Command): void {
         opts.yes as boolean | undefined,
       );
       await client.webhooks.delete(id);
-      if (format === "json") return printJson({ deleted: true });
+      if (format === "json") return printSuccess("deleted");
       printLine("Webhook removido.");
     });
 

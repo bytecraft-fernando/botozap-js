@@ -7,6 +7,7 @@ import {
   printDetail,
   printOffsetFooter,
   printLine,
+  printSuccess,
 } from "../output.js";
 
 export function registerCustomers(program: Command): void {
@@ -115,7 +116,7 @@ export function registerCustomers(program: Command): void {
       const { client, format } = context(cmd);
       await confirmDestructive(`Isto remove o cliente ${id}.`, opts.yes as boolean | undefined);
       await client.customers.delete(id);
-      if (format === "json") return printJson({ deleted: true });
+      if (format === "json") return printSuccess("deleted");
       printLine("Cliente removido.");
     });
 }

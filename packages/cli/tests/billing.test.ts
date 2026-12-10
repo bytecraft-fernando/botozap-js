@@ -99,7 +99,7 @@ describe("billing slots", () => {
     const result = await run(registerBilling, ["billing", "slots", "cancel", slotId, "--yes", ...json]);
     expect(result.error).toBeUndefined();
     expect(request()).toMatchObject({ method: "DELETE", path: `/billing/slots/${slotId}` });
-    expect(JSON.parse(result.stdout)).toEqual({ canceled: true });
+    expect(JSON.parse(result.stdout)).toEqual({ success: true, canceled: true });
   });
 
   it("cancel de slot ocupado propaga slot_in_use", async () => {

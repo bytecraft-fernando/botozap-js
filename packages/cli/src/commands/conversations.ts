@@ -6,6 +6,7 @@ import {
   printDetail,
   printCursorFooter,
   printLine,
+  printSuccess,
 } from "../output.js";
 
 export function registerConversations(program: Command): void {
@@ -187,7 +188,7 @@ export function registerConversations(program: Command): void {
         opts.yes as boolean | undefined,
       );
       await client.conversations.delete(id);
-      if (format === "json") return printJson({ deleted: true });
+      if (format === "json") return printSuccess("deleted");
       printLine("Conversa excluída.");
     });
 }

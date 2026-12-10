@@ -1,7 +1,7 @@
 import { Command } from "commander";
 import type { Billing, BusinessSlot } from "@botozap/sdk";
 import { YES_FLAG, YES_HELP, confirmDestructive, context } from "./shared.js";
-import { dim, printDetail, printJson, printLine, printTable } from "../output.js";
+import { dim, printDetail, printJson, printLine, printSuccess, printTable } from "../output.js";
 
 const PLAN_LABEL: Record<string, string> = {
   paid: "pago",
@@ -116,7 +116,7 @@ export function registerBilling(program: Command): void {
         opts.yes as boolean | undefined,
       );
       await client.billing.slots.cancel(id);
-      if (format === "json") return printJson({ canceled: true });
+      if (format === "json") return printSuccess("canceled");
       printLine("Slot cancelado.");
     });
 }
