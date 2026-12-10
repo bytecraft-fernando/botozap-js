@@ -6,7 +6,9 @@
  * pedido, não pela forma como o SDK monta o upload.
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import { describe, expect, it, vi } from "vitest";
 import type { Conversation } from "@botozap/sdk";
 import { requestAuthContext, type RequestAuthContext } from "../src/auth-context.js";
@@ -27,11 +29,54 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-it("nenhum arquivo do MCP chama os métodos de baixo nível do SDK", () => {
-  const internal = /\.(requestItem|requestObject|requestCursorList|requestOffsetList|requestBinary|putArtifact)\b/;
-  const offenders = sourceFiles(new URL("../src", import.meta.url).pathname)
-    .filter((path) => internal.test(readFileSync(path, "utf8")));
-  expect(offenders).toEqual([]);
+/**
+ * O que o `.d.ts` do SDK declara: as classes e o que leva `@internal`
+ * (membros, funções e construtores, pela classe).
+ */
+function sdkDeclarations() {
+  const path = fileURLToPath(new URL("../node_modules/@botozap/sdk/dist/index.d.ts", import.meta.url));
+  const file = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest, true);
+  const found = { classes: new Set<string>(), members: new Set<string>(), functions: new Set<string>(), constructors: new Set<string>() };
+  const visit = (node: ts.Node): void => {
+    if (ts.isClassDeclaration(node) && node.name) found.classes.add(node.name.text);
+    if (ts.getJSDocTags(node).some((tag) => tag.tagName.text === "internal")) {
+      if (ts.isConstructorDeclaration(node) && ts.isClassDeclaration(node.parent) && node.parent.name) found.constructors.add(node.parent.name.text);
+      else if (ts.isFunctionDeclaration(node) && node.name) found.functions.add(node.name.text);
+      else if (ts.isClassElement(node) && node.name && ts.isIdentifier(node.name)) found.members.add(node.name.text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return found;
+}
+
+/** Usos proibidos de cada arquivo do MCP, como `arquivo: trecho`. */
+function forbiddenUses(patterns: RegExp[]): string[] {
+  const src = fileURLToPath(new URL("../src", import.meta.url));
+  return sourceFiles(src).flatMap((path) => {
+    const text = readFileSync(path, "utf8");
+    return patterns.flatMap((pattern) => [...text.matchAll(pattern)].map((match) => `${relative(src, path)}: ${match[0]}`));
+  });
+}
+
+const words = (names: Iterable<string>) => [...names].map((name) => name.replace(/\$/g, "\\$")).join("|");
+
+it("o MCP não usa o que o SDK deixa fora do contrato", () => {
+  const sdk = sdkDeclarations();
+  // A leitura do .d.ts precisa achar o cliente e os recursos; vazia, o teste não conferiria nada.
+  expect(sdk.classes).toContain("BotoZap");
+  expect(sdk.classes).toContain("Calendar");
+  // Piso: o que o SDK da fase 2 marca @internal, para valer também com um SDK sem a marca.
+  const members = new Set(["requestItem", "requestObject", "requestCursorList", "requestOffsetList", "requestBinary", "putArtifact", ...sdk.members]);
+  const functions = new Set(["invalidRequest", ...sdk.functions]);
+  // Só o cliente e o erro se constroem; os recursos vêm montados no cliente.
+  const constructors = new Set([...sdk.classes].filter((name) => name !== "BotoZap" && name !== "BotoZapError"));
+  for (const name of sdk.constructors) constructors.add(name);
+  expect(forbiddenUses([
+    new RegExp(`\\.\\s*(?:${words(members)})\\b`, "g"),
+    new RegExp(`(?<![.\\w$])(?:${words(functions)})\\b`, "g"),
+    new RegExp(`\\bnew\\s+(?:${words(constructors)})\\b`, "g"),
+  ])).toEqual([]);
 });
 
 describe("negócio da conversa nos painéis", () => {
