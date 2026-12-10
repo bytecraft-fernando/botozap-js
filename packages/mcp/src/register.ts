@@ -23,6 +23,8 @@ import { BotoZapError, type Client } from "./client.js";
 import {
   compatibleOutputSchema,
   fullStructuredErrorSchema,
+  isReviewedOutcome,
+  isReviewedRetry,
   structuredError,
   structuredErrorSchema,
   type StructuredError,
@@ -98,9 +100,21 @@ function safeMessage(value: unknown, apiKey?: string): string {
 }
 
 /**
- * O código da Meta vai sempre no texto; no erro estruturado, só no catálogo
- * completo (o perfil assistant anuncia o erro revisado, sem `meta_code`).
+ * `outcome`, `retry` e `meta_code` do erro estruturado. O catálogo completo
+ * repassa o que veio, inclusive valor novo. O perfil assistant anuncia o erro
+ * revisado: sem `meta_code` e só com os valores de `outcome` e `retry` que ele
+ * lista. O texto do erro leva tudo nos dois.
  */
+function sendFailureDetails(err: BotoZapError, assistantProfile: boolean): Pick<StructuredError["error"], "outcome" | "retry" | "meta_code"> {
+  const outcome = err.outcome && (!assistantProfile || isReviewedOutcome(err.outcome)) ? err.outcome : undefined;
+  const retry = err.retry && (!assistantProfile || isReviewedRetry(err.retry)) ? err.retry : undefined;
+  return {
+    ...(outcome ? { outcome } : {}),
+    ...(retry ? { retry } : {}),
+    ...(err.metaCode !== undefined && !assistantProfile ? { meta_code: err.metaCode } : {}),
+  };
+}
+
 function errorResult(err: unknown, apiKey: string | undefined, assistantProfile: boolean): {
   text: string;
   structured: StructuredError;
@@ -110,11 +124,7 @@ function errorResult(err: unknown, apiKey: string | undefined, assistantProfile:
     const metaCode = err.metaCode !== undefined ? ` Código da Meta: ${err.metaCode}.` : "";
     return {
       text: `Erro [${err.code}]: ${message}${metaCode}${err.outcome ? ` Resultado: ${err.outcome}.` : ""}${err.retry ? ` Retentativa: ${err.retry}.` : ""}`,
-      structured: structuredError(err.code, message, err.status, {
-        ...(err.outcome ? { outcome: err.outcome } : {}),
-        ...(err.retry ? { retry: err.retry } : {}),
-        ...(err.metaCode !== undefined && !assistantProfile ? { meta_code: err.metaCode } : {}),
-      }),
+      structured: structuredError(err.code, message, err.status, sendFailureDetails(err, assistantProfile)),
     };
   }
 

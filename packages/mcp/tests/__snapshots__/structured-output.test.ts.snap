@@ -170,21 +170,35 @@ exports[`MCP — output schemas e structured content > anuncia schemas não vazi
               "type": "integer",
             },
             "outcome": {
-              "enum": [
-                "rejected",
-                "accepted",
-                "unknown",
+              "anyOf": [
+                {
+                  "enum": [
+                    "rejected",
+                    "accepted",
+                    "unknown",
+                  ],
+                  "type": "string",
+                },
+                {
+                  "type": "string",
+                },
               ],
-              "type": "string",
             },
             "retry": {
-              "enum": [
-                "backoff",
-                "after_correction",
-                "reconcile_first",
-                "unknown",
+              "anyOf": [
+                {
+                  "enum": [
+                    "backoff",
+                    "after_correction",
+                    "reconcile_first",
+                    "unknown",
+                  ],
+                  "type": "string",
+                },
+                {
+                  "type": "string",
+                },
               ],
-              "type": "string",
             },
             "status": {
               "description": "Status HTTP; 0 quando não houve resposta HTTP.",
@@ -324,11 +338,18 @@ exports[`MCP — output schemas e structured content > anuncia schemas não vazi
               "type": "string",
             },
             "direction": {
-              "enum": [
-                "inbound",
-                "outbound",
+              "anyOf": [
+                {
+                  "enum": [
+                    "inbound",
+                    "outbound",
+                  ],
+                  "type": "string",
+                },
+                {
+                  "type": "string",
+                },
               ],
-              "type": "string",
             },
             "error": {
               "anyOf": [
@@ -488,21 +509,35 @@ exports[`MCP — output schemas e structured content > anuncia schemas não vazi
               "type": "integer",
             },
             "outcome": {
-              "enum": [
-                "rejected",
-                "accepted",
-                "unknown",
+              "anyOf": [
+                {
+                  "enum": [
+                    "rejected",
+                    "accepted",
+                    "unknown",
+                  ],
+                  "type": "string",
+                },
+                {
+                  "type": "string",
+                },
               ],
-              "type": "string",
             },
             "retry": {
-              "enum": [
-                "backoff",
-                "after_correction",
-                "reconcile_first",
-                "unknown",
+              "anyOf": [
+                {
+                  "enum": [
+                    "backoff",
+                    "after_correction",
+                    "reconcile_first",
+                    "unknown",
+                  ],
+                  "type": "string",
+                },
+                {
+                  "type": "string",
+                },
               ],
-              "type": "string",
             },
             "status": {
               "description": "Status HTTP; 0 quando não houve resposta HTTP.",
@@ -655,21 +690,35 @@ exports[`MCP — output schemas e structured content > anuncia schemas não vazi
               "type": "integer",
             },
             "outcome": {
-              "enum": [
-                "rejected",
-                "accepted",
-                "unknown",
+              "anyOf": [
+                {
+                  "enum": [
+                    "rejected",
+                    "accepted",
+                    "unknown",
+                  ],
+                  "type": "string",
+                },
+                {
+                  "type": "string",
+                },
               ],
-              "type": "string",
             },
             "retry": {
-              "enum": [
-                "backoff",
-                "after_correction",
-                "reconcile_first",
-                "unknown",
+              "anyOf": [
+                {
+                  "enum": [
+                    "backoff",
+                    "after_correction",
+                    "reconcile_first",
+                    "unknown",
+                  ],
+                  "type": "string",
+                },
+                {
+                  "type": "string",
+                },
               ],
-              "type": "string",
             },
             "status": {
               "description": "Status HTTP; 0 quando não houve resposta HTTP.",
@@ -830,21 +879,35 @@ exports[`MCP — output schemas e structured content > anuncia schemas não vazi
               "type": "integer",
             },
             "outcome": {
-              "enum": [
-                "rejected",
-                "accepted",
-                "unknown",
+              "anyOf": [
+                {
+                  "enum": [
+                    "rejected",
+                    "accepted",
+                    "unknown",
+                  ],
+                  "type": "string",
+                },
+                {
+                  "type": "string",
+                },
               ],
-              "type": "string",
             },
             "retry": {
-              "enum": [
-                "backoff",
-                "after_correction",
-                "reconcile_first",
-                "unknown",
+              "anyOf": [
+                {
+                  "enum": [
+                    "backoff",
+                    "after_correction",
+                    "reconcile_first",
+                    "unknown",
+                  ],
+                  "type": "string",
+                },
+                {
+                  "type": "string",
+                },
               ],
-              "type": "string",
             },
             "status": {
               "description": "Status HTTP; 0 quando não houve resposta HTTP.",
@@ -1026,11 +1089,18 @@ exports[`MCP — output schemas e structured content > anuncia schemas não vazi
                 "type": "string",
               },
               "direction": {
-                "enum": [
-                  "inbound",
-                  "outbound",
+                "anyOf": [
+                  {
+                    "enum": [
+                      "inbound",
+                      "outbound",
+                    ],
+                    "type": "string",
+                  },
+                  {
+                    "type": "string",
+                  },
                 ],
-                "type": "string",
               },
               "error": {
                 "anyOf": [
@@ -1192,21 +1262,35 @@ exports[`MCP — output schemas e structured content > anuncia schemas não vazi
               "type": "integer",
             },
             "outcome": {
-              "enum": [
-                "rejected",
-                "accepted",
-                "unknown",
+              "anyOf": [
+                {
+                  "enum": [
+                    "rejected",
+                    "accepted",
+                    "unknown",
+                  ],
+                  "type": "string",
+                },
+                {
+                  "type": "string",
+                },
               ],
-              "type": "string",
             },
             "retry": {
-              "enum": [
-                "backoff",
-                "after_correction",
-                "reconcile_first",
-                "unknown",
+              "anyOf": [
+                {
+                  "enum": [
+                    "backoff",
+                    "after_correction",
+                    "reconcile_first",
+                    "unknown",
+                  ],
+                  "type": "string",
+                },
+                {
+                  "type": "string",
+                },
               ],
-              "type": "string",
             },
             "status": {
               "description": "Status HTTP; 0 quando não houve resposta HTTP.",
@@ -1414,21 +1498,35 @@ exports[`MCP — output schemas e structured content > anuncia schemas não vazi
               "type": "integer",
             },
             "outcome": {
-              "enum": [
-                "rejected",
-                "accepted",
-                "unknown",
+              "anyOf": [
+                {
+                  "enum": [
+                    "rejected",
+                    "accepted",
+                    "unknown",
+                  ],
+                  "type": "string",
+                },
+                {
+                  "type": "string",
+                },
               ],
-              "type": "string",
             },
             "retry": {
-              "enum": [
-                "backoff",
-                "after_correction",
-                "reconcile_first",
-                "unknown",
+              "anyOf": [
+                {
+                  "enum": [
+                    "backoff",
+                    "after_correction",
+                    "reconcile_first",
+                    "unknown",
+                  ],
+                  "type": "string",
+                },
+                {
+                  "type": "string",
+                },
               ],
-              "type": "string",
             },
             "status": {
               "description": "Status HTTP; 0 quando não houve resposta HTTP.",
@@ -1638,21 +1736,35 @@ exports[`MCP — output schemas e structured content > anuncia schemas não vazi
               "type": "integer",
             },
             "outcome": {
-              "enum": [
-                "rejected",
-                "accepted",
-                "unknown",
+              "anyOf": [
+                {
+                  "enum": [
+                    "rejected",
+                    "accepted",
+                    "unknown",
+                  ],
+                  "type": "string",
+                },
+                {
+                  "type": "string",
+                },
               ],
-              "type": "string",
             },
             "retry": {
-              "enum": [
-                "backoff",
-                "after_correction",
-                "reconcile_first",
-                "unknown",
+              "anyOf": [
+                {
+                  "enum": [
+                    "backoff",
+                    "after_correction",
+                    "reconcile_first",
+                    "unknown",
+                  ],
+                  "type": "string",
+                },
+                {
+                  "type": "string",
+                },
               ],
-              "type": "string",
             },
             "status": {
               "description": "Status HTTP; 0 quando não houve resposta HTTP.",
@@ -1760,21 +1872,35 @@ exports[`MCP — output schemas e structured content > anuncia schemas não vazi
               "type": "integer",
             },
             "outcome": {
-              "enum": [
-                "rejected",
-                "accepted",
-                "unknown",
+              "anyOf": [
+                {
+                  "enum": [
+                    "rejected",
+                    "accepted",
+                    "unknown",
+                  ],
+                  "type": "string",
+                },
+                {
+                  "type": "string",
+                },
               ],
-              "type": "string",
             },
             "retry": {
-              "enum": [
-                "backoff",
-                "after_correction",
-                "reconcile_first",
-                "unknown",
+              "anyOf": [
+                {
+                  "enum": [
+                    "backoff",
+                    "after_correction",
+                    "reconcile_first",
+                    "unknown",
+                  ],
+                  "type": "string",
+                },
+                {
+                  "type": "string",
+                },
               ],
-              "type": "string",
             },
             "status": {
               "description": "Status HTTP; 0 quando não houve resposta HTTP.",
@@ -2133,21 +2259,35 @@ exports[`MCP — output schemas e structured content > anuncia schemas não vazi
               "type": "integer",
             },
             "outcome": {
-              "enum": [
-                "rejected",
-                "accepted",
-                "unknown",
+              "anyOf": [
+                {
+                  "enum": [
+                    "rejected",
+                    "accepted",
+                    "unknown",
+                  ],
+                  "type": "string",
+                },
+                {
+                  "type": "string",
+                },
               ],
-              "type": "string",
             },
             "retry": {
-              "enum": [
-                "backoff",
-                "after_correction",
-                "reconcile_first",
-                "unknown",
+              "anyOf": [
+                {
+                  "enum": [
+                    "backoff",
+                    "after_correction",
+                    "reconcile_first",
+                    "unknown",
+                  ],
+                  "type": "string",
+                },
+                {
+                  "type": "string",
+                },
               ],
-              "type": "string",
             },
             "status": {
               "description": "Status HTTP; 0 quando não houve resposta HTTP.",
@@ -2187,11 +2327,18 @@ exports[`MCP — output schemas e structured content > anuncia schemas não vazi
           "description": "Só em type='reaction': alvo e ação.",
           "properties": {
             "action": {
-              "enum": [
-                "react",
-                "unreact",
+              "anyOf": [
+                {
+                  "enum": [
+                    "react",
+                    "unreact",
+                  ],
+                  "type": "string",
+                },
+                {
+                  "type": "string",
+                },
               ],
-              "type": "string",
             },
             "emoji": {
               "type": "string",

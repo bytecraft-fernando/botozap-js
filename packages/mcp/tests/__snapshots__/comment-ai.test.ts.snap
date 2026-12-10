@@ -112,21 +112,35 @@ exports[`catálogo completo anuncia schemas, rotas, escopos e efeito público; a
               "type": "integer",
             },
             "outcome": {
-              "enum": [
-                "rejected",
-                "accepted",
-                "unknown",
+              "anyOf": [
+                {
+                  "enum": [
+                    "rejected",
+                    "accepted",
+                    "unknown",
+                  ],
+                  "type": "string",
+                },
+                {
+                  "type": "string",
+                },
               ],
-              "type": "string",
             },
             "retry": {
-              "enum": [
-                "backoff",
-                "after_correction",
-                "reconcile_first",
-                "unknown",
+              "anyOf": [
+                {
+                  "enum": [
+                    "backoff",
+                    "after_correction",
+                    "reconcile_first",
+                    "unknown",
+                  ],
+                  "type": "string",
+                },
+                {
+                  "type": "string",
+                },
               ],
-              "type": "string",
             },
             "status": {
               "description": "Status HTTP; 0 quando não houve resposta HTTP.",
@@ -278,21 +292,35 @@ exports[`catálogo completo anuncia schemas, rotas, escopos e efeito público; a
               "type": "integer",
             },
             "outcome": {
-              "enum": [
-                "rejected",
-                "accepted",
-                "unknown",
+              "anyOf": [
+                {
+                  "enum": [
+                    "rejected",
+                    "accepted",
+                    "unknown",
+                  ],
+                  "type": "string",
+                },
+                {
+                  "type": "string",
+                },
               ],
-              "type": "string",
             },
             "retry": {
-              "enum": [
-                "backoff",
-                "after_correction",
-                "reconcile_first",
-                "unknown",
+              "anyOf": [
+                {
+                  "enum": [
+                    "backoff",
+                    "after_correction",
+                    "reconcile_first",
+                    "unknown",
+                  ],
+                  "type": "string",
+                },
+                {
+                  "type": "string",
+                },
               ],
-              "type": "string",
             },
             "status": {
               "description": "Status HTTP; 0 quando não houve resposta HTTP.",
@@ -473,21 +501,35 @@ exports[`catálogo completo anuncia schemas, rotas, escopos e efeito público; a
               "type": "integer",
             },
             "outcome": {
-              "enum": [
-                "rejected",
-                "accepted",
-                "unknown",
+              "anyOf": [
+                {
+                  "enum": [
+                    "rejected",
+                    "accepted",
+                    "unknown",
+                  ],
+                  "type": "string",
+                },
+                {
+                  "type": "string",
+                },
               ],
-              "type": "string",
             },
             "retry": {
-              "enum": [
-                "backoff",
-                "after_correction",
-                "reconcile_first",
-                "unknown",
+              "anyOf": [
+                {
+                  "enum": [
+                    "backoff",
+                    "after_correction",
+                    "reconcile_first",
+                    "unknown",
+                  ],
+                  "type": "string",
+                },
+                {
+                  "type": "string",
+                },
               ],
-              "type": "string",
             },
             "status": {
               "description": "Status HTTP; 0 quando não houve resposta HTTP.",

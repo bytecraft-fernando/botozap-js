@@ -46,10 +46,76 @@ export const metaPhoneNumberIdSchema = z.string().describe(
   "ID Meta do Número (phone_number_id); use em send_message.from.",
 );
 
+/**
+ * Campo de lista conhecida numa resposta da API (status, tipo, origem e afins).
+ * A API pode mandar um valor novo a qualquer momento ("Valores novos nas
+ * respostas", na política de compatibilidade): o schema anuncia os valores
+ * conhecidos e aceita qualquer outro texto, e a ferramenta repassa o valor em
+ * vez de responder com erro. As entradas seguem com `z.enum`, porque o que a
+ * API aceita é uma lista fechada.
+ */
+export function openEnum<const T extends readonly [string, ...string[]]>(values: T) {
+  return z.union([z.enum(values), z.string()]);
+}
+
+/** Literal ou valores de `z.enum` no campo `type` de uma variante. */
+function variantTypes(type: z.ZodTypeAny): readonly string[] {
+  if (type instanceof z.ZodLiteral && typeof type.value === "string") return [type.value];
+  if (type instanceof z.ZodEnum) return type.options as readonly string[];
+  return [];
+}
+
+/**
+ * União por `type` numa resposta da API: cada tipo conhecido com os seus
+ * campos, e um tipo novo só com `type` (os campos dele ficam de fora, como todo
+ * campo fora do schema). Um tipo conhecido fora do formato continua recusado.
+ */
+export function openTypeUnion<const T extends readonly [AnyZodObject, ...AnyZodObject[]]>(
+  variants: T,
+): z.ZodUnion<[T[number], NewTypeVariant]> {
+  const known = variants.flatMap((variant) => variantTypes(variant.shape.type));
+  const newType: NewTypeVariant = z.object({
+    type: z.string().refine((type) => !known.includes(type), "tipo conhecido fora do formato"),
+  });
+  // O compilador não aceita o variádico `[...T, novo]` como "ao menos dois";
+  // o tipo declarado é o mesmo: qualquer variante conhecida ou o tipo novo.
+  return z.union([...variants, newType] as unknown as [T[number], NewTypeVariant]);
+}
+
+type NewTypeVariant = z.ZodObject<{ type: z.ZodEffects<z.ZodString> }>;
+
+/**
+ * Tipo do SDK com as listas conhecidas abertas, como a saída do MCP aceita
+ * (veja {@link openEnum}): `"a" | "b"` passa a aceitar outro texto, e `0 | 30`,
+ * outro número. Os demais campos seguem conferidos contra o tipo do SDK.
+ */
+export type OpenEnums<T> = T extends string
+  ? T | (string & {})
+  : T extends number
+    ? T | (number & {})
+    : T extends readonly (infer Item)[]
+      ? OpenEnums<Item>[]
+      : T extends object
+        ? { [Key in keyof T]: OpenEnums<T[Key]> }
+        : T;
+
+const SEND_OUTCOMES = ["rejected", "accepted", "unknown"] as const;
+const SEND_RETRIES = ["backoff", "after_correction", "reconcile_first", "unknown"] as const;
+
+/** Valor de `outcome` que o erro revisado (perfil assistant) anuncia. */
+export function isReviewedOutcome(value: string): boolean {
+  return (SEND_OUTCOMES as readonly string[]).includes(value);
+}
+
+/** Valor de `retry` que o erro revisado (perfil assistant) anuncia. */
+export function isReviewedRetry(value: string): boolean {
+  return (SEND_RETRIES as readonly string[]).includes(value);
+}
+
 export const structuredErrorSchema = z
   .object({
-    outcome: z.enum(["rejected", "accepted", "unknown"]).optional(),
-    retry: z.enum(["backoff", "after_correction", "reconcile_first", "unknown"]).optional(),
+    outcome: z.enum(SEND_OUTCOMES).optional(),
+    retry: z.enum(SEND_RETRIES).optional(),
     code: z.string().describe("Código estável do erro da API BotoZap."),
     message: z.string().describe("Mensagem segura e acionável do erro."),
     status: z
@@ -62,11 +128,13 @@ export const structuredErrorSchema = z
   .describe("Erro estruturado sem credenciais, tokens ou headers de request.");
 
 /**
- * Erro do catálogo completo: o revisado mais `meta_code`. O perfil assistant
- * (app revisado do ChatGPT) segue anunciando `structuredErrorSchema`; lá o
- * código da Meta vai só no texto.
+ * Erro do catálogo completo: o revisado com `outcome` e `retry` abertos, mais
+ * `meta_code`. O perfil assistant (app revisado do ChatGPT) segue anunciando
+ * `structuredErrorSchema`; lá o código da Meta vai só no texto.
  */
 export const fullStructuredErrorSchema = structuredErrorSchema.extend({
+  outcome: openEnum(SEND_OUTCOMES).optional(),
+  retry: openEnum(SEND_RETRIES).optional(),
   meta_code: z
     .number()
     .int()
@@ -154,6 +222,14 @@ function offsetListResultSchemaFor<Item extends z.ZodTypeAny>(itemSchema: Item) 
     .strip();
 }
 
+const reactionShape = {
+  message_id: z.string().describe("WhatsApp: UUID interno do alvo. Instagram: mid do alvo."),
+  wamid: z.string().optional(),
+  emoji: z.string(),
+};
+const REACTION_ACTIONS = ["react", "unreact"] as const;
+const REACTION_DESCRIPTION = "Só em type='reaction': alvo e ação.";
+
 export const sendMessageResultSchema = z
   .object({
     id: internalUuidSchema
@@ -179,25 +255,25 @@ export const sendMessageResultSchema = z
     warnings: z.array(z.object({ code: z.string(), message: z.string() }).strip()).optional(),
     type: z.string().optional().describe("WhatsApp: só em reação. Instagram: text, interactive ou o tipo da mídia."),
     reaction: z
-      .object({
-        message_id: z.string().describe("WhatsApp: UUID interno do alvo. Instagram: mid do alvo."),
-        wamid: z.string().optional(),
-        emoji: z.string(),
-        action: z.enum(["react", "unreact"]),
-      })
+      .object({ ...reactionShape, action: z.enum(REACTION_ACTIONS) })
       .strip()
       .optional()
-      .describe("Só em type='reaction': alvo e ação."),
+      .describe(REACTION_DESCRIPTION),
   })
   .strip() satisfies z.ZodType<SendResult>;
 
 /**
  * Recibo de envio no catálogo completo: acrescenta `reply_to` (resposta
- * citando). O perfil assistant segue com {@link sendMessageResultSchema}
- * (ver `catalog-profile.ts`).
+ * citando) e aceita ação de reação nova. O perfil assistant segue com
+ * {@link sendMessageResultSchema} (ver `catalog-profile.ts`).
  */
 export const fullSendMessageResultSchema = sendMessageResultSchema
   .extend({
+    reaction: z
+      .object({ ...reactionShape, action: openEnum(REACTION_ACTIONS) })
+      .strip()
+      .optional()
+      .describe(REACTION_DESCRIPTION),
     reply_to: z
       .object({
         message_id: internalUuidSchema.describe("UUID interno da mensagem citada."),
@@ -207,7 +283,7 @@ export const fullSendMessageResultSchema = sendMessageResultSchema
       .optional()
       .describe("Só quando o envio citou outra mensagem (reply_to)."),
   })
-  .strip() satisfies z.ZodType<SendResult>;
+  .strip() satisfies z.ZodType<OpenEnums<SendResult>>;
 
 /** Public multi-channel identity, additive on older API versions. */
 const channelShape = {
@@ -219,6 +295,8 @@ const channelShape = {
   }).strip().nullable().optional(),
 };
 
+const MESSAGE_DIRECTIONS = ["inbound", "outbound"] as const;
+
 export const messageSchema = z
   .object({
     ...channelShape,
@@ -228,7 +306,7 @@ export const messageSchema = z
     conversation_id: internalUuidSchema.nullable(),
     phone_number_id: internalPhoneNumberIdSchema.nullable(),
     contact_id: internalUuidSchema.nullable(),
-    direction: z.enum(["inbound", "outbound"]),
+    direction: z.enum(MESSAGE_DIRECTIONS),
     type: z.string().describe("Tipo da Mensagem: text, image, template etc."),
     status: z.string(),
     source: z.string(),
@@ -249,11 +327,12 @@ export const getMessageResultSchema = itemResultSchemaFor(messageSchema);
 
 /**
  * Mensagem no catálogo completo: acrescenta a citada (`reply_to`), a voz
- * ouvida (`played_at`) e a transcrição do áudio recebido (`transcription`).
- * O perfil assistant segue com {@link messageSchema}.
+ * ouvida (`played_at`) e a transcrição do áudio recebido (`transcription`), e
+ * aceita direção nova. O perfil assistant segue com {@link messageSchema}.
  */
 export const fullMessageSchema = messageSchema
   .extend({
+    direction: openEnum(MESSAGE_DIRECTIONS),
     reply_to: z
       .object({
         message_id: internalUuidSchema.nullable().describe("UUID interno da citada; null quando ela não está no histórico do BotoZap."),
@@ -274,7 +353,7 @@ export const fullMessageSchema = messageSchema
       .optional()
       .describe("Áudio recebido: transcrição que a IA já fez; null quando não há."),
   })
-  .strip() satisfies z.ZodType<Omit<Message, "phone_number_id"> & {phone_number_id: string | null}>;
+  .strip() satisfies z.ZodType<OpenEnums<Omit<Message, "phone_number_id"> & {phone_number_id: string | null}>>;
 
 export const listFullMessagesResultSchema = cursorListResultSchemaFor(fullMessageSchema);
 
@@ -333,8 +412,8 @@ export const listContactsResultSchema = cursorListResultSchemaFor(contactSchema)
 
 export const contactResultSchema = itemResultSchemaFor(contactSchema);
 
-const consentChannel = z.enum(["whatsapp", "instagram"]);
-const consentPurpose = z.enum(["marketing", "utility"]);
+const consentChannel = openEnum(["whatsapp", "instagram"]);
+const consentPurpose = openEnum(["marketing", "utility"]);
 
 /** Aviso de create_contact sobre um Consentimento inicial que não valeu. */
 export const contactWarningSchema = z
@@ -363,7 +442,7 @@ export const consentSchema = z
     id: internalUuidSchema,
     channel: consentChannel,
     purpose: consentPurpose,
-    state: z.enum(["granted", "revoked"]).describe("granted = aceitou; revoked = recusou."),
+    state: openEnum(["granted", "revoked"]).describe("granted = aceitou; revoked = recusou."),
     origin: z
       .string()
       .describe("manual, import, api, keyword (Palavra de saída), conversation_button, contact_keyword (Palavra de volta), template_button (botão de saída do template), meta_opt_out (recusa informada pela Meta) ou owner_declaration (declaração do dono no follow-up de Marketing)."),
@@ -371,7 +450,7 @@ export const consentSchema = z
     evidence: z.string(),
     created_at: z.string(),
   })
-  .strip() satisfies z.ZodType<Consent>;
+  .strip() satisfies z.ZodType<OpenEnums<Consent>>;
 
 export const contactConsentsResultSchema = itemResultSchemaFor(
   z
@@ -379,7 +458,7 @@ export const contactConsentsResultSchema = itemResultSchemaFor(
       current: z.array(consentSchema).describe("O registro vigente por canal e finalidade."),
       history: z.array(consentSchema).describe("Todos os registros, do mais novo ao mais antigo."),
     })
-    .strip() satisfies z.ZodType<ContactConsents>,
+    .strip() satisfies z.ZodType<OpenEnums<ContactConsents>>,
 );
 
 export const recordConsentResultSchema = itemResultSchemaFor(consentSchema);
@@ -392,8 +471,8 @@ export const consentRequestResultSchema = itemResultSchemaFor(
       conversation_id: internalUuidSchema,
       contact_id: internalUuidSchema,
       channel: consentChannel.describe("Canal do envio."),
-      type: z.literal("interactive"),
-      status: z.literal("sent"),
+      type: openEnum(["interactive"]),
+      status: openEnum(["sent"]),
       sent_to: z.string(),
       purposes: z.array(consentPurpose),
       body: z.string().describe("Texto enviado."),
@@ -402,7 +481,7 @@ export const consentRequestResultSchema = itemResultSchemaFor(
         .optional()
         .describe("send_unrecorded = a Meta aceitou e o registro falhou: NÃO reenvie."),
     })
-    .strip() satisfies z.ZodType<ConsentRequestResult>,
+    .strip() satisfies z.ZodType<OpenEnums<ConsentRequestResult>>,
 );
 
 /** Resultado MCP explícito para APIs que concluíram com HTTP 204. */
@@ -422,7 +501,7 @@ export const pendingSendsResultSchema = itemResultSchemaFor(
     z
       .object({
         id: internalUuidSchema,
-        status: z.enum(["unconfirmed"]).describe("Sem confirmação da Meta há mais de uns 5 minutos."),
+        status: openEnum(["unconfirmed"]).describe("Sem confirmação da Meta há mais de uns 5 minutos."),
         kind: z.string().nullable(),
         preview: z.string().nullable().describe("Corpo, legenda ou nome do template enviado, quando há."),
         created_at: z.string().describe("Quando o envio saiu (ISO 8601)."),
@@ -432,7 +511,7 @@ export const pendingSendsResultSchema = itemResultSchemaFor(
 );
 
 export const pendingSendMarkResultSchema = itemResultSchemaFor(
-  z.object({ id: internalUuidSchema, status: z.enum(["sent", "not_sent"]) }).strip(),
+  z.object({ id: internalUuidSchema, status: openEnum(["sent", "not_sent"]) }).strip(),
 );
 
 export const conversationReadResultSchema = itemResultSchemaFor(
@@ -448,14 +527,19 @@ export const emptyOperationResultSchema = z
   .object({ success: z.literal(true) })
   .strict();
 
+const LAST_MESSAGE_FIELDS = {
+  id: true, wamid: true, direction: true, type: true, status: true,
+  content: true, event_at: true, wa_timestamp: true, created_at: true,
+} as const;
+const CONVERSATION_STATUSES = ["active", "ended"] as const;
+const ENTRY_POINTS = ["ctwa", "organic"] as const;
+const ENTRY_POINT_DESCRIPTION = "Origem: ctwa (anúncio Click-to-WhatsApp), organic ou null (desconhecida).";
+
 export const conversationSchema = z
   .object({
     ...channelShape,
     closed_at: z.string().nullable().optional(),
-    last_message: messageSchema.pick({
-      id: true, wamid: true, direction: true, type: true, status: true,
-      content: true, event_at: true, wa_timestamp: true, created_at: true,
-    }).nullable().optional(),
+    last_message: messageSchema.pick(LAST_MESSAGE_FIELDS).nullable().optional(),
     id: internalUuidSchema.describe("UUID interno da Conversa no BotoZap."),
     phone_number_id: internalPhoneNumberIdSchema.nullable(),
     phone_number_meta_id: metaPhoneNumberIdSchema.nullable(),
@@ -474,13 +558,13 @@ export const conversationSchema = z
       })
       .strip(),
     agent_paused_at: z.string().nullable().optional(),
-    status: z.enum(["active", "ended"]),
+    status: z.enum(CONVERSATION_STATUSES),
     window_expires_at: z.string().nullable(),
     entry_point: z
-      .enum(["ctwa", "organic"])
+      .enum(ENTRY_POINTS)
       .nullable()
       .optional()
-      .describe("Origem: ctwa (anúncio Click-to-WhatsApp), organic ou null (desconhecida)."),
+      .describe(ENTRY_POINT_DESCRIPTION),
     referral: z
       .object({
         source_id: z.string().nullable(),
@@ -513,6 +597,37 @@ export const listConversationsResultSchema =
   cursorListResultSchemaFor(conversationSchema);
 
 export const conversationResultSchema = itemResultSchemaFor(conversationSchema);
+
+/**
+ * Conversa no catálogo completo: aceita status, origem e direção da última
+ * mensagem novos. O perfil assistant segue com {@link conversationSchema}.
+ */
+export const fullConversationSchema = conversationSchema
+  .extend({
+    last_message: fullMessageSchema.pick(LAST_MESSAGE_FIELDS).nullable().optional(),
+    status: openEnum(CONVERSATION_STATUSES),
+    entry_point: openEnum(ENTRY_POINTS).nullable().optional().describe(ENTRY_POINT_DESCRIPTION),
+  })
+  .strip() satisfies z.ZodType<OpenEnums<Omit<Conversation, "phone_number_id"> & {phone_number_id: string | null}>>;
+
+export const listFullConversationsResultSchema = cursorListResultSchemaFor(fullConversationSchema);
+
+export const fullConversationResultSchema = itemResultSchemaFor(fullConversationSchema);
+
+/** Rascunho do painel de revisão (`stage_review_reply`), montado pelo MCP. */
+function stageReviewReplyResultSchemaFor(conversation: AnyZodObject) {
+  return z.object({
+    customer_id: z.string().uuid(),
+    conversation,
+    draft: z.object({ text: z.string(), idempotency_key: z.string().uuid() }).strict(),
+  }).strict();
+}
+
+/** `stage_review_reply` do perfil assistant (revisado). */
+export const stageReviewReplyResultSchema = stageReviewReplyResultSchemaFor(conversationSchema);
+
+/** `stage_review_reply` do catálogo completo: a conversa aceita valor novo. */
+export const fullStageReviewReplyResultSchema = stageReviewReplyResultSchemaFor(fullConversationSchema);
 
 export const customerSchema = z
   .object({
@@ -560,27 +675,23 @@ export const fullCustomerResultSchema = itemResultSchemaFor(fullCustomerSchema);
 
 export const connectionBillingSchema = z
   .object({
-    outcome: z
-      .enum(["included", "occupies_slot", "creates_slot", "refused"])
+    outcome: openEnum(["included", "occupies_slot", "creates_slot", "refused"])
       .describe("included = entra no que o plano inclui; occupies_slot = usa um slot vazio; creates_slot = compra um slot de R$ 47/mês; refused = a conexão será recusada."),
     amount_cents: z.number().int().nullable().describe("4700 em creates_slot; null nos demais."),
-    reason: z
-      .enum(["free_cap", "slot_limit", "billing_customer_required", "capacity_required"])
+    reason: openEnum(["free_cap", "slot_limit", "billing_customer_required", "capacity_required"])
       .nullable()
       .describe("Só em refused: free_cap = assine o plano; slot_limit = pague uma fatura em aberto; billing_customer_required = fale com o suporte; capacity_required = compre um slot antes."),
     message: z.string().describe("Texto em português para mostrar ao usuário."),
   })
-  .strip() satisfies z.ZodType<ConnectionBilling>;
+  .strip() satisfies z.ZodType<OpenEnums<ConnectionBilling>>;
 
 export const setupLinkSchema = z
   .object({
     id: internalUuidSchema.describe("UUID interno do Setup Link no BotoZap."),
-    channel: z
-      .enum(["whatsapp", "instagram"])
+    channel: openEnum(["whatsapp", "instagram"])
       .describe("Canal que o link conecta (um canal por link)."),
-    status: z.enum(["active", "expired", "revoked"]),
-    whatsapp_setup_status: z
-      .enum(["pending", "in_progress", "completed", "failed"])
+    status: openEnum(["active", "expired", "revoked"]),
+    whatsapp_setup_status: openEnum(["pending", "in_progress", "completed", "failed"])
       .describe(
         "Andamento da conexão; apesar do nome, vale para os dois canais (no Instagram, completed quando a conta conecta).",
       ),
@@ -590,7 +701,7 @@ export const setupLinkSchema = z
         "URL pública com token opaco embutido (/whatsapp/setup/<token> ou /instagram/setup/<token>).",
       ),
     allowed_connection_types: z
-      .array(z.enum(["dedicated", "coexistence"]))
+      .array(openEnum(["dedicated", "coexistence"]))
       .describe("Modos do WhatsApp; sempre [] em links do Instagram."),
     language: z
       .string()
@@ -622,7 +733,7 @@ export const setupLinkSchema = z
       .optional()
       .describe("O que acontece na cobrança quando o Cliente conectar; null quando não deu para conferir agora."),
   })
-  .strip() satisfies z.ZodType<SetupLink>;
+  .strip() satisfies z.ZodType<OpenEnums<SetupLink>>;
 
 export const listSetupLinksResultSchema = offsetListResultSchemaFor(setupLinkSchema);
 
@@ -657,7 +768,7 @@ export const apiLogSchema = z
     meta_error_code: z.number().nullable().optional(),
     send_outcome: z.string().nullable().optional(),
     phone_number_id: internalUuidSchema.nullable().optional(),
-    environment: z.enum(["live", "sandbox"]).nullable().optional(),
+    environment: openEnum(["live", "sandbox"]).nullable().optional(),
     id: internalUuidSchema,
     source: z.string(),
     method: z.string(),
@@ -669,7 +780,7 @@ export const apiLogSchema = z
     request_id: z.string().nullable().optional(),
     created_at: z.string(),
   })
-  .strip() satisfies z.ZodType<ApiLog>;
+  .strip() satisfies z.ZodType<OpenEnums<ApiLog>>;
 
 export const listApiLogsResultSchema = cursorListResultSchemaFor(apiLogSchema);
 
@@ -688,17 +799,26 @@ export const metaWebhookHourSchema = metaHourCountSchema
 
 export const listMetaWebhookHourlyResultSchema = cursorListResultSchemaFor(metaWebhookHourSchema);
 
+const USER_ROLES = ["owner", "admin", "member"] as const;
+
 export const userSchema = z
   .object({
     id: internalUuidSchema,
     user_id: internalUuidSchema,
     email: z.string().nullable(),
     name: z.string().nullable(),
-    role: z.enum(["owner", "admin", "member"]),
+    role: z.enum(USER_ROLES),
   })
   .strip() satisfies z.ZodType<User>;
 
 export const listUsersResultSchema = offsetListResultSchemaFor(userSchema);
+
+/** Membro no catálogo completo: aceita papel novo. O perfil assistant segue com {@link userSchema}. */
+export const fullUserSchema = userSchema
+  .extend({ role: openEnum(USER_ROLES) })
+  .strip() satisfies z.ZodType<OpenEnums<User>>;
+
+export const listFullUsersResultSchema = offsetListResultSchemaFor(fullUserSchema);
 
 export const webhookChannelHealthSchema = z
   .object({
@@ -784,14 +904,14 @@ export const webhookDeliverySchema = z
     endpoint_id: internalUuidSchema,
     channel_account_id: internalUuidSchema.nullable().optional(),
     event_type: z.string(),
-    status: z.enum(["pending", "success", "failed", "exhausted", "limited"]),
+    status: openEnum(["pending", "success", "failed", "exhausted", "limited"]),
     response_code: z.number().int().nullable(),
     attempts: z.number().int().nonnegative(),
     last_attempt_at: z.string().nullable(),
     next_retry_at: z.string().nullable(),
     created_at: z.string(),
   })
-  .strip() satisfies z.ZodType<WebhookDelivery>;
+  .strip() satisfies z.ZodType<OpenEnums<WebhookDelivery>>;
 
 export const listWebhookDeliveriesResultSchema =
   cursorListResultSchemaFor(webhookDeliverySchema);
@@ -800,10 +920,10 @@ export const webhookDeliveryReplayResultSchema = itemResultSchemaFor(
   z
     .object({
       id: internalUuidSchema,
-      status: z.literal("pending").describe("A entrega voltou para a fila."),
+      status: openEnum(["pending"]).describe("A entrega voltou para a fila."),
       replayed: z.literal(true),
     })
-    .strip() satisfies z.ZodType<WebhookDeliveryReplay>,
+    .strip() satisfies z.ZodType<OpenEnums<WebhookDeliveryReplay>>,
 );
 
 export const phoneNumberSchema = z
@@ -915,8 +1035,7 @@ export const phoneNumberSyncResultSchema = itemResultSchemaFor(
 export const webhookSubscriptionResultSchema = itemResultSchemaFor(
   z
     .object({
-      webhook_subscription: z
-        .enum(["subscribed", "missing", "unknown"])
+      webhook_subscription: openEnum(["subscribed", "missing", "unknown"])
         .describe("subscribed: a Meta manda as mensagens para o BotoZap; missing: não manda; unknown: a Meta não respondeu."),
     })
     .strip(),
@@ -926,11 +1045,14 @@ export const historyImportResultSchema = itemResultSchemaFor(
   z
     .object({
       phone_id: z.string(),
-      status: z
-        .enum(["awaiting_choice", "queued", "requested", "declined", "failed", "expired", "unconfirmed", "skipped"])
+      status: openEnum(["awaiting_choice", "queued", "requested", "declined", "failed", "expired", "unconfirmed", "skipped"])
         .describe("awaiting_choice: esperando a escolha; queued: escolhida, pedido à Meta ainda vai sair; os demais são o desfecho."),
-      window_days: z.union([z.literal(0), z.literal(30), z.literal(180)]).nullable().describe("Dias escolhidos; null sem escolha."),
-      window_source: z.enum(["customer", "default"]).nullable(),
+      // Os dias conhecidos e outro número que a API passe a oferecer.
+      window_days: z
+        .union([z.union([z.literal(0), z.literal(30), z.literal(180)]), z.number().int()])
+        .nullable()
+        .describe("Dias escolhidos; null sem escolha."),
+      window_source: openEnum(["customer", "default"]).nullable(),
       window_set_at: z.string().nullable(),
       can_choose: z.boolean().describe("A escolha ainda é aceita."),
       default_window_days: z.number().int().describe("Dias aplicados se ninguém escolher."),
@@ -1024,7 +1146,7 @@ const metaCostGroupShape = {
     .number()
     .nullable()
     .describe("Custo da Meta + volume × tarifa publicada onde a Meta não informou; null sem tarifa conhecida."),
-  cost_source: z.enum(["meta", "estimate", "mixed"]).nullable(),
+  cost_source: openEnum(["meta", "estimate", "mixed"]).nullable(),
 };
 
 export const metaCostReportSchema = z
@@ -1037,7 +1159,7 @@ export const metaCostReportSchema = z
     from: z.string(),
     to: z.string(),
     unavailable: z.boolean(),
-    unavailable_reason: z.enum(["not_synced", "cost_not_returned"]).nullable(),
+    unavailable_reason: openEnum(["not_synced", "cost_not_returned"]).nullable(),
     totals: z.array(z.object(metaCostGroupShape).strip()),
     by_day: z.array(z.object({ day: z.string(), ...metaCostGroupShape }).strip()),
     by_category: z.array(
@@ -1069,14 +1191,14 @@ export const metaCostReportSchema = z
       })
       .strip(),
   })
-  .strip() satisfies z.ZodType<MetaCostReport>;
+  .strip() satisfies z.ZodType<OpenEnums<MetaCostReport>>;
 
 export const metaCostsResultSchema = itemResultSchemaFor(metaCostReportSchema);
 
 export const businessSlotSchema = z
   .object({
     id: internalUuidSchema.describe("UUID interno do slot; use em cancel_business_slot."),
-    status: z.enum(["open", "canceled"]),
+    status: openEnum(["open", "canceled"]),
     customer_id: internalUuidSchema
       .nullable()
       .describe("Cliente que ocupa o slot; null quando o slot está vazio."),
@@ -1093,14 +1215,13 @@ export const businessSlotSchema = z
       .describe("O negócio que ocupa o slot está pausado porque a fatura venceu há mais de 7 dias; pagar libera na hora."),
     created_at: z.string(),
   })
-  .strip() satisfies z.ZodType<BusinessSlot>;
+  .strip() satisfies z.ZodType<OpenEnums<BusinessSlot>>;
 
 export const businessSlotResultSchema = itemResultSchemaFor(businessSlotSchema);
 
 export const billingSchema = z
   .object({
-    plan: z
-      .enum(["paid", "free", "trial", "courtesy"])
+    plan: openEnum(["paid", "free", "trial", "courtesy"])
       .describe("paid = plano pago; free; trial = teste grátis; courtesy = conta cortesia, sem cobrança."),
     included_businesses: z
       .number()
@@ -1118,7 +1239,7 @@ export const billingSchema = z
     slots: z.array(businessSlotSchema).describe("Slots ativos, dos mais antigos aos mais novos."),
     guarantee: z
       .object({
-        term: z.enum(["monthly", "annual"]).describe("Ciclo da assinatura."),
+        term: openEnum(["monthly", "annual"]).describe("Ciclo da assinatura."),
         amount_cents: z.number().int().describe("Valor devolvido no cancelamento, em centavos."),
         deadline: z.string().describe("Prazo final da garantia (ISO 8601)."),
       })
@@ -1127,16 +1248,21 @@ export const billingSchema = z
       .optional()
       .describe("Garantia de 7 dias: presente enquanto cancelar ainda devolve a primeira mensalidade integral; null quando não há direito."),
   })
-  .strip() satisfies z.ZodType<Billing>;
+  .strip() satisfies z.ZodType<OpenEnums<Billing>>;
 
 export const billingResultSchema = itemResultSchemaFor(billingSchema);
+
+/** Pedido de exportação com as listas abertas; escopo de tipo novo chega só com `type`. */
+type OpenAccountExport = OpenEnums<Omit<AccountExport, "scope">> & {
+  scope: AccountExport["scope"] | { type: string };
+};
 
 export const accountExportSchema = z
   .object({
     id: internalUuidSchema,
     status: z.string().describe("pending (na fila), processing, ready (pronto), failed ou expired (passou os 7 dias)."),
-    format: z.enum(["json", "csv"]),
-    scope: z.discriminatedUnion("type", [
+    format: openEnum(["json", "csv"]),
+    scope: openTypeUnion([
       z
         .object({
           type: z.literal("account"),
@@ -1169,7 +1295,7 @@ export const accountExportSchema = z
       .nullable()
       .describe("Só em get_export, com o pedido pronto e dentro do prazo."),
   })
-  .strip() satisfies z.ZodType<AccountExport>;
+  .strip() satisfies z.ZodType<OpenAccountExport>;
 
 export const exportResultSchema = itemResultSchemaFor(accountExportSchema);
 
@@ -1326,17 +1452,25 @@ export const deleteCommentRuleResultSchema = itemResultSchemaFor(z.object({
   deleted: z.literal(true),
 }).strip());
 
+// Menu, perguntas e regras de mensagem do Instagram. A entrada (o que a API
+// aceita) é fechada e strict; a resposta usa as mesmas formas, mas aceita campo
+// novo (fica de fora) e tipo novo (chega só com `type`).
+const postbackShape = { type: z.literal("postback"), title: z.string(), payload: z.string() };
+const webUrlShape = { type: z.literal("web_url"), title: z.string(), url: z.string() };
+const iceBreakerShape = { question: z.string(), payload: z.string() };
+
 export const instagramMenuItemSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("postback"), title: z.string(), payload: z.string() }).strict(),
-  z.object({ type: z.literal("web_url"), title: z.string(), url: z.string() }).strict(),
+  z.object(postbackShape).strict(),
+  z.object(webUrlShape).strict(),
 ]);
-export const instagramIceBreakerSchema = z.object({ question: z.string(), payload: z.string() }).strict();
+export const instagramIceBreakerSchema = z.object(iceBreakerShape).strict();
+const menuItemResponseSchema = openTypeUnion([z.object(postbackShape), z.object(webUrlShape)]);
 
 export const messengerProfileResultSchema = itemResultSchemaFor(z.object({
   channel_account_id: internalUuidSchema,
   config: z.object({
-    ice_breakers: z.array(instagramIceBreakerSchema),
-    persistent_menu: z.array(instagramMenuItemSchema),
+    ice_breakers: z.array(z.object(iceBreakerShape)),
+    persistent_menu: z.array(menuItemResponseSchema),
   }).strip(),
   revision: z.number().int().nonnegative(),
   sync_status: z.string(),
@@ -1345,34 +1479,65 @@ export const messengerProfileResultSchema = itemResultSchemaFor(z.object({
   updated_at: z.string().nullable(),
 }).strip());
 
+const genericElementShape = { title: z.string(), subtitle: z.string().optional(), image_url: z.string().optional() };
+const defaultActionShape = { type: z.literal("web_url"), url: z.string() };
+
 export const instagramInteractiveSchema = z.union([
   z.object({ type: z.literal("button"), body: z.object({ text: z.string() }).strict(),
     action: z.object({ buttons: z.array(instagramMenuItemSchema) }).strict() }).strict(),
   z.object({ type: z.literal("generic"), elements: z.array(z.object({
-    title: z.string(), subtitle: z.string().optional(), image_url: z.string().optional(),
-    default_action: z.object({ type: z.literal("web_url"), url: z.string() }).strict().optional(),
+    ...genericElementShape,
+    default_action: z.object(defaultActionShape).strict().optional(),
     buttons: z.array(instagramMenuItemSchema).optional(),
   }).strict()) }).strict(),
 ]);
+const interactiveResponseSchema = openTypeUnion([
+  z.object({ type: z.literal("button"), body: z.object({ text: z.string() }),
+    action: z.object({ buttons: z.array(menuItemResponseSchema) }) }),
+  z.object({ type: z.literal("generic"), elements: z.array(z.object({
+    ...genericElementShape,
+    default_action: openTypeUnion([z.object(defaultActionShape)]).optional(),
+    buttons: z.array(menuItemResponseSchema).optional(),
+  })) }),
+]);
+
+const textMessageShape = { type: z.literal("text"), text: z.string(), quick_replies: z.array(z.record(z.unknown())).optional() };
+const mediaMessageShape = { type: z.enum(["image", "video", "audio", "document"]), link: z.string(), filename: z.string().optional() };
+const agentActionShape = { type: z.literal("agent"), agent_id: z.string().uuid().optional(), router_id: z.string().uuid().optional() };
+const stageActionShape = { type: z.literal("stage"), stage_id: z.string().uuid().nullable() };
+const tagsActionShape = { type: z.literal("tags"), add: z.array(z.string()).optional(), remove: z.array(z.string()).optional() };
+const assignActionShape = { type: z.literal("assign"), user_id: z.string().uuid() };
 
 export const messageRuleActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("message"), message: z.union([
-    z.object({ type: z.literal("text"), text: z.string(), quick_replies: z.array(z.record(z.unknown())).optional() }).strict(),
-    z.object({ type: z.enum(["image", "video", "audio", "document"]), link: z.string(), filename: z.string().optional() }).strict(),
+    z.object(textMessageShape).strict(),
+    z.object(mediaMessageShape).strict(),
     z.object({ type: z.literal("interactive"), interactive: instagramInteractiveSchema }).strict(),
   ]) }).strict(),
-  z.object({ type: z.literal("agent"), agent_id: z.string().uuid().optional(), router_id: z.string().uuid().optional() }).strict(),
-  z.object({ type: z.literal("stage"), stage_id: z.string().uuid().nullable() }).strict(),
-  z.object({ type: z.literal("tags"), add: z.array(z.string()).optional(), remove: z.array(z.string()).optional() }).strict(),
-  z.object({ type: z.literal("assign"), user_id: z.string().uuid() }).strict(),
+  z.object(agentActionShape).strict(),
+  z.object(stageActionShape).strict(),
+  z.object(tagsActionShape).strict(),
+  z.object(assignActionShape).strict(),
 ]);
-export const messageRuleTriggerSchema = z.enum(["keyword", "story_reply", "story_mention", "share", "ref", "ad"]);
+const messageRuleActionResponseSchema = openTypeUnion([
+  z.object({ type: z.literal("message"), message: openTypeUnion([
+    z.object(textMessageShape),
+    z.object(mediaMessageShape),
+    z.object({ type: z.literal("interactive"), interactive: interactiveResponseSchema }),
+  ]) }),
+  z.object(agentActionShape),
+  z.object(stageActionShape),
+  z.object(tagsActionShape),
+  z.object(assignActionShape),
+]);
+const MESSAGE_RULE_TRIGGERS = ["keyword", "story_reply", "story_mention", "share", "ref", "ad"] as const;
+export const messageRuleTriggerSchema = z.enum(MESSAGE_RULE_TRIGGERS);
 export const messageRuleSchema = z.object({
   id: internalUuidSchema, account_id: internalUuidSchema, channel_account_id: internalUuidSchema,
-  name: z.string(), trigger: messageRuleTriggerSchema, keywords: z.array(z.string()), excluded_keywords: z.array(z.string()),
+  name: z.string(), trigger: openEnum(MESSAGE_RULE_TRIGGERS), keywords: z.array(z.string()), excluded_keywords: z.array(z.string()),
   story_contains: z.string().nullable(), ref: z.string().nullable(), ad_id: z.string().nullable(),
   ref_link: z.string().nullable().optional(), require_follow: z.boolean().optional(), non_follower_text: z.string().nullable().optional(),
-  priority: z.number(), is_active: z.boolean(), actions: z.array(messageRuleActionSchema),
+  priority: z.number(), is_active: z.boolean(), actions: z.array(messageRuleActionResponseSchema),
   created_at: z.string(), updated_at: z.string(),
 }).strip();
 export const messageRuleResultSchema = itemResultSchemaFor(messageRuleSchema);

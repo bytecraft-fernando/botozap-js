@@ -4,7 +4,7 @@ import {toolAnnotations,type ToolPolicy} from './permissions.js';
 import {FREE_CUSTOMER_NOTE,FREE_NUMBER_NOTE,FREE_SEND_NOTE} from './free-plan-notes.js';
 import {CONSENT_SEND_NOTE} from './consent-notes.js';
 import {CLOSED_CONVERSATION_SEND_NOTE,MESSAGE_FIELDS_NOTE,REPLY_CONVERSATION_NOTE,REPLY_TO_NOTE} from './message-notes.js';
-import {customerResultSchema,getMessageResultSchema,getPhoneNumberResultSchema,listCustomersResultSchema,listMessagesResultSchema,listPhoneNumbersResultSchema,listTemplatesResultSchema,sendMessageResultSchema,templateResultSchema} from './schemas.js';
+import {conversationResultSchema,customerResultSchema,getMessageResultSchema,getPhoneNumberResultSchema,listConversationsResultSchema,listCustomersResultSchema,listMessagesResultSchema,listPhoneNumbersResultSchema,listTemplatesResultSchema,listUsersResultSchema,sendMessageResultSchema,stageReviewReplyResultSchema,templateResultSchema} from './schemas.js';
 
 export type CatalogProfile = 'assistant' | 'full';
 const descriptions: Record<string, [string,string]> = {
@@ -78,8 +78,9 @@ export function fullCatalogDescription(name: string, original: string): string {
 
 /**
  * Saídas congeladas do perfil assistant. O catálogo completo publica campos
- * novos (`plan_suspended`, `opt_out_buttons`); no perfil assistant o schema e a projeção validada
- * seguem os mesmos da revisão.
+ * novos (`plan_suspended`, `opt_out_buttons`) e aceita valor novo nas listas
+ * conhecidas (status, direção, papel); no perfil assistant o schema e a
+ * projeção validada seguem os mesmos da revisão.
  */
 const assistantOutputs: Record<string,AnyZodObject> = {
   list_customers: listCustomersResultSchema,
@@ -93,6 +94,10 @@ const assistantOutputs: Record<string,AnyZodObject> = {
   reply_to_conversation: sendMessageResultSchema,
   list_messages: listMessagesResultSchema,
   get_message: getMessageResultSchema,
+  list_conversations: listConversationsResultSchema,
+  get_conversation: conversationResultSchema,
+  list_users: listUsersResultSchema,
+  stage_review_reply: stageReviewReplyResultSchema,
 };
 export function assistantOutputSchema(name: string, original: AnyZodObject): AnyZodObject {
   return assistantOutputs[name]??original;

@@ -6,13 +6,13 @@ import type { ListConversationsParams, RequestConsentParams } from "@botozap/sdk
 import { emptyOperationResult, type Register } from "../register.js";
 import {
   consentRequestResultSchema,
-  conversationResultSchema,
+  fullConversationResultSchema,
   emptyOperationResultSchema,
   conversationReadResultSchema,
   pendingSendsResultSchema,
   pendingSendMarkResultSchema,
   conversationTypingResultSchema,
-  listConversationsResultSchema,
+  listFullConversationsResultSchema,
   fullSendMessageResultSchema,
 } from "../schemas.js";
 
@@ -68,7 +68,7 @@ export function registerConversationTools(register: Register): void {
       after: z.string().optional(),
       before: z.string().optional(),
     },
-    listConversationsResultSchema,
+    listFullConversationsResultSchema,
     (client, args) => client.conversations.list(args as ListConversationsParams),
   );
 
@@ -76,7 +76,7 @@ export function registerConversationTools(register: Register): void {
     "get_conversation",
     "Busca uma conversa pelo id (uuid interno). Retorna { data }.",
     { id: z.string().describe("ID da conversa (uuid interno).") },
-    conversationResultSchema,
+    fullConversationResultSchema,
     async (client, args) => ({ data: await client.conversations.get(String(args.id)) }),
   );
 
@@ -87,7 +87,7 @@ export function registerConversationTools(register: Register): void {
       id: z.string().describe("ID da conversa (uuid interno)."),
       status: z.enum(["active", "ended"]).describe("Novo status da conversa."),
     },
-    conversationResultSchema,
+    fullConversationResultSchema,
     async (client, args) => ({
       data: await client.conversations.update(String(args.id), { status: args.status }),
     }),

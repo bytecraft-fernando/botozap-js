@@ -7,7 +7,7 @@ import {
   listApiLogsResultSchema,
   listMetaWebhookHourlyResultSchema,
   listTeamEventsResultSchema,
-  listUsersResultSchema,
+  listFullUsersResultSchema,
 } from "../schemas.js";
 
 export function registerMiscTools(register: Register): void {
@@ -49,7 +49,7 @@ export function registerMiscTools(register: Register): void {
       page: z.number().int().positive().optional().describe("Página (1-based)."),
       per_page: z.number().int().positive().optional().describe("Itens por página (máx. 100)."),
     },
-    listUsersResultSchema,
+    listFullUsersResultSchema,
     (client, args) => client.users.list(args as OffsetParams),
   );
 

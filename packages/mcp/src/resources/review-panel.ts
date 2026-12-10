@@ -14,7 +14,7 @@ import { BotoZapError } from "../client.js";
 import { z } from "zod";
 import type { Register } from "../register.js";
 import { registerGetChannelAccount } from "../tools/channel-accounts.js";
-import { conversationSchema, listCustomersResultSchema } from "../schemas.js";
+import { fullStageReviewReplyResultSchema, listCustomersResultSchema } from "../schemas.js";
 
 export const radarToolMetadata = () => uiToolMetadata('radar-cards');
 export const replyToolMetadata = () => uiToolMetadata('reply');
@@ -44,11 +44,7 @@ export function registerReviewPanel(server: McpServer, register: Register): void
     "stage_review_reply",
     "Prepara um rascunho editável no painel de revisão após confirmar acesso à conversa. Não envia mensagem.",
     { conversation_id: z.string().uuid(), text: z.string().min(1).max(4096) },
-    z.object({
-      customer_id: z.string().uuid(),
-      conversation: conversationSchema,
-      draft: z.object({ text: z.string(), idempotency_key: z.string().uuid() }).strict(),
-    }).strict(),
+    fullStageReviewReplyResultSchema,
     async (client, args, identity) => {
       const conversation = await client.conversations.get(String(args.conversation_id));
       if(conversation.channel==='instagram'&&!isToolAllowed(getToolPolicy('get_channel_account'),identity))throw new BotoZapError('forbidden_scope','Esta autorização não permite consultar a conta de canal.',403);
