@@ -7,8 +7,9 @@ const kebab = (value: string) =>
   value.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 /**
  * Operações que removem, cancelam, revogam ou arquivam sem comando de volta:
- * pedem `--yes`. Arquivar agente e entrada de memória tem volta (`restore`,
- * `reactivate-entry`) e não pede.
+ * pedem `--yes`. Arquivar agente não pede: o próprio `agents archive` desarquiva,
+ * com `"archived": false`. Arquivar entrada de memória também não:
+ * `memory reactivate-entry` devolve a entrada.
  */
 export const AI_CONFIRM: Readonly<Record<string, string>> = {
   "credentials.remove": "Isto remove a credencial do provedor de IA.",

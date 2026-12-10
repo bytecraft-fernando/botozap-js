@@ -230,9 +230,10 @@ ai skills remove                ai files remove                  ai followups ca
 ai routers archive              ai eligibility revoke-authorization
 ```
 
-Arquivar com volta (`ai agents archive` e `restore`, `ai memory archive-entry` e
-`reactivate-entry`), desfazer vínculo (`unlink-conversation`) e desbloquear
-(`numbers blocked unblock`) não pedem.
+Arquivar com volta não pede: `ai agents archive` desarquiva com o mesmo comando
+(`"archived": false`), e `ai memory archive-entry` se desfaz com `reactivate-entry`.
+Desfazer vínculo (`unlink-conversation`) e desbloquear (`numbers blocked unblock`)
+também não pedem.
 
 ### Exemplos
 

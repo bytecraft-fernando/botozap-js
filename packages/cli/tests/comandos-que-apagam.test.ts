@@ -7,9 +7,9 @@
  * Regra: pede `--yes` todo comando cujo nome apaga, remove, cancela, revoga,
  * desconecta ou limpa (`delete`, `remove*`, `cancel*`, `revoke*`, `disconnect`,
  * `clear`), e o `ai routers archive`, que arquiva sem comando de volta. Arquivar
- * com volta (`ai agents archive`/`restore`, `ai memory archive-entry`/
- * `reactivate-entry`), desfazer vínculo (`unlink-conversation`) e desbloquear não
- * pedem.
+ * com volta (`ai agents archive`, que desarquiva com `"archived": false`, e
+ * `ai memory archive-entry`, desfeito por `reactivate-entry`), desfazer vínculo
+ * (`unlink-conversation`) e desbloquear não pedem.
  */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
