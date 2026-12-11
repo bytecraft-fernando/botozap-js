@@ -28,10 +28,10 @@ export function registerStatus(program: Command): void {
           phone_numbers_total: total,
         });
       }
-      printLine(pc.green("Autenticado. Conta acessível."));
+      printLine("Autenticado. Conta acessível.", pc.green);
       printLine(`URL base       ${auth.baseUrl}`);
       printLine(`Origem da chave ${auth.apiKeySource}`);
       printLine(`Números        ${total}`);
-      printLine(dim("Sonda: GET /phone_numbers?per_page=1"));
+      printLine("Sonda: GET /phone_numbers?per_page=1", dim);
     });
 }

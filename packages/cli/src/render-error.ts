@@ -1,4 +1,5 @@
 import { BotoZapError, CliError } from "./client.js";
+import { visibleText } from "./output.js";
 
 /**
  * Formatação central de erros da CLI. Fica num módulo próprio (sem side effects
@@ -69,7 +70,8 @@ function rateLimitSuffix(info: RateLimitInfo): string {
  *   - `BotoZapError` → `Erro [code]: message`
  *   - erro local (`CliError`)/genérico → `Erro: message`
  * Quando a Meta recusou com código, ACRESCENTA ` — código da Meta: N`. Num 429,
- * ACRESCENTA (não reformata) o sufixo de rate-limit ao fim.
+ * ACRESCENTA (não reformata) o sufixo de rate-limit ao fim. O texto vai para o
+ * terminal, então o controle que vier na mensagem sai visível (`visibleText`).
  */
 export function renderErrorText(err: unknown): string {
   if (err instanceof BotoZapError) {
@@ -77,10 +79,10 @@ export function renderErrorText(err: unknown): string {
       err.metaCode !== undefined ? ` — código da Meta: ${err.metaCode}` : "";
     const suffix =
       err.status === 429 ? rateLimitSuffix(rateLimitInfo(err)) : "";
-    return `Erro [${err.code}]: ${err.message}${meta}${suffix}`;
+    return visibleText(`Erro [${err.code}]: ${err.message}${meta}${suffix}`);
   }
   const message = err instanceof Error ? err.message : String(err);
-  return `Erro: ${message}`;
+  return visibleText(`Erro: ${message}`);
 }
 
 /**

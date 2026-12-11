@@ -275,4 +275,22 @@ describe("429 renderizado end-to-end (fix)", () => {
     expect(parsed.error.rate_limit.retry_after).toBe("30");
     expect(parsed.error.rate_limit.remaining).toBe("0");
   });
+  it("json (-o json): o C1 e o DEL do erro e do Retry-After saem escapados, e o JSON.parse devolve o valor da API", async () => {
+    const message = "limite\u001b[2J\u009b31m\u007f\u0085fim";
+    responder = () => ({
+      status: 429,
+      json: { error: { code: "rate_limit_exceeded", message } },
+      headers: { "retry-after": "\u009b2J", "x-ratelimit-remaining": "0" },
+    });
+    const r = await cli(
+      ["messages", "list", "-o", "json", "--api-url", baseUrl, "--api-key", "bz_live_test"],
+      home,
+    );
+    expect(r.status).toBe(1);
+    expect(r.stderr).not.toMatch(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/);
+    expect(r.stderr).toContain('"retry_after": "\\u009b2J"');
+    const parsed = JSON.parse(r.stderr);
+    expect(parsed.error.message).toBe(message);
+    expect(parsed.error.rate_limit.retry_after).toBe("\u009b2J");
+  });
 });

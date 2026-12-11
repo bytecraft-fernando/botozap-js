@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import pc from "picocolors";
 import { createProgram } from "./program.js";
-import { resolveFormat, type OutputFormat } from "./output.js";
+import { jsonText, resolveFormat, type OutputFormat } from "./output.js";
 import { renderErrorText, renderErrorJson } from "./render-error.js";
 
 const program = createProgram();
@@ -25,7 +25,7 @@ async function main(): Promise<void> {
     // reservado à saída de sucesso, para não poluir um `-o json` consumido por
     // script. Exit code uniforme = 1 é decisão de design.
     if (selectedFormat === "json") {
-      process.stderr.write(JSON.stringify(renderErrorJson(err), null, 2) + "\n");
+      process.stderr.write(jsonText(renderErrorJson(err)) + "\n");
     } else {
       process.stderr.write(pc.red(renderErrorText(err)) + "\n");
     }

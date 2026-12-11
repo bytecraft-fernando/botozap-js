@@ -99,7 +99,7 @@ export function registerBilling(program: Command): void {
       printLine("Slot comprado.");
       printDetail(data as unknown as Record<string, unknown>);
       if (data.invoice_url === null) {
-        printLine(dim("A fatura chega em instantes; consulte com `botozap billing`."));
+        printLine("A fatura chega em instantes; consulte com `botozap billing`.", dim);
       }
     });
 

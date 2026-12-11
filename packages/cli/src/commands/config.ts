@@ -35,7 +35,7 @@ export function registerConfig(program: Command): void {
         return printJson({ path: configPath(), ...storedConfigJson(readConfig()) });
       }
       printLine(`Gravado em ${configPath()}`);
-      printLine(dim(`${key} = ${key === "apiKey" ? maskKey(value) : value}`));
+      printLine(`${key} = ${key === "apiKey" ? maskKey(value) : value}`, dim);
     });
 
   config
@@ -45,7 +45,9 @@ export function registerConfig(program: Command): void {
       const stored = readConfig();
       if (formatOf(cmd) === "json") return printJson(storedConfigJson(stored));
       printLine(`apiKey   ${maskKey(stored.apiKey)}`);
-      printLine(`baseUrl  ${stored.baseUrl ?? dim("(padrão)")}`);
+      // Sem baseUrl gravada, só o "(padrão)" sai esmaecido: o estilo recebe o rótulo já trocado e acrescenta a marca.
+      if (stored.baseUrl === undefined) printLine("baseUrl  ", (rotulo) => rotulo + dim("(padrão)"));
+      else printLine(`baseUrl  ${stored.baseUrl}`);
     });
 
   config
