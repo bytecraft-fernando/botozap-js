@@ -14,8 +14,12 @@
 // O canal sai da versão: `X.Y.Z` vai para a dist-tag `latest`, e `X.Y.Z-rc.N`
 // para a `next` (COMPATIBILITY.md, "Manutenção"). Outra pré-versão é recusada.
 //
+// O preparar recusa changeset pendente: a versão sai do PR chore(release), com o
+// `pnpm changeset version`, antes de preparar.
+//
 // O publicar recusa, antes da confirmação e de qualquer `npm publish`:
 //   - um commit diferente do preparado, ou a árvore suja;
+//   - uma pasta que já publicou em outro registro;
 //   - um tarball cujo sha512 não é o gravado no preparar, ou cujo manifesto tem
 //     dependência local ou `publishConfig` além de `access` (`verify-package.mjs`);
 //   - fora da `main`, um registro que não seja da própria máquina;
@@ -23,15 +27,16 @@
 //     - a versão que já existe com outros bytes (o pacote mudou sem versão nova);
 //     - a versão que puxaria para trás a `latest` ou, num rc, a `next`;
 //     - a versão que já existe igual, mas sem a dist-tag do canal apontando
-//       para ela.
+//       para ela, ou um rc na `latest` de um pacote que tem versão estável.
 // Num registro que não seja da própria máquina, só publica com terminal e com
-// a confirmação digitada. Por pacote, ele lê o registro de novo e recusa as
-// mesmas coisas; antes da CLI e do MCP, espera o SDK de que cada um depende
+// a confirmação digitada. Por pacote, ele lê o registro de novo e repete as
+// recusas do registro; antes da CLI e do MCP, espera o SDK de que cada um depende
 // aparecer com o conteúdo validado e confere o arquivo de novo logo antes do
 // `npm publish`. Depois de cada `npm publish`, confere o `dist.integrity` do
 // registro contra o arquivo, a dist-tag do canal e, num rc, que a `latest` não
 // mudou. Rodar o publicar de novo pula o que já está no registro igual ao
-// validado: é como se retoma uma publicação que parou no meio.
+// validado: é como se retoma uma publicação que parou no meio. Cada rodada entra
+// no publicacao.json sem apagar o que as anteriores registraram.
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -58,6 +63,12 @@ export const ESPERA = { intervaloMs: 15_000, limiteMs: 20 * 60_000 };
 
 const VERSAO = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?$/;
 const RC = /^rc\.(0|[1-9]\d*)$/;
+
+/** A versão é estável: `X.Y.Z`, sem pré-versão. */
+function estavel(versao) {
+  const partes = VERSAO.exec(versao);
+  return partes !== null && partes[4] === undefined;
+}
 
 /** A dist-tag de uma versão: `latest` para a estável, `next` para `-rc.N`. Recusa o resto. */
 export function canalDa(versao) {
@@ -146,6 +157,21 @@ export function gravarRegistro(pasta, registro) {
 }
 
 /**
+ * Os changesets que o `pnpm changeset version` ainda não consumiu. Fora do modo
+ * pre, todo `.changeset/*.md` além do README. No modo pre, o que não está no
+ * pre.json; o pre.json em saída (o `pre exit` sem o `version`) também conta.
+ */
+export function changesetsPendentes(raiz) {
+  const pasta = path.join(raiz, ".changeset");
+  if (!existsSync(pasta)) return [];
+  const arquivos = readdirSync(pasta).filter((nome) => nome.endsWith(".md") && nome !== "README.md").sort();
+  if (!existsSync(path.join(pasta, "pre.json"))) return arquivos;
+  const { mode, changesets = [] } = JSON.parse(readFileSync(path.join(pasta, "pre.json"), "utf8"));
+  const pendentes = arquivos.filter((nome) => !changesets.includes(nome.slice(0, -".md".length)));
+  return mode === "pre" ? pendentes : ["pre.json (pre exit sem o changeset version)", ...pendentes];
+}
+
+/**
  * O tarball é o que o preparar validou: mesmo sha512, mesmo nome e versão, e o
  * manifesto sem dependência local, com a versão de cada pacote daqui que ele fixa.
  */
@@ -215,18 +241,19 @@ async function conferirDependencias(deps, registro, pacote) {
 
 /**
  * O que impede `pacote` de seguir, pelo que o registro tem agora (`existente`,
- * a leitura de `nome@versao`, e `tags`, as dist-tags do pacote). Vazio se pode.
+ * a leitura de `nome@versao`; `tags`, as dist-tags do pacote; `temEstavel`, se
+ * ele já tem versão estável no registro). Vazio se pode.
  */
-export function problemasNoRegistro(pacote, existente, tags) {
+export function problemasNoRegistro(pacote, existente, tags, temEstavel = true) {
   if (!existente.existe) return problemasDeOrdem(pacote, tags);
   if (existente.valor !== pacote.integrity) {
     return [
       `${pacote.nome}@${pacote.versao} já está no registro com outros bytes (${existente.valor}), e versão publicada ` +
-        `não muda. O pacote mudou desde essa publicação (README, manifesto ou compilado) sem versão nova: acrescente ` +
-        `um changeset de ${pacote.nome}, faça o PR de versão e prepare de novo`,
+        `não muda. O pacote mudou desde essa publicação (README, CHANGELOG, LICENSE, manifesto ou compilado) sem ` +
+        `versão nova: acrescente um changeset de ${pacote.nome}, faça o PR de versão e prepare de novo`,
     ];
   }
-  return problemasDeTag(pacote, tags);
+  return problemasDeTag(pacote, tags, temEstavel);
 }
 
 /** A versão nova não puxa para trás a `latest` nem, num rc, a `next`. */
@@ -243,14 +270,18 @@ function problemasDeOrdem(pacote, tags) {
   return problemas;
 }
 
-/** A versão que já estava no registro tem a dist-tag do canal, e um rc não está na `latest`. */
-function problemasDeTag(pacote, tags) {
+/**
+ * A versão que já estava no registro tem a dist-tag do canal, e um rc não está
+ * na `latest`. A exceção é o pacote sem versão estável: o registro põe a
+ * `latest` na primeira versão, mesmo com `--tag next`, e o `conferirTags` aceita.
+ */
+function problemasDeTag(pacote, tags, temEstavel) {
   const rotulo = `${pacote.nome}@${pacote.versao}`;
   const conferir = `Confira com \`npm view ${pacote.nome} dist-tags\` (docs/publicacao.md, Recuperação)`;
   if (tags[pacote.canal] !== pacote.versao) {
     return [`${rotulo} já está no registro, mas a dist-tag ${pacote.canal} aponta para ${tags[pacote.canal] ?? "nada"}. ${conferir}`];
   }
-  if (pacote.canal !== "latest" && tags.latest === pacote.versao) {
+  if (pacote.canal !== "latest" && tags.latest === pacote.versao && temEstavel) {
     return [`${rotulo} é candidata, mas a dist-tag latest aponta para ela. ${conferir}`];
   }
   return [];
@@ -260,7 +291,10 @@ function problemasDeTag(pacote, tags) {
 function lerNoRegistro(deps, pacote) {
   const existente = deps.npm.ver(`${pacote.nome}@${pacote.versao}`, "dist.integrity");
   const tags = deps.npm.tags(pacote.nome);
-  return { existente, tags, problemas: problemasNoRegistro(pacote, existente, tags) };
+  // Só o rc que já está na `latest` precisa da lista de versões do pacote.
+  const rcNaLatest = existente.existe && pacote.canal !== "latest" && tags.latest === pacote.versao;
+  const temEstavel = rcNaLatest && deps.npm.versoes(pacote.nome).some(estavel);
+  return { existente, tags, problemas: problemasNoRegistro(pacote, existente, tags, temEstavel) };
 }
 
 /**
@@ -333,21 +367,45 @@ async function confirmar(deps, registro, url, jaEstao) {
   }
 }
 
+/**
+ * Abre uma rodada no publicacao.json. As rodadas anteriores desta pasta ficam:
+ * a retomada acrescenta, não apaga.
+ */
+function abrirRodada(registro, url, usuario, agora) {
+  const rodada = { usuario, iniciada_em: agora, pacotes: {} };
+  const anterior = registro.publicacao;
+  registro.publicacao = { registro: url, pacotes: anterior?.pacotes ?? {}, rodadas: [...(anterior?.rodadas ?? []), rodada] };
+  return rodada;
+}
+
+/** Grava o resultado de um pacote; um `ja_estava` não apaga o que esta pasta publicou numa rodada anterior. */
+function registrarPacote(publicacao, rodada, nome, resultado) {
+  rodada.pacotes[nome] = resultado.situacao;
+  const anterior = publicacao.pacotes[nome];
+  const publicadoAntes = anterior?.situacao === "publicado" && anterior.versao === resultado.versao;
+  if (!publicadoAntes || resultado.situacao !== "ja_estava") publicacao.pacotes[nome] = resultado;
+}
+
 /** O passo `publicar`, com as dependências por parâmetro (os testes usam um registro falso). */
 export async function publicar(pasta, deps) {
   const registro = lerRegistro(pasta);
   const url = deps.npm.registro();
   conferirGit(deps.git, registro, url);
+  if (registro.publicacao && registro.publicacao.registro !== url) {
+    throw new Error(`esta pasta já publicou em ${registro.publicacao.registro}: para ${url}, rode o preparar numa pasta nova`);
+  }
   for (const pacote of registro.pacotes) conferirArquivo(pasta, pacote);
   await confirmar(deps, registro, url, conferirNoRegistro(deps, registro));
   const usuario = deps.npm.quemSou(url);
-  registro.publicacao = { registro: url, usuario, iniciada_em: new Date(deps.agora()).toISOString(), pacotes: {} };
+  const rodada = abrirRodada(registro, url, usuario, new Date(deps.agora()).toISOString());
   for (const pacote of registro.pacotes) {
-    registro.publicacao.pacotes[pacote.nome] = {
+    const resultado = await publicarPacote(deps, registro, pasta, pacote);
+    registrarPacote(registro.publicacao, rodada, pacote.nome, {
       versao: pacote.versao,
-      ...(await publicarPacote(deps, registro, pasta, pacote)),
+      ...resultado,
+      usuario,
       em: new Date(deps.agora()).toISOString(),
-    };
+    });
     gravarRegistro(pasta, registro);
   }
   return registro;
@@ -377,6 +435,10 @@ export function npmReal(env = process.env) {
     tags: (nome) => {
       const lido = ver(nome, "dist-tags");
       return lido.existe ? lido.valor ?? {} : {};
+    },
+    versoes: (nome) => {
+      const lido = ver(nome, "versions");
+      return lido.existe ? [lido.valor ?? []].flat() : [];
     },
     publicar: (arquivo, canal) => npm(["publish", arquivo, "--tag", canal, "--access", "public"], "inherit").status,
   };
@@ -412,6 +474,13 @@ function versaoDe(comando, args) {
  */
 export function preparar(saida, { raiz = RAIZ, git = gitReal, rodar = rodarReal } = {}) {
   if (git(["status", "--porcelain"]) !== "") throw new Error("a árvore tem alterações: prepare de um checkout limpo");
+  const pendentes = changesetsPendentes(raiz);
+  if (pendentes.length > 0) {
+    throw new Error(
+      `changesets pendentes (${pendentes.join(", ")}): faça antes o PR chore(release) com o \`pnpm changeset version\` ` +
+        "e prepare do commit dele (docs/publicacao.md, passo 0)",
+    );
+  }
   const commit = git(["rev-parse", "HEAD"]);
   const pasta = path.resolve(saida ?? path.join(tmpdir(), `botozap-publicacao-${commit.slice(0, 12)}`));
   if (existsSync(pasta) && readdirSync(pasta).length > 0) throw new Error(`${pasta} já tem arquivos: use outra --saida`);

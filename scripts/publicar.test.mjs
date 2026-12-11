@@ -9,6 +9,7 @@ import path from "node:path";
 import { after, test } from "node:test";
 import {
   canalDa,
+  changesetsPendentes,
   compararVersoes,
   conferirInstalacao,
   gravarRegistro,
@@ -68,6 +69,8 @@ const integridade = (pasta, nome) => lerRegistro(pasta).pacotes.find((p) => p.no
 /**
  * Um registro falso com o contrato do `npmReal`. `atrasos` diz quantas consultas
  * uma versão recém-publicada leva para aparecer; `falhar`, que publicações dão erro.
+ * Como o npm e o Verdaccio, ele põe a `latest` na primeira versão de um pacote,
+ * mesmo com `--tag next`.
  */
 function registroFalso({ url = LOCAL, inicial = {}, atrasos = {}, falhar = new Set(), moverLatest = false } = {}) {
   const pacotes = structuredClone(inicial);
@@ -90,11 +93,12 @@ function registroFalso({ url = LOCAL, inicial = {}, atrasos = {}, falhar = new S
     quemSou: () => "ensaio",
     ver,
     tags: (nome) => (pacotes[nome] ? { ...pacotes[nome].tags } : {}),
+    versoes: (nome) => Object.keys(pacotes[nome]?.versoes ?? {}),
     publicar(arquivo, canal) {
       const { name, version } = manifestoDo(arquivo);
       publicados.push(`${name}@${version} ${canal}`);
       if (falhar.has(name)) return 1;
-      const pacote = (pacotes[name] ??= { versoes: {}, tags: {} });
+      const pacote = (pacotes[name] ??= { versoes: {}, tags: { latest: version } });
       pacote.versoes[version] = hashes(readFileSync(arquivo)).integrity;
       pacote.tags[canal] = version;
       if (moverLatest) pacote.tags.latest = version;
@@ -255,7 +259,8 @@ test("na retomada, o que já estava no registro precisa da dist-tag do canal, e 
 
   const rc = preparada({ sdk: "1.0.0-rc.0", cli: "1.0.0-rc.0", mcp: "1.0.0-rc.0" });
   const tags = { latest: "1.0.0-rc.0", next: "1.0.0-rc.0" };
-  const naLatest = registroFalso({ inicial: jaPublicados({ "@botozap/sdk": ["1.0.0-rc.0", integridade(rc, "@botozap/sdk"), tags] }) });
+  const sdk = { versoes: { "0.32.0": "x", "1.0.0-rc.0": integridade(rc, "@botozap/sdk") }, tags };
+  const naLatest = registroFalso({ inicial: { "@botozap/sdk": sdk } });
   await assert.rejects(publicar(rc, dependencias(naLatest.npm).deps), /@botozap\/sdk@1.0.0-rc.0 é candidata, mas a dist-tag latest aponta para ela/);
   assert.deepEqual(naLatest.publicados, []);
 });
@@ -282,7 +287,36 @@ test("uma publicação que parou no meio se retoma rodando de novo: o que saiu i
   const retomando = registroFalso({ inicial: parando.pacotes });
   await publicar(pasta, dependencias(retomando.npm).deps);
   assert.deepEqual(retomando.publicados, ["@botozap/cli@0.27.0 latest", "@botozap/mcp@0.29.0 latest"]);
-  assert.equal(lerRegistro(pasta).publicacao.pacotes["@botozap/sdk"].situacao, "ja_estava");
+  // A retomada não apaga o que a primeira rodada registrou: o SDK saiu por esta pasta.
+  const { publicacao } = lerRegistro(pasta);
+  assert.equal(publicacao.pacotes["@botozap/sdk"].situacao, "publicado");
+  assert.ok(publicacao.pacotes["@botozap/sdk"].dist_tags_antes);
+  assert.deepEqual(
+    publicacao.rodadas.map((r) => r.pacotes),
+    [{ "@botozap/sdk": "publicado" }, { "@botozap/sdk": "ja_estava", "@botozap/cli": "publicado", "@botozap/mcp": "publicado" }],
+  );
+});
+
+test("o primeiro rc de um pacote novo, que o registro põe na latest, se retoma rodando de novo", async () => {
+  const pasta = preparada({ sdk: "1.0.0-rc.0", cli: "1.0.0-rc.0", mcp: "1.0.0-rc.0" });
+  const vazio = registroFalso();
+  await publicar(pasta, dependencias(vazio.npm).deps);
+  assert.deepEqual(vazio.pacotes["@botozap/sdk"].tags, { latest: "1.0.0-rc.0", next: "1.0.0-rc.0" });
+  await publicar(pasta, dependencias(vazio.npm).deps);
+  assert.equal(vazio.publicados.length, 3);
+  assert.deepEqual(lerRegistro(pasta).publicacao.rodadas.at(-1).pacotes, {
+    "@botozap/sdk": "ja_estava",
+    "@botozap/cli": "ja_estava",
+    "@botozap/mcp": "ja_estava",
+  });
+});
+
+test("recusa a pasta que já publicou em outro registro", async () => {
+  const pasta = preparada();
+  await publicar(pasta, dependencias(registroFalso().npm).deps);
+  const outro = registroFalso({ url: "http://127.0.0.1:4874/" });
+  await assert.rejects(publicar(pasta, dependencias(outro.npm).deps), /já publicou em http:\/\/127.0.0.1:4873\//);
+  assert.deepEqual(outro.publicados, []);
 });
 
 test("antes da CLI, espera o SDK aparecer no registro; sem aparecer, para com o que fazer", async () => {
@@ -317,6 +351,32 @@ test("recusa outro commit e a árvore suja", async () => {
   await assert.rejects(publicar(preparada(), dependencias(falso.npm, { commit: "b".repeat(40) }).deps), /foi preparada em a{40}/);
   await assert.rejects(publicar(preparada(), dependencias(falso.npm, { sujo: " M package.json" }).deps), /a árvore tem alterações/);
   assert.deepEqual(falso.publicados, []);
+});
+
+test("changesets pendentes: fora do modo pre, todo .md além do README; no modo pre, o que não está no pre.json", () => {
+  const raiz = novaPasta("botozap-publicar-changesets-");
+  assert.deepEqual(changesetsPendentes(raiz), []);
+  mkdirSync(path.join(raiz, ".changeset"));
+  for (const nome of ["README.md", "config.json"]) writeFileSync(path.join(raiz, ".changeset", nome), "{}");
+  assert.deepEqual(changesetsPendentes(raiz), []);
+  for (const nome of ["sdk-a.md", "cli-b.md"]) writeFileSync(path.join(raiz, ".changeset", nome), "---\n---\n");
+  assert.deepEqual(changesetsPendentes(raiz), ["cli-b.md", "sdk-a.md"]);
+  const pre = { mode: "pre", tag: "rc", initialVersions: {}, changesets: ["sdk-a"] };
+  writeFileSync(path.join(raiz, ".changeset/pre.json"), JSON.stringify(pre));
+  assert.deepEqual(changesetsPendentes(raiz), ["cli-b.md"]);
+  writeFileSync(path.join(raiz, ".changeset/pre.json"), JSON.stringify({ ...pre, mode: "exit", changesets: ["sdk-a", "cli-b"] }));
+  assert.deepEqual(changesetsPendentes(raiz), ["pre.json (pre exit sem o changeset version)"]);
+});
+
+test("o preparar recusa changeset pendente antes de construir", () => {
+  const raiz = checkoutComOrfao();
+  mkdirSync(path.join(raiz, ".changeset"));
+  writeFileSync(path.join(raiz, ".changeset/sdk-a.md"), "---\n\"@botozap/sdk\": minor\n---\n");
+  const chamadas = [];
+  const git = (args) => ({ status: "", "rev-parse": COMMIT, branch: "main" })[args[0]];
+  const saida = path.join(novaPasta("botozap-publicar-saida-"), "pacotes");
+  assert.throws(() => preparar(saida, { raiz, git, rodar: (...args) => chamadas.push(args) }), /changesets pendentes \(sdk-a.md\): faça antes o PR chore\(release\)/);
+  assert.deepEqual(chamadas, []);
 });
 
 /** Um checkout de mentira para o preparar: os três `package.json` e um arquivo órfão no `dist` da CLI. */
