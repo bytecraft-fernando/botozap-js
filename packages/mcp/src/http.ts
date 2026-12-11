@@ -9,7 +9,7 @@ import { BlockList, isIP } from "node:net";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { EventSignalSource } from "./resources/events.js";
+import { repeatEventHints, type EventSignalSource } from "./resources/events.js";
 import { requestAuthContext, sameOAuthBinding, type RequestAuthContext } from "./auth-context.js";
 import { bearerChallenge, protectedResourceConfig, writeProtectedResourceMetadata, type ProtectedResourceConfig } from "./oauth-metadata.js";
 import { buildServer, getApiIdentity, IntrospectionError, refreshServerIdentity, type ApiIdentity } from "./server.js";
@@ -764,6 +764,7 @@ async function handleSessionRequest(
   session.activeRequests += 1;
   if (isForegroundRequest) session.activeForegroundRequests += 1;
   session.lastActivityAt = Date.now();
+  if (!isForegroundRequest) repeatHintsWhenStreamOpens(session, response);
   try {
     await session.transport.handleRequest(request, response, body);
   } finally {
@@ -771,6 +772,24 @@ async function handleSessionRequest(
     session.activeRequests -= 1;
     session.lastActivityAt = Date.now();
   }
+}
+
+/**
+ * O aviso de Evento sai pelo GET/SSE da sessão, e o transporte descarta sem
+ * erro o aviso enviado enquanto esse stream não está aberto. O cliente oficial
+ * abre o GET depois do `connect`, sem esperar por ele, e refaz sozinho o GET
+ * que cai. Nesses intervalos o probe do subscribe ou o heartbeat avisam no
+ * vazio e avançam o cursor da assinatura. O transporte registra o stream antes
+ * de responder 200 ao GET; nesse momento o aviso de cada assinatura se repete.
+ */
+function repeatHintsWhenStreamOpens(session: Session, response: ServerResponse): void {
+  const writeHead = response.writeHead;
+  response.writeHead = function (this: ServerResponse, ...args: unknown[]) {
+    response.writeHead = writeHead;
+    const result = (writeHead as (...headArgs: unknown[]) => ServerResponse).apply(this, args);
+    if (response.statusCode === 200) queueMicrotask(() => repeatEventHints(session.server));
+    return result;
+  } as ServerResponse["writeHead"];
 }
 
 async function closeAllSessions(sessions: Map<string, Session>): Promise<void> {
