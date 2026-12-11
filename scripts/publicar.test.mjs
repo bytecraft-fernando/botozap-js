@@ -12,11 +12,13 @@ import {
   changesetsPendentes,
   compararVersoes,
   conferirInstalacao,
+  conferirTagDoPublish,
   gravarRegistro,
   hashes,
   integridadeNoLockfile,
   lerRegistro,
   manifestoDo,
+  npmReal,
   PACOTES,
   pacotesDaPasta,
   preparar,
@@ -470,4 +472,33 @@ test("lê a integridade de um pacote no pnpm-lock.yaml, e não a do snapshot", (
   ].join("\n");
   assert.equal(integridadeNoLockfile(lockfile, "@botozap/cli", "0.27.0"), "sha512-cli");
   assert.equal(integridadeNoLockfile(lockfile, "@botozap/cli", "0.26.0"), undefined);
+});
+
+test("a última trava antes do npm publish recusa a dist-tag que a versão do tarball não pede", () => {
+  const pasta = novaPasta("botozap-publicar-tag-");
+  const rc = path.join(pasta, "rc.tgz");
+  const estavel = path.join(pasta, "estavel.tgz");
+  tarball(rc, { name: "@botozap/sdk", version: "1.0.0-rc.0" });
+  tarball(estavel, { name: "@botozap/sdk", version: "0.32.0" });
+  const publish = (arquivo, ...resto) => ["publish", arquivo, ...resto, "--access", "public"];
+  assert.throws(() => conferirTagDoPublish(rc, publish(rc, "--tag", "latest")), /@botozap\/sdk@1\.0\.0-rc\.0 iria para a dist-tag latest, e a versão pede a next/);
+  assert.throws(() => conferirTagDoPublish(estavel, publish(estavel, "--tag", "next")), /@botozap\/sdk@0\.32\.0 iria para a dist-tag next, e a versão pede a latest/);
+  assert.throws(() => conferirTagDoPublish(rc, publish(rc)), /iria para a dist-tag padrão, e a versão pede a next/);
+  conferirTagDoPublish(rc, publish(rc, "--tag", "next"));
+  conferirTagDoPublish(estavel, publish(estavel, "--tag", "latest"));
+});
+
+test("o npm de verdade não roda o npm publish com o canal que a versão do tarball não pede", () => {
+  const pasta = novaPasta("botozap-publicar-npm-");
+  const rc = path.join(pasta, "rc.tgz");
+  tarball(rc, { name: "@botozap/sdk", version: "1.0.0-rc.0" });
+  const chamadas = path.join(pasta, "chamadas.txt");
+  const bin = path.join(pasta, "bin");
+  mkdirSync(bin);
+  writeFileSync(path.join(bin, "npm"), `#!/bin/sh\necho "$*" >> "${chamadas}"\n`, { mode: 0o755 });
+  const npm = npmReal({ ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` });
+  assert.throws(() => npm.publicar(rc, "latest"), /o npm publish não rodou/);
+  assert.equal(existsSync(chamadas), false);
+  assert.equal(npm.publicar(rc, "next"), 0);
+  assert.equal(readFileSync(chamadas, "utf8"), `publish ${rc} --tag next --access public\n`);
 });

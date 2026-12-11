@@ -411,6 +411,23 @@ export async function publicar(pasta, deps) {
   return registro;
 }
 
+/**
+ * A última trava antes do `npm publish`, nos argumentos que vão para o npm: a
+ * dist-tag é a que a versão do próprio tarball pede, a `next` para a versão com
+ * pré-versão (um `-`) e a `latest` para a estável. Ela não usa o `canalDa` nem a
+ * `VERSAO`: se a regra do canal quebrar, o publicacao.json e o `conferirArquivo`
+ * concordam com ela, e esta trava não.
+ */
+export function conferirTagDoPublish(arquivo, args) {
+  const { name, version } = manifestoDo(arquivo);
+  const posicao = args.indexOf("--tag");
+  const tag = posicao < 0 ? undefined : args[posicao + 1];
+  const pedida = version.includes("-") ? "next" : "latest";
+  if (tag !== pedida) {
+    throw new Error(`${name}@${version} iria para a dist-tag ${tag ?? "padrão"}, e a versão pede a ${pedida}: o npm publish não rodou`);
+  }
+}
+
 /** O npm de verdade: lê e publica no registro do escopo `@botozap`, ou no padrão. */
 export function npmReal(env = process.env) {
   const npm = (args, stdio = "pipe") => spawnSync("npm", args, { encoding: "utf8", env, stdio });
@@ -440,7 +457,11 @@ export function npmReal(env = process.env) {
       const lido = ver(nome, "versions");
       return lido.existe ? [lido.valor ?? []].flat() : [];
     },
-    publicar: (arquivo, canal) => npm(["publish", arquivo, "--tag", canal, "--access", "public"], "inherit").status,
+    publicar: (arquivo, canal) => {
+      const args = ["publish", arquivo, "--tag", canal, "--access", "public"];
+      conferirTagDoPublish(arquivo, args);
+      return npm(args, "inherit").status;
+    },
   };
 }
 
