@@ -1,6 +1,7 @@
-import { Command } from "commander";
+import { Command, Option } from "commander";
 import type { Webhook } from "@botozap/sdk";
-import { YES_FLAG, YES_HELP, confirmDestructive, context, toInt, toBool } from "./shared.js";
+import { BOOLEANOS, YES_FLAG, YES_HELP, confirmDestructive, context, toInt, toBool } from "./shared.js";
+import { comValores } from "../valores.js";
 import {
   printJson,
   printTable,
@@ -124,7 +125,7 @@ export function registerWebhooks(program: Command): void {
       "categorias separadas por vírgula: messages, statuses, crm, account, app_messages (opt-in; obrigatório)",
     )
     .option("--secret <segredo>", "segredo para assinar as entregas")
-    .option("--active <bool>", "true | false")
+    .addOption(comValores(new Option("--active <bool>", "true | false"), BOOLEANOS))
     .option(
       "--customer-id <id>",
       "limita as entregas a um cliente (uuid) da conta; omitido = todos",
@@ -144,7 +145,7 @@ export function registerWebhooks(program: Command): void {
         url: opts.url,
         events,
         secret: opts.secret,
-        active: toBool(opts.active),
+        active: toBool(opts.active, "active"),
         customer_id: opts.customerId,
         channel_account_ids: opts.channelAccountId,
       });
@@ -159,7 +160,7 @@ export function registerWebhooks(program: Command): void {
     .option("--url <url>", "nova URL")
     .option("--events <lista>", "novos eventos (separados por vírgula)")
     .option("--secret <segredo>", "novo segredo")
-    .option("--active <bool>", "true | false")
+    .addOption(comValores(new Option("--active <bool>", "true | false"), BOOLEANOS))
     .option("--customer-id <id>", "limita as entregas a este cliente (uuid)")
     .option("--clear-customer", "remove o filtro de cliente (entregas de toda a conta)")
     .option(
@@ -185,7 +186,7 @@ export function registerWebhooks(program: Command): void {
           .filter(Boolean);
       }
       if (opts.secret !== undefined) body.secret = opts.secret;
-      if (opts.active !== undefined) body.active = toBool(opts.active);
+      if (opts.active !== undefined) body.active = toBool(opts.active, "active");
       if (opts.customerId !== undefined) body.customer_id = opts.customerId;
       if (opts.clearCustomer) body.customer_id = null;
       if (opts.channelAccountId !== undefined) body.channel_account_ids = opts.channelAccountId;

@@ -30,3 +30,13 @@ Saiu ou mudou:
 - botozap numbers history-import set --days: aceitava qualquer valor e passou a aceitar só 0, 30, 180
 - botozap numbers qr create --format: aceitava qualquer valor e passou a aceitar só PNG, SVG
 - botozap numbers qr get --format: aceitava qualquer valor e passou a aceitar só PNG, SVG
+
+## 2026-12-11
+
+O --active de webhooks create e update e o --has-customer de contacts list só tinham efeito com true ou false: outro valor, como --active ture, era ignorado e o comando seguia como se a flag não existisse, saindo com 0 (botozap#423). Agora o valor fora da lista é erro de uso no formato pedido, como nas outras flags booleanas da CLI, e o gate congela a lista. Nenhum valor que tinha efeito deixou de ser aceito.
+
+Saiu ou mudou:
+
+- botozap contacts list --has-customer: aceitava qualquer valor e passou a aceitar só true, false
+- botozap webhooks create --active: aceitava qualquer valor e passou a aceitar só true, false
+- botozap webhooks update --active: aceitava qualquer valor e passou a aceitar só true, false
