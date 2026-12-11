@@ -3,15 +3,22 @@
 // rede, e confere o contrato da CLI no COMPATIBILITY.md:
 //
 //   - Varredura: todo comando roda com `-o json`. A lista sai da árvore de
-//     comandos da própria CLI instalada (`dist/program.js`), então comando novo
-//     entra sozinho. Os pedidos que chegam à API falsa separam a leitura (só GET)
-//     da escrita. Leitura e escrita saem com 0, só o JSON no stdout e nada no
-//     stderr, e o envio imprime o recibo da API. Só as escritas de
-//     ESCRITAS_COM_ERRO saem com 1, com o code esperado: stdout vazio e o erro em
-//     `{ "error": { "code", "message", "status" } }` no stderr.
-//   - O JSON de entrada leva o tipo de cada campo fixado em EXEMPLOS, e a
-//     varredura não o corrige: o campo que a CLI aceitava e passa a recusar
-//     derruba o gate.
+//     comandos da própria CLI instalada (`dist/program.js`). Os pedidos que
+//     chegam à API falsa separam a leitura (só GET) da escrita. Leitura e escrita
+//     saem com 0, só o JSON no stdout e nada no stderr, e o envio imprime o
+//     recibo da API. Só as escritas de ESCRITAS_COM_ERRO saem com 1, com o code
+//     esperado: stdout vazio e o erro em `{ "error": { "code", "message",
+//     "status" } }` no stderr.
+//   - Linha congelada: cada comando roda com a linha dele em
+//     scripts/cliente-cli-entradas.json, uma por comando: os argumentos e, quando
+//     o comando pede, o JSON de entrada (`--input-file`), com os campos que a
+//     ajuda lista como obrigatórios e o tipo de cada um. Campo opcional não vai.
+//     A varredura não corrige a linha: a CLI que passa a recusar um argumento ou
+//     um campo que aceitava não chega à API, e o gate cai. O arquivo só
+//     acrescenta. Comando novo entra com `node scripts/cliente-cli.mjs
+//     --acrescentar` (depois do `pnpm build`), que grava a linha automática dele
+//     (`linhaAutomatica`) e não toca nas outras. A linha de um comando que já
+//     existia só muda editada no lugar, e mudar o que a CLI aceita é quebra.
 //   - Erros: 401 e 422 da API, rede, configuração, confirmação recusada e uso.
 //     O erro de uso que o commander acha antes de executar sai em texto, como a
 //     política diz.
@@ -25,6 +32,7 @@
 //
 // Uso: node scripts/cliente-cli.mjs <pasta-do-consumidor>
 // A pasta precisa ter o @botozap/cli instalado; o gate:tarballs a monta.
+// Acréscimo: node scripts/cliente-cli.mjs --acrescentar (lê a CLI do workspace).
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -52,76 +60,9 @@ export const ESCRITAS_COM_ERRO = {
   "ai skills import-zip": "upload_transport_error",
 };
 
-/**
- * Argumentos para os comandos que não chegam à API só com os automáticos: os
- * argumentos e as opções obrigatórios, `--yes` e o JSON de entrada com os campos
- * obrigatórios que a ajuda lista. `args` vai depois deles, `json` completa o JSON
- * de entrada e `posicionais` troca os argumentos. Os arquivos citados estão em
- * ARQUIVOS.
- *
- * O `json` também fixa o tipo dos campos que `valorDoCampo` não acerta pelo nome.
- * O tipo de cada campo é contrato (os valores que a flag `--input-file` aceita):
- * a CLI que passa a recusar um deles não chega à API, e o gate cai.
- */
-export const EXEMPLOS = {
-  "ai alerts update": { json: { expected_revision: 1 } },
-  "ai cases reply": { json: { expected_revision: 1 } },
-  "ai cases update": { json: { expected_revision: 1 } },
-  "ai commercial-proposals decide": { json: { seq: 1 } },
-  "ai commercial-proposals save-settings": { json: { expected_revision: 1 } },
-  "ai eligibility save-settings": { json: { authorization_ttl_days: 1 } },
-  "ai notices test": { json: { confirm_send: true } },
-  "ai notices update": { json: { expected_revision: 1 } },
-  "ai proposals decide": { json: { expected_revision: 1 } },
-  "ai proposals save-settings": { json: { expected_revision: 1 } },
-  "ai providers remove-binding": { json: { purpose: "default" } },
-  "ai providers save-binding": { json: { purpose: "default" } },
-  "ai uploads prepare": { json: { byte_size: 1 } },
-  "ai usage reprice": { json: { expected_revision: 1, confirm: true } },
-  "ai usage save-budget": { json: { expected_revision: 1, alarm_threshold_pct: 1 } },
-  "ai usage save-rate": {
-    json: {
-      expected_revision: 1,
-      input_usd_per_million: 1,
-      output_usd_per_million: 1,
-      cache_read_usd_per_million: 1,
-      cache_write_usd_per_million: 1,
-    },
-  },
-  "appointments exceptions delete": { json: { expected_revision: 1 } },
-  "appointments exceptions update": { json: { expected_revision: 1 } },
-  "appointments schedules update": { json: { expected_revision: 1 } },
-  "appointments services update": { json: { expected_revision: 1 } },
-  "calendar resolve-conflict": { json: { expected_revision: 1 } },
-  "calendar select": { json: { expected_revision: 1 } },
-  "channel-accounts comment-ai set": { args: ["--enabled", "false"] },
-  "channel-accounts comment-rules create": { args: ["--dm-text", "Oi"] },
-  "channel-accounts comment-rules update": { args: ["--dm-text", "Oi"] },
-  "channel-accounts message-rules create": { args: ["--input-file", "regra.json"] },
-  "channel-accounts message-rules update": { args: ["--json", '{"name":"Preço"}'] },
-  "channel-accounts messenger-profile update": { args: ["--json", '{"ice_breakers":null}'] },
-  "config set": { posicionais: ["baseUrl", "https://exemplo.invalid/api/v1"] },
-  "contacts update": { args: ["--profile-name", "Contato"] },
-  "conversations mark-send": { args: ["--outcome", "sent"] },
-  "customers update": { args: ["--name", "Cliente"] },
-  "messages react": { args: ["--to", "+5500000000001", "--message-id", "ref-mensagem", "--emoji", "👍"] },
-  "messages send": { args: ["--to", "+5500000000001", "--text", "Olá"] },
-  "messages send-interactive": { args: ["--to", "+5500000000001", "--input-file", "interativo.json"] },
-  "messages send-location": { args: ["--to", "+5500000000001", "--latitude", "0", "--longitude", "0"] },
-  "messages send-media": { args: ["--to", "+5500000000001", "--type", "image", "--link", "https://exemplo.invalid/foto.jpg"] },
-  "numbers blocked block": { args: ["--contact-id", "ref-contato"] },
-  "numbers history-import set": { args: ["--days", "30"] },
-  "numbers profile photo": { posicionais: ["ref-numero", "foto.jpg"] },
-  "numbers profile update": { args: ["--about", "Atendimento"] },
-  "numbers prompts update": { args: ["--clear-prompts"] },
-  "numbers update": { args: ["--label", "Principal"] },
-  "setup-links update": { args: ["--customer", "ref-cliente", "--status", "active"] },
-  "templates create": {
-    args: ["--name", "boas_vindas", "--language", "pt_BR", "--category", "UTILITY", "--components", "componentes.json"],
-  },
-  "templates update": { args: ["--clear-opt-out-buttons"] },
-  "webhooks update": { args: ["--active", "false"] },
-};
+/** As linhas congeladas: a linha de comando e o JSON de entrada de cada comando. */
+const ENTRADAS = fileURLToPath(new URL("./cliente-cli-entradas.json", import.meta.url));
+const ARQUIVO_DAS_ENTRADAS = "scripts/cliente-cli-entradas.json";
 
 /** Arquivos de exemplo, criados na pasta em que os comandos rodam. */
 const ARQUIVOS = {
@@ -133,8 +74,8 @@ const ARQUIVOS = {
 };
 
 /**
- * Valor de exemplo de um campo obrigatório do JSON de entrada, pelo nome. O
- * `json` de EXEMPLOS troca o valor do campo que tem outro tipo naquele comando.
+ * Valor de exemplo de um campo obrigatório do JSON de entrada, pelo nome, para a
+ * linha automática de um comando novo. A linha congelada não passa por aqui.
  */
 export function valorDoCampo(campo) {
   if (campo === "expected_version" || campo === "version") return 1;
@@ -168,27 +109,71 @@ function ajuda(comando) {
 }
 
 /**
- * A linha de comando de uma rodada da varredura, sem `-o json`, e o JSON de
- * entrada, quando há. `null` quando o comando não pede JSON.
+ * A linha automática de um comando, que o `--acrescentar` congela quando ele é
+ * novo: os argumentos depois do nome (os obrigatórios, as opções obrigatórias e
+ * `--yes`) e o JSON de entrada com os campos obrigatórios que a ajuda lista,
+ * quando há. Sem `-o json` e sem `--input-file`, que a varredura põe. Se a linha
+ * automática não chega à API, acerte a linha nova no arquivo.
  */
-export function argumentos({ palavras, nome, comando }) {
-  const exemplo = EXEMPLOS[nome] ?? {};
-  const posicionais =
-    exemplo.posicionais ??
-    comando.registeredArguments.filter((a) => a.required).map((a) => a.argChoices?.[0] ?? `ref-${a.name()}`);
-  const argv = [...palavras, ...posicionais];
-  for (const opcao of comando.options) {
-    if (opcao.mandatory && !exemplo.args?.includes(opcao.long)) {
-      argv.push(opcao.long, opcao.argChoices?.[0] ?? `ref-${opcao.attributeName()}`);
-    }
+export function linhaAutomatica({ comando }) {
+  const argv = comando.registeredArguments.filter((a) => a.required).map((a) => a.argChoices?.[0] ?? `ref-${a.name()}`);
+  for (const opcao of comando.options.filter((opcao) => opcao.mandatory)) {
+    argv.push(opcao.long, opcao.argChoices?.[0] ?? `ref-${opcao.attributeName()}`);
   }
   if (comando.options.some((opcao) => opcao.long === "--yes")) argv.push("--yes");
   const campos = ajuda(comando).match(/Campos obrigatórios no JSON: ([^.]+)\./)?.[1].split(", ") ?? [];
-  const json =
-    campos.length > 0 || exemplo.json
-      ? { ...Object.fromEntries(campos.map((campo) => [campo, valorDoCampo(campo)])), ...exemplo.json }
-      : null;
-  return { argv: [...argv, ...(exemplo.args ?? [])], json };
+  if (campos.length === 0) return { argv };
+  return { argv, json: Object.fromEntries(campos.map((campo) => [campo, valorDoCampo(campo)])) };
+}
+
+/**
+ * As linhas congeladas do texto do arquivo e os comandos com mais de uma linha:
+ * o `JSON.parse` ficaria só com a última, e uma linha nova de um comando que já
+ * existia passaria por comando novo no diff.
+ */
+export function lerEntradas(texto) {
+  const nomes = [...texto.matchAll(/^ {2}("(?:[^"\\]|\\.)*"):/gm)].map(([, nome]) => JSON.parse(nome));
+  const repetidas = [...new Set(nomes.filter((nome, indice) => nomes.indexOf(nome) !== indice))];
+  return { entradas: JSON.parse(texto), repetidas };
+}
+
+/** O arquivo das linhas congeladas: uma linha por comando, em ordem. */
+export function textoDasEntradas(entradas) {
+  const linhas = Object.keys(entradas)
+    .sort()
+    .map((nome) => `  ${JSON.stringify(nome)}: ${JSON.stringify(entradas[nome])}`);
+  return `{\n${linhas.join(",\n")}\n}\n`;
+}
+
+/**
+ * O que não fecha entre as linhas congeladas e os comandos da CLI: comando sem
+ * linha (novo, que entra pelo `--acrescentar`), linha de comando que saiu e
+ * comando com mais de uma linha.
+ */
+export function conferirEntradas({ entradas, repetidas }, lista) {
+  const nomes = new Set(lista.map((item) => item.nome));
+  return {
+    novos: lista.filter((item) => !Object.hasOwn(entradas, item.nome)).map((item) => item.nome),
+    sairam: Object.keys(entradas).filter((nome) => !nomes.has(nome)),
+    repetidas,
+  };
+}
+
+/** As falhas de `conferirEntradas`, com o caminho de cada uma. */
+export function falhasDasEntradas({ novos, sairam, repetidas }) {
+  return [
+    ...novos.map(
+      (nome) =>
+        `${nome}: comando sem linha em ${ARQUIVO_DAS_ENTRADAS}; se ele é novo, rode ` +
+        "`node scripts/cliente-cli.mjs --acrescentar` depois do `pnpm build` e versione a linha nova",
+    ),
+    ...sairam.map((nome) => `${ARQUIVO_DAS_ENTRADAS} congela "${nome}", que não é mais comando da CLI: tirar comando é quebra`),
+    ...repetidas.map(
+      (nome) =>
+        `${ARQUIVO_DAS_ENTRADAS} tem mais de uma linha de "${nome}": a linha de um comando que já existia ` +
+        "muda no lugar, e não ganha outra",
+    ),
+  ];
 }
 
 /** O valor do texto lido como JSON, ou `undefined` se não for JSON. */
@@ -229,8 +214,9 @@ export function tipo(pedidos) {
 
 const SUJEITO = { leitura: "a leitura", escrita: "a escrita", local: "o comando local" };
 const NAO_CHEGOU =
-  "não chegou à API: argumento ou campo do JSON de entrada que a CLI aceitava e passou a recusar é quebra; " +
-  "o que é novo entra em EXEMPLOS";
+  `não chegou à API com a linha congelada em ${ARQUIVO_DAS_ENTRADAS}: a CLI passou a recusar um argumento ou um ` +
+  "campo do JSON de entrada que aceitava, e isso é quebra (COMPATIBILITY.md), que não se conserta mudando a linha. " +
+  "Só a linha de um comando que entrou nesta mudança se acerta à mão";
 
 /**
  * O que a varredura reprova num comando, pelo tipo dele: todo comando sai com 0,
@@ -438,24 +424,25 @@ async function conferirCanario(r) {
   return chegou;
 }
 
-/** Todo comando com `-o json`, uma vez, com a chave pelo ambiente. Conta o que viu. */
-async function varrer(r, lista) {
-  const citados = {
-    EXEMPLOS: Object.keys(EXEMPLOS),
-    ESCRITAS_COM_ERRO: Object.keys(ESCRITAS_COM_ERRO),
-    LOCAIS: [...LOCAIS],
-  };
-  for (const [constante, nomes] of Object.entries(citados)) {
+/**
+ * Todo comando com `-o json`, uma vez, com a linha congelada dele e a chave pelo
+ * ambiente. Comando sem linha não roda: falta o `--acrescentar`. Conta o que viu.
+ */
+async function varrer(r, lista, entradas) {
+  for (const [constante, nomes] of Object.entries({ ESCRITAS_COM_ERRO: Object.keys(ESCRITAS_COM_ERRO), LOCAIS: [...LOCAIS] })) {
     for (const nome of nomes.filter((nome) => !lista.some((item) => item.nome === nome))) {
       r.falhas.push(`${constante} cita "${nome}", que não é comando da CLI`);
     }
   }
-  const varredura = await emParalelo(lista, Math.max(2, availableParallelism()), async (item, indice) => {
-    const { argv, json: entrada } = argumentos(item);
+  r.falhas.push(...falhasDasEntradas(conferirEntradas(entradas, lista)));
+  const congelados = lista.filter((item) => Object.hasOwn(entradas.entradas, item.nome));
+  const varredura = await emParalelo(congelados, Math.max(2, availableParallelism()), async (item, indice) => {
+    const { argv, json: entrada } = entradas.entradas[item.nome];
     const rodada = `v${indice}`;
     const arquivo = `entrada-${indice}.json`;
     if (entrada) writeFileSync(path.join(r.pasta, arquivo), JSON.stringify(entrada));
-    const execucao = await r.roda(entrada ? [...argv, "--input-file", arquivo] : argv, { env: r.comChave(rodada) });
+    const linha = [...item.palavras, ...argv, ...(entrada ? ["--input-file", arquivo] : [])];
+    const execucao = await r.roda(linha, { env: r.comChave(rodada) });
     return { item, rodada, execucao };
   });
   const contagem = { leitura: 0, escrita: 0, local: 0 };
@@ -575,21 +562,26 @@ function conferirRede(r) {
 }
 
 /** O canário e, se ele chegou à API falsa, o resto. `null` quando o canário parou o gate. */
-async function conferir(r, lista) {
+async function conferir(r, lista, entradas) {
   if (!(await conferirCanario(r))) return null;
-  const contagem = await varrer(r, lista);
+  const contagem = await varrer(r, lista, entradas);
   const erros = await conferirErros(r);
   await conferirConfig(r);
   return { contagem, erros };
 }
 
-async function main(consumidor) {
-  const pacote = realpathSync(path.join(consumidor, "node_modules/@botozap/cli"));
+/** Os comandos com ação da CLI construída em `pacote` (a pasta do @botozap/cli). */
+async function comandosDe(pacote) {
   const { createProgram } = await import(pathToFileURL(path.join(pacote, "dist/program.js")).href);
-  const lista = comandos(createProgram());
+  return comandos(createProgram());
+}
+
+async function main(consumidor) {
+  const lista = await comandosDe(realpathSync(path.join(consumidor, "node_modules/@botozap/cli")));
+  const entradas = lerEntradas(readFileSync(ENTRADAS, "utf8"));
   const r = await novaRodada(path.join(consumidor, "node_modules/.bin/botozap"));
   try {
-    const resultado = await conferir(r, lista);
+    const resultado = await conferir(r, lista, entradas);
     conferirChave(r);
     conferirRede(r);
     if (r.falhas.length > 0) {
@@ -609,10 +601,36 @@ async function main(consumidor) {
   }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  if (!process.argv[2]) {
-    console.error("uso: node scripts/cliente-cli.mjs <pasta-do-consumidor>");
-    process.exit(2);
+/**
+ * `--acrescentar`: grava a linha automática de cada comando novo da CLI do
+ * workspace e não toca nas linhas que já existem. Recusa gravar se uma linha
+ * congelada é de comando que saiu ou se um comando tem mais de uma linha.
+ */
+async function acrescentar() {
+  const pacote = fileURLToPath(new URL("../packages/cli", import.meta.url));
+  if (!existsSync(path.join(pacote, "dist/program.js"))) throw new Error("rode `pnpm build` antes do --acrescentar");
+  const lista = await comandosDe(pacote);
+  const lidas = lerEntradas(readFileSync(ENTRADAS, "utf8"));
+  const { novos, sairam, repetidas } = conferirEntradas(lidas, lista);
+  if (sairam.length > 0 || repetidas.length > 0) {
+    console.error(`Nada foi gravado:\n${falhasDasEntradas({ novos: [], sairam, repetidas }).map((falha) => `  - ${falha}`).join("\n")}`);
+    process.exitCode = 1;
+    return;
   }
-  await main(path.resolve(process.argv[2]));
+  if (novos.length === 0) return console.log(`${ARQUIVO_DAS_ENTRADAS} já tem a linha de todo comando da CLI.`);
+  const entradas = { ...lidas.entradas };
+  for (const item of lista.filter((item) => novos.includes(item.nome))) entradas[item.nome] = linhaAutomatica(item);
+  writeFileSync(ENTRADAS, textoDasEntradas(entradas));
+  console.log(`Acrescentado a ${ARQUIVO_DAS_ENTRADAS}:\n${novos.map((nome) => `  - ${nome}`).join("\n")}`);
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  if (process.argv[2] === "--acrescentar") {
+    await acrescentar();
+  } else if (!process.argv[2]) {
+    console.error("uso: node scripts/cliente-cli.mjs <pasta-do-consumidor> | --acrescentar");
+    process.exit(2);
+  } else {
+    await main(path.resolve(process.argv[2]));
+  }
 }
