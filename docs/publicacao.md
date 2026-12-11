@@ -122,13 +122,15 @@ Ele trabalha numa cópia do commit atual, e o seu checkout não muda. Publica po
   três e o `version`). O `pre.json` e as versões ficam só na cópia.
 
 Depois de cada caminho, ele lê as dist-tags do Verdaccio e confere a versão estável na `latest` e o rc
-na `next`, sem mudar a `latest`. Antes de publicar, prova que a guarda de rede barra o npm e que o
-publicar recusa um registro que não é da máquina. Ele termina com "Ensaio aprovado" e lista os pedidos
-de publicação que o Verdaccio aceitou, um por pacote em cada caminho. Se reprovar, não siga: o defeito é
+na `next`, sem mudar a `latest`. Confere também que cada passo do gate deixou a sua marca no log, na
+conta certa (os tarballs validados, os exports, os clientes da CLI, os tipos do SDK, a leitura do
+registro): um passo que sai sem conferir nada reprova o ensaio. Antes de publicar, prova que a guarda
+de rede barra o npm e que o publicar recusa um registro que não é da máquina. Ele termina com "Ensaio
+aprovado" e lista os pedidos de publicação que o Verdaccio aceitou, um por pacote em cada caminho. O
+`NODE_ENV` e a cor do terminal de quem roda não mudam o resultado. Se reprovar, não siga: o defeito é
 do fluxo ou do pacote, e se corrige num PR.
 
-O CI roda o mesmo ensaio, no Node 24 e sem segredo nenhum, sempre na `main` e nos PRs que mexem em
-`scripts/`, num `package.json`, no `.changeset/pre.json`, no `ci.yml` ou no `pnpm-lock.yaml`.
+O CI roda o mesmo ensaio, no Node 24 e sem segredo nenhum, em todo PR e na `main`.
 
 ### 3. Preparar
 
