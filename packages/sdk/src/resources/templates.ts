@@ -136,11 +136,14 @@ export class Templates {
    * Recusas da Meta ao editar: autorização recusada (erro 190) ou ausente
    * responde 409 `reconnect_required`. No erro 100/33 ou 404, a API confere se
    * ainda lê a conta do WhatsApp: sem acesso, 409 `reconnect_required`; com
-   * acesso ou sem resposta, 404 `not_found`, e `templates.sync()` decide: tira
-   * o template daqui, se ele saiu da Meta, ou responde 409
-   * `reconnect_required`, se o número perdeu o acesso. No 409, reconecte o
-   * número em Configurações › Canais. Outra recusa da Meta responde 502
-   * `meta_error`, com o código do erro da Meta na mensagem (não em `metaCode`).
+   * acesso ou sem resposta, 404 `not_found`. Decida pelo `code`, porque a rota
+   * tem outros 409 e 404. No `reconnect_required`, reconecte o número em
+   * Configurações › Canais. No `not_found` de um template que a conta tem, a
+   * Meta não encontra mais o template: chame `templates.sync()`, que o tira
+   * daqui, se ele saiu da Meta, ou responde 409 `reconnect_required`, se o
+   * número perdeu o acesso. Outra recusa da Meta responde 502 `meta_error`;
+   * quando a Meta informa o código do erro, ele vem no texto de `message`, só
+   * para leitura (a mensagem não é contrato).
    */
   update(id: string, params: UpdateTemplateParams): Promise<Template> {
     return this.client.requestItem<Template>(
@@ -177,10 +180,12 @@ export class Templates {
    * ou ausente responde 409 `reconnect_required`. No erro 100/33 ou 404, a API
    * confere se ainda lê a conta do WhatsApp: sem acesso ou sem resposta, 409
    * `reconnect_required`; com acesso, 404 `not_found`, porque o template já
-   * saiu da Meta (chame `templates.sync()` para tirá-lo daqui também). No 409,
-   * reconecte o número em Configurações › Canais. Outra recusa da Meta responde
-   * 502 `meta_error`, com o código do erro da Meta na mensagem (não em
-   * `metaCode`).
+   * saiu da Meta. Decida pelo `code`, porque a rota tem outros 409 e 404. No
+   * `reconnect_required`, reconecte o número em Configurações › Canais. No
+   * `not_found` de um template que a conta tem, chame `templates.sync()` para
+   * tirá-lo daqui também. Outra recusa da Meta responde 502 `meta_error`;
+   * quando a Meta informa o código do erro, ele vem no texto de `message`, só
+   * para leitura (a mensagem não é contrato).
    */
   delete(id: string): Promise<DeletedTemplate> {
     return this.client.requestItem<DeletedTemplate>("DELETE", `/templates/${encodeURIComponent(id)}`);

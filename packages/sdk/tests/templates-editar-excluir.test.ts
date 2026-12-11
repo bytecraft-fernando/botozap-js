@@ -2,8 +2,9 @@
  * `templates.update()` com `components` e `templates.delete()`: as recusas da
  * Meta (botozap#2075). O número que perdeu o acesso responde 409
  * `reconnect_required`; o template que saiu da Meta, 404 `not_found`; outra
- * recusa, 502 `meta_error`, com o código do erro da Meta só na mensagem. As
- * três chegam como `BotoZapError` com o código e o status da API.
+ * recusa, 502 `meta_error`, e o código do erro da Meta, quando ela informa, vem
+ * no texto da mensagem. As três chegam como `BotoZapError` com o código e o
+ * status da API.
  */
 import { describe, expect, it, vi } from "vitest";
 import { BotoZap, BotoZapError } from "../src/index.js";
@@ -40,11 +41,10 @@ describe("templates.update e templates.delete: recusas da Meta", () => {
     expect(init?.method).toBe(method === "update" ? "PATCH" : "DELETE");
   });
 
-  it("o 502 meta_error traz o código do erro da Meta na mensagem, não em metaCode", async () => {
+  it("o 502 meta_error chega com a mensagem da API, onde vem o código do erro da Meta", async () => {
     const message = "A Meta recusou a mudança (erro 100).";
     const { client } = setup(() => Response.json({ error: { code: "meta_error", message } }, { status: 502 }));
     const error = (await client.templates.delete(ID).catch((e: unknown) => e)) as BotoZapError;
-    expect(error.message).toBe(message);
-    expect(error.metaCode).toBeUndefined();
+    expect(error).toMatchObject({ code: "meta_error", status: 502, message });
   });
 });

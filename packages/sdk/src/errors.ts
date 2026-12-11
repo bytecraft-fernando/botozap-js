@@ -130,7 +130,8 @@ export function invalidRequest(message: string): BotoZapError {
  * `reconnect_required` (409, todas falharam por acesso) ou `meta_error` (502,
  * alguma por outro erro da Meta). Recusa da Meta no envio e no pedido de
  * consentimento: `meta_error`, com o código da Meta em
- * {@link BotoZapError.metaCode} quando houver. Reenvio de entrega (`webhookDeliveries.replay`): `delivery_not_replayable` (409, a
+ * {@link BotoZapError.metaCode} quando houver. Reenvio de entrega
+ * (`webhookDeliveries.replay`): `delivery_not_replayable` (409, a
  * entrega não está `exhausted` nem `limited`), `forward_limit_reached` (409,
  * entrega `limited` e o limite de repasse do mês acabou),
  * `replay_rate_limited` (429, muitos reenvios seguidos).
