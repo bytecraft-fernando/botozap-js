@@ -218,6 +218,35 @@ npm view @botozap/cli dist-tags
 npm view @botozap/mcp dist-tags
 ```
 
+## Smoke do candidato no sandbox
+
+O `pnpm smoke:candidato` instala o SDK, a CLI e o MCP do candidato numa pasta temporária e confere, contra a
+API de verdade:
+
+- os envios aos números fictícios do sandbox e os Eventos de cada um;
+- a recusa sem `to`;
+- a CLI em script;
+- o MCP pelo stdio, com a queda do processo e a volta pelo cursor;
+- que tudo o que a chave lista é do sandbox.
+
+Nenhuma mensagem real sai. O script precisa, no ambiente, de uma chave sandbox (`bz_sandbox_`) com os escopos
+`messages:send`, `messages:read` e `events:read` em `BOTOZAP_API_KEY`, e da URL da API em `BOTOZAP_API_URL`.
+Outra chave é recusada antes de qualquer pedido.
+
+| Candidato | Comando | Quando |
+| --- | --- | --- |
+| Os tarballs do preparar | `pnpm smoke:candidato --tarballs <pasta>` | Depois do passo 3, com a pasta dele, antes de publicar. |
+| A versão publicada | `pnpm smoke:candidato --versao <versão>` | Depois do passo 4. A versão é a mesma nos três pacotes. |
+| O preparar do commit | `pnpm smoke:candidato` | No commit da versão. Num commit com changeset pendente, ele avisa e pula. |
+
+No CI, o job "Smoke MCP → sandbox real" roda o mesmo script no disparo manual do workflow (Actions → CI →
+Run workflow). Sem a entrada `versao`, ele usa o preparar do commit; com ela, a versão do npm.
+
+Antes de disparar o job sem `versao` no commit da versão, rode à mão o comando com `--tarballs` e a pasta do
+passo 3. É o mesmo caminho de instalação que o job vai seguir, e um defeito nele aparece antes do disparo.
+Depois do passo 4, o comando com `--versao` confere a versão que saiu no npm, à mão ou pelo disparo com
+`versao`.
+
 ## Recuperação
 
 Versão publicada no npm não muda nem é apagada (COMPATIBILITY.md, "Manutenção"). Nada aqui usa o
