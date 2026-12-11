@@ -37,6 +37,7 @@ export interface CalendarJob {
 }
 /** OAuth authorization is performed by a signed-in person in /calendarios, never impersonated by an account API key. */
 export class Calendar {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   connections(
     params: OffsetParams = {},

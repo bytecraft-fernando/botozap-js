@@ -26,7 +26,7 @@
   ],
   "scripts": {
     "build": "tsup",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tests/types/tsconfig.json",
     "test": "vitest run",
     "prepublishOnly": "pnpm build"
   },

@@ -76,7 +76,7 @@ it("Régua usa PUT completo e não PATCH", async () => {
 it("Agenda DELETE exceção transmite revisão no JSON", async () => {
   fetch.mockResolvedValue(new Response(null, { status: 204 }));
   const result = await invoke(
-    ["appointments", "exceptions", "delete", "exception"],
+    ["appointments", "exceptions", "delete", "exception", "--yes"],
     { expected_revision: 4 },
     true,
   );

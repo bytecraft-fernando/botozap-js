@@ -3,7 +3,7 @@
  *
  * Aqui não há rede nem servidor: injetamos um cliente falso no lugar do
  * `BotoZap` para exercitar só a camada de apresentação da CLI — tabela + rodapé
- * (cursor E offset), detalhe de item e as respostas 204 ("removido" / {deleted}).
+ * (cursor E offset), detalhe de item e as respostas 204 ("removido" / {success}).
  * O `BotoZapError` real é preservado (para instanceof no handler).
  */
 import { mkdtempSync, rmSync } from "node:fs";
@@ -171,13 +171,14 @@ describe("resposta 204 (contacts delete)", () => {
       "contacts",
       "delete",
       "ct_1",
+      "--yes",
     ]);
     expect(error).toBeUndefined();
     expect(del).toHaveBeenCalledWith("ct_1");
     expect(stdout).toContain("Contato removido.");
   });
 
-  it("json: `{ deleted: true }`", async () => {
+  it("json: `{ success: true, deleted: true }` (deleted continua)", async () => {
     hoisted.client = {
       contacts: { delete: vi.fn().mockResolvedValue(undefined) },
     };
@@ -185,9 +186,10 @@ describe("resposta 204 (contacts delete)", () => {
       "contacts",
       "delete",
       "ct_1",
+      "--yes",
       "-o",
       "json",
     ]);
-    expect(JSON.parse(stdout)).toEqual({ deleted: true });
+    expect(JSON.parse(stdout)).toEqual({ success: true, deleted: true });
   });
 });

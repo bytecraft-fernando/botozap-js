@@ -79,6 +79,7 @@ export interface AddRecipientsResult {
 
 /** Transmissões: criar, adicionar destinatários, agendar/enviar/cancelar. */
 export class Broadcasts {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
 
   /** Lista as transmissões da conta (paginação por offset/página). */

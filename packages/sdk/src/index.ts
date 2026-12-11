@@ -80,6 +80,8 @@ export type {
   RequestConsentParams,
   ConversationTypingResult,
   ConversationReadResult,
+  PendingSend,
+  PendingSendMarkResult,
 } from "./resources/conversations.js";
 export type {
   CreateWebhookParams,
@@ -105,8 +107,6 @@ export type {
   BlockUserParams,
   BlockUserResult,
   UnblockUserResult,
-  PhoneNumberQrCodes,
-  PhoneNumberBlockedUsers,
   HistoryImport,
   HistoryImportStatus,
   HistoryImportWindowDays,
@@ -215,6 +215,27 @@ export type {
   EventPaging,
   EventList,
 } from "./types.js";
+
+// Classes dos recursos que o `BotoZap` monta (`client.messages`, `client.ai`…).
+// Exportadas como valor, como as demais: o bundler de tipos perde o `export type`
+// e o d.ts anunciaria um valor que o JS não tem. O construtor é @internal: use o
+// recurso do cliente.
+export { Messages } from "./resources/messages.js";
+export { Customers } from "./resources/customers.js";
+export { Templates } from "./resources/templates.js";
+export { Broadcasts } from "./resources/broadcasts.js";
+export { Contacts } from "./resources/contacts.js";
+export { Conversations } from "./resources/conversations.js";
+export { Webhooks } from "./resources/webhooks.js";
+export { PhoneNumbers, PhoneNumberQrCodes, PhoneNumberBlockedUsers } from "./resources/phone-numbers.js";
+export { Media } from "./resources/media.js";
+export { Events } from "./resources/events.js";
+export { Usage } from "./resources/usage.js";
+export { BillingResource, BillingSlots } from "./resources/billing.js";
+export { Exports } from "./resources/exports.js";
+export { TeamEvents } from "./resources/team-events.js";
+export { Users, ApiLogs, WebhookDeliveries } from "./resources/read-only.js";
+export { MeResource } from "./resources/me.js";
 
 export * from "./resources/channel-accounts.js";
 export * from "./resources/saved-replies.js";

@@ -94,6 +94,7 @@ export interface DeletedTemplate {
 
 /** Endpoints de template (GET/POST /v1/templates, GET /v1/templates/:id). */
 export class Templates {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
 
   /** Lista os templates da conta (paginação por offset/página). */

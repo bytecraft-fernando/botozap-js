@@ -51,12 +51,12 @@ const stored = () => JSON.parse(readFileSync(configPath(), "utf8")) as Record<st
  * Roda o login com o stdin dado. `tty` simula o terminal interativo: stdin e
  * stdout viram TTY, e o readline passa a ecoar o que é digitado no stdout.
  */
-async function login(typed: string, tty = false) {
+async function login(typed: string, tty = false, args: string[] = []) {
   (input.stream as { isTTY?: boolean }).isTTY = tty;
   const stdoutTty = Object.getOwnPropertyDescriptor(process.stdout, "isTTY");
   Object.defineProperty(process.stdout, "isTTY", { value: tty, configurable: true, writable: true });
   try {
-    const running = run(registerLogin, ["login"]);
+    const running = run(registerLogin, ["login", ...args]);
     (input.stream as unknown as PassThrough).end(typed);
     return await running;
   } finally {
@@ -112,6 +112,55 @@ it("login no pipe não acrescenta quebra de linha extra depois da pergunta", asy
   expect(r.stdout).not.toMatch(/Cole sua API key: \n/);
 });
 
+// Com -o json o stdout leva só o resultado e o stderr fica vazio (só o JSON de erro
+// sairia ali). A exceção é a pergunta quando o stdin é um terminal.
+it("login -o json por pipe imprime só o resultado, com a chave mascarada, e nada no stderr", async () => {
+  const r = await login("sk_chave_de_outro_formato_77\n", false, ["-o", "json"]);
+  expect(r.error).toBeUndefined();
+  expect(JSON.parse(r.stdout)).toEqual({ saved: true, path: configPath(), apiKey: "sk_chave…o_77" });
+  expect(r.stderr).toBe("");
+  expect(stored()).toEqual({ apiKey: "sk_chave_de_outro_formato_77" });
+});
+
+it("login -o json no terminal só pergunta, pelo stderr, sem instruções, aviso nem eco da chave", async () => {
+  const r = await login("sk_terminal_json_4242\n", true, ["-o", "json"]);
+  expect(JSON.parse(r.stdout)).toEqual({ saved: true, path: configPath(), apiKey: "sk_termi…4242" });
+  // O readline do terminal acrescenta códigos de cursor; tirados, sobra só a pergunta.
+  expect(r.stderr.replace(/\u001b\[[0-9;]*[A-Za-z]/g, "")).toBe("Cole sua API key: \n");
+});
+
+it("login -o json --api-key grava sem perguntar", async () => {
+  const r = await login("", false, ["-o", "json", "--api-key", "bz_live_pela_flag_0003"]);
+  expect(JSON.parse(r.stdout)).toEqual({ saved: true, path: configPath(), apiKey: "bz_live_…0003" });
+  expect(r.stderr).not.toContain("Cole sua API key");
+  expect(stored()).toEqual({ apiKey: "bz_live_pela_flag_0003" });
+});
+
+it("login -o json sem chave responde saved false e não grava", async () => {
+  const r = await login("  \n", false, ["-o", "json"]);
+  expect(r.error).toBeUndefined();
+  expect(JSON.parse(r.stdout)).toEqual({ saved: false, path: configPath() });
+  expect(existsSync(configPath())).toBe(false);
+});
+
+it("login com o stdin fechado sem chave (Ctrl+D, vazio) não grava e sai sem erro", async () => {
+  const human = await login("");
+  expect(human.error).toBeUndefined();
+  expect(human.stdout).toContain("Nenhuma chave informada. Nada foi gravado.");
+  input.stream = new PassThrough() as unknown as NodeJS.ReadStream;
+  const json = await login("", false, ["-o", "json"]);
+  expect(json.error).toBeUndefined();
+  expect(JSON.parse(json.stdout)).toEqual({ saved: false, path: configPath() });
+  expect(json.stderr).toBe("");
+  expect(existsSync(configPath())).toBe(false);
+});
+
+it("login lê a chave sem quebra de linha no fim (printf chave | botozap login)", async () => {
+  const r = await login("bz_live_sem_quebra_0004", false, ["-o", "json"]);
+  expect(JSON.parse(r.stdout)).toEqual({ saved: true, path: configPath(), apiKey: "bz_live_…0004" });
+  expect(stored()).toEqual({ apiKey: "bz_live_sem_quebra_0004" });
+});
+
 // --- config ----------------------------------------------------------------------
 
 it("config set apiKey grava e mostra a chave mascarada", async () => {
@@ -164,6 +213,37 @@ it("config get: chave de até 12 caracteres mostra só os 4 primeiros", async ()
 it("config path mostra o arquivo do diretório configurado", async () => {
   const r = await run(registerConfig, ["config", "path"]);
   expect(r.stdout.trim()).toBe(join(home, "cfg", "config.json"));
+});
+
+it("config path -o json", async () => {
+  const r = await run(registerConfig, ["config", "path", "-o", "json"]);
+  expect(JSON.parse(r.stdout)).toEqual({ path: join(home, "cfg", "config.json") });
+});
+
+it("config set -o json devolve o arquivo e a config gravada, com a chave mascarada", async () => {
+  let r = await run(registerConfig, ["config", "set", "baseUrl", "http://127.0.0.1:9/v1", "-o", "json"]);
+  expect(JSON.parse(r.stdout)).toEqual({ path: configPath(), apiKey: null, baseUrl: "http://127.0.0.1:9/v1" });
+  r = await run(registerConfig, ["config", "set", "apiKey", "bz_live_1234567890abcd", "-o", "json"]);
+  expect(JSON.parse(r.stdout)).toEqual({ path: configPath(), apiKey: "bz_live_…abcd", baseUrl: "http://127.0.0.1:9/v1" });
+  expect(r.stdout).not.toContain("1234567890");
+});
+
+// -o aceita maiúsculas e recusa formato desconhecido (antes caía calado no humano).
+it("-o aceita JSON em maiúsculas", async () => {
+  for (const value of ["JSON", "Json", " json "]) {
+    const r = await run(registerConfig, ["config", "path", "-o", value]);
+    expect(JSON.parse(r.stdout), value).toEqual({ path: configPath() });
+  }
+  const r = await run(registerConfig, ["config", "path", "--output", "HUMAN"]);
+  expect(r.stdout.trim()).toBe(configPath());
+});
+
+it("-o com formato desconhecido é erro de uso, sem rodar o comando", async () => {
+  const r = await run(registerConfig, ["config", "set", "baseUrl", "http://127.0.0.1:9/v1", "-o", "xml"]);
+  expect((r.error as { code?: string }).code).toBe("commander.invalidArgument");
+  expect(r.stderr).toContain("Use human ou json.");
+  expect(r.stdout).toBe("");
+  expect(existsSync(configPath())).toBe(false);
 });
 
 // --- arquivo de config ----------------------------------------------------------------

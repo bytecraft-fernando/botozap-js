@@ -348,6 +348,12 @@ const { data, meta } = await boto.templates.list({ page: 2, per_page: 20 });
 console.log(meta.total_count, meta.total_pages);
 ```
 
+Campo de enum da resposta (`status`, `channel`, `provider`…) aceita valor novo
+além dos conhecidos: a API pode acrescentar um sem esperar versão do SDK. O tipo
+com nome (`ConsentState`) é a lista conhecida, e o campo da resposta é
+`ConsentState | (string & {})`; trate o caso desconhecido num `default`. Na
+entrada vale só a lista conhecida.
+
 ## Tratamento de erro
 
 Respostas fora de 2xx viram `BotoZapError`, com o `code` e a `message` do envelope da API.
@@ -363,6 +369,18 @@ try {
   }
 }
 ```
+
+Toda falha de uma chamada sai como `BotoZapError`, inclusive as que não tiveram
+resposta HTTP, com `status` 0: `network_error` (falha de rede, também no meio da
+leitura da resposta), `timeout` (o `signal` que você passou venceu o prazo,
+como `AbortSignal.timeout(5000)`; pode repetir), `aborted` (o `signal` foi
+cancelado por outro motivo; não repita),
+`access_token_error` (o provider de `accessToken` falhou), `invalid_request`
+(parâmetro que o SDK recusa antes de chamar a API, como `sendMedia` sem `link`
+nem `file_id`) e `malformed_response` (resposta fora do formato que o método
+espera). Ramifique pelo `code`, nunca pela `message`. Opção inválida no
+construtor, como uma `baseUrl` que não é URL http(s), lança `Error` comum na
+criação do cliente.
 
 Quando houve resposta HTTP (`status > 0`), o erro expõe também `err.headers` (os headers da resposta). Útil num `429`, para ler `Retry-After` / `X-RateLimit-*` e decidir quando reenviar:
 
@@ -668,7 +686,10 @@ new BotoZap({
 
 ## Recursos
 
-O SDK cobre os recursos da API `/v1`:
+O SDK cobre os recursos da API `/v1`. Use os recursos que o `BotoZap` monta
+(`boto.messages`, `boto.calendar`…): as classes deles (`Messages`, `Calendar`…)
+são exportadas para tipar ou usar em `instanceof`, e criar uma à mão (`new Calendar(boto)`) fica fora do
+contrato.
 
 - `messages` — enviar texto (com `quick_replies` no Instagram), template e mídia por link, **listar** e buscar por id; `reply_to` (responder citando) em todos os envios menos reação, `voice: true` em áudio (mensagem de voz); leituras trazem `reply_to`, `played_at` e `transcription`
 - `customers` — listar, buscar, criar, **atualizar** (nome, id externo e Palavras de saída/volta com os textos de confirmação), **remover**, e **links de setup** (listar/criar/atualizar; `channel` `whatsapp` ou `instagram`, um canal por link)
@@ -694,7 +715,7 @@ operações em uma integração:
 
 ```ts
 const identity = await boto.me.get();
-// { account_id: "…", environment: "live", scopes: ["messages:write"] }
+// { account_id: "…", environment: "live", scopes: ["messages:send"] }
 ```
 
 Inbound e mudanças de status compartilham um stream crescente. Guarde
@@ -728,6 +749,11 @@ const page = await boto.events.list({
 });
 controller.abort(); // interrompe o I/O se a assinatura deixou de existir
 ```
+
+O cancelamento sai como `BotoZapError` com `code: "aborted"`, antes ou depois de a
+resposta começar a chegar. Um `signal` de prazo (`AbortSignal.timeout(ms)`, ou um
+`AbortSignal.any` que o inclua) que vence sai com `code: "timeout"`, que se pode
+repetir como um `network_error`.
 
 ```ts
 // Transmissão: template_name + template_language são obrigatórios.
@@ -853,6 +879,17 @@ inferências, promessas do operador, catálogo de modelos, execuções e uso. Sc
 owner/admin ainda autorizado. Prévia não envia WhatsApp. Não há carteira, créditos
 ou compra de vagas de IA. [Contratos e exemplos IA](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/ai.md).
 
+Muitos métodos de `client.ai` declaram a entrada por extenso
+(`AiScope & { id: string }`, por exemplo). Para dar nome à entrada ou ao
+resultado de um método, use `AiInput` e `AiOutput` com o grupo e o método:
+
+```ts
+import type { AiInput, AiOutput } from "@botozap/sdk";
+
+type AbrirAgente = AiInput<"agents", "get">; // { customer_id, id }
+type AgenteAberto = AiOutput<"agents", "get">; // { agent, versions }
+```
+
 ### Tarifas próprias de transcrição
 
 `client.ai.usage.saveRate` aceita `audio_pricing` separado das tarifas de texto.
@@ -905,18 +942,24 @@ guardada antes da primeira tentativa: dois processos que geram cada um a sua
 não se enxergam, e as duas mensagens saem.
 
 `sendTemplate`, `sendMedia`, `sendInteractive`, `sendLocation`, `sendReaction` e
-`conversations.reply` aceitam a mesma opção como último argumento. O servidor retorna a resposta original; payload diferente ou
-tentativa pendente retornam 409. Resultados terminais ficam disponíveis por 24h.
-Pendências desconhecidas não reabrem automaticamente. Depois de 24h, confira o
-histórico antes de reenviar; nunca troque a chave para contornar uma pendência.
-Requer a API com suporte a `Idempotency-Key` em `POST /v1/messages`.
+`conversations.reply` aceitam a mesma opção como último argumento.
 
-Recusas confirmadas (`outcome: rejected`) liberam a chave. Aguarde o backoff ou
-corrija a causa e repita com a mesma chave; após liberação, outro payload é uma
-nova intenção. `unknown` ou `accepted` exigem conciliação antes de considerar
-outro envio. SDK e MCP preservam `outcome`, `retry` e o código da Meta (`metaCode`) da API. Resultados concluídos
-vencidos são removidos pelo cron a cada minuto; claims incertas não são removidas
-por tempo, conforme o runbook `botozap/docs/ops/message-send-receipts.md`.
+- Mesma chave e mesmo corpo: a API devolve a resposta original, sem enviar de
+  novo, por 24 horas depois que o primeiro pedido terminou. Passado esse prazo, a mesma chave envia de
+  novo: confira o histórico antes de repetir.
+- Mesma chave com outro corpo: 409 `idempotency_conflict`, e nada é enviado.
+- Primeiro pedido ainda em andamento, ou sem resultado conhecido: 409
+  `idempotency_pending`, e a mensagem pode ter saído. A chave fica presa nesse
+  estado, sem prazo para liberar. Não troque de chave para tentar de novo às
+  cegas: concilie antes (histórico da conversa, Eventos, `messages.get`). Se
+  concluir que a mensagem não saiu e decidir reenviar, use outra chave.
+- Recusa confirmada (`outcome: "rejected"`) libera a chave: aguarde o backoff ou
+  corrija a causa e repita com a mesma chave. Depois da liberação, outro corpo é
+  uma intenção nova.
+- `outcome: "unknown"` ou `"accepted"` pedem conciliação antes de qualquer outro
+  envio.
+
+SDK e MCP preservam `outcome`, `retry` e o código da Meta (`metaCode`) da API.
 
 ## Instagram — onda 2
 

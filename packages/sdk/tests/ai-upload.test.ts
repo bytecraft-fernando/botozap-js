@@ -120,12 +120,12 @@ it("prepares again only after explicit expired response, not merely expired URL 
 });
 it("supports 10MiB knowledge directly and rejects oversized skill before HTTP", async () => {
   const { client, fetch } = setup();
-  expect(() =>
+  await expect(
     client.ai.skills.importZip({
       ...input,
       file: new Blob([new Uint8Array(5 * 1024 * 1024 + 1)]),
     }),
-  ).toThrow();
+  ).rejects.toMatchObject({ code: "invalid_request", status: 0 });
   expect(fetch).not.toHaveBeenCalled();
   await client.ai.knowledge.upload({
     customer_id: id,

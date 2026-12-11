@@ -18,6 +18,7 @@ export interface UploadMediaParams {
 
 /** Mídia: sobe um arquivo e devolve um media_id usável em mensagens. */
 export class Media {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
 
   upload(params: UploadMediaParams): Promise<MediaUploadResult> {

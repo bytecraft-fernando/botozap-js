@@ -213,7 +213,7 @@ describe("numbers: perfil, perguntas, QR e bloqueados", () => {
     ]);
     expect(result.error).toBeUndefined();
     expect(request().body).toEqual({ prompts: ["Ver horários"], commands: [{ command_name: "/cardapio", command_description: "Cardápio" }] });
-    await run(registerNumbers, ["numbers", "prompts", "clear", "p1", ...base]);
+    await run(registerNumbers, ["numbers", "prompts", "clear", "p1", "--yes", ...base]);
     expect(request(1)).toMatchObject({ method: "DELETE", path: "/phone_numbers/p1/conversational-automation" });
   });
 
@@ -229,7 +229,7 @@ describe("numbers: perfil, perguntas, QR e bloqueados", () => {
     expect(request(1)).toMatchObject({ method: "GET", path: "/phone_numbers/p1/qr-codes/ABC123", query: { image_format: "PNG" } });
     const deleted = await run(registerNumbers, ["numbers", "qr", "delete", "p1", "ABC123", "--yes", ...json]);
     expect(request(2)).toMatchObject({ method: "DELETE", path: "/phone_numbers/p1/qr-codes/ABC123" });
-    expect(JSON.parse(deleted.stdout)).toEqual({ deleted: true });
+    expect(JSON.parse(deleted.stdout)).toEqual({ success: true, deleted: true });
   });
 
   it("qr delete sem --yes e sem terminal não chama a API", async () => {

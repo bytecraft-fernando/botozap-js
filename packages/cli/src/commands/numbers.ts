@@ -11,7 +11,7 @@ import type {
   WhatsAppBusinessProfile,
   WhatsAppBusinessVertical,
 } from "@botozap/sdk";
-import { collect, confirmDestructive, context, toInt } from "./shared.js";
+import { YES_FLAG, YES_HELP, collect, confirmDestructive, context, toInt } from "./shared.js";
 import {
   printJson,
   printTable,
@@ -19,6 +19,7 @@ import {
   printOffsetFooter,
   printCursorFooter,
   printLine,
+  printSuccess,
 } from "../output.js";
 
 export function registerNumbers(program: Command): void {
@@ -347,8 +348,13 @@ function registerNumberSettings(numbers: Command): void {
   prompts
     .command("clear <id>")
     .description("Remove todas as perguntas prontas e comandos do número (livre em qualquer plano). Scope numbers:write")
-    .action(async (id: string, _opts, cmd: Command) => {
+    .option(YES_FLAG, YES_HELP)
+    .action(async (id: string, opts, cmd: Command) => {
       const { client, format } = context(cmd);
+      await confirmDestructive(
+        "Isto remove todas as perguntas prontas e os comandos do número.",
+        opts.yes as boolean | undefined,
+      );
       const data = await client.phoneNumbers.clearConversationalAutomation(id);
       if (format === "json") return printJson(data);
       printLine("Perguntas prontas e comandos removidos.");
@@ -419,7 +425,7 @@ function registerNumberSettings(numbers: Command): void {
   qr
     .command("delete <id> <code>")
     .description("Apaga o QR code na Meta SEM VOLTA: quem escanear passa a ver \"expirado\". Scope numbers:write")
-    .option("--yes", "confirma sem perguntar (obrigatório fora de um terminal)")
+    .option(YES_FLAG, YES_HELP)
     .action(async (id: string, code: string, opts, cmd: Command) => {
       const { client, format } = context(cmd);
       await confirmDestructive(
@@ -427,7 +433,7 @@ function registerNumberSettings(numbers: Command): void {
         opts.yes as boolean | undefined,
       );
       await client.phoneNumbers.qrCodes.delete(id, code);
-      if (format === "json") return printJson({ deleted: true });
+      if (format === "json") return printSuccess("deleted");
       printLine("QR code apagado.");
     });
 

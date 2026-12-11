@@ -3,17 +3,17 @@ import {
   readConfig,
   setConfigValue,
   configPath,
+  maskKey,
+  storedConfigJson,
   type StoredConfig,
 } from "../config.js";
 import { resolveFormat, printJson, printLine, dim } from "../output.js";
 
 const ALLOWED_KEYS: (keyof StoredConfig)[] = ["apiKey", "baseUrl"];
 
-/** Mascara a API key, mostrando só o prefixo e os últimos 4 caracteres. */
-function maskKey(key?: string): string {
-  if (!key) return "(não definida)";
-  if (key.length <= 12) return key.slice(0, 4) + "…";
-  return key.slice(0, 8) + "…" + key.slice(-4);
+/** Formato pedido em `-o/--output` (os comandos de config não criam cliente). */
+function formatOf(cmd: Command) {
+  return resolveFormat(cmd.optsWithGlobals().output);
 }
 
 export function registerConfig(program: Command): void {
@@ -24,33 +24,26 @@ export function registerConfig(program: Command): void {
   config
     .command("set <chave> <valor>")
     .description("Define uma chave de config (apiKey | baseUrl)")
-    .action((key: string, value: string) => {
+    .action((key: string, value: string, _opts, cmd: Command) => {
       if (!ALLOWED_KEYS.includes(key as keyof StoredConfig)) {
         throw new Error(
           `Chave inválida: "${key}". Use uma de: ${ALLOWED_KEYS.join(", ")}.`,
         );
       }
       setConfigValue(key as keyof StoredConfig, value);
-      printLine(`Gravado em ${configPath()}`);
-      if (key === "apiKey") {
-        printLine(dim(`apiKey = ${maskKey(value)}`));
-      } else {
-        printLine(dim(`${key} = ${value}`));
+      if (formatOf(cmd) === "json") {
+        return printJson({ path: configPath(), ...storedConfigJson(readConfig()) });
       }
+      printLine(`Gravado em ${configPath()}`);
+      printLine(dim(`${key} = ${key === "apiKey" ? maskKey(value) : value}`));
     });
 
   config
     .command("get")
     .description("Mostra a config atual (apiKey mascarada)")
     .action((_opts, cmd: Command) => {
-      const format = resolveFormat(cmd.optsWithGlobals().output);
       const stored = readConfig();
-      if (format === "json") {
-        return printJson({
-          apiKey: stored.apiKey ? maskKey(stored.apiKey) : null,
-          baseUrl: stored.baseUrl ?? null,
-        });
-      }
+      if (formatOf(cmd) === "json") return printJson(storedConfigJson(stored));
       printLine(`apiKey   ${maskKey(stored.apiKey)}`);
       printLine(`baseUrl  ${stored.baseUrl ?? dim("(padrão)")}`);
     });
@@ -58,7 +51,8 @@ export function registerConfig(program: Command): void {
   config
     .command("path")
     .description("Mostra o caminho do arquivo de configuração")
-    .action(() => {
+    .action((_opts, cmd: Command) => {
+      if (formatOf(cmd) === "json") return printJson({ path: configPath() });
       printLine(configPath());
     });
 }

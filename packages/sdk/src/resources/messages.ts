@@ -1,5 +1,5 @@
 import type { BotoZap } from "../client.js";
-import { BotoZapError } from "../errors.js";
+import { BotoZapError, invalidRequest } from "../errors.js";
 import type {
   CursorList,
   CursorParams,
@@ -310,6 +310,7 @@ export interface SendOptions {
 
 /** Endpoints de mensagem (POST /v1/messages, GET /v1/messages/:id). */
 export class Messages {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
 
   /** Envia uma mensagem de texto. */
@@ -348,7 +349,7 @@ export class Messages {
   async sendMedia(params: SendMediaParams, options: SendOptions = {}): Promise<SendResult> {
     const fileId = "file_id" in params ? params.file_id : undefined;
     if ((fileId === undefined) === (params.link === undefined)) {
-      throw new Error("Informe link ou file_id (um dos dois).");
+      throw invalidRequest("Informe link ou file_id (um dos dois).");
     }
     const media: Record<string, unknown> = fileId !== undefined ? { file_id: fileId } : { link: params.link };
     if ("caption" in params && params.caption !== undefined) {

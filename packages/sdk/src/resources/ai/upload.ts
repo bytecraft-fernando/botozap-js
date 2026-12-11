@@ -1,10 +1,24 @@
-import { BotoZapError } from "../../errors.js";
+import { BotoZapError, invalidRequest } from "../../errors.js";
 import type { BotoZap } from "../../client.js";
 import type { AiPreparedUpload, AiArtifactUploadInput } from "./types.js";
 const receipts = new WeakMap<
   BotoZap,
   Map<string, { prepared: AiPreparedUpload; uploaded: boolean }>
 >();
+/**
+ * Lê os bytes do arquivo. A leitura pode falhar antes de qualquer requisição (o
+ * arquivo mudou ou sumiu do disco): sai como `invalid_request`, status 0, como as
+ * outras recusas locais.
+ */
+async function readBlob(file: Blob): Promise<ArrayBuffer> {
+  try {
+    return await file.arrayBuffer();
+  } catch (cause) {
+    throw invalidRequest(
+      `não foi possível ler o arquivo: ${cause instanceof Error ? cause.message : String(cause)}`,
+    );
+  }
+}
 /** Retry of identical bytes/intent reuses the receipt; completion never starts another import. */
 export async function uploadArtifact<T>(
   client: BotoZap,
@@ -17,7 +31,7 @@ export async function uploadArtifact<T>(
   const { file, file_name, kind } = input;
   const digest = await globalThis.crypto.subtle.digest(
     "SHA-256",
-    await file.arrayBuffer(),
+    await readBlob(file),
   );
   const sha256 = Array.from(new Uint8Array(digest), (b) =>
     b.toString(16).padStart(2, "0"),

@@ -1,11 +1,64 @@
 import { readFile, stat } from "node:fs/promises";
 import { basename } from "node:path";
 import type { Command } from "commander";
-import { AI_CONFIGURABLE_PURPOSES, AI_OPERATIONS } from "@botozap/sdk";
+import { AI_CONFIGURABLE_PURPOSES, AI_OPERATIONS, type AiOperation } from "@botozap/sdk";
 import { operation } from "./attendance.js";
+import { DESTRUCTIVE_NAME } from "./shared.js";
 const kebab = (value: string) =>
   value.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
-/** Every command maps to one declared /ai endpoint; inputs preserve exact revisions. */
+/**
+ * Operações que removem, cancelam, revogam ou arquivam sem comando de volta:
+ * pedem `--yes`. Arquivar agente não pede: o próprio `agents archive` desarquiva,
+ * com `"archived": false`. Arquivar entrada de memória também não:
+ * `memory reactivate-entry` devolve a entrada.
+ */
+export const AI_CONFIRM: Readonly<Record<string, string>> = {
+  "credentials.remove": "Isto remove a credencial do provedor de IA.",
+  "providers.removeBinding":
+    "Isto remove o provedor e o modelo configurados para a finalidade.",
+  "knowledge.remove": "Isto remove a fonte de conhecimento.",
+  "skills.remove": "Isto remove a skill.",
+  "files.remove": "Isto remove o arquivo da biblioteca do agente.",
+  "followups.cancelPromise": "Isto cancela o retorno prometido.",
+  "routers.archive": "Isto desativa e arquiva o roteador (o histórico fica).",
+  "eligibility.revokeAuthorization":
+    "Isto revoga a autorização na hora: resposta ainda não admitida para envio não sai.",
+};
+/** Arquivar com volta não pede `--yes` (ver `AI_CONFIRM`). */
+const AI_REVERSIBLE: ReadonlySet<string> = new Set(["agents.archive", "memory.archiveEntry"]);
+/** Comandos próprios da CLI dentro dos grupos de IA, fora do catálogo do SDK. */
+const OWN_SUBCOMMANDS: Readonly<Record<string, readonly string[]>> = { files: ["upload"] };
+
+/**
+ * Aviso da confirmação de uma operação. Uma operação que chega com um SDK mais
+ * novo, sem texto próprio em `AI_CONFIRM`, pede `--yes` se muda dado e o método
+ * (DELETE) ou o nome (`DESTRUCTIVE_NAME`, em qualquer posição: `bulk-delete`,
+ * `discard-draft`) disser que ela apaga. Uma leitura (GET) nunca pede, mesmo com
+ * nome destrutivo (`drop-offs`). O que esta regra decidir fica até a 2.0: passar
+ * a pedir `--yes`, ou deixar de pedir, quebra script.
+ */
+function confirmationFor(op: AiOperation): string | undefined {
+  const key = `${op.group}.${op.name}`;
+  if (key in AI_CONFIRM || AI_REVERSIBLE.has(key)) return AI_CONFIRM[key];
+  if (op.method === "GET") return undefined;
+  if (op.method === "DELETE" || DESTRUCTIVE_NAME.test(kebab(op.name)))
+    return `Isto executa ai ${kebab(op.group)} ${kebab(op.name)}, que pode não ter volta.`;
+  return undefined;
+}
+
+/** Já existe um subcomando com este nome (o commander recusa nome repetido). */
+const taken = (parent: Command, name: string) =>
+  parent.commands.some((command) => command.name() === name);
+/**
+ * Every command maps to one declared /ai endpoint; inputs preserve exact revisions.
+ *
+ * Os comandos saem do `AI_OPERATIONS` do SDK instalado. Com `@botozap/sdk` em
+ * `^1`, um SDK mais novo traz operações e tipos de campo que esta versão da CLI
+ * não conhece: as operações viram comandos (os comandos `ai` crescem com o SDK),
+ * e o campo de tipo novo segue sem validação local, para o SDK e a API validarem.
+ * Uma operação ou um grupo com o nome de um comando próprio da CLI fica de fora:
+ * o commander recusa nome repetido, e isso derrubaria a CLI inteira.
+ */
 export function registerAi(program: Command) {
   const root = program
     .command("ai")
@@ -24,10 +77,13 @@ export function registerAi(program: Command) {
     ["action"],
   );
   for (const group of new Set(AI_OPERATIONS.map((o) => o.group))) {
+    if (taken(root, kebab(group))) continue;
     const command = root
       .command(kebab(group))
       .description(`Operações de ${group}`);
     for (const op of AI_OPERATIONS.filter((o) => o.group === group)) {
+      const name = kebab(op.name);
+      if (OWN_SUBCOMMANDS[group]?.includes(name) || taken(command, name)) continue;
       const required = Object.entries(op.fields)
         .filter(([, v]) => !v.optional)
         .map(([k]) => k);
@@ -39,7 +95,7 @@ export function registerAi(program: Command) {
           : required;
       operation(
         command,
-        kebab(op.name),
+        name,
         `${op.method} ${op.path}. ${op.description} Campos: ${Object.keys(
           op.fields,
         )
@@ -76,6 +132,7 @@ export function registerAi(program: Command) {
         fields,
         {
           maxBytes: 1024 * 1024,
+          confirm: confirmationFor(op),
           validate(input) {
             for (const [name, field] of Object.entries(op.fields)) {
               const value = input[name];
