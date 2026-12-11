@@ -1,4 +1,4 @@
-import { Command } from "commander";
+import { Command, Option } from "commander";
 import { readFile, stat } from "node:fs/promises";
 import { basename, extname } from "node:path";
 import type {
@@ -12,6 +12,7 @@ import type {
   WhatsAppBusinessVertical,
 } from "@botozap/sdk";
 import { YES_FLAG, YES_HELP, collect, confirmDestructive, context, toInt } from "./shared.js";
+import { comValores } from "../valores.js";
 import {
   printJson,
   printTable,
@@ -194,7 +195,7 @@ function registerHistoryImport(numbers: Command): void {
       "Escolhe quanto importar: 0 (nada), 30 ou 180 dias. Vale uma vez por conexão, enquanto can_choose; " +
         "repetir a mesma escolha não muda nada, outra responde 409 history_import_locked. Scope numbers:write",
     )
-    .requiredOption("--days <dias>", "0 (nada), 30 ou 180")
+    .addOption(comValores(new Option("--days <dias>", "0 (nada), 30 ou 180").makeOptionMandatory(), HISTORY_WINDOWS))
     .action(async (id: string, opts, cmd: Command) => {
       const { client, format } = context(cmd);
       const days = historyDays(opts.days);
@@ -385,7 +386,7 @@ function registerNumberSettings(numbers: Command): void {
         "rode qr list antes de criar de novo. Scope numbers:write",
     )
     .requiredOption("--message <texto>", "mensagem que já vem escrita (até 140 caracteres)")
-    .option("--format <formato>", "PNG (padrão) | SVG")
+    .addOption(comValores(new Option("--format <formato>", "PNG (padrão) | SVG"), QR_FORMATS))
     .action(async (id: string, opts, cmd: Command) => {
       const { client, format } = context(cmd);
       const imageFormat = qrFormat(opts.format);
@@ -401,7 +402,7 @@ function registerNumberSettings(numbers: Command): void {
   qr
     .command("get <id> <code>")
     .description("Um QR code com qr_image_url temporária (baixe na hora). Scope numbers:read")
-    .option("--format <formato>", "PNG (padrão) | SVG")
+    .addOption(comValores(new Option("--format <formato>", "PNG (padrão) | SVG"), QR_FORMATS))
     .action(async (id: string, code: string, opts, cmd: Command) => {
       const { client, format } = context(cmd);
       const imageFormat = qrFormat(opts.format);

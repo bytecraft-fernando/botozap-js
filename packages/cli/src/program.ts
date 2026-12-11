@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import { Command, Option } from "commander";
-import { parseFormat } from "./output.js";
+import { OUTPUT_FORMATS, parseFormat } from "./output.js";
+import { comValores } from "./valores.js";
 import { registerContactConfiguration } from "./commands/contact-configuration.js";
 import { registerCalendar } from "./commands/calendar.js";
 import { registerAi } from "./commands/ai.js";
@@ -42,11 +43,12 @@ export function addGlobalOptions(program: Command): Command {
       "API key (sobrepõe env e config; prefira BOTOZAP_API_KEY ou `botozap login` — argv fica no histórico do shell)",
     )
     .option("--api-url <url>", "URL base da API (sobrepõe env e config)")
-    .addOption(
+    .addOption(comValores(
       new Option("-o, --output <formato>", "formato de saída: human | json")
         .argParser(parseFormat)
         .default("human"),
-    );
+      OUTPUT_FORMATS,
+    ));
 }
 
 /**

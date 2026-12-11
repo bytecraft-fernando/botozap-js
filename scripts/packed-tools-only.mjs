@@ -12,6 +12,13 @@ import {
 
 const API_KEY = "bz_live_packed_tools_only";
 const requests = [];
+/**
+ * A base do MCP publicado (packages/mcp/tests/fixtures/mcp-publicado.json),
+ * copiada para o consumidor. O tarball sobe com a credencial do catálogo
+ * `completo` da base (chave de produção, sem telas) e os mesmos escopos.
+ */
+const baseline = JSON.parse(readFileSync(new URL("./mcp-publicado.json", import.meta.url), "utf8"));
+const credencial = baseline.perfis.completo.identidade;
 
 const api = createServer((request, response) => {
   const url = new URL(request.url ?? "/", "http://127.0.0.1");
@@ -23,9 +30,9 @@ const api = createServer((request, response) => {
   if (request.method === "GET" && url.pathname === "/me") {
     response.writeHead(200, { "content-type": "application/json" });
     response.end(JSON.stringify({ data: {
-      account_id: "00000000-0000-4000-8000-000000000001",
-      environment: "live",
-      scopes: ["agents:read", "agents:write", "calendar:read", "calendar:write", "comment-rules:read", "comment-rules:write", "message-rules:read", "message-rules:write", "messenger-profile:read", "messenger-profile:write", "messages:send", "messages:read", "events:read", "conversations:read", "conversations:write", "contacts:read", "contacts:write", "appointments:read", "appointments:write", "journeys:write", "journeys:read", "templates:read", "templates:write", "numbers:read", "numbers:write", "webhooks:read", "webhooks:write", "customers:read", "customers:write", "media:read", "media:write", "broadcasts:read", "broadcasts:write", "saved_replies:read", "saved_replies:write", "crm:read", "crm:write", "inbox:read", "inbox:write", "team:read", "logs:read"],
+      account_id: credencial.account_id,
+      environment: credencial.environment,
+      scopes: credencial.scopes,
     } }));
     return;
   }
@@ -89,82 +96,26 @@ try {
   await client.connect(transport);
 
   const tools = await client.listTools();
-  const baseline = JSON.parse(readFileSync(new URL("./release-0.6.0-tools.json", import.meta.url), "utf8"));
-  const oldNames = new Set(baseline.tools.map(tool => tool.name));
-  const currentNames = new Set(tools.tools.map(tool => tool.name));
+  const publicadas = baseline.tools.filter((tool) => tool.perfis.includes("completo"));
+  const oldNames = new Set(publicadas.map((tool) => tool.name));
+  const currentNames = new Set(tools.tools.map((tool) => tool.name));
   const added = [...currentNames].filter(name => !oldNames.has(name)).sort();
   const removed = [...oldNames].filter(name => !currentNames.has(name)).sort();
-  process.stdout.write(`packed tools vs 0.6.0: ${JSON.stringify({ added, removed })}\n`);
+  process.stdout.write(
+    `packed tools vs ${baseline.provenance.version} (completo): ${JSON.stringify({ added, removed })}\n`,
+  );
+  // As ferramentas novas desde a versão publicada da base; quando a base sobe, a lista recomeça.
   assert.deepEqual(added, [
-    "ai_agents_diagnostic",
-    "ai_files_get",
-    "ai_files_list",
-    "ai_files_remove",
-    "ai_files_update",
-    "ai_files_upload",
-    "block_contact",
-    "clear_conversational_automation",
-    "conversation_typing",
-    "create_comment_rule",
-    "create_message_rule",
-    "create_qr_code",
-    "delete_comment_rule",
-    "delete_conversation",
-    "delete_instagram_messenger_profile",
-    "delete_message_rule",
-    "delete_qr_code",
-    "delete_template",
-    "disconnect_instagram_connection",
-    "enable_journey_model",
-    "get_channel_account",
-    "get_comment_rule",
-    "get_comment_rule_metrics",
-    "get_conversational_automation",
-    "get_instagram_comment_ai",
-    "get_instagram_connection",
-    "get_instagram_messenger_profile",
-    "get_message_rule",
-    "get_message_rule_qr",
-    "get_phone_number_history_import",
-    "get_phone_number_profile",
-    "get_profile",
-    "get_qr_code",
-    "list_blocked_users",
-    "list_channel_accounts",
-    "list_comment_rules",
-    "list_contact_consents",
-    "list_instagram_comment_ai_runs",
-    "list_journey_models",
-    "list_message_rules",
     "list_meta_webhook_hourly",
-    "list_pending_sends",
-    "list_qr_codes",
-    "list_team_events",
-    "mark_conversation_read",
-    "mark_pending_send",
-    "prepare_send_intent",
-    "record_contact_consent",
-    "replay_webhook_delivery",
-    "request_consent",
-    "resubscribe_instagram_connection",
-    "resubscribe_phone_number_webhooks",
-    "set_phone_number_history_import",
-    "sync_instagram_messenger_profile",
     "sync_phone_numbers",
-    "sync_templates",
-    "unblock_contact",
-    "update_comment_rule",
-    "update_conversational_automation",
-    "update_instagram_comment_ai",
-    "update_instagram_messenger_profile",
-    "update_message_rule",
-    "update_phone_number_profile",
-    "update_qr_code",
-    "update_template",
   ]);
   assert.deepEqual(removed, []);
   assert.equal(tools.tools.length, oldNames.size + added.length);
-  for (const name of ["open_review_panel", "stage_review_reply"]) {
+  const soComTelas = baseline.tools
+    .filter((tool) => tool.perfis.includes("completo_com_telas") && !tool.perfis.includes("completo"))
+    .map((tool) => tool.name);
+  assert(soComTelas.length > 0, "a base não tem ferramenta só de tela");
+  for (const name of ["open_review_panel", "stage_review_reply", ...soComTelas]) {
     assert(!currentNames.has(name), `UI tool exposed with UI disabled: ${name}`);
   }
   const resources = await client.listResources();

@@ -2,7 +2,10 @@ import { InvalidArgumentError } from "commander";
 import pc from "picocolors";
 import type { CursorPaging, OffsetMeta } from "@botozap/sdk";
 
-export type OutputFormat = "human" | "json";
+/** Os valores de `-o/--output`. */
+export const OUTPUT_FORMATS = ["human", "json"] as const;
+
+export type OutputFormat = (typeof OUTPUT_FORMATS)[number];
 
 /**
  * Lê o valor de `-o/--output` na linha de comando. Aceita maiúsculas (`JSON`)
@@ -11,7 +14,7 @@ export type OutputFormat = "human" | "json";
  */
 export function parseFormat(value: string): OutputFormat {
   const format = value.trim().toLowerCase();
-  if (format === "human" || format === "json") return format;
+  if ((OUTPUT_FORMATS as readonly string[]).includes(format)) return format as OutputFormat;
   throw new InvalidArgumentError("Use human ou json.");
 }
 

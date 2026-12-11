@@ -14,13 +14,13 @@ function run(args, overrides={}) {
     writeFileSync(join(root,'packages/sdk/package.json'),'{}');
     writeFileSync(join(root,'packages/mcp/package.json'),'{}');
     writeFileSync(join(root,'scripts/packed-tools-only.mjs'),'// fixture check stub');
-    writeFileSync(join(root,'packages/mcp/tests/fixtures/release-0.6.0-tools.json'),'{}');
+    writeFileSync(join(root,'packages/mcp/tests/fixtures/mcp-publicado.json'),'{}');
     const stubs={
       git:'if [[ "$1" == branch ]]; then echo "$FAKE_BRANCH"; else printf "%s" "$FAKE_DIRTY"; fi',
       pnpm:'echo "pnpm $*" >> "$TEST_LOG"',
       npm:'echo "npm $*" >> "$TEST_LOG"; if [[ "$1" == publish && "$FAIL_PUBLISH" == 1 ]]; then echo "E409 staged version" >&2; exit 1; fi; if [[ "$1" == view && ! -f "$TEST_LOG.visible" ]]; then touch "$TEST_LOG.visible"; exit 1; fi',
       sleep:'echo "sleep $*" >> "$TEST_LOG"',
-      node:'if [[ "$1" == -p ]]; then echo 0.10.0; elif [[ "$1" == ./packed-tools-only.mjs ]]; then test -f ./release-0.6.0-tools.json || exit 9; echo "fixture present" >> "$TEST_LOG"; fi',
+      node:'if [[ "$1" == -p ]]; then echo 0.10.0; elif [[ "$1" == ./packed-tools-only.mjs ]]; then test -f ./mcp-publicado.json || exit 9; echo "fixture present" >> "$TEST_LOG"; fi',
     };
     for(const [name,body] of Object.entries(stubs))writeFileSync(join(root,'bin',name),'#!/bin/bash\n'+body+'\n',{mode:0o755});
     writeFileSync(join(root,'log'),'');

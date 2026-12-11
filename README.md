@@ -46,9 +46,9 @@ npm/yarn/bun).
 
 ```bash
 pnpm install
+pnpm build
 pnpm typecheck
 pnpm test
-pnpm build
 pnpm gate:tarballs
 pnpm gate:tipos-sdk
 ```
@@ -77,7 +77,14 @@ aos gates; o CI nunca recebe token npm.
 O que é contrato a partir da `1.0`, e o que exige major, está no
 [COMPATIBILITY.md](./COMPATIBILITY.md). A lista do que os pacotes expõem sai de
 `node scripts/superficie-publica.mjs` depois do `pnpm build` e fica em
-[`docs/superficie-publica.md`](./docs/superficie-publica.md).
+[`docs/superficie-publica.md`](./docs/superficie-publica.md). O `pnpm test` termina
+com o `gate:superficie`, que confere essa superfície contra a base de
+`scripts/superficie/`: nada sai nem muda, inclusive a forma dos tipos do SDK e os
+valores que cada flag aceita. Nas quatro rodadas do CI medidas em dezembro de 2026, ele
+levou de 3,9 a 7,4 s por perna. O que entra vai para a base com
+`node scripts/superficie-publica.mjs --acrescentar`. O `--regerar` é só para quebra de
+propósito, nos casos do cabeçalho do script, e pede `--motivo`, que fica em
+`scripts/superficie/regeneracoes.md`.
 
 ## Licença
 

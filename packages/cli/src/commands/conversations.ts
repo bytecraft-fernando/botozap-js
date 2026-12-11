@@ -1,5 +1,6 @@
 import { Command, Option } from "commander";
 import { YES_FLAG, YES_HELP, collect, confirmDestructive, context, toInt } from "./shared.js";
+import { comValores } from "../valores.js";
 import {
   printJson,
   printTable,
@@ -8,6 +9,13 @@ import {
   printLine,
   printSuccess,
 } from "../output.js";
+
+const SEND_OUTCOMES = ["sent", "not_sent"] as const;
+const CONSENT_PURPOSES = ["marketing", "utility"] as const;
+
+function isSendOutcome(value: string): value is (typeof SEND_OUTCOMES)[number] {
+  return (SEND_OUTCOMES as readonly string[]).includes(value);
+}
 
 export function registerConversations(program: Command): void {
   const conv = program
@@ -132,9 +140,9 @@ export function registerConversations(program: Command): void {
       "Diz se o envio sem confirmação chegou ao contato, como Saiu e Não saiu no painel: --outcome sent põe a " +
         "mensagem no histórico; not_sent libera para enviar de novo. Nada é reenviado. Scope messages:send",
     )
-    .requiredOption("--outcome <outcome>", "sent (saiu) ou not_sent (não saiu)")
+    .addOption(comValores(new Option("--outcome <outcome>", "sent (saiu) ou not_sent (não saiu)").makeOptionMandatory(), SEND_OUTCOMES))
     .action(async (id: string, sendId: string, opts: { outcome: string }, cmd: Command) => {
-      if (opts.outcome !== "sent" && opts.outcome !== "not_sent") throw new Error("--outcome deve ser sent ou not_sent.");
+      if (!isSendOutcome(opts.outcome)) throw new Error("--outcome deve ser sent ou not_sent.");
       const { client, format } = context(cmd);
       const data = await client.conversations.markPendingSend(id, sendId, opts.outcome);
       if (format === "json") return printJson(data);
@@ -148,17 +156,16 @@ export function registerConversations(program: Command): void {
         "Só com a janela de 24h aberta (outside_window no WhatsApp, window_closed no Instagram). " +
         "Sai também para quem recusou marketing. Não repita um pedido de resultado incerto sem conferir a conversa",
     )
-    .option(
-      "--purpose <finalidade>",
-      "marketing | utility (repetível; padrão: marketing)",
-      collect,
-    )
+    .addOption(comValores(
+      new Option("--purpose <finalidade>", "marketing | utility (repetível; padrão: marketing)").argParser(collect),
+      CONSENT_PURPOSES,
+    ))
     .option("--body <texto>", "texto do pedido (até 1024 caracteres; padrão: texto do BotoZap)")
     .action(async (id: string, opts, cmd: Command) => {
       const { client, format } = context(cmd);
       const purposes = opts.purpose as string[] | undefined;
       for (const purpose of purposes ?? []) {
-        if (purpose !== "marketing" && purpose !== "utility") {
+        if (!(CONSENT_PURPOSES as readonly string[]).includes(purpose)) {
           throw new Error("--purpose deve ser marketing ou utility.");
         }
       }
