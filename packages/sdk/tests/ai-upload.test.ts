@@ -197,6 +197,8 @@ const preparosForaDoFormato: [string, unknown][] = [
   ["sem upload_id", { ...prepared, upload_id: undefined }],
   ["upload_id vazio", { ...prepared, upload_id: "" }],
   ["sem upload_url", { ...prepared, upload_url: undefined }],
+  ["upload_url vazia", { ...prepared, upload_url: "" }],
+  ["upload_url que não é URL", { ...prepared, upload_url: "nao-e-url" }],
   ["sem expires_at", { ...prepared, expires_at: undefined }],
   ["expires_at que não é data", { ...prepared, expires_at: "amanhã" }],
   ["data null", null],
@@ -220,4 +222,17 @@ describe.each(uploads)("%s com preparo fora do formato", (_nome, upload) => {
     expect(fetch.mock.calls.map((c) => String(c[0]))).toEqual(["https://api.example.test/v1/ai/uploads"]);
     expect(onUploadPrepared).not.toHaveBeenCalled();
   });
+});
+/**
+ * URL que não é https é URL: passa pela conferência do preparo, e o PUT a recusa com
+ * `invalid_upload_url`, sem levar a autenticação da API nem os bytes a ela.
+ */
+it.each(uploads)("%s com upload_url http: invalid_upload_url, sem PUT nem complete", async (_nome, upload) => {
+  const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+    Response.json({ data: { ...prepared, upload_url: "http://bucket.example.test/signed" } }));
+  const client = new BotoZap({ apiKey: "bz_live_fake", baseUrl: "https://api.example.test/v1", fetch });
+  const error = await upload(client, vi.fn<Recibo>()).catch((e: unknown) => e);
+  expect(error).toBeInstanceOf(BotoZapError);
+  expect(error).toMatchObject({ code: "invalid_upload_url", status: 0 });
+  expect(fetch.mock.calls.map((c) => String(c[0]))).toEqual(["https://api.example.test/v1/ai/uploads"]);
 });

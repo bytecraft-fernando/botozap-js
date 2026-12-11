@@ -22,9 +22,11 @@ async function readBlob(file: Blob): Promise<ArrayBuffer> {
 /**
  * Confere o preparo antes de usá-lo. O upload lê os quatro campos: `upload_id` vai ao
  * callback e ao `complete`, `upload_url` e `headers["Content-Type"]` vão ao PUT, e
- * `expires_at` decide se um preparo guardado ainda serve. Fora do formato, sai como
- * `malformed_response`, status 0 (COMPATIBILITY.md), antes de subir qualquer byte. A
- * mensagem não leva os valores: a URL assinada não vai para o erro.
+ * `expires_at` decide se um preparo guardado ainda serve. Fora do formato (inclusive
+ * `upload_url` vazia ou que não é URL), sai como `malformed_response`, status 0
+ * (COMPATIBILITY.md), antes de subir qualquer byte. URL que não é https segue para o
+ * PUT, que a recusa com `invalid_upload_url`. A mensagem não leva os valores: a URL
+ * assinada não vai para o erro.
  */
 function assertPreparedUpload(value: unknown): AiPreparedUpload {
   const { upload_id, upload_url, headers, expires_at } = (value ?? {}) as Record<string, unknown>;
@@ -33,6 +35,7 @@ function assertPreparedUpload(value: unknown): AiPreparedUpload {
     typeof upload_id !== "string" ||
     !upload_id ||
     typeof upload_url !== "string" ||
+    !URL.canParse(upload_url) ||
     typeof contentType !== "string" ||
     typeof expires_at !== "string" ||
     Number.isNaN(Date.parse(expires_at))
