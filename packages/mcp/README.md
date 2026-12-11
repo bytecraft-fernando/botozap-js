@@ -134,6 +134,8 @@ pnpm --filter @botozap/mcp test
 | `BOTOZAP_MCP_ALLOWED_ORIGINS` | Remoto | vazio | CSV saneado das `Origin` aceitas em `/mcp` (match exato). Sem `Origin` continua aceito; `Origin` presente só passa se estiver na lista. |
 | `BOTOZAP_MCP_RATE_LIMIT_PER_CLIENT` | Remoto | `120` | Requisições por minuto por cliente/IP antes da autenticação. |
 | `BOTOZAP_MCP_RATE_LIMIT_GLOBAL` | Remoto | `1200` | Teto global de requisições por minuto por processo. |
+| `BOTOZAP_MCP_MAX_SESSIONS_PER_ACCOUNT` | Remoto | `8` | Sessões simultâneas de uma Conta, somadas todas as credenciais dela. |
+| `BOTOZAP_MCP_MAX_HEAP_PERCENT` | Remoto | `70` | Percentual (de 1 a 100) do limite do heap do processo acima do qual a sessão nova é recusada. As abertas seguem. |
 | `BOTOZAP_MCP_TRUSTED_PROXY_CIDRS` | Remoto | vazio | CSV de CIDRs autorizados a alcançar `/mcp`; com Cloudflare, use somente as faixas oficiais e o rate limit passa a usar `CF-Connecting-IP`. |
 | `BOTOZAP_EVENT_BUS_DATABASE_URL` | Obrigatória no remoto | — | Conexão PostgreSQL de sessão que suporta `LISTEN/NOTIFY`. |
 | `BOTOZAP_MCP_UI_ENABLED` | Opcional | desligada | `true` liga as telas de MCP Apps (painel de revisão e afins), em stdio ou HTTP. Só aparecem para o cliente que negocia MCP Apps; veja [Intenção de envio e painel de revisão](#intenção-de-envio-e-painel-de-revisão). |
@@ -187,12 +189,24 @@ reconciliação pelo cursor a cada 15 s. Um sinal ou uma assinatura nova que che
 enquanto outra leitura está em voo fica pendente para um novo probe imediato; não
 depende do próximo heartbeat.
 
-O processo mantém no máximo 1.000 sessões, 16 sessões por chave e 8 resources de
-Eventos por sessão. `resources/unsubscribe` interrompe o consumo daquele
-resource; `DELETE /mcp` encerra a sessão e libera listeners/timers. Uma sessão
-que perde o transporte sem enviar `DELETE` é recolhida após 15 minutos sem
-request ativo (varredura a cada 30 s). Esses limites podem subir em qualquer
-versão; descer, só numa major ou por segurança.
+O processo mantém no máximo 1.000 sessões, 8 sessões por Conta, somadas todas as
+credenciais dela (`BOTOZAP_MCP_MAX_SESSIONS_PER_ACCOUNT`), 16 por chave e 8 resources
+de Eventos por sessão. Acima de 70% do limite do heap do processo
+(`BOTOZAP_MCP_MAX_HEAP_PERCENT`), a sessão nova é recusada, e as abertas seguem; o
+mesmo vale para a requisição atendida sem sessão quando o id da sessão é
+desconhecido.
+
+No teto de sessões, a sessão mais antiga sem `POST` ou `DELETE` em andamento cede a
+vaga: primeiro uma da mesma credencial e, no teto da Conta, depois uma de outra
+credencial da mesma Conta. Sessão de outra Conta nunca cede. Quando nada pode ceder,
+ou pela memória, o `initialize` recebe `429` JSON-RPC (`-32000`, "Limite de sessões
+MCP atingido."); a vaga volta quando uma sessão fecha ou é recolhida.
+
+`resources/unsubscribe` interrompe o consumo daquele resource; `DELETE /mcp`
+encerra a sessão e libera listeners/timers. Uma sessão que perde o transporte sem
+enviar `DELETE` é recolhida após 15 minutos sem request ativo (varredura a cada
+30 s). Esses limites podem subir em qualquer versão; descer, só numa major ou por
+segurança.
 
 ## Usar com Claude Code
 
