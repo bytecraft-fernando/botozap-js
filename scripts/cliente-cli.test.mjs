@@ -185,7 +185,7 @@ test("a guarda de rede barra a conexão para fora da máquina e deixa a local", 
   const servidor = createServer((_, res) => res.end("local"));
   await new Promise((resolve) => servidor.listen(0, "127.0.0.1", resolve));
   try {
-    // `.invalid` nunca resolve: mesmo sem a guarda, nada sairia da máquina.
+    // `.invalid` nunca resolve: mesmo sem a guarda, nenhum pedido HTTP sairia (a consulta de DNS, sim).
     const script = path.join(pasta, "cli.mjs");
     writeFileSync(
       script,
