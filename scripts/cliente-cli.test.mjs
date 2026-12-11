@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import {
   argumentos,
   comandos,
@@ -143,4 +148,35 @@ test("os exemplos completam os comandos que não chegam à API só com o automá
     "messages", "send-media", "--to", "+5500000000001", "--type", "image", "--link", "https://exemplo.invalid/foto.jpg",
   ]);
   assert.deepEqual(configSet, ["config", "set", "baseUrl", "https://exemplo.invalid/api/v1"]);
+});
+
+test("a guarda de rede barra a conexão para fora da máquina e deixa a local", async () => {
+  const guarda = path.join(ROOT, "scripts/cliente-cli-rede.cjs");
+  const pasta = mkdtempSync(path.join(tmpdir(), "botozap-cliente-cli-rede-"));
+  const servidor = createServer((_, res) => res.end("local"));
+  await new Promise((resolve) => servidor.listen(0, "127.0.0.1", resolve));
+  try {
+    // `.invalid` nunca resolve: mesmo sem a guarda, nada sairia da máquina.
+    const script = path.join(pasta, "cli.mjs");
+    writeFileSync(
+      script,
+      `const local = await (await fetch("http://127.0.0.1:${servidor.address().port}/")).text();
+      const fora = await fetch("https://botozap.invalid/api/v1/me").catch((erro) => erro.cause.message);
+      console.log(JSON.stringify({ local, fora }));`,
+    );
+    const env = {
+      ...process.env,
+      CLIENTE_CLI_REDE: path.join(pasta, "rede.log"),
+      NODE_OPTIONS: `--require ${JSON.stringify(guarda)}`,
+    };
+    const { stdout } = await promisify(execFile)(process.execPath, [script, "contacts", "list"], { env });
+    assert.deepEqual(JSON.parse(stdout), {
+      local: "local",
+      fora: "conexão para fora da máquina barrada pelo cliente de referência: botozap.invalid:443",
+    });
+    assert.equal(readFileSync(path.join(pasta, "rede.log"), "utf8"), "botozap.invalid:443 (botozap contacts list)\n");
+  } finally {
+    servidor.close();
+    rmSync(pasta, { recursive: true, force: true });
+  }
 });

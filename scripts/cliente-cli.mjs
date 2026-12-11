@@ -19,16 +19,23 @@
 //     serve à chamada seguinte.
 //   - A chave não aparece em nenhum stdout nem stderr da rodada.
 //
+// Rede: todo processo da CLI carrega a guarda `cliente-cli-rede.cjs`, que barra
+// conexão para fora da máquina. Antes da varredura, um canário confere que a CLI
+// usa a URL da API falsa; se não usa, o gate para ali.
+//
 // Uso: node scripts/cliente-cli.mjs <pasta-do-consumidor>
 // A pasta precisa ter o @botozap/cli instalado; o gate:tarballs a monta.
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { availableParallelism, tmpdir } from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
+
+/** A guarda de rede que todo processo da CLI carrega pelo NODE_OPTIONS. */
+const GUARDA = fileURLToPath(new URL("./cliente-cli-rede.cjs", import.meta.url));
 
 /** Comandos que não chamam a API: saem com 0, como a leitura. Os demais têm de chegar a ela. */
 export const LOCAIS = new Set(["config get", "config path", "config set", "login"]);
@@ -372,7 +379,14 @@ async function novaRodada(bin) {
   const pasta = mkdtempSync(path.join(tmpdir(), "botozap-cliente-cli-"));
   for (const [nome, conteudo] of Object.entries(ARQUIVOS)) writeFileSync(path.join(pasta, nome), conteudo);
   const api = await apiFalsa();
-  const base = { ...process.env, HOME: pasta, NO_COLOR: "1" };
+  const registro = path.join(pasta, "rede-barrada.log");
+  const base = {
+    ...process.env,
+    HOME: pasta,
+    NO_COLOR: "1",
+    CLIENTE_CLI_REDE: registro,
+    NODE_OPTIONS: [process.env.NODE_OPTIONS, `--require ${JSON.stringify(GUARDA)}`].filter(Boolean).join(" "),
+  };
   for (const nome of ["BOTOZAP_API_KEY", "BOTOZAP_API_URL", "BOTOZAP_CONFIG_DIR"]) delete base[nome];
   const ambiente = (extra) => ({ ...base, BOTOZAP_CONFIG_DIR: path.join(pasta, "config"), ...extra });
   const execucoes = [];
@@ -392,6 +406,8 @@ async function novaRodada(bin) {
     falhas,
     rodaHumano,
     roda: (argv, opcoes) => rodaHumano([...argv, "-o", "json"], opcoes),
+    /** As conexões para fora da máquina que a guarda de rede barrou. */
+    barradas: () => (existsSync(registro) ? readFileSync(registro, "utf8").trim().split("\n") : []),
     /** O ambiente com a chave e a URL base da rodada na API falsa. */
     comChave: (rodada) => ambiente({ BOTOZAP_API_KEY: chave, BOTOZAP_API_URL: api.url(rodada) }),
     reprova(rotulo, execucao, problemas) {
@@ -407,6 +423,19 @@ async function novaRodada(bin) {
       rmSync(pasta, { recursive: true, force: true });
     },
   };
+}
+
+/**
+ * O canário: uma leitura antes de tudo. Se ela não chega à API falsa, a CLI não
+ * usou o BOTOZAP_API_URL, e o gate para aqui, antes dos outros comandos; a
+ * guarda de rede barrou o pedido que ia para fora.
+ */
+async function conferirCanario(r) {
+  const execucao = await r.roda(["contacts", "list"], { env: r.comChave("canario") });
+  const chegou = r.api.pedidos("canario").length > 0;
+  const problema = "o pedido não chegou à API falsa: a CLI não usou o BOTOZAP_API_URL, e o gate parou aqui";
+  r.reprova("canário", execucao, chegou ? [] : [problema]);
+  return chegou;
 }
 
 /** Todo comando com `-o json`, uma vez, com a chave pelo ambiente. Conta o que viu. */
@@ -482,7 +511,8 @@ async function conferirErros(r) {
 
 /**
  * `BOTOZAP_CONFIG_DIR`: o login grava a chave numa pasta que ainda não existe,
- * com 0600, e o `status` seguinte usa a chave do arquivo.
+ * com 0600, e o `status` seguinte usa a chave e a URL base do arquivo. Se o
+ * pedido do `status` não chega à API falsa, a conferência para ali.
  */
 async function conferirConfig(r) {
   const pasta = path.join(r.pasta, "config-login", "botozap");
@@ -504,12 +534,16 @@ async function conferirConfig(r) {
   const url = await r.roda(["config", "set", "baseUrl", r.api.url("config")], { env });
   r.reprova("config set baseUrl", url, problemasDoJson(url));
   const status = await r.roda(["status"], { env });
+  const recebidos = r.api.pedidos("config");
   const doStatus = problemasDoJson(status);
   if (json(status.stdout)?.valor?.api_key_source !== "config") doStatus.push("a chave não veio do config.json");
-  if (!r.api.pedidos("config").some((pedido) => pedido.autorizacao === `Bearer ${r.chave}`)) {
+  if (recebidos.length === 0) {
+    doStatus.push("o pedido não chegou à API falsa: a CLI não usou o baseUrl do config.json");
+  } else if (!recebidos.some((pedido) => pedido.autorizacao === `Bearer ${r.chave}`)) {
     doStatus.push("a API não recebeu a chave do config.json");
   }
-  r.reprova("status com a chave do config.json", status, doStatus);
+  r.reprova("status com o config.json", status, doStatus);
+  if (recebidos.length === 0) return;
   const lida = await r.roda(["config", "get"], { env });
   r.reprova("config get", lida, problemasDoJson(lida));
 
@@ -533,26 +567,42 @@ function conferirChave(r) {
   }
 }
 
+/** A guarda de rede não barrou nenhuma conexão: cada uma que barrou reprova. */
+function conferirRede(r) {
+  for (const linha of r.barradas()) {
+    r.falhas.push(`conexão para fora da máquina, barrada pela guarda de rede: ${linha}`);
+  }
+}
+
+/** O canário e, se ele chegou à API falsa, o resto. `null` quando o canário parou o gate. */
+async function conferir(r, lista) {
+  if (!(await conferirCanario(r))) return null;
+  const contagem = await varrer(r, lista);
+  const erros = await conferirErros(r);
+  await conferirConfig(r);
+  return { contagem, erros };
+}
+
 async function main(consumidor) {
   const pacote = realpathSync(path.join(consumidor, "node_modules/@botozap/cli"));
   const { createProgram } = await import(pathToFileURL(path.join(pacote, "dist/program.js")).href);
   const lista = comandos(createProgram());
   const r = await novaRodada(path.join(consumidor, "node_modules/.bin/botozap"));
   try {
-    const contagem = await varrer(r, lista);
-    const erros = await conferirErros(r);
-    await conferirConfig(r);
+    const resultado = await conferir(r, lista);
     conferirChave(r);
+    conferirRede(r);
     if (r.falhas.length > 0) {
       console.error(`\nO cliente de referência da CLI reprovou ${r.falhas.length} caso(s):`);
       for (const falha of r.falhas) console.error(`  - ${falha.replaceAll(r.chave, "<chave>")}`);
       process.exitCode = 1;
       return;
     }
+    const { contagem, erros } = resultado;
     console.log(
       `Cliente de referência da CLI: ${lista.length} comandos com -o json (${contagem.leitura} leituras, ` +
-        `${contagem.escrita} escritas e ${contagem.local} locais), ${erros} erros, config.json com 0600 e a chave ` +
-        `fora das ${r.execucoes.length} saídas.`,
+        `${contagem.escrita} escritas e ${contagem.local} locais), ${erros} erros, config.json com 0600, a chave ` +
+        `fora das ${r.execucoes.length} saídas e nenhuma conexão para fora da máquina.`,
     );
   } finally {
     await r.fechar();
