@@ -36,6 +36,31 @@ describe("sync_phone_numbers", () => {
     ]);
   });
 
+  it("a descrição separa a falta de acesso das outras falhas da Meta (botozap#2075)", async () => {
+    const { client } = await connectWithFakeApi(() => Response.json({ data: RESULT }));
+    const description = (await client.listTools()).tools.find((t) => t.name === "sync_phone_numbers")?.description ?? "";
+    for (const trecho of [
+      "409 reconnect_required se todas falharam por acesso",
+      "sem autorização guardada",
+      "erro 190",
+      "erro 100/33 ou 404",
+      "Configurações › Canais",
+      "Se alguma falhou por outro erro da Meta, 502 meta_error",
+    ]) {
+      expect(description).toContain(trecho);
+    }
+  });
+
+  it.each([
+    [409, "reconnect_required"],
+    [502, "meta_error"],
+  ])("nenhuma conexão sincronizou: o %i %s da API vira erro estruturado", async (status, code) => {
+    const { client } = await connectWithFakeApi(() => Response.json({ error: { code, message: "recusa" } }, { status }));
+    const result = await client.callTool({ name: "sync_phone_numbers", arguments: {} });
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent).toMatchObject({ error: { code, status } });
+  });
+
   it("customer_id que não é uuid é recusado sem chamar a API", async () => {
     const { client, captured } = await connectWithFakeApi(() => Response.json({ data: RESULT }));
     const result = await client.callTool({ name: "sync_phone_numbers", arguments: { customer_id: "x" } });
