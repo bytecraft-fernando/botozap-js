@@ -14,6 +14,10 @@ O fluxo tem três passos, sempre nesta ordem:
 `pnpm release:ensaio` roda os três passos contra um registro local (Verdaccio), sem publicar nada no
 npm. Use antes de cada publicação e sempre que mexer no fluxo.
 
+Não use o `pnpm changeset publish` nem o `npm publish` ou o `pnpm publish` na pasta de um pacote. Eles
+empacotam de novo e publicam sem passar pelos gates. O `prepublishOnly` dos três pacotes falha de
+propósito para barrar esses comandos.
+
 ## Canais
 
 O canal sai da versão. Não há opção para escolher a dist-tag.
@@ -23,23 +27,42 @@ O canal sai da versão. Não há opção para escolher a dist-tag.
 | `X.Y.Z` | `latest` | `1.0.0`, `1.2.3` |
 | `X.Y.Z-rc.N` | `next` | `1.0.0-rc.0`, `1.0.0-rc.1` |
 
-Outra pré-versão (`-beta.1`, `-rc`) é recusada no preparar. O publicar também recusa uma versão estável
-menor que a `latest` do registro, porque o npm puxaria a `latest` para trás. Depois de um rc, ele confere
-que a `latest` não mudou.
+Outra pré-versão (`-beta.1`, `-rc`) é recusada no preparar. O publicar também recusa:
+
+- uma versão estável menor que a `latest` do registro, porque o npm puxaria a `latest` para trás;
+- um rc menor que a `latest`, porque é candidata de uma versão que já saiu;
+- um rc menor que a `next`, porque puxaria a `next` para trás.
+
+Depois de um rc, ele confere que a `latest` não mudou.
+
+O COMPATIBILITY.md prevê uma terceira dist-tag: depois de uma 2.0, as correções da 1.x saem na dist-tag
+da série (`v1`). Ela entra no fluxo junto com a 2.0. Sem ela, o publicar recusa a correção da 1.x, porque
+é menor que a `latest`.
 
 ## O que o publicar recusa
 
-Antes de qualquer `npm publish`:
+Antes de pedir a confirmação, o publicar confere os três pacotes de uma vez. Se um deles tiver problema,
+nada sai. Ele recusa:
 
 - o checkout em outro commit que o da preparação, ou com alterações;
 - fora da `main`, um registro que não seja da própria máquina (o ensaio roda em qualquer branch);
-- um registro que não seja da própria máquina sem terminal e sem a confirmação digitada;
-- um tarball que mudou depois do preparar (o sha512 não bate) ou cujo manifesto tem dependência local
-  (`workspace:`, `file:`, `link:`, `catalog:` ou caminho);
-- uma versão que já está no registro com outro conteúdo.
+- um tarball que mudou depois do preparar (o sha512 não bate);
+- um manifesto com dependência local (`workspace:`, `file:`, `link:`, `catalog:` ou caminho) ou com
+  `publishConfig` além do `access`;
+- uma versão que já está no registro com outros bytes;
+- uma versão que puxaria para trás a `latest` ou, num rc, a `next`;
+- uma versão que já está no registro igual, mas com a dist-tag do canal apontando para outra versão;
+- um rc que está na `latest`.
 
-Antes da CLI e do MCP, ele espera o SDK de que cada um depende aparecer no registro com o conteúdo
-validado. Depois de cada `npm publish`, ele lê o `dist.integrity` do registro e o compara com o arquivo.
+A versão com outros bytes aparece quando o pacote mudou sem versão nova: o README, o `package.json` ou
+o compilado. Por exemplo, uma release só da CLI com o README do MCP alterado. O conserto é acrescentar um
+changeset do pacote que mudou e fazer o PR de versão.
+
+Num registro que não seja da própria máquina, o publicar só segue num terminal e com a confirmação
+digitada. A cada pacote, ele lê o registro de novo e repete essas recusas. Antes da CLI e do MCP, espera
+aparecer no registro o SDK de que cada um depende, com o conteúdo validado. Logo antes de cada
+`npm publish`, confere o arquivo outra vez. Depois, lê o `dist.integrity` do registro e o compara com
+o arquivo.
 
 O pnpm empacota e o npm publica. O `pnpm pack` troca o `workspace:*` pela versão do SDK no tarball. Uma
 pasta publicada direto pelo npm levaria o `workspace:*`, como aconteceu na 0.2.5 do MCP. O `npm publish`
@@ -95,7 +118,11 @@ Confira:
 
 - o commit impresso é o da `main` que você quer publicar;
 - cada pacote saiu com a versão e a dist-tag esperadas;
-- o comando termina com o próximo passo e a pasta, por padrão `$TMPDIR/botozap-publicacao-<commit>`.
+- o comando termina com o próximo passo e a pasta. Por padrão, ela é `$TMPDIR/botozap-publicacao-`
+  seguido dos 12 primeiros caracteres do commit.
+
+O preparar apaga o `dist` dos três pacotes antes de construir: um arquivo que sobrou de outro build não
+entra no tarball.
 
 `--saida <pasta>` escolhe outra pasta. Ela precisa estar vazia.
 
@@ -148,8 +175,10 @@ Versão publicada no npm não muda nem é apagada (COMPATIBILITY.md, "Manutenç�
   janela de processamento do npm. Não publique de novo. Espere `npm view @botozap/<pacote>@<versão>
   version` responder e rode o publicar de novo: ele pula o que já saiu. O publicar espera até 20 minutos
   e, se a versão não aparecer, para dizendo isso.
-- **Perdeu a pasta do preparar:** rode o preparar de novo no mesmo commit. O `pnpm pack` dá o mesmo
-  tarball byte a byte, e o publicar pula o que já saiu.
+- **Perdeu a pasta do preparar:** rode o preparar de novo no mesmo commit. Ele constrói do zero, o
+  `pnpm pack` dá o mesmo tarball byte a byte, e o publicar pula o que já saiu.
+- **O publicar recusou uma versão que já está no registro com outros bytes:** nada saiu, porque a recusa
+  vem antes da confirmação. Acrescente um changeset do pacote, faça o PR de versão e prepare de novo.
 - **A versão saiu com defeito:** publique uma versão corretiva pelo roteiro, com um changeset patch (ou o
   rc seguinte), e marque a versão com defeito:
 
@@ -158,7 +187,8 @@ Versão publicada no npm não muda nem é apagada (COMPATIBILITY.md, "Manutenç�
   ```
 
 - **A `latest` ficou na versão errada** (por exemplo, um rc publicado fora deste fluxo com `--tag
-  latest`): aponte as dist-tags de volta.
+  latest`): aponte as dist-tags de volta. Enquanto uma versão que já está no registro não tiver a
+  dist-tag do canal, o publicar não segue.
 
   ```sh
   npm dist-tag add @botozap/<pacote>@<última estável> latest

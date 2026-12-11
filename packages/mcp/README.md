@@ -381,11 +381,11 @@ resposta `403` de `Host`/`Origin`.
 
 ## Publicação pelos mantenedores
 
-O SDK, a CLI e o MCP saem juntos pelo roteiro de
-[`docs/publicacao.md`](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/publicacao.md):
-o mesmo tarball que passou pelos gates vai para o `npm publish`, na ordem SDK, CLI e
-MCP, e a versão publicada é instalada de novo do registro, sem overrides, com um
-cliente MCP real.
+O SDK, a CLI e o MCP saem pelo roteiro de
+[`docs/publicacao.md`](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/publicacao.md).
+A 1.0.0 sai junta nos três; depois, cada um segue o próprio número. O mesmo tarball
+que passou pelos gates vai para o `npm publish`, na ordem SDK, CLI e MCP, e a versão
+publicada é instalada de novo do registro, sem overrides, com um cliente MCP real.
 
 ## Atendimento, CRM e Agenda
 
