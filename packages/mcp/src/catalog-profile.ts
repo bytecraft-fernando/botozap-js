@@ -56,6 +56,10 @@ const descriptions: Record<string, [string,string]> = {
 };
 export const ASSISTANT_TOOLS = new Set(Object.keys(descriptions));
 
+/** O GET de um número segue o ambiente da chave, como a lista (botozap#847). */
+const NUMBER_ENVIRONMENT_NOTE =
+  "Cada chave só acha os números do próprio ambiente: a chave sandbox, o número do sandbox; a de produção, os números reais. Número do outro ambiente responde 404 not_found, como um que não existe.";
+
 /**
  * Acréscimos de descrição só do catálogo completo (chave de API e OAuth `full`)
  * em tools que também estão no perfil assistant: a definição revisada do app
@@ -65,7 +69,7 @@ const fullCatalogNotes: Record<string,string> = {
   list_customers: FREE_CUSTOMER_NOTE,
   get_customer: FREE_CUSTOMER_NOTE,
   list_phone_numbers: FREE_NUMBER_NOTE,
-  get_phone_number: FREE_NUMBER_NOTE,
+  get_phone_number: `${NUMBER_ENVIRONMENT_NOTE} ${FREE_NUMBER_NOTE}`,
   send_message: `${FREE_SEND_NOTE} ${CONSENT_SEND_NOTE} ${REPLY_TO_NOTE} ${CLOSED_CONVERSATION_SEND_NOTE}`,
   reply_to_conversation: `${FREE_SEND_NOTE} ${REPLY_CONVERSATION_NOTE} ${CLOSED_CONVERSATION_SEND_NOTE}`,
   list_messages: MESSAGE_FIELDS_NOTE,

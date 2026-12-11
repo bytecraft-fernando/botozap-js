@@ -91,8 +91,8 @@ export function invalidRequest(message: string): BotoZapError {
  * "Digitando…" (`conversations.typing`): `no_inbound_message` (409, a conversa
  * não tem mensagem recebida do contato), `meta_error` (422/502, recusa ou falha
  * da Meta; a resposta pode ser enviada normalmente). Configurações do número
- * (`phoneNumbers.getProfile` e afins): `sandbox_not_supported`,
- * `connection_inactive` e `reconnect_required` (409), `coexistence_not_supported`
+ * (`phoneNumbers.getProfile` e afins): `connection_inactive` e
+ * `reconnect_required` (409), `coexistence_not_supported`
  * (409, mudar o perfil de número em coexistência), `meta_rate_limited` (429),
  * `meta_permission_denied` (403), `meta_invalid_parameter` (422),
  * `meta_unavailable` (504, leitura), `meta_unconfirmed` (504, escrita sem
@@ -107,7 +107,11 @@ export function invalidRequest(message: string): BotoZapError {
  * (`phoneNumbers.getHistoryImport`/`setHistoryImport`):
  * `history_import_not_available` (404, número sem importação),
  * `history_import_locked` (409, a escolha já foi feita ou o prazo acabou).
- * Recusa da Meta no envio e no pedido de consentimento: `meta_error`, com o
+ * Nas configurações do número, nas conversas antigas e na saúde
+ * (`phoneNumbers.health`), o número do sandbox responde `not_found` (404) à
+ * chave de produção, e a chave sandbox recebe `sandbox_forbidden` (403).
+ * Template: `sandbox_not_supported` (422, editar template no sandbox). Recusa
+ * da Meta no envio e no pedido de consentimento: `meta_error`, com o
  * código da Meta em {@link BotoZapError.metaCode} quando houver. Reenvio de
  * entrega (`webhookDeliveries.replay`): `delivery_not_replayable` (409, a
  * entrega não está `exhausted` nem `limited`), `forward_limit_reached` (409,
