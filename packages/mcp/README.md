@@ -192,8 +192,8 @@ depende do próximo heartbeat.
 O processo mantém no máximo 1.000 sessões, 8 sessões por Conta, somadas todas as
 credenciais dela (`BOTOZAP_MCP_MAX_SESSIONS_PER_ACCOUNT`), 16 por chave (com os
 padrões, o teto da Conta age antes) e 8 resources de Eventos por sessão. Com os
-padrões, uma chave sozinha tem no máximo 8 sessões (antes, 16); para voltar ao
-comportamento anterior, `BOTOZAP_MCP_MAX_SESSIONS_PER_ACCOUNT=16`. Acima de 70% do
+padrões, uma chave sozinha tem no máximo 8 sessões (antes, 16); para uma chave
+sozinha voltar a 16, `BOTOZAP_MCP_MAX_SESSIONS_PER_ACCOUNT=16`. Acima de 70% do
 limite do heap do processo (`BOTOZAP_MCP_MAX_HEAP_PERCENT`), a sessão nova é
 recusada, e as abertas seguem; o mesmo vale para a requisição atendida sem sessão
 quando o id da sessão é desconhecido.
