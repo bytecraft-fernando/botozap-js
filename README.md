@@ -74,9 +74,11 @@ O que é contrato a partir da `1.0`, e o que exige major, está no
 `node scripts/superficie-publica.mjs` depois do `pnpm build` e fica em
 [`docs/superficie-publica.md`](./docs/superficie-publica.md). O `pnpm test` termina
 com o `gate:superficie`, que confere essa superfície contra a base de
-`scripts/superficie/`: nada sai nem muda, inclusive a forma dos tipos do SDK. O que
-entra vai para a base com `node scripts/superficie-publica.mjs --acrescentar`; uma
-quebra de propósito usa `--regerar`, com o motivo no PR.
+`scripts/superficie/`: nada sai nem muda, inclusive a forma dos tipos do SDK e os
+valores que cada flag aceita. Ele leva de 3 a 5 s. O que entra vai para a base com
+`node scripts/superficie-publica.mjs --acrescentar`. O `--regerar` é só para quebra de
+propósito, nos casos do cabeçalho do script, e pede `--motivo`, que fica em
+`scripts/superficie/regeneracoes.md`.
 
 ## Licença
 
