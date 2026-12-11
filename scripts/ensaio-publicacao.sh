@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Ensaio da publicação num registro local (botozap#423, fase 4). Roda o
+# preparar, o publicar e o verificar do scripts/publicar.mjs, os mesmos do
+# docs/publicacao.md, contra um Verdaccio só desta rodada:
+#
+#   - o Verdaccio escuta só em 127.0.0.1, sem uplink: o @botozap/* existe só
+#     nele, e ele não fala com nenhum outro registro;
+#   - o npm e o pnpm usam um npmrc da rodada (NPM_CONFIG_USERCONFIG), com o
+#     escopo @botozap apontando para o Verdaccio e o token de um usuário de teste
+#     criado na hora. O npmrc de quem roda não é lido, então nenhuma credencial
+#     de outro registro entra no ensaio;
+#   - o publicar roda com a guarda de rede do cliente de referência da CLI
+#     (scripts/cliente-cli-rede.cjs), que barra no npm qualquer conexão para fora
+#     da máquina; uma conexão barrada reprova o ensaio;
+#   - no fim, o Verdaccio para e a pasta da rodada é apagada.
+#
+# As dependências de terceiros do consumidor do verificar vêm do registro
+# padrão, por leitura, como no gate:tarballs.
+#
+# Uso: pnpm release:ensaio   (de um checkout limpo; qualquer branch)
+set -euo pipefail
+
+VERDACCIO=7.1.3
+RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ENSAIO="$(mktemp -d "${TMPDIR:-/tmp}/botozap-ensaio.XXXXXX")"
+PORTA="$(node -e 'const s = require("node:net").createServer(); s.listen(0, "127.0.0.1", () => { console.log(s.address().port); s.close(); })')"
+REGISTRO="http://127.0.0.1:$PORTA/"
+
+encerrar() {
+  pkill -f -- "--listen 127.0.0.1:$PORTA" 2>/dev/null || true
+  rm -rf "$ENSAIO"
+}
+trap encerrar EXIT
+
+# Caminhos absolutos: o Verdaccio lê o do log a partir da pasta de quem o roda.
+VERDACCIO_DIR="$ENSAIO/verdaccio"
+mkdir -p "$VERDACCIO_DIR"
+cat >"$VERDACCIO_DIR/config.yaml" <<YAML
+storage: $VERDACCIO_DIR/storage
+auth:
+  htpasswd:
+    file: $VERDACCIO_DIR/htpasswd
+    max_users: 1
+uplinks: {}
+packages:
+  '@botozap/*':
+    access: \$all
+    publish: \$authenticated
+log: { type: file, path: $VERDACCIO_DIR/verdaccio.log, level: http }
+YAML
+
+# Num subshell, para o shell não anunciar o "Terminated" quando o encerrar o para.
+(pnpm dlx "verdaccio@$VERDACCIO" --config "$VERDACCIO_DIR/config.yaml" --listen "127.0.0.1:$PORTA" \
+  >"$VERDACCIO_DIR/saida.log" 2>&1 &)
+for _ in $(seq 1 120); do
+  curl -fsS "${REGISTRO}-/ping" >/dev/null 2>&1 && break
+  sleep 1
+done
+if ! curl -fsS "${REGISTRO}-/ping" >/dev/null 2>&1; then
+  echo "o Verdaccio não subiu em $REGISTRO:" >&2
+  tail -20 "$VERDACCIO_DIR/saida.log" >&2
+  exit 1
+fi
+
+# Usuário de teste com senha da rodada; o Verdaccio devolve o token.
+SENHA="$(node -p 'require("node:crypto").randomBytes(16).toString("hex")')"
+TOKEN="$(curl -fsS -X PUT -H 'content-type: application/json' \
+  -d "{\"name\":\"ensaio\",\"password\":\"$SENHA\"}" \
+  "${REGISTRO}-/user/org.couchdb.user:ensaio" | node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).token')"
+printf '@botozap:registry=%s\n//127.0.0.1:%s/:_authToken=%s\n' "$REGISTRO" "$PORTA" "$TOKEN" >"$ENSAIO/npmrc"
+export NPM_CONFIG_USERCONFIG="$ENSAIO/npmrc"
+# O aviso de versão nova do npm consulta o registro público; aqui ele seria
+# uma conexão barrada sem relação com a publicação.
+export NPM_CONFIG_UPDATE_NOTIFIER=false
+
+cd "$RAIZ"
+node scripts/publicar.mjs preparar --saida "$ENSAIO/pacotes"
+CLIENTE_CLI_REDE="$ENSAIO/rede.log" NODE_OPTIONS="--require $RAIZ/scripts/cliente-cli-rede.cjs" \
+  node scripts/publicar.mjs publicar "$ENSAIO/pacotes"
+node scripts/publicar.mjs verificar "$ENSAIO/pacotes"
+
+if [[ -s "$ENSAIO/rede.log" ]]; then
+  echo "O publicar tentou conexões para fora da máquina:" >&2
+  cat "$ENSAIO/rede.log" >&2
+  exit 1
+fi
+echo
+echo "Pedidos de publicação que o Verdaccio recebeu:"
+grep -E "<-- 201.*'PUT /@botozap" "$VERDACCIO_DIR/verdaccio.log" || true
+echo
+cat "$ENSAIO/pacotes/publicacao.json"
+echo
+echo "Ensaio aprovado em $REGISTRO: nenhuma conexão para fora da máquina no publicar."

@@ -25,6 +25,7 @@
     "gate:tipos-sdk": "bash scripts/consumidores-sdk.sh",
     "gate:superficie": "node --test scripts/superficie-base.test.mjs scripts/superficie-tipos-sdk.test.mjs && node scripts/superficie-publica.mjs --conferir",
     "changeset": "changeset",
+    "release:ensaio": "bash scripts/ensaio-publicacao.sh",
     "release:preparar": "node scripts/publicar.mjs preparar",
     "release:publicar": "node scripts/publicar.mjs publicar",
     "release:verificar": "node scripts/publicar.mjs verificar"
