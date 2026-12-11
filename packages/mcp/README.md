@@ -301,8 +301,9 @@ No Streamable HTTP, a notification sai pelo stream `GET` (SSE) da sessão, que o
 cliente abre depois de inicializar e reabre quando ele cai. O que o servidor
 avisa enquanto esse stream está fechado não chega ao cliente. Por isso, quando
 o stream abre, o servidor repete a notification de cada assinatura da sessão
-que já teve uma: no máximo 8, o limite de assinaturas. É um aviso repetido como
-os outros: releia pelo cursor e deduplique por `event.id`.
+que teve uma desde a última vez que ele abriu: no máximo 8, o limite de
+assinaturas. É um aviso repetido como os outros: releia pelo cursor e
+deduplique por `event.id`.
 
 Em caso de erro da API, a ferramenta devolve um resultado de erro (`isError`) com
 a mensagem PT-BR do envelope `{ error: { code, message } }` no formato

@@ -21,7 +21,10 @@ type EventCursor = {
 
 type Subscription = {
   cursor: string;
-  /** Já houve aviso para esta assinatura: só esse aviso pode ser repetido. */
+  /**
+   * Houve aviso desde que o GET/SSE da sessão abriu pela última vez: só esse
+   * aviso pode ter se perdido, e só ele se repete.
+   */
   hinted: boolean;
 };
 
@@ -74,13 +77,15 @@ class EventSubscriptions {
   }
 
   /**
-   * Repete o aviso de cada assinatura que já teve um. São no máximo
-   * `maxSubscriptions` avisos, e o contrato já deixa o aviso se repetir.
+   * Repete o aviso de cada assinatura que teve um desde a última repetição.
+   * São no máximo `maxSubscriptions` avisos, e o contrato já deixa o aviso se
+   * repetir. Um GET que volta sem Evento novo no meio não repete nada.
    */
   repeatHints(): void {
     if (this.closed) return;
     for (const [uri, subscription] of this.subscriptions) {
       if (!subscription.hinted) continue;
+      subscription.hinted = false;
       void this.server.server.sendResourceUpdated({ uri }).catch(() => {});
     }
   }
