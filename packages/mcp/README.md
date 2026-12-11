@@ -183,14 +183,14 @@ autorizado. O payload autoritativo permanece no stream durável.
 
 Se o bus cair — inclusive durante o boot — o servidor continua disponível em
 modo degradado, reconecta com backoff de 250 ms a 10 s e mantém um heartbeat de
-reconciliação pelo cursor a cada 15 s. Um sinal que chega enquanto outra leitura
-está em voo fica pendente para um novo probe imediato; não depende do próximo
-heartbeat.
+reconciliação pelo cursor a cada 15 s. Um sinal ou uma assinatura nova que chega
+enquanto outra leitura está em voo fica pendente para um novo probe imediato; não
+depende do próximo heartbeat.
 
-O processo mantém no máximo 1.000 sessões, 5 sessões por chave e 8 resources de
+O processo mantém no máximo 1.000 sessões, 16 sessões por chave e 8 resources de
 Eventos por sessão. `resources/unsubscribe` interrompe o consumo daquele
 resource; `DELETE /mcp` encerra a sessão e libera listeners/timers. Uma sessão
-que perde o transporte sem enviar `DELETE` é recolhida após 5 minutos sem
+que perde o transporte sem enviar `DELETE` é recolhida após 15 minutos sem
 request ativo (varredura a cada 30 s). Esses limites podem subir em qualquer
 versão; descer, só numa major ou por segurança.
 
@@ -296,6 +296,14 @@ no fim da sessão. No remoto, o PostgreSQL acorda o processo MCP mesmo quando o
 Evento foi persistido por outra instância; a consulta escopada continua sendo a
 fonte do payload e o heartbeat cobre sinais perdidos. Receber a notification não
 significa que todo host inicia automaticamente uma nova execução do agente.
+
+No Streamable HTTP, a notification sai pelo stream `GET` (SSE) da sessão, que o
+cliente abre depois de inicializar e reabre quando ele cai. O que o servidor
+avisa enquanto esse stream está fechado não chega ao cliente. Por isso, quando
+o stream abre, o servidor repete a notification de cada assinatura da sessão
+que teve uma desde a última vez que ele abriu: no máximo 8, o limite de
+assinaturas. É um aviso repetido como os outros: releia pelo cursor e
+deduplique por `event.id`.
 
 Em caso de erro da API, a ferramenta devolve um resultado de erro (`isError`) com
 a mensagem PT-BR do envelope `{ error: { code, message } }` no formato

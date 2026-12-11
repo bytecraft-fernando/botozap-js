@@ -21,6 +21,11 @@ type EventCursor = {
 
 type Subscription = {
   cursor: string;
+  /**
+   * Houve aviso desde que o GET/SSE da sessão abriu pela última vez: só esse
+   * aviso pode ter se perdido, e só ele se repete.
+   */
+  hinted: boolean;
 };
 
 export interface EventSignalSource {
@@ -63,9 +68,26 @@ class EventSubscriptions {
           `Limite de assinaturas de Eventos atingido (${this.maxSubscriptions}).`,
         );
       }
-      this.subscriptions.set(uri, { cursor: after });
+      this.subscriptions.set(uri, { cursor: after, hinted: false });
     }
+    // A leitura em voo não vê a assinatura nova: o probe dela vem logo depois,
+    // sem esperar o heartbeat.
+    if (this.polling) this.signalPending = true;
     this.schedule(0);
+  }
+
+  /**
+   * Repete o aviso de cada assinatura que teve um desde a última repetição.
+   * São no máximo `maxSubscriptions` avisos, e o contrato já deixa o aviso se
+   * repetir. Um GET que volta sem Evento novo no meio não repete nada.
+   */
+  repeatHints(): void {
+    if (this.closed) return;
+    for (const [uri, subscription] of this.subscriptions) {
+      if (!subscription.hinted) continue;
+      subscription.hinted = false;
+      void this.server.server.sendResourceUpdated({ uri }).catch(() => {});
+    }
   }
 
   unsubscribe(uri: string): void {
@@ -126,6 +148,9 @@ class EventSubscriptions {
           if (this.closed || this.subscriptions.get(uri) !== subscription) continue;
           if (page.data.length === 0) continue;
 
+          // Marca antes de enviar: um aviso que o transporte descarta agora
+          // ainda entra na repetição pedida enquanto o envio está no ar.
+          subscription.hinted = true;
           await this.server.server.sendResourceUpdated({ uri });
           subscription.cursor = page.paging.cursor;
           if (page.paging.has_more) this.signalPending = true;
@@ -142,6 +167,17 @@ class EventSubscriptions {
       this.schedule(this.signalPending ? 0 : this.pollIntervalMs);
     }
   }
+}
+
+const hintRepeaters = new WeakMap<McpServer, () => void>();
+
+/**
+ * Repete o aviso das assinaturas de Eventos do servidor. O transporte HTTP
+ * chama quando o GET/SSE da sessão abre: o aviso enviado sem esse stream
+ * aberto foi descartado, e o cursor da assinatura já tinha avançado.
+ */
+export function repeatEventHints(server: McpServer): void {
+  hintRepeaters.get(server)?.();
 }
 
 export interface RegisterEventResourcesOptions {
@@ -162,6 +198,7 @@ export function registerEventResources(
     Math.max(1, options.maxSubscriptions ?? 8),
     options.eventSignal,
   );
+  hintRepeaters.set(server, () => subscriptions.repeatHints());
 
   server.registerResource(
     "events",
