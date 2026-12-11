@@ -240,9 +240,9 @@ function sentidos(ts, arquivo) {
 function presenca(ts, program, checker, simbolos, metodos) {
   const nomes = new Map([...simbolos].map(([nome, simbolo]) => [simbolo, nome]));
   const caminhos = new Map();
-  let dono = "";
-  const andar = (tipo, caminho, profundidade) => {
+  const andar = (tipo, caminho, dono, profundidade) => {
     if (profundidade > 8 || profundidade > 0 && nomeExportado(nomes, tipo)) return;
+    const seguir = (filho, aqui) => andar(filho, aqui, dono, profundidade + 1);
     if (tipo.isStringLiteral() || tipo.isNumberLiteral()) {
       caminhos.set(`${caminho}=${JSON.stringify(tipo.value)}`, dono);
       return;
@@ -254,36 +254,38 @@ function presenca(ts, program, checker, simbolos, metodos) {
       for (const membro of membros) {
         const ramo = membros.length > 1 && nomeExportado(nomes, membro);
         if (ramo) caminhos.set(`${caminho}|${ramo}`, dono);
-        andar(membro, caminho, profundidade + 1);
+        seguir(membro, caminho);
       }
       return;
     }
     if (!(tipo.flags & (ts.TypeFlags.Object | ts.TypeFlags.Intersection))) return;
-    if (daLib(program, tipo.getSymbol())) {
+    // Da lib, `Promise<X>` e `X[]` contam pelo argumento, e `Partial<X>` e
+    // `Record<K, X>` pelos campos que montam. `Blob` e afins não são nossos.
+    if (daLib(program, tipo.getSymbol()) && !(tipo.objectFlags & ts.ObjectFlags.Mapped)) {
       const argumentos = tipo.objectFlags & ts.ObjectFlags.Reference ? checker.getTypeArguments(tipo) : [];
-      for (const argumento of argumentos) andar(argumento, caminho, profundidade + 1);
+      for (const argumento of argumentos) seguir(argumento, caminho);
       return;
     }
     for (const propriedade of publicas(ts, checker, tipo)) {
       const aqui = `${caminho}.${propriedade.name}`;
       caminhos.set(aqui, dono);
-      andar(checker.getTypeOfSymbol(propriedade), aqui, profundidade + 1);
+      seguir(checker.getTypeOfSymbol(propriedade), aqui);
     }
-    for (const indice of checker.getIndexInfosOfType(tipo)) andar(indice.type, `${caminho}[]`, profundidade + 1);
+    for (const indice of checker.getIndexInfosOfType(tipo)) seguir(indice.type, `${caminho}[]`);
   };
   for (const [nome, simbolo] of simbolos) {
-    if (!(simbolo.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias))) continue;
-    dono = nome;
-    andar(checker.getDeclaredTypeOfSymbol(simbolo), nome, 0);
+    if (simbolo.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias)) {
+      andar(checker.getDeclaredTypeOfSymbol(simbolo), nome, nome, 0);
+    }
   }
   const cliente = checker.getDeclaredTypeOfSymbol(simbolos.get("BotoZap"));
   for (const [caminho, nome] of metodos) {
     const recurso = caminho.reduce((tipo, campo) => checker.getTypeOfSymbol(tipo.getProperty(campo)), cliente);
-    dono = ["client", ...caminho, nome].join(".");
+    const dono = ["client", ...caminho, nome].join(".");
     for (const assinatura of checker.getTypeOfSymbol(recurso.getProperty(nome)).getCallSignatures()) {
       assinatura.getParameters().forEach((parametro, indice) =>
-        andar(checker.getTypeOfSymbol(parametro), `${dono}(${indice})`, 1));
-      andar(assinatura.getReturnType(), `${dono}()`, 1);
+        andar(checker.getTypeOfSymbol(parametro), `${dono}(${indice})`, dono, 1));
+      andar(assinatura.getReturnType(), `${dono}()`, dono, 1);
     }
   }
   return caminhos;
@@ -353,12 +355,8 @@ function sentidoDoTipo(marcas, nome) {
   return [...marca].sort();
 }
 
-const atribuicao = (alvo, origem) => `export const _${atribuicao.n++}: ${alvo} = null as unknown as ${origem};`;
-atribuicao.n = 0;
-
 /** O arquivo de asserções e, para cada linha dele, o que ela confere. */
 function asercoes(ts, checker, { simbolos, atuais, marcas, metodos, metodosAtuais, classesDoCliente }) {
-  atribuicao.n = 0;
   const linhas = [
     'import * as Antigo from "./sdk-base";',
     'import * as Novo from "./sdk-atual";',
@@ -368,9 +366,11 @@ function asercoes(ts, checker, { simbolos, atuais, marcas, metodos, metodosAtuai
     "type Publico<T> = { [K in keyof T]: T[K] };",
   ];
   const oQue = new Map();
+  // Uma asserção por linha, com o número da linha no nome: o erro do TypeScript
+  // volta para a descrição pela linha.
   const conferir = (descricao, alvo, origem) => {
     oQue.set(linhas.length, descricao);
-    linhas.push(atribuicao(alvo, origem));
+    linhas.push(`export const _${linhas.length}: ${alvo} = null as unknown as ${origem};`);
   };
   for (const [nome, simbolo] of simbolos) {
     if (!atuais.has(nome)) continue;
@@ -462,9 +462,7 @@ export function conferirTiposSdk(ts, { base, atual }) {
   const simbolos = exportacoes(ts, checker, inicial.getSourceFile(ARQUIVO.base));
   const atuais = exportacoes(ts, checker, inicial.getSourceFile(ARQUIVO.atual));
   const falhas = [];
-  for (const nome of ["BotoZap"]) {
-    if (!simbolos.has(nome) || !atuais.has(nome)) throw new Error(`o d.ts não exporta ${nome}`);
-  }
+  if (!simbolos.has("BotoZap") || !atuais.has("BotoZap")) throw new Error("o d.ts não exporta BotoZap");
   const metodos = metodosDoCliente(ts, checker, simbolos.get("BotoZap"));
   const metodosNovos = metodosDoCliente(ts, checker, atuais.get("BotoZap"));
   const metodosAtuais = new Set(metodosNovos.map(([caminho, nome]) => ["client", ...caminho, nome].join(".")));

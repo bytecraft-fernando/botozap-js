@@ -28,6 +28,7 @@ declare class Conversations {
   constructor(client: unknown);
   get(id: string): Promise<Conversation>;
   list(params?: ListConversationsParams): Promise<CursorList<Conversation>>;
+  update(id: string, input: Partial<{ title: string; note: string }>): Promise<Conversation>;
 }
 declare class Exports {
   create(input: { format: ExportFormat; scope?: string }): Promise<{ id: string }>;
@@ -73,6 +74,7 @@ test("campo de resposta com tipo trocado cai, no tipo e nos métodos que o devol
     "Conversation (resposta: o tipo novo tem de caber no antigo)",
     "client.conversations.get (aceita a chamada antiga e devolve o que cabia no retorno antigo)",
     "client.conversations.list (aceita a chamada antiga e devolve o que cabia no retorno antigo)",
+    "client.conversations.update (aceita a chamada antiga e devolve o que cabia no retorno antigo)",
   ]);
   assert.match(falhas[0], /Types of property 'fep_expires_at' are incompatible/);
   assert.match(falhas[0], /'atual\.Conversation' is not assignable to type 'base\.Conversation'/);
@@ -104,8 +106,9 @@ test("campo obrigatório que some cai pela presença e pela atribuição, e o de
   assert.match(falhas[1], /Property 'contact' is missing in type 'atual\.Conversation'/);
 });
 
-test("campo que some de um parâmetro sem nome cai pela assinatura do método", () => {
+test("campo que some de um parâmetro sem nome cai pela assinatura do método, também dentro de Partial", () => {
   assert.deepEqual(conferir(["; scope?: string", ""]), ["client.exports.create(0).scope: o campo saiu"]);
+  assert.deepEqual(conferir(["; note: string }", " }"]), ["client.conversations.update(1).note: o campo saiu"]);
 });
 
 test("valor que sai de uma lista aberta ou fechada cai", () => {
