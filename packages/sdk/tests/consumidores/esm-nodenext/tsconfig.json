@@ -8,7 +8,6 @@
     "strict": true,
     "skipLibCheck": false,
     "declaration": true,
-    "emitDeclarationOnly": true,
     "outDir": "saida"
   },
   "include": ["*.ts"]
