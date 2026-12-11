@@ -6,7 +6,6 @@ import { fileURLToPath } from "node:url";
 import {
   argumentos,
   comandos,
-  corrigirEntrada,
   problemasDaVarredura,
   problemasDoJson,
   tipo,
@@ -60,6 +59,25 @@ test("a leitura tem de sair com 0, e só os comandos locais ficam sem chamar a A
   ]);
 });
 
+test("os campos do JSON de entrada vão com o tipo fixado, sem correção", () => {
+  const programa = new Command("botozap");
+  programa
+    .command("ai")
+    .command("usage")
+    .command("save-rate")
+    .option("--input-file <path>")
+    .addHelpText("after", "\nCampos obrigatórios no JSON: customer_id, expected_revision, input_usd_per_million.")
+    .action(() => {});
+  assert.deepEqual(argumentos(comandos(programa)[0]).json, {
+    customer_id: "ref-customer_id",
+    expected_revision: 1,
+    input_usd_per_million: 1,
+    output_usd_per_million: 1,
+    cache_read_usd_per_million: 1,
+    cache_write_usd_per_million: 1,
+  });
+});
+
 test("a chave vaza inteira ou sem o prefixo; a máscara da CLI não conta", () => {
   const segredo = "0123456789abcdef0123456789abcdef";
   const execucoes = [
@@ -68,26 +86,6 @@ test("a chave vaza inteira ou sem o prefixo; a máscara da CLI não conta", () =
     { stdout: `token ${segredo}`, stderr: "" },
   ];
   assert.deepEqual(vazamentos(execucoes, segredo), [execucoes[1], execucoes[2]]);
-});
-
-test("o JSON de entrada recusado volta com o campo corrigido, sem repetir a mesma correção", () => {
-  const recusa = (message) => JSON.stringify({ error: { code: "error", message, status: 0 } });
-  assert.deepEqual(corrigirEntrada({}, recusa("Campo obrigatório no JSON: customer_id.")), {
-    customer_id: "ref-customer_id",
-  });
-  assert.deepEqual(corrigirEntrada({ expected_revision: "1" }, recusa("expected_revision deve ser número.")), {
-    expected_revision: 1,
-  });
-  assert.deepEqual(corrigirEntrada({ version: "x" }, recusa("version deve ser inteiro positivo.")), { version: 1 });
-  assert.deepEqual(
-    corrigirEntrada({ expected_revision: 1 }, recusa("expected_revision deve ser a string de revisão recebida da API.")),
-    { expected_revision: "1" },
-  );
-  assert.deepEqual(corrigirEntrada({}, recusa("confirm exige confirmação true.")), { confirm: true });
-  assert.equal(corrigirEntrada({ expected_revision: 1 }, recusa("expected_revision deve ser número.")), null);
-  assert.equal(corrigirEntrada({}, recusa("Esta finalidade é configurada na versão do agente.")), null);
-  assert.equal(corrigirEntrada({}, "Erro: texto"), null);
-  assert.deepEqual(corrigirEntrada({}, recusa("seq deve ser número. (detalhe)")), { seq: 1 });
 });
 
 test("a varredura lê os comandos e os argumentos obrigatórios da árvore da CLI", () => {

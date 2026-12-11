@@ -8,6 +8,9 @@
 //     da escrita. A leitura tem de sair com 0, o JSON no stdout e nada no stderr.
 //     Qualquer comando, com 0, só JSON no stdout; com 1, stdout vazio e o erro em
 //     `{ "error": { "code", "message", "status" } }` no stderr.
+//   - O JSON de entrada leva o tipo de cada campo fixado em EXEMPLOS, e a
+//     varredura não o corrige: o campo que a CLI aceitava e passa a recusar
+//     derruba o gate.
 //   - Erros: 401 e 422 da API, rede, configuração, confirmação recusada e uso.
 //     O erro de uso que o commander acha antes de executar sai em texto, como a
 //     política diz.
@@ -34,10 +37,42 @@ export const LOCAIS = new Set(["config get", "config path", "config set", "login
  * obrigatórios que a ajuda lista. `args` vai depois deles, `json` completa o JSON
  * de entrada e `posicionais` troca os argumentos. Os arquivos citados estão em
  * ARQUIVOS.
+ *
+ * O `json` também fixa o tipo dos campos que `valorDoCampo` não acerta pelo nome.
+ * O tipo de cada campo é contrato (os valores que a flag `--input-file` aceita):
+ * a CLI que passa a recusar um deles não chega à API, e o gate cai.
  */
 export const EXEMPLOS = {
+  "ai alerts update": { json: { expected_revision: 1 } },
+  "ai cases reply": { json: { expected_revision: 1 } },
+  "ai cases update": { json: { expected_revision: 1 } },
+  "ai commercial-proposals decide": { json: { seq: 1 } },
+  "ai commercial-proposals save-settings": { json: { expected_revision: 1 } },
+  "ai eligibility save-settings": { json: { authorization_ttl_days: 1 } },
+  "ai notices test": { json: { confirm_send: true } },
+  "ai notices update": { json: { expected_revision: 1 } },
+  "ai proposals decide": { json: { expected_revision: 1 } },
+  "ai proposals save-settings": { json: { expected_revision: 1 } },
   "ai providers remove-binding": { json: { purpose: "default" } },
   "ai providers save-binding": { json: { purpose: "default" } },
+  "ai uploads prepare": { json: { byte_size: 1 } },
+  "ai usage reprice": { json: { expected_revision: 1, confirm: true } },
+  "ai usage save-budget": { json: { expected_revision: 1, alarm_threshold_pct: 1 } },
+  "ai usage save-rate": {
+    json: {
+      expected_revision: 1,
+      input_usd_per_million: 1,
+      output_usd_per_million: 1,
+      cache_read_usd_per_million: 1,
+      cache_write_usd_per_million: 1,
+    },
+  },
+  "appointments exceptions delete": { json: { expected_revision: 1 } },
+  "appointments exceptions update": { json: { expected_revision: 1 } },
+  "appointments schedules update": { json: { expected_revision: 1 } },
+  "appointments services update": { json: { expected_revision: 1 } },
+  "calendar resolve-conflict": { json: { expected_revision: 1 } },
+  "calendar select": { json: { expected_revision: 1 } },
   "channel-accounts comment-ai set": { args: ["--enabled", "false"] },
   "channel-accounts comment-rules create": { args: ["--dm-text", "Oi"] },
   "channel-accounts comment-rules update": { args: ["--dm-text", "Oi"] },
@@ -77,8 +112,8 @@ const ARQUIVOS = {
 };
 
 /**
- * Valor de exemplo de um campo obrigatório do JSON de entrada, pelo nome. Quando
- * o comando recusa o tipo, `corrigirEntrada` troca o valor.
+ * Valor de exemplo de um campo obrigatório do JSON de entrada, pelo nome. O
+ * `json` de EXEMPLOS troca o valor do campo que tem outro tipo naquele comando.
  */
 export function valorDoCampo(campo) {
   if (campo === "expected_version" || campo === "version") return 1;
@@ -87,26 +122,6 @@ export function valorDoCampo(campo) {
   if (campo === "file_path") return "anexo.pdf";
   if (campo.endsWith("_ids")) return ["ref-1"];
   return `ref-${campo}`;
-}
-
-/**
- * O comando que recusa o JSON de entrada diz o campo e o que ele espera. Devolve a
- * entrada com o campo corrigido, ou `null` quando o erro não é um desses ou o
- * campo já tem o valor que ele pede. A varredura tenta de novo com a correção.
- */
-export function corrigirEntrada(entrada, stderr) {
-  const mensagem = json(stderr)?.valor?.error?.message ?? "";
-  const regras = [
-    [/^Campo obrigatório no JSON: (\w+)\./, valorDoCampo],
-    [/^(\w+) deve ser (?:número|inteiro positivo)\./, () => 1],
-    [/^(\w+) deve ser a string de revisão recebida da API\./, () => "1"],
-    [/^(\w+) exige confirmação true\./, () => true],
-  ];
-  for (const [regra, valor] of regras) {
-    const campo = mensagem.match(regra)?.[1];
-    if (campo !== undefined && entrada[campo] !== valor(campo)) return { ...entrada, [campo]: valor(campo) };
-  }
-  return null;
 }
 
 /** Os comandos com ação, com o nome completo (sem `botozap`). */
@@ -191,6 +206,10 @@ export function tipo(pedidos) {
   return pedidos.every((pedido) => pedido.metodo === "GET") ? "leitura" : "escrita";
 }
 
+const NAO_CHEGOU =
+  "não chegou à API: argumento ou campo do JSON de entrada que a CLI aceitava e passou a recusar é quebra; " +
+  "o que é novo entra em EXEMPLOS";
+
 /**
  * O que a varredura reprova num comando, pelo tipo dele: a leitura e o comando
  * local saem com 0; a escrita pode sair com 1, porque a resposta genérica da API
@@ -201,9 +220,7 @@ export function problemasDaVarredura(nome, execucao, pedidos) {
   const visto = tipo(pedidos);
   if (visto === "leitura" && execucao.status !== 0) problemas.unshift("a leitura não saiu com 0");
   if (visto === "local" && LOCAIS.has(nome) && execucao.status !== 0) problemas.unshift("o comando local não saiu com 0");
-  if (visto === "local" && !LOCAIS.has(nome)) {
-    problemas.unshift("não chegou à API: acrescente em EXEMPLOS os argumentos que a fazem chegar");
-  }
+  if (visto === "local" && !LOCAIS.has(nome)) problemas.unshift(NAO_CHEGOU);
   if (visto !== "local" && LOCAIS.has(nome)) problemas.unshift("está em LOCAIS e chamou a API");
   return problemas;
 }
@@ -268,8 +285,6 @@ async function portaFechada() {
 }
 
 const PRAZO_MS = 30_000;
-/** Tentativas de um comando cujo JSON de entrada a CLI recusa (ver `corrigirEntrada`). */
-const TENTATIVAS = 8;
 
 /** Roda o bin instalado e devolve código, sinal, stdout e stderr. */
 function executar(bin, argv, { env, cwd, entrada }) {
@@ -350,27 +365,18 @@ async function novaRodada(bin) {
   };
 }
 
-/**
- * Todo comando com `-o json` e a chave pelo ambiente. Quando a CLI recusa o JSON
- * de entrada, o comando roda de novo com o campo corrigido. Conta o que viu.
- */
+/** Todo comando com `-o json`, uma vez, com a chave pelo ambiente. Conta o que viu. */
 async function varrer(r, lista) {
   for (const nome of Object.keys(EXEMPLOS)) {
     if (!lista.some((item) => item.nome === nome)) r.falhas.push(`EXEMPLOS cita "${nome}", que não é comando da CLI`);
   }
   const varredura = await emParalelo(lista, Math.max(2, availableParallelism()), async (item, indice) => {
-    const { argv, json: primeira } = argumentos(item);
-    const tentativas = [];
-    for (let entrada = primeira; tentativas.length < TENTATIVAS; ) {
-      const rodada = `v${indice}-${tentativas.length}`;
-      const arquivo = `entrada-${indice}-${tentativas.length}.json`;
-      if (entrada) writeFileSync(path.join(r.pasta, arquivo), JSON.stringify(entrada));
-      const execucao = await r.roda(entrada ? [...argv, "--input-file", arquivo] : argv, { env: r.comChave(rodada) });
-      tentativas.push({ rodada, execucao });
-      entrada = entrada && r.api.pedidos(rodada).length === 0 ? corrigirEntrada(entrada, execucao.stderr) : null;
-      if (!entrada) break;
-    }
-    return { item, ...tentativas.at(-1) };
+    const { argv, json: entrada } = argumentos(item);
+    const rodada = `v${indice}`;
+    const arquivo = `entrada-${indice}.json`;
+    if (entrada) writeFileSync(path.join(r.pasta, arquivo), JSON.stringify(entrada));
+    const execucao = await r.roda(entrada ? [...argv, "--input-file", arquivo] : argv, { env: r.comChave(rodada) });
+    return { item, rodada, execucao };
   });
   const contagem = { leitura: 0, escrita: 0, local: 0 };
   for (const { item, rodada, execucao } of varredura) {
