@@ -142,6 +142,66 @@ jobs:
       - name: Tipos e runtime do SDK em consumidores (tarball, ESM e CJS, TypeScript mínimo e atual)
         run: pnpm gate:tipos-sdk
 
+  # Ensaio da publicação (botozap#423, fase 4): o `pnpm release:ensaio` publica
+  # os três pacotes num Verdaccio da rodada, em 127.0.0.1 e sem uplink, pelo
+  # caminho latest (as versões da main) e pelo next (um rc sintético pelo modo
+  # pre do Changesets, só numa cópia). Uma regressão do fluxo de publicação cai
+  # no PR que a causa, e não no dia de publicar.
+  #
+  # Sem segredo nenhum: nada de token do npm, `secrets.*` nem `id-token`, e o
+  # checkout não guarda credencial. Roda só no Node 24: sempre na main e no
+  # workflow_dispatch, e no PR que mexe em scripts/, num package.json, no
+  # .changeset/pre.json, neste arquivo ou no pnpm-lock.yaml.
+  ensaio-publicacao:
+    name: Ensaio da publicação (Node 24, Verdaccio local)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # O histórico inteiro: o PR se compara com a base, e o `changeset
+          # version` procura o commit de cada changeset (num clone raso, ele
+          # busca mais histórico no GitHub).
+          fetch-depth: 0
+          persist-credentials: false
+      - name: O PR mexe no fluxo de publicação?
+        id: escopo
+        shell: bash
+        env:
+          EVENTO: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENTO" != pull_request ]]; then
+            echo "rodar=true" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # No PR, o checkout é o merge com a base, e o primeiro pai é a base.
+          mudou="$(
+            git diff --name-only HEAD^1 HEAD |
+              grep -E '^(scripts/|\.changeset/pre\.json$|\.github/workflows/ci\.yml$|pnpm-lock\.yaml$)|(^|/)package\.json$' || true
+          )"
+          if [[ -n "$mudou" ]]; then
+            echo "rodar=true" >>"$GITHUB_OUTPUT"
+            printf 'O PR mexe no fluxo de publicação:\n%s\n' "$mudou"
+          else
+            echo "rodar=false" >>"$GITHUB_OUTPUT"
+            echo "Ensaio da publicação pulado: o PR não mexe em scripts/, package.json, .changeset/pre.json, ci.yml nem pnpm-lock.yaml." |
+              tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+      - if: steps.escopo.outputs.rodar == 'true'
+        uses: pnpm/action-setup@v4
+      - if: steps.escopo.outputs.rodar == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          check-latest: true
+          cache: pnpm
+      - name: Ensaio da publicação, caminhos latest e next
+        if: steps.escopo.outputs.rodar == 'true'
+        run: pnpm release:ensaio
+
   # A matriz contratual REAL (SDK dist → handlers reais, Postgres local) vive no
   # repositório privado do core (botozap/tests/api-contract/sdk-*). O workflow
   # sdk-contracts.yml do core faz checkout dos dois repos lado a lado e sobe o
