@@ -550,6 +550,38 @@ describe("limite global e teto de validações que falham", () => {
     expect(meCalls(api)).toBe(2_002);
   }, 60_000);
 
+  it("cada limite que recusa deixa um registro só com o motivo, uma vez por janela", async () => {
+    const logs = vi.spyOn(console, "error").mockImplementation(() => {});
+    const keys = valid(2);
+    const api = capApi(principals(keys));
+    const { remote } = await startCapped(api, {
+      authFailureLimitPerClientPerMinute: 1,
+      rateLimitGlobalPerMinute: 1,
+      rateLimitPerClientPerMinute: 3,
+    });
+
+    // Teto de falhas, duas recusas.
+    expect(await statusFrom(remote.url, "203.0.113.110", "bz_live_recusada_1")).toBe(401);
+    await expectIntrospectionLimit(await postFrom(remote.url, "203.0.113.110", "bz_live_recusada_2"));
+    await expectIntrospectionLimit(await postFrom(remote.url, "203.0.113.110", "bz_live_recusada_3"));
+    // Limite por cliente (o cliente já fez 3 pedidos), duas recusas.
+    await expectRequestLimit(await postFrom(remote.url, "203.0.113.110"));
+    await expectRequestLimit(await postFrom(remote.url, "203.0.113.110"));
+    // Limite global, duas recusas.
+    expect(await statusFrom(remote.url, "203.0.113.111", keys[0])).toBe(200);
+    await expectRequestLimit(await postFrom(remote.url, "203.0.113.112", keys[1]));
+    await expectRequestLimit(await postFrom(remote.url, "203.0.113.113", keys[1]));
+
+    const lines = logs.mock.calls.map(([line]) => String(line));
+    expect(lines.filter((line) => line.includes("mcp_request_refused")).map((line) => JSON.parse(line))).toEqual([
+      { event: "mcp_request_refused", reason: "auth_failures" },
+      { event: "mcp_request_refused", reason: "client" },
+      { event: "mcp_request_refused", reason: "global" },
+    ]);
+    expect(lines.join("\n")).not.toContain("203.0.113");
+    expect(lines.join("\n")).not.toContain("bz_live_");
+  });
+
   it("o 401 em cache não chama a API de novo nem conta de novo no teto", async () => {
     const api = capApi(principals([]));
     const { remote } = await startCapped(api, { authFailureLimitPerClientPerMinute: 2 });

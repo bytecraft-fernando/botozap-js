@@ -54,6 +54,8 @@ type HeaderGate = {
 type RateBucket = {
   count: number;
   startedAt: number;
+  /** A janela já recusou um pedido (e deixou o registro da recusa). */
+  refused?: boolean;
 };
 
 type Session = {
@@ -208,11 +210,15 @@ export function parsePercent(
   return value;
 }
 
-/** Contagem por chave numa janela fixa de um minuto, com teto de chaves guardadas. */
+/**
+ * Contagem por chave numa janela fixa de um minuto, com teto de chaves guardadas.
+ * `onRefused` roda na primeira recusa de cada janela de cada chave: o registro
+ * não cresce com a insistência de quem já está no limite.
+ */
 class WindowCounter {
   private readonly buckets = new Map<string, RateBucket>();
 
-  constructor(private readonly limit: number) {}
+  constructor(private readonly limit: number, private readonly onRefused: () => void) {}
 
   /** Conta uma unidade se ela cabe na janela da chave; devolve a janela contada. */
   take(key: string, now = Date.now()): RateBucket | undefined {
@@ -223,7 +229,13 @@ class WindowCounter {
         : "__overflow__";
     const bucket = currentBucket(this.buckets.get(tracked), now);
     this.buckets.set(tracked, bucket);
-    if (bucket.count >= this.limit) return undefined;
+    if (bucket.count >= this.limit) {
+      if (!bucket.refused) {
+        bucket.refused = true;
+        this.onRefused();
+      }
+      return undefined;
+    }
     bucket.count += 1;
     return bucket;
   }
@@ -248,9 +260,9 @@ class HttpRateLimiter {
   private readonly authFailures: WindowCounter;
 
   constructor(perClientLimit: number, globalLimit: number, authFailureLimit: number) {
-    this.perClient = new WindowCounter(perClientLimit);
-    this.global = new WindowCounter(globalLimit);
-    this.authFailures = new WindowCounter(authFailureLimit);
+    this.perClient = new WindowCounter(perClientLimit, () => logRequestRefused("client"));
+    this.global = new WindowCounter(globalLimit, () => logRequestRefused("global"));
+    this.authFailures = new WindowCounter(authFailureLimit, () => logRequestRefused("auth_failures"));
   }
 
   /** Antes da autenticação: todo pedido conta no limite do cliente. */
@@ -1035,6 +1047,11 @@ function buildServerWithinHeap(
 function refuseRequestLimit(response: ServerResponse): void {
   response.setHeader("Retry-After", "60");
   jsonRpcError(response, 429, -32000, "Limite de requisições MCP atingido.");
+}
+
+/** Só o limite que recusou: sem IP, impressão nem identificador do cliente. */
+function logRequestRefused(reason: "auth_failures" | "client" | "global"): void {
+  console.error(JSON.stringify({ event: "mcp_request_refused", reason }));
 }
 
 function logSessionRefused(reason: "memory" | "sessions"): void {
