@@ -15,8 +15,7 @@ import type {
  * dezenas. Aqui o `callTool` segue validando o `structuredContent` contra o
  * `outputSchema` com o mesmo AJV do SDK; só deixam de ser compilados os
  * schemas das ferramentas que o teste lista e não chama. Quem confere que
- * todo `outputSchema` do catálogo compila são os testes que listam com o
- * validador padrão (`ui-domain`, `agent-inbox-contract`).
+ * todo `outputSchema` do catálogo compila é o `schemas-de-saida-compilam`.
  */
 export function validadorSobDemanda(): jsonSchemaValidator {
   const ajv = new AjvJsonSchemaValidator();
