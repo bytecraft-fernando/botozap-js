@@ -4,6 +4,7 @@ import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {InMemoryTransport} from '@modelcontextprotocol/sdk/inMemory.js';
 import {buildServer,refreshServerIdentity,type ApiIdentity} from '../src/server.js';
 import {fullAccessIdentity} from './helpers/identity.js';
+import {validadorSobDemanda} from './helpers/validador-sob-demanda.js';
 import {MCP_TOOL_POLICIES} from '../src/permissions.js';
 import {ASSISTANT_TOOLS,parseClientProfiles} from '../src/catalog-profile.js';
 import {requestAuthContext} from '../src/auth-context.js';
@@ -17,7 +18,7 @@ afterEach(async()=>{await Promise.all(clients.splice(0).map(c=>c.close()));vi.un
 async function connect(identity:ApiIdentity=oauth,ui=true) {
  const fetch=vi.fn(async()=>Response.json({data:[]}));
  const server=await buildServer({apiKey:'bz_live_test',baseUrl:'https://api.test/v1',uiEnabled:ui,fetch},identity);
- const client=new Client({name:'profile',version:'1'},{capabilities:ui?{extensions:{'io.modelcontextprotocol/ui':{mimeTypes:['text/html;profile=mcp-app']}}} as any:{}});
+ const client=new Client({name:'profile',version:'1'},{capabilities:ui?{extensions:{'io.modelcontextprotocol/ui':{mimeTypes:['text/html;profile=mcp-app']}}} as any:{},jsonSchemaValidator:validadorSobDemanda()});
  const [ct,st]=InMemoryTransport.createLinkedPair();await Promise.all([server.connect(st),client.connect(ct)]);clients.push(client);return {server,client,fetch};
 }
 it('API keys keep the full catalog and descriptors independently of OAuth mappings',async()=>{

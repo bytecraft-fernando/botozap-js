@@ -3,13 +3,14 @@ import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {InMemoryTransport} from '@modelcontextprotocol/sdk/inMemory.js';
 import {buildServer} from '../src/server.js';
 import {fullAccessIdentity} from './helpers/identity.js';
+import {validadorSobDemanda} from './helpers/validador-sob-demanda.js';
 import {uiDescription} from '../src/ui-routing.js';
 vi.mock('node:fs/promises',async(importOriginal)=>({...await importOriginal<any>(),readFile:vi.fn(async()=>'<main id="app"></main>')}));
 const clients:Client[]=[];
 async function connect(enabled=true, identity:any=fullAccessIdentity){
  const fetch=vi.fn(async(input:RequestInfo|URL)=>{const url=new URL(String(input)),path=url.pathname;const rows=path.endsWith('/alerts')?[{id:'alert-'+url.searchParams.get('status'),status:url.searchParams.get('status')||'open',severity:'critical',kind:'manipulation_detected'}]:path.endsWith('/conversations')?[{id:'paused',contact:{name:'Marina'},agent_paused_at:'2026-09-30T12:00:00Z'}]:path.endsWith('/messages')?[{id:'latest',direction:'inbound',content:'Aguardando sua resposta',created_at:'2026-09-30T12:00:00Z'}]:[];return Response.json({data:rows,...(['/conversations','/messages'].some(s=>path.endsWith(s))?{paging:{next:null,previous:null}}:{}),meta:{page:1,per_page:100,total_count:rows.length,total_pages:1}});});
  const server=await buildServer({apiKey:'bz_live_test',baseUrl:'https://api.test/v1',uiEnabled:enabled,fetch},identity);
- const client=new Client({name:'pilot',version:'1'},{capabilities:{extensions:{'io.modelcontextprotocol/ui':{mimeTypes:['text/html;profile=mcp-app']}}} as any});
+ const client=new Client({name:'pilot',version:'1'},{capabilities:{extensions:{'io.modelcontextprotocol/ui':{mimeTypes:['text/html;profile=mcp-app']}}} as any,jsonSchemaValidator:validadorSobDemanda()});
  const [ct,st]=InMemoryTransport.createLinkedPair();await Promise.all([server.connect(st),client.connect(ct)]);clients.push(client);return {client,fetch};
 }
 afterEach(async()=>{await Promise.allSettled(clients.splice(0).map(c=>c.close()));vi.unstubAllEnvs();});
