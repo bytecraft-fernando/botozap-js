@@ -76,7 +76,13 @@ rode depois do `pnpm build`.
 
 Versionamento com [Changesets](./.changeset) — tudo `0.x`, sem promessa de
 estabilidade prematura. A publicação continua sendo uma ação manual posterior
-aos gates; o CI nunca recebe token npm.
+aos gates; o CI nunca recebe token npm. O roteiro está em
+[`docs/publicacao.md`](./docs/publicacao.md): `pnpm release:preparar` empacota os
+três pacotes uma vez e roda os gates nesses arquivos, `pnpm release:publicar`
+publica esses mesmos arquivos, na ordem SDK, CLI e MCP, e `pnpm
+release:verificar` os instala de volta do registro, sem overrides. O canal sai da
+versão: `X.Y.Z` na `latest`, `X.Y.Z-rc.N` na `next`. `pnpm release:ensaio` roda os
+três contra um registro local (Verdaccio), sem publicar nada no npm.
 
 O que é contrato a partir da `1.0`, e o que exige major, está no
 [COMPATIBILITY.md](./COMPATIBILITY.md). A lista do que os pacotes expõem sai de
