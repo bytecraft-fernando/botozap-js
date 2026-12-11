@@ -360,6 +360,23 @@ Com a chave sandbox, `configure_radar_stage_rule` sai do catálogo, com e sem as
 sempre recusou essa rota com a chave sandbox (403 `sandbox_forbidden`): a ferramenta aparecia,
 mas nenhuma chamada passava. Com a chave de produção, nada muda. **O que fazer:** nada.
 
+### Criar entrada de memória passa a ser destrutiva
+
+`ai_memory_create_entry` passa a anunciar `destructiveHint: true`, como
+`ai_memory_update_entry`, `ai_memory_approve_entry`, `ai_memory_reactivate_entry` e
+`ai_memory_publish`. A entrada criada nasce ativa, sem aprovação nem publicação, e entra na
+hora nas instruções do agente. As outras três dicas não mudam, e a descrição da ferramenta
+passa a dizer isso. **O que fazer:** nada no código. O app cliente que pede confirmação antes
+de uma ferramenta destrutiva pode passar a pedir nessa também; numa automação sem ninguém
+olhando, libere a ferramenta na configuração do app.
+
+### O `initialize` traz `instructions`
+
+O servidor passa a mandar `instructions` no `initialize`, nos dois transportes: uma
+orientação curta para o modelo sobre o conteúdo de mensagens, contatos e conversas e sobre
+mudanças de configuração. O app cliente decide se a usa. O texto fica fora do contrato, como
+as descrições das ferramentas. **O que fazer:** nada.
+
 ### Campo novo em objeto de resposta é removido, não recusado
 
 Os itens de menu, os ice breakers e as ações de regra do Instagram eram validados como
