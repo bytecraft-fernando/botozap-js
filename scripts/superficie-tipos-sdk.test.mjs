@@ -1,0 +1,153 @@
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { conferirTiposSdk, normalizarDts } from "./superficie-tipos-sdk.mjs";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const ts = createRequire(path.join(ROOT, "packages/sdk/package.json"))("typescript");
+
+// Como o tsup emite: declarações soltas e um `export { … }` no fim. Tem uma
+// resposta (`Conversation`), uma entrada (`ListConversationsParams`), uma lista de
+// valores aberta (`MessageStatus`), uma fechada de entrada (`ExportFormat`), um
+// genérico que só devolve (`CursorList`) e um parâmetro sem nome (`exports.create`).
+const BASE = `
+type MessageStatus = "sent" | "read" | (string & {});
+type ExportFormat = "json" | "csv";
+interface CursorList<T> { data: T[]; paging: { cursor: string | null } }
+interface Conversation {
+  id: string;
+  status: MessageStatus;
+  fep_expires_at?: string | null;
+  contact: { name: string | null; phone?: string };
+}
+interface ListConversationsParams { customer_id?: string; limit?: number }
+declare class Conversations {
+  /** @internal */
+  constructor(client: unknown);
+  get(id: string): Promise<Conversation>;
+  list(params?: ListConversationsParams): Promise<CursorList<Conversation>>;
+}
+declare class Exports {
+  create(input: { format: ExportFormat; scope?: string }): Promise<{ id: string }>;
+}
+declare class BotoZap {
+  readonly conversations: Conversations;
+  readonly exports: Exports;
+  constructor(options: { apiKey?: string });
+  /** @internal Usado pelos recursos. */
+  requestItem(path: string): Promise<unknown>;
+}
+declare const AI_PURPOSES: readonly ["default", "router"];
+export { AI_PURPOSES, BotoZap, Conversations, Exports, type Conversation, type CursorList, type ExportFormat, type ListConversationsParams, type MessageStatus };
+`;
+
+/** A base normalizada e o atual com as trocas aplicadas, em ordem. */
+function conferir(...trocas) {
+  const base = normalizarDts(ts, BASE);
+  let atual = BASE;
+  for (const [de, para] of trocas) {
+    assert.ok(atual.includes(de), `a troca não acha: ${de}`);
+    atual = atual.replace(de, para);
+  }
+  return conferirTiposSdk(ts, { base, atual: normalizarDts(ts, atual) });
+}
+
+const cabecalhos = (falhas) => falhas.map((falha) => falha.split("\n")[0]);
+
+test("a base sem mudança passa", () => {
+  assert.deepEqual(conferir(), []);
+});
+
+test("normalizar tira comentário e @internal, e o resultado é estável", () => {
+  const base = normalizarDts(ts, BASE);
+  assert.doesNotMatch(base, /requestItem|constructor\(client|@internal/);
+  assert.match(base, /constructor\(options/);
+  assert.equal(normalizarDts(ts, base), base);
+});
+
+test("campo de resposta com tipo trocado cai, no tipo e nos métodos que o devolvem", () => {
+  const falhas = conferir(["fep_expires_at?: string | null", "fep_expires_at?: number | null"]);
+  assert.deepEqual(cabecalhos(falhas), [
+    "Conversation (resposta: o tipo novo tem de caber no antigo)",
+    "client.conversations.get (aceita a chamada antiga e devolve o que cabia no retorno antigo)",
+    "client.conversations.list (aceita a chamada antiga e devolve o que cabia no retorno antigo)",
+  ]);
+  assert.match(falhas[0], /Types of property 'fep_expires_at' are incompatible/);
+  assert.match(falhas[0], /'atual\.Conversation' is not assignable to type 'base\.Conversation'/);
+});
+
+test("opcional que vira obrigatório numa entrada cai", () => {
+  const falhas = conferir(["customer_id?: string", "customer_id: string"]);
+  assert.deepEqual(cabecalhos(falhas), [
+    "ListConversationsParams (entrada: o tipo antigo tem de caber no novo)",
+    "client.conversations.list (aceita a chamada antiga e devolve o que cabia no retorno antigo)",
+  ]);
+});
+
+test("obrigatório que vira opcional numa resposta cai", () => {
+  const falhas = conferir(["  id: string;\n  status", "  id?: string;\n  status"]);
+  assert.equal(cabecalhos(falhas)[0], "Conversation (resposta: o tipo novo tem de caber no antigo)");
+});
+
+test("campo opcional que some cai pela presença, onde a atribuição não pega", () => {
+  assert.deepEqual(conferir(["  fep_expires_at?: string | null;\n", ""]), ["Conversation.fep_expires_at: o campo saiu"]);
+  assert.deepEqual(conferir(["; limit?: number", ""]), ["ListConversationsParams.limit: o campo saiu"]);
+});
+
+test("campo obrigatório que some cai pela presença e pela atribuição, e o de dentro não se repete", () => {
+  const falhas = conferir(["  contact: { name: string | null; phone?: string };\n", ""]);
+  assert.equal(falhas[0], "Conversation.contact: o campo saiu");
+  assert.ok(!falhas.some((falha) => falha.startsWith("Conversation.contact.")));
+  assert.equal(cabecalhos(falhas)[1], "Conversation (resposta: o tipo novo tem de caber no antigo)");
+  assert.match(falhas[1], /Property 'contact' is missing in type 'atual\.Conversation'/);
+});
+
+test("campo que some de um parâmetro sem nome cai pela assinatura do método", () => {
+  assert.deepEqual(conferir(["; scope?: string", ""]), ["client.exports.create(0).scope: o campo saiu"]);
+});
+
+test("valor que sai de uma lista aberta ou fechada cai", () => {
+  assert.deepEqual(conferir(['"sent" | "read" | (string & {})', '"sent" | (string & {})']), [
+    'MessageStatus: o valor "read" saiu',
+  ]);
+  const fechada = conferir(['"json" | "csv"', '"json"']);
+  assert.equal(fechada[0], 'ExportFormat: o valor "csv" saiu');
+  assert.ok(cabecalhos(fechada).includes("ExportFormat (lista de valores: nenhum valor sai)"));
+  assert.match(conferir(['readonly ["default", "router"]', 'readonly ["default"]']).join("\n"), /AI_PURPOSES \(lista de valores/);
+});
+
+test("parâmetro opcional do método que vira obrigatório cai", () => {
+  assert.deepEqual(cabecalhos(conferir(["list(params?: ListConversationsParams)", "list(params: ListConversationsParams)"])), [
+    "client.conversations.list (aceita a chamada antiga e devolve o que cabia no retorno antigo)",
+  ]);
+});
+
+test("construtor que passa a exigir argumento cai", () => {
+  assert.deepEqual(cabecalhos(conferir(["{ apiKey?: string }", "{ apiKey: string }"])), [
+    "new BotoZap(...) (o construtor novo aceita a chamada antiga)",
+  ]);
+});
+
+test("acréscimo compatível passa: campo novo na resposta, opcional na entrada, valor novo", () => {
+  assert.deepEqual(conferir(
+    ["  id: string;\n  status", "  id: string;\n  created_at: string;\n  archived?: boolean;\n  status"],
+    ["limit?: number }", "limit?: number; channel?: string }"],
+    ['"sent" | "read" | (string & {})', '"sent" | "read" | "failed" | (string & {})'],
+    ['"json" | "csv"', '"json" | "csv" | "xlsx"'],
+    ['readonly ["default", "router"]', 'readonly ["default", "router", "guard"]'],
+    ["get(id: string): Promise<Conversation>;", "get(id: string): Promise<Conversation>;\n  archive(id: string): Promise<void>;"],
+  ), []);
+});
+
+test("entrada que passa a aceitar mais passa", () => {
+  assert.deepEqual(conferir(
+    ["customer_id?: string", "customer_id?: string | string[]"],
+    ["format: ExportFormat;", "format: ExportFormat | \"xml\";"],
+  ), []);
+});
+
+test("método ou tipo que some fica para a conferência dos nomes", () => {
+  assert.deepEqual(conferir(["  get(id: string): Promise<Conversation>;\n", ""]), []);
+});
