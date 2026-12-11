@@ -1,15 +1,16 @@
 /**
- * Assinatura de Eventos quando a leitura falha: a credencial recusada e o `403`
- * param o tail, as outras falhas recuam até um teto. No HTTP, a sessão de chave
- * fecha, a OAuth espera o token renovado do host e sai na varredura se ele não
- * vier. O recuo e a parada se medem no tail com o relógio falso; a sessão, pelo
- * HTTP, com a data falsa e o sinal de Eventos disparado pelo teste.
+ * Assinatura de Eventos quando a leitura falha: a recusa da API (`401` ou `403`
+ * com o envelope dela) para o tail, e as outras falhas recuam até um teto,
+ * inclusive o 401 ou o 403 de um proxy. No HTTP, a sessão de chave fecha, a
+ * OAuth volta no próximo pedido aceito e sai na varredura se ele não vier. O
+ * recuo e a parada se medem no tail com o relógio falso; a sessão, pelo HTTP,
+ * com a data falsa e o sinal de Eventos disparado pelo teste.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { BotoZapError, type Client } from "../src/client.js";
+import { BotoZapError, createClient, type Client } from "../src/client.js";
 import { startStreamableHttpServer } from "../src/http.js";
 import { eventCredentialAccepted, registerEventResources, type EventSignalSource } from "../src/resources/events.js";
 import type { ApiIdentity } from "../src/server.js";
@@ -53,39 +54,48 @@ class ManualSignal implements EventSignalSource {
 /** Desfecho de uma leitura de `/v1/events`: página vazia, status de erro da API ou falha de rede. */
 type ReadOutcome = "ok" | "network" | number;
 
+/** Código que a API põe no envelope de cada status. */
+const API_CODES: Record<number, string> = { 401: "unauthorized", 403: "forbidden_scope", 429: "rate_limited" };
+
 function readFailure(outcome: Exclude<ReadOutcome, "ok">): BotoZapError {
   return outcome === "network"
     ? new BotoZapError("network_error", "falha de rede ao chamar a API", 0)
-    : new BotoZapError("http_error", `HTTP ${outcome}`, outcome);
+    : new BotoZapError(API_CODES[outcome] ?? "internal_error", `HTTP ${outcome}`, outcome);
+}
+
+/** A página de bloqueio de um proxy, WAF ou CDN: sem o envelope `{ error }` da API. */
+function blockedPage(status: number): Response {
+  return new Response("<html><body>Acesso bloqueado</body></html>", { status, headers: { "Content-Type": "text/html" } });
 }
 
 /**
  * Só o tail de Eventos, num servidor MCP ligado por memória, com o intervalo do
- * remoto (15 s). Cada leitura consome o próximo desfecho; sem desfecho, a
- * leitura dá certo.
+ * remoto (15 s), já com uma assinatura.
  */
-async function startTail(outcomes: ReadOutcome[]) {
-  const list = vi.fn(async (_params: { signal: AbortSignal }): Promise<typeof EMPTY_PAGE> => {
-    const outcome = outcomes.shift() ?? "ok";
-    if (outcome !== "ok") throw readFailure(outcome);
-    return EMPTY_PAGE;
-  });
+async function connectTail(client: Client) {
   const signal = new ManualSignal();
   const onCredentialRejected = vi.fn();
   const server = new McpServer({ name: "tail", version: "1" }, { capabilities: { resources: { subscribe: true } } });
-  const client = { events: { list } } as unknown as Client;
   registerEventResources(server, client, { pollIntervalMs: 15_000, eventSignal: signal, onCredentialRejected });
   const mcp = new McpClient({ name: "tail", version: "1" });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(serverSide), mcp.connect(clientSide)]);
   cleanups.push(() => mcp.close());
   await mcp.subscribeResource({ uri: EVENTS_URI });
+  return { mcp, server, signal, onCredentialRejected };
+}
+
+/** O tail com um cliente dublê: cada leitura consome o próximo desfecho; sem desfecho, dá certo. */
+async function startTail(outcomes: ReadOutcome[]) {
+  const list = vi.fn(async (_params: { signal: AbortSignal }): Promise<typeof EMPTY_PAGE> => {
+    const outcome = outcomes.shift() ?? "ok";
+    if (outcome !== "ok") throw readFailure(outcome);
+    return EMPTY_PAGE;
+  });
+  const tail = await connectTail({ events: { list } } as unknown as Client);
   return {
+    ...tail,
     list,
-    mcp,
-    server,
-    signal,
-    onCredentialRejected,
     get reads() {
       return list.mock.calls.length;
     },
@@ -95,7 +105,7 @@ async function startTail(outcomes: ReadOutcome[]) {
 /** Avança o relógio falso e deixa a leitura que o timer disparou terminar. */
 async function advance(ms: number): Promise<void> {
   await vi.advanceTimersByTimeAsync(ms);
-  for (let i = 0; i < 10; i += 1) await Promise.resolve();
+  for (let i = 0; i < 3; i += 1) await new Promise((resolve) => setImmediate(resolve));
 }
 
 describe("tail de Eventos: recuo e parada", () => {
@@ -155,6 +165,43 @@ describe("tail de Eventos: recuo e parada", () => {
     expect(tail.reads).toBe(3);
   });
 
+  it("o 401 e o 403 sem o envelope da API (de um proxy) recuam, e a leitura boa volta aos 15 s", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const responses = [blockedPage(403), blockedPage(401)];
+    const fetch = vi.fn(async () => responses.shift() ?? Response.json(EMPTY_PAGE));
+    const tail = await connectTail(createClient({ apiKey: "bz_live_eventos_proxy", baseUrl: "https://api.test/v1", fetch }));
+    await advance(0);
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    // 30 s depois do 403 e 60 s depois do 401; o sinal não adianta.
+    for (const wait of [30_000, 60_000]) {
+      const before = fetch.mock.calls.length;
+      tail.signal.fire();
+      await advance(wait - 1);
+      expect(fetch).toHaveBeenCalledTimes(before);
+      await advance(1);
+      expect(fetch).toHaveBeenCalledTimes(before + 1);
+    }
+
+    // A terceira leitura deu certo: a próxima sai no intervalo normal.
+    await advance(15_000);
+    expect(fetch).toHaveBeenCalledTimes(4);
+    expect(tail.onCredentialRejected).not.toHaveBeenCalled();
+  });
+
+  it("a volta depois da recusa não herda o recuo das falhas de rede de antes", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const tail = await startTail(["network", "network", "network", "network", 401]);
+    await advance(0);
+    for (const wait of [30_000, 60_000, 120_000, 240_000]) await advance(wait);
+    expect(tail.reads).toBe(5);
+    expect(tail.onCredentialRejected).toHaveBeenCalledTimes(1);
+
+    eventCredentialAccepted(tail.server, true);
+    await advance(0);
+    expect(tail.reads).toBe(6);
+  });
+
   it("a leitura cancelada pelo unsubscribe não conta como falha: a assinatura que sobra é lida logo", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const tail = await startTail([]);
@@ -202,12 +249,21 @@ const oauthIdentity = (grant: string): ApiIdentity => ({
 
 type ApiCall = { token: string; path: string; status: number };
 
-/** API dublê: `/v1/me` devolve a identidade do token; `/v1/events` pede `events:read`. */
+/**
+ * API dublê: `/v1/me` devolve a identidade do token; `/v1/events` pede
+ * `events:read`. Com `block`, um proxy no caminho responde a tudo com a página
+ * de bloqueio.
+ */
 function fakeApi(principals: Map<string, ApiIdentity>) {
   const calls: ApiCall[] = [];
+  let blockedStatus: number | undefined;
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const token = new Headers(init?.headers).get("Authorization")?.replace(/^Bearer /, "") ?? "";
     const path = new URL(String(input)).pathname;
+    if (blockedStatus !== undefined) {
+      calls.push({ token, path, status: blockedStatus });
+      return blockedPage(blockedStatus);
+    }
     const reply = (status: number, body: unknown) => {
       calls.push({ token, path, status });
       return Response.json(body, { status });
@@ -224,6 +280,9 @@ function fakeApi(principals: Map<string, ApiIdentity>) {
   });
   return {
     fetch,
+    block(status: number | undefined) {
+      blockedStatus = status;
+    },
     calls: (path: string, status?: number, token?: string) => calls.filter((call) =>
       call.path === path && (status === undefined || call.status === status) && (token === undefined || call.token === token)).length,
   };
@@ -341,6 +400,31 @@ describe("sessão remota com a credencial dos Eventos recusada", () => {
     expect(api.calls("/v1/events", 401)).toBe(0);
   });
 
+  it.each([401, 403])("o %i de um proxy na validação de fundo recua sem fechar a sessão nem ficar guardado, e o host recebe 503", async (status) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const start = Date.now();
+    const api = fakeApi(new Map([[KEY, keyIdentity()]]));
+    const { url, signal } = await startRemote(api);
+    const session = await openSession(url, KEY);
+    await subscribe(url, KEY, session);
+    await waitUntil(() => api.calls("/v1/events", 200) === 1, 2_000);
+
+    api.block(status);
+    vi.setSystemTime(start + 61_000);
+    signal.fire();
+    await waitUntil(() => api.calls("/v1/me", status) === 1, 2_000);
+    await nextTurn();
+    expect(signal.count).toBe(1);
+
+    // O pedido do host vai de novo à API e recebe 503, não a recusa da credencial.
+    expect(await listTools(url, KEY, session)).toBe(503);
+    expect(api.calls("/v1/me", status)).toBe(2);
+
+    api.block(undefined);
+    expect(await listTools(url, KEY, session)).toBe(200);
+    expect(signal.count).toBe(1);
+  });
+
   it("a chave que passa a valer para outra Conta fecha a sessão na leitura de Eventos", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const start = Date.now();
@@ -359,6 +443,7 @@ describe("sessão remota com a credencial dos Eventos recusada", () => {
 
   it("a sessão OAuth para os Eventos no 401, volta com o token renovado e, se ele não vier, sai na varredura com o GET aberto", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
+    const logs = vi.spyOn(console, "error").mockImplementation(() => {});
     const start = Date.now();
     const principals = new Map([["oauth-1", oauthIdentity("grant-1")], ["oauth-2", oauthIdentity("grant-2")]]);
     const api = fakeApi(principals);
@@ -392,6 +477,10 @@ describe("sessão remota com a credencial dos Eventos recusada", () => {
     await waitUntil(() => signal.count === 1, 2_000);
     expect(await deleteStatus(url, "oauth-2b", first)).toBe(404);
     expect(await deleteStatus(url, "oauth-2b", second)).toBe(200);
+    // O 404 da sessão recolhida registra o motivo da recolha.
+    const unknown = logs.mock.calls.map(([line]) => String(line)).filter((line) => line.includes('"mcp_session_unknown"'));
+    expect(unknown).toHaveLength(1);
+    expect(unknown[0]).toContain('"closed_reason":"credential_rejected"');
   });
 
   it("o 403 para os Eventos sem fechar a sessão, e eles voltam quando a identidade tem events:read de novo", async () => {

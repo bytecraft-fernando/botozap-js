@@ -9,7 +9,7 @@ import { requestAuthContext, type RequestAuthContext } from "./auth-context.js";
 import { createRequire } from "node:module";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { BotoZapError, createClient, DEFAULT_API_URL } from "./client.js";
+import { BotoZapError, createClient, DEFAULT_API_URL, isApiRefusal } from "./client.js";
 import { createRegister } from "./register.js";
 import { EVENT_RESOURCE_POLICY, GET_PROFILE_ANNOTATIONS, isToolAllowed, toolAnnotations } from "./permissions.js";
 import { registerContactConfigurationTools } from "./tools/contact-configuration.js";
@@ -131,10 +131,13 @@ async function introspect(client: ReturnType<typeof createClient>): Promise<ApiI
   } catch (error) {
     if (error instanceof IntrospectionError) throw error;
     if (error instanceof BotoZapError) {
-      if (error.status === 401) throw new IntrospectionError(401, "invalid_api_key");
-      if (error.status === 403) throw new IntrospectionError(403, "api_key_forbidden");
+      if (isApiRefusal(error, 401)) throw new IntrospectionError(401, "invalid_api_key");
+      if (isApiRefusal(error, 403)) throw new IntrospectionError(403, "api_key_forbidden");
       if (error.status === 429) throw new IntrospectionError(429, "rate_limited");
-      throw new IntrospectionError(error.status === 0 || error.status >= 500 ? 503 : 502, "introspection_failed");
+      // O 401 e o 403 que chegam aqui vêm sem o envelope da API: a validação ficou
+      // indisponível, sem recusar a credencial.
+      const unavailable = error.status === 0 || error.status >= 500 || error.status === 401 || error.status === 403;
+      throw new IntrospectionError(unavailable ? 503 : 502, "introspection_failed");
     }
     throw new IntrospectionError(503, "introspection_unavailable");
   }

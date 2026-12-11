@@ -9,7 +9,7 @@ import {
   ResourceTemplate,
   type McpServer,
 } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { BotoZapError, type Client } from "../client.js";
+import { isApiRefusal, type Client } from "../client.js";
 
 export const EVENTS_URI_TEMPLATE = "botozap://events{?after,limit}";
 const DEFAULT_LIMIT = 100;
@@ -36,8 +36,7 @@ export interface EventSignalSource {
 
 /**
  * Por que as assinaturas pararam sem reagendar: a API recusou a credencial
- * (`401`, ou ela não serve mais a esta sessão) ou a identidade não lê Eventos
- * (`403`).
+ * (`401`, ou ela não serve mais a esta sessão) ou a leitura (`403`).
  */
 type Stop = "credential" | "forbidden";
 
@@ -45,9 +44,10 @@ type Stop = "credential" | "forbidden";
  * Tail de baixa latência ativo somente enquanto o cliente stdio mantém uma
  * assinatura. A notification é apenas um sinal; o payload continua vindo do
  * resource, que relê o stream durável da API pelo cursor informado na URI.
- * A leitura que falha por rede, `429` ou `5xx` dobra o intervalo até o teto, e
- * a que dá certo o devolve ao normal. A credencial recusada e o `403` param o
- * tail até um pedido com a credencial aceita (`credentialAccepted`).
+ * A leitura que falha por rede, `429`, `5xx` ou com um 401 ou 403 sem o
+ * envelope da API dobra o intervalo até o teto, e a que dá certo o devolve ao
+ * normal. A recusa da API (`401` ou `403`) para o tail até um pedido com a
+ * credencial aceita (`credentialAccepted`).
  */
 class EventSubscriptions {
   private readonly subscriptions = new Map<string, Subscription>();
@@ -57,7 +57,7 @@ class EventSubscriptions {
   private signalPending = false;
   private closed = false;
   private stopped: Stop | undefined;
-  /** Rodadas seguidas que falharam por rede, `429` ou `5xx`: medem o recuo. */
+  /** Rodadas seguidas que falharam sem recusa da API: medem o recuo. */
   private failedRounds = 0;
   /** Conta as credenciais aceitas: a recusa de uma leitura anterior a elas não para nada. */
   private acceptedCredentials = 0;
@@ -224,6 +224,8 @@ class EventSubscriptions {
    */
   private settle(failure: Stop | "failed" | undefined, read: boolean, acceptedBefore: number): void {
     if (failure === "credential" || failure === "forbidden") {
+      // A API respondeu: as falhas de antes não atrasam a leitura que volta.
+      this.failedRounds = 0;
       if (this.acceptedCredentials !== acceptedBefore) {
         this.schedule(0);
         return;
@@ -238,10 +240,13 @@ class EventSubscriptions {
   }
 }
 
-/** `401` e `403` param as assinaturas; o resto (rede, `429`, `5xx`) recua. */
+/**
+ * A recusa da API (`401` ou `403` com código) para as assinaturas; o resto
+ * recua, inclusive o 401 ou o 403 sem o envelope da API, que vem de algo no
+ * caminho (WAF, CDN, proxy) e não diz nada da credencial.
+ */
 function failureOf(error: unknown): Stop | "failed" {
-  const status = error instanceof BotoZapError ? error.status : 0;
-  return status === 401 ? "credential" : status === 403 ? "forbidden" : "failed";
+  return isApiRefusal(error, 401) ? "credential" : isApiRefusal(error, 403) ? "forbidden" : "failed";
 }
 
 const subscriptionsByServer = new WeakMap<McpServer, EventSubscriptions>();

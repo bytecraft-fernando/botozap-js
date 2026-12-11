@@ -387,7 +387,7 @@ export async function startStreamableHttpServer(
         now - session.lastActivityAt >= idleTimeoutMs;
       const unused = (underPressure || session.eventCredentialRejected) &&
         session.activeForegroundRequests === 0 && now - session.lastForegroundAt >= idleTimeoutMs;
-      if (idle || unused) void closeSession(sessions, sessionId, session, "idle");
+      if (idle || unused) void closeSession(sessions, sessionId, session, session.eventCredentialRejected ? "credential_rejected" : "idle");
     }
   }, Math.max(1, options.sessionSweepIntervalMs ?? 30_000));
   sweep.unref?.();
