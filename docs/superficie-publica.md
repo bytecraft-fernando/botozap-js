@@ -1,14 +1,17 @@
 # Superfície pública dos pacotes
 
 Gerado por `node scripts/superficie-publica.mjs` a partir dos pacotes construídos
-(`pnpm build`). Não edite à mão: rode o script de novo. O que desta lista é
-contrato, e o que não é, está no [COMPATIBILITY.md](../COMPATIBILITY.md).
+(`pnpm build`). Não edite à mão: `node scripts/superficie-publica.mjs --acrescentar`
+regrava esta lista junto com a base congelada (`scripts/superficie/`), e o
+`pnpm gate:superficie` falha se ela estiver velha. O que desta lista é contrato, e o
+que não é, está no [COMPATIBILITY.md](../COMPATIBILITY.md). O que é `@internal` no
+SDK fica fora. A versão de cada pacote fica de fora: subir a versão não mexe nesta lista.
 
-| Pacote | Versão lida | Superfície |
-| --- | --- | --- |
-| `@botozap/sdk` | 0.32.0 | 467 exports, 59 recursos, 359 métodos |
-| `@botozap/cli` | 0.27.0 | 340 comandos, 4 opções globais |
-| `@botozap/mcp` | 0.29.0 | 334 ferramentas no catálogo completo (342 com MCP Apps, 44 no perfil `assistant`), 1 template de resource, 8 resources de UI |
+| Pacote | Superfície |
+| --- | --- |
+| `@botozap/sdk` | 467 exports, 59 recursos, 353 métodos |
+| `@botozap/cli` | 340 comandos, 4 opções globais |
+| `@botozap/mcp` | 334 ferramentas no catálogo completo (342 com MCP Apps, 44 no perfil `assistant`), 1 template de resource, 8 resources de UI |
 
 ## SDK
 
@@ -41,13 +44,7 @@ Node `>=22.12`. Entrada única `@botozap/sdk`, em ESM e CJS, com tipos:
 
 #### `client`
 
-- `putArtifact(url: string, contentType: string, file: Blob): Promise<void>`
 - `request<T>(method: string, path: string, opts?: RequestOptions \| undefined): Promise<T>`
-- `requestBinary(method: string, path: string, opts?: RequestOptions \| undefined): Promise<ArrayBuffer>`
-- `requestItem<T>(method: string, path: string, opts?: RequestOptions \| undefined): Promise<T>`
-- `requestObject<T>(method: string, path: string, opts?: RequestOptions \| undefined): Promise<T>`
-- `requestCursorList<T>(method: string, path: string, opts?: RequestOptions \| undefined): Promise<T>`
-- `requestOffsetList<T>(method: string, path: string, opts?: RequestOptions \| undefined): Promise<T>`
 
 #### `client.messages`
 
@@ -582,350 +579,350 @@ Node `>=22.12`. Entrada única `@botozap/sdk`, em ESM e CJS, com tipos:
 
 Node `>=22.12`. Binário: `botozap`.
 
-Opções globais: `-v, --version`, `--api-key <chave>`, `--api-url <url>`, `-o, --output <formato> (padrão: human)`.
+Opções globais: `-v, --version`, `--api-key <chave>`, `--api-url <url>`, `-o, --output <formato> (padrão: human) (valores: human, json)`.
 
 | Comando | Argumentos | Opções |
 | --- | --- | --- |
-| `botozap appointments list` | — | `--input-file <path>` |
-| `botozap appointments get` | `<id>` | `--input-file <path>` |
-| `botozap appointments create` | — | `--input-file <path>` |
-| `botozap appointments update` | `<id>` | `--input-file <path>` |
-| `botozap appointments delete` | `<id>` | `--input-file <path>`, `--yes` |
-| `botozap appointments history` | `<id>` | `--input-file <path>` |
-| `botozap appointments availability` | — | `--input-file <path>` |
-| `botozap appointments services list` | — | `--input-file <path>` |
-| `botozap appointments services create` | — | `--input-file <path>` |
-| `botozap appointments services update` | `<id>` | `--input-file <path>` |
-| `botozap appointments schedules list` | — | `--input-file <path>` |
-| `botozap appointments schedules create` | — | `--input-file <path>` |
-| `botozap appointments schedules update` | `<id>` | `--input-file <path>` |
-| `botozap appointments exceptions list` | — | `--input-file <path>` |
-| `botozap appointments exceptions create` | — | `--input-file <path>` |
-| `botozap appointments exceptions update` | `<id>` | `--input-file <path>` |
-| `botozap appointments exceptions delete` | `<id>` | `--input-file <path>`, `--yes` |
-| `botozap ai conversation-control` | `<id>` | `--input-file <path>` |
-| `botozap ai agents list` | — | `--input-file <path>` |
-| `botozap ai agents get` | — | `--input-file <path>` |
+| `botozap ai agents archive` | — | `--input-file <path>` |
+| `botozap ai agents capability-usage` | — | `--input-file <path>` |
 | `botozap ai agents create` | — | `--input-file <path>` |
-| `botozap ai agents save-draft` | — | `--input-file <path>` |
+| `botozap ai agents diagnostic` | — | `--input-file <path>` |
+| `botozap ai agents duplicate` | — | `--input-file <path>` |
+| `botozap ai agents get` | — | `--input-file <path>` |
+| `botozap ai agents list` | — | `--input-file <path>` |
+| `botozap ai agents operation` | — | `--input-file <path>` |
+| `botozap ai agents preview` | — | `--input-file <path>` |
 | `botozap ai agents publish` | — | `--input-file <path>` |
 | `botozap ai agents restore` | — | `--input-file <path>` |
-| `botozap ai agents duplicate` | — | `--input-file <path>` |
-| `botozap ai agents operation` | — | `--input-file <path>` |
-| `botozap ai agents archive` | — | `--input-file <path>` |
-| `botozap ai agents preview` | — | `--input-file <path>` |
-| `botozap ai agents capability-usage` | — | `--input-file <path>` |
-| `botozap ai agents diagnostic` | — | `--input-file <path>` |
-| `botozap ai credentials list` | — | `--input-file <path>` |
-| `botozap ai credentials get` | — | `--input-file <path>` |
-| `botozap ai credentials create` | — | `--input-file <path>` |
-| `botozap ai credentials update` | — | `--input-file <path>` |
-| `botozap ai credentials revalidate` | — | `--input-file <path>` |
-| `botozap ai credentials remove` | — | `--input-file <path>`, `--yes` |
-| `botozap ai providers get` | — | `--input-file <path>` |
-| `botozap ai providers save-binding` | — | `--input-file <path>` |
-| `botozap ai providers remove-binding` | — | `--input-file <path>`, `--yes` |
-| `botozap ai providers models` | — | `--input-file <path>` |
-| `botozap ai providers catalog` | — | `--input-file <path>` |
-| `botozap ai providers sync-catalog` | — | `--input-file <path>` |
-| `botozap ai executions list` | — | `--input-file <path>` |
-| `botozap ai executions get` | — | `--input-file <path>` |
-| `botozap ai executions decide` | — | `--input-file <path>` |
-| `botozap ai knowledge list` | — | `--input-file <path>` |
-| `botozap ai knowledge get` | — | `--input-file <path>` |
-| `botozap ai knowledge create` | — | `--input-file <path>` |
-| `botozap ai knowledge update` | — | `--input-file <path>` |
-| `botozap ai knowledge remove` | — | `--input-file <path>`, `--yes` |
-| `botozap ai knowledge reindex` | — | `--input-file <path>` |
-| `botozap ai knowledge chunks` | — | `--input-file <path>` |
-| `botozap ai knowledge search` | — | `--input-file <path>` |
-| `botozap ai knowledge upload` | — | `--input-file <path>` |
-| `botozap ai knowledge import-source` | — | `--input-file <path>` |
-| `botozap ai knowledge conversations` | — | `--input-file <path>` |
-| `botozap ai knowledge conversation-permission` | — | `--input-file <path>` |
-| `botozap ai knowledge conversation-preview` | — | `--input-file <path>` |
-| `botozap ai knowledge search-diagnostics` | — | `--input-file <path>` |
-| `botozap ai knowledge catalog-items` | — | `--input-file <path>` |
-| `botozap ai knowledge sync-catalog` | — | `--input-file <path>` |
-| `botozap ai knowledge citations` | — | `--input-file <path>` |
-| `botozap ai knowledge coverage` | — | `--input-file <path>` |
-| `botozap ai memory get` | — | `--input-file <path>` |
-| `botozap ai memory publish` | — | `--input-file <path>` |
-| `botozap ai memory set-enabled` | — | `--input-file <path>` |
-| `botozap ai memory versions` | — | `--input-file <path>` |
-| `botozap ai memory entries` | — | `--input-file <path>` |
-| `botozap ai memory create-entry` | — | `--input-file <path>` |
-| `botozap ai memory update-entry` | — | `--input-file <path>` |
-| `botozap ai memory archive-entry` | — | `--input-file <path>` |
-| `botozap ai memory approve-entry` | — | `--input-file <path>` |
-| `botozap ai memory checkpoints` | — | `--input-file <path>` |
-| `botozap ai memory entry-events` | — | `--input-file <path>` |
-| `botozap ai memory reactivate-entry` | — | `--input-file <path>` |
-| `botozap ai skills list` | — | `--input-file <path>` |
-| `botozap ai skills get` | — | `--input-file <path>` |
-| `botozap ai skills create` | — | `--input-file <path>` |
-| `botozap ai skills update` | — | `--input-file <path>` |
-| `botozap ai skills remove` | — | `--input-file <path>`, `--yes` |
-| `botozap ai skills versions` | — | `--input-file <path>` |
-| `botozap ai skills reference` | — | `--input-file <path>` |
-| `botozap ai skills import-zip` | — | `--input-file <path>` |
-| `botozap ai skills catalog` | — | `--input-file <path>` |
-| `botozap ai skills install` | — | `--input-file <path>` |
-| `botozap ai skills near-misses` | — | `--input-file <path>` |
-| `botozap ai skills decide-near-miss` | — | `--input-file <path>` |
-| `botozap ai skills composition` | — | `--input-file <path>` |
-| `botozap ai followup-flows list` | — | `--input-file <path>` |
-| `botozap ai followup-flows get` | — | `--input-file <path>` |
-| `botozap ai followup-flows create` | — | `--input-file <path>` |
-| `botozap ai followup-flows update` | — | `--input-file <path>` |
-| `botozap ai followup-flows control` | — | `--input-file <path>` |
-| `botozap ai followup-flows publish` | — | `--input-file <path>` |
-| `botozap ai followup-flows versions` | — | `--input-file <path>` |
-| `botozap ai followup-flows rollback` | — | `--input-file <path>` |
-| `botozap ai followup-flows models` | — | `--input-file <path>` |
-| `botozap ai followup-flows install-model` | — | `--input-file <path>` |
-| `botozap ai followups list` | — | `--input-file <path>` |
-| `botozap ai followups get` | — | `--input-file <path>` |
-| `botozap ai followups enroll` | — | `--input-file <path>` |
-| `botozap ai followups control` | — | `--input-file <path>` |
-| `botozap ai followups decide-effect` | — | `--input-file <path>` |
-| `botozap ai followups resolve-effect` | — | `--input-file <path>` |
-| `botozap ai followups queue` | — | `--input-file <path>` |
-| `botozap ai followups promises` | — | `--input-file <path>` |
-| `botozap ai followups schedule-promise` | — | `--input-file <path>` |
-| `botozap ai followups get-promise` | — | `--input-file <path>` |
-| `botozap ai followups cancel-promise` | — | `--input-file <path>`, `--yes` |
-| `botozap ai followups resolve-promise` | — | `--input-file <path>` |
-| `botozap ai routers list` | — | `--input-file <path>` |
-| `botozap ai routers get` | — | `--input-file <path>` |
-| `botozap ai routers create` | — | `--input-file <path>` |
-| `botozap ai routers update` | — | `--input-file <path>` |
-| `botozap ai routers archive` | — | `--input-file <path>`, `--yes` |
-| `botozap ai routers operation` | — | `--input-file <path>` |
-| `botozap ai routers test` | — | `--input-file <path>` |
-| `botozap ai routers activate-member` | — | `--input-file <path>` |
-| `botozap ai cases list` | — | `--input-file <path>` |
-| `botozap ai cases get` | — | `--input-file <path>` |
-| `botozap ai cases messages` | — | `--input-file <path>` |
-| `botozap ai cases update` | — | `--input-file <path>` |
-| `botozap ai cases reply` | — | `--input-file <path>` |
-| `botozap ai cases consult` | — | `--input-file <path>` |
-| `botozap ai cases chat-history` | — | `--input-file <path>` |
-| `botozap ai cases events` | — | `--input-file <path>` |
+| `botozap ai agents save-draft` | — | `--input-file <path>` |
 | `botozap ai alerts list` | — | `--input-file <path>` |
-| `botozap ai alerts update` | — | `--input-file <path>` |
 | `botozap ai alerts resolve-bulk` | — | `--input-file <path>` |
-| `botozap ai notices get` | — | `--input-file <path>` |
-| `botozap ai notices update` | — | `--input-file <path>` |
-| `botozap ai notices options` | — | `--input-file <path>` |
-| `botozap ai notices jobs` | — | `--input-file <path>` |
-| `botozap ai notices test` | — | `--input-file <path>` |
-| `botozap ai notices retry` | — | `--input-file <path>` |
-| `botozap ai notices diagnostics` | — | `--input-file <path>` |
-| `botozap ai notices effect` | — | `--input-file <path>` |
-| `botozap ai proposals list` | — | `--input-file <path>` |
-| `botozap ai proposals decide` | — | `--input-file <path>` |
-| `botozap ai proposals analyze` | — | `--input-file <path>` |
-| `botozap ai proposals settings` | — | `--input-file <path>` |
-| `botozap ai proposals save-settings` | — | `--input-file <path>` |
-| `botozap ai usage get` | — | `--input-file <path>` |
-| `botozap ai usage budget` | — | `--input-file <path>` |
-| `botozap ai usage save-budget` | — | `--input-file <path>` |
-| `botozap ai usage rates` | — | `--input-file <path>` |
-| `botozap ai usage save-rate` | — | `--input-file <path>` |
-| `botozap ai usage reprice` | — | `--input-file <path>` |
-| `botozap ai uploads prepare` | — | `--input-file <path>` |
-| `botozap ai uploads complete` | — | `--input-file <path>` |
-| `botozap ai commercial-proposals list` | — | `--input-file <path>` |
-| `botozap ai commercial-proposals request` | — | `--input-file <path>` |
+| `botozap ai alerts update` | — | `--input-file <path>` |
+| `botozap ai cases chat-history` | — | `--input-file <path>` |
+| `botozap ai cases consult` | — | `--input-file <path>` |
+| `botozap ai cases events` | — | `--input-file <path>` |
+| `botozap ai cases get` | — | `--input-file <path>` |
+| `botozap ai cases list` | — | `--input-file <path>` |
+| `botozap ai cases messages` | — | `--input-file <path>` |
+| `botozap ai cases reply` | — | `--input-file <path>` |
+| `botozap ai cases update` | — | `--input-file <path>` |
 | `botozap ai commercial-proposals decide` | — | `--input-file <path>` |
 | `botozap ai commercial-proposals jobs` | — | `--input-file <path>` |
-| `botozap ai commercial-proposals settings` | — | `--input-file <path>` |
+| `botozap ai commercial-proposals list` | — | `--input-file <path>` |
+| `botozap ai commercial-proposals request` | — | `--input-file <path>` |
 | `botozap ai commercial-proposals save-settings` | — | `--input-file <path>` |
-| `botozap ai eligibility get` | — | `--input-file <path>` |
-| `botozap ai eligibility save-settings` | — | `--input-file <path>` |
-| `botozap ai eligibility channel` | — | `--input-file <path>` |
-| `botozap ai eligibility save-channel` | — | `--input-file <path>` |
+| `botozap ai commercial-proposals settings` | — | `--input-file <path>` |
+| `botozap ai conversation-control` | `<id>` | `--input-file <path>` |
+| `botozap ai credentials create` | — | `--input-file <path>` |
+| `botozap ai credentials get` | — | `--input-file <path>` |
+| `botozap ai credentials list` | — | `--input-file <path>` |
+| `botozap ai credentials remove` | — | `--input-file <path>`, `--yes` |
+| `botozap ai credentials revalidate` | — | `--input-file <path>` |
+| `botozap ai credentials update` | — | `--input-file <path>` |
 | `botozap ai eligibility authorizations` | — | `--input-file <path>` |
+| `botozap ai eligibility channel` | — | `--input-file <path>` |
+| `botozap ai eligibility get` | — | `--input-file <path>` |
 | `botozap ai eligibility revoke-authorization` | — | `--input-file <path>`, `--yes` |
+| `botozap ai eligibility save-channel` | — | `--input-file <path>` |
+| `botozap ai eligibility save-settings` | — | `--input-file <path>` |
+| `botozap ai evolution get` | — | `--input-file <path>` |
+| `botozap ai executions decide` | — | `--input-file <path>` |
+| `botozap ai executions get` | — | `--input-file <path>` |
+| `botozap ai executions list` | — | `--input-file <path>` |
+| `botozap ai files get` | — | `--input-file <path>` |
+| `botozap ai files list` | — | `--input-file <path>` |
+| `botozap ai files remove` | — | `--input-file <path>`, `--yes` |
+| `botozap ai files update` | — | `--input-file <path>` |
+| `botozap ai files upload` | — | `--input-file <path>` |
+| `botozap ai followup-flows control` | — | `--input-file <path>` |
+| `botozap ai followup-flows create` | — | `--input-file <path>` |
+| `botozap ai followup-flows get` | — | `--input-file <path>` |
+| `botozap ai followup-flows install-model` | — | `--input-file <path>` |
+| `botozap ai followup-flows list` | — | `--input-file <path>` |
+| `botozap ai followup-flows models` | — | `--input-file <path>` |
+| `botozap ai followup-flows publish` | — | `--input-file <path>` |
+| `botozap ai followup-flows rollback` | — | `--input-file <path>` |
+| `botozap ai followup-flows update` | — | `--input-file <path>` |
+| `botozap ai followup-flows versions` | — | `--input-file <path>` |
+| `botozap ai followups cancel-promise` | — | `--input-file <path>`, `--yes` |
+| `botozap ai followups control` | — | `--input-file <path>` |
+| `botozap ai followups decide-effect` | — | `--input-file <path>` |
+| `botozap ai followups enroll` | — | `--input-file <path>` |
+| `botozap ai followups get` | — | `--input-file <path>` |
+| `botozap ai followups get-promise` | — | `--input-file <path>` |
+| `botozap ai followups list` | — | `--input-file <path>` |
+| `botozap ai followups promises` | — | `--input-file <path>` |
+| `botozap ai followups queue` | — | `--input-file <path>` |
+| `botozap ai followups resolve-effect` | — | `--input-file <path>` |
+| `botozap ai followups resolve-promise` | — | `--input-file <path>` |
+| `botozap ai followups schedule-promise` | — | `--input-file <path>` |
 | `botozap ai inferences list` | — | `--input-file <path>` |
+| `botozap ai knowledge catalog-items` | — | `--input-file <path>` |
+| `botozap ai knowledge chunks` | — | `--input-file <path>` |
+| `botozap ai knowledge citations` | — | `--input-file <path>` |
+| `botozap ai knowledge conversation-permission` | — | `--input-file <path>` |
+| `botozap ai knowledge conversation-preview` | — | `--input-file <path>` |
+| `botozap ai knowledge conversations` | — | `--input-file <path>` |
+| `botozap ai knowledge coverage` | — | `--input-file <path>` |
+| `botozap ai knowledge create` | — | `--input-file <path>` |
+| `botozap ai knowledge get` | — | `--input-file <path>` |
+| `botozap ai knowledge import-source` | — | `--input-file <path>` |
+| `botozap ai knowledge list` | — | `--input-file <path>` |
+| `botozap ai knowledge reindex` | — | `--input-file <path>` |
+| `botozap ai knowledge remove` | — | `--input-file <path>`, `--yes` |
+| `botozap ai knowledge search` | — | `--input-file <path>` |
+| `botozap ai knowledge search-diagnostics` | — | `--input-file <path>` |
+| `botozap ai knowledge sync-catalog` | — | `--input-file <path>` |
+| `botozap ai knowledge update` | — | `--input-file <path>` |
+| `botozap ai knowledge upload` | — | `--input-file <path>` |
+| `botozap ai memory approve-entry` | — | `--input-file <path>` |
+| `botozap ai memory archive-entry` | — | `--input-file <path>` |
+| `botozap ai memory checkpoints` | — | `--input-file <path>` |
+| `botozap ai memory create-entry` | — | `--input-file <path>` |
+| `botozap ai memory entries` | — | `--input-file <path>` |
+| `botozap ai memory entry-events` | — | `--input-file <path>` |
+| `botozap ai memory get` | — | `--input-file <path>` |
+| `botozap ai memory publish` | — | `--input-file <path>` |
+| `botozap ai memory reactivate-entry` | — | `--input-file <path>` |
+| `botozap ai memory set-enabled` | — | `--input-file <path>` |
+| `botozap ai memory update-entry` | — | `--input-file <path>` |
+| `botozap ai memory versions` | — | `--input-file <path>` |
+| `botozap ai notices diagnostics` | — | `--input-file <path>` |
+| `botozap ai notices effect` | — | `--input-file <path>` |
+| `botozap ai notices get` | — | `--input-file <path>` |
+| `botozap ai notices jobs` | — | `--input-file <path>` |
+| `botozap ai notices options` | — | `--input-file <path>` |
+| `botozap ai notices retry` | — | `--input-file <path>` |
+| `botozap ai notices test` | — | `--input-file <path>` |
+| `botozap ai notices update` | — | `--input-file <path>` |
 | `botozap ai operator metrics` | — | `--input-file <path>` |
 | `botozap ai operator promises` | — | `--input-file <path>` |
-| `botozap ai evolution get` | — | `--input-file <path>` |
+| `botozap ai proposals analyze` | — | `--input-file <path>` |
+| `botozap ai proposals decide` | — | `--input-file <path>` |
+| `botozap ai proposals list` | — | `--input-file <path>` |
+| `botozap ai proposals save-settings` | — | `--input-file <path>` |
+| `botozap ai proposals settings` | — | `--input-file <path>` |
+| `botozap ai providers catalog` | — | `--input-file <path>` |
+| `botozap ai providers get` | — | `--input-file <path>` |
+| `botozap ai providers models` | — | `--input-file <path>` |
+| `botozap ai providers remove-binding` | — | `--input-file <path>`, `--yes` |
+| `botozap ai providers save-binding` | — | `--input-file <path>` |
+| `botozap ai providers sync-catalog` | — | `--input-file <path>` |
+| `botozap ai routers activate-member` | — | `--input-file <path>` |
+| `botozap ai routers archive` | — | `--input-file <path>`, `--yes` |
+| `botozap ai routers create` | — | `--input-file <path>` |
+| `botozap ai routers get` | — | `--input-file <path>` |
+| `botozap ai routers list` | — | `--input-file <path>` |
+| `botozap ai routers operation` | — | `--input-file <path>` |
+| `botozap ai routers test` | — | `--input-file <path>` |
+| `botozap ai routers update` | — | `--input-file <path>` |
+| `botozap ai skills catalog` | — | `--input-file <path>` |
+| `botozap ai skills composition` | — | `--input-file <path>` |
+| `botozap ai skills create` | — | `--input-file <path>` |
+| `botozap ai skills decide-near-miss` | — | `--input-file <path>` |
+| `botozap ai skills get` | — | `--input-file <path>` |
+| `botozap ai skills import-zip` | — | `--input-file <path>` |
+| `botozap ai skills install` | — | `--input-file <path>` |
+| `botozap ai skills list` | — | `--input-file <path>` |
+| `botozap ai skills near-misses` | — | `--input-file <path>` |
+| `botozap ai skills reference` | — | `--input-file <path>` |
+| `botozap ai skills remove` | — | `--input-file <path>`, `--yes` |
+| `botozap ai skills update` | — | `--input-file <path>` |
+| `botozap ai skills versions` | — | `--input-file <path>` |
 | `botozap ai style-adjustments list` | — | `--input-file <path>` |
 | `botozap ai style-adjustments save` | — | `--input-file <path>` |
-| `botozap ai files list` | — | `--input-file <path>` |
-| `botozap ai files get` | — | `--input-file <path>` |
-| `botozap ai files update` | — | `--input-file <path>` |
-| `botozap ai files remove` | — | `--input-file <path>`, `--yes` |
-| `botozap ai files upload` | — | `--input-file <path>` |
-| `botozap saved-replies list` | — | `--input-file <path>` |
-| `botozap saved-replies get` | `<id>` | `--input-file <path>` |
-| `botozap saved-replies create` | — | `--input-file <path>` |
-| `botozap saved-replies update` | `<id>` | `--input-file <path>` |
-| `botozap saved-replies delete` | `<id>` | `--input-file <path>`, `--yes` |
-| `botozap inbox-tools get` | `<id>` | `--input-file <path>` |
-| `botozap inbox-tools mutate` | `<id>` | `--input-file <path>` |
-| `botozap opportunities list` | — | `--input-file <path>` |
-| `botozap opportunities get` | `<id>` | `--input-file <path>` |
-| `botozap opportunities create` | — | `--input-file <path>` |
-| `botozap opportunities update` | `<id>` | `--input-file <path>` |
-| `botozap opportunities activities` | `<id>` | `--input-file <path>` |
-| `botozap opportunities conversations` | `<id>` | `--input-file <path>` |
-| `botozap opportunities link-conversation` | `<id>` | `--input-file <path>` |
-| `botozap opportunities unlink-conversation` | `<id>` | `--input-file <path>` |
-| `botozap demands list` | — | `--input-file <path>` |
-| `botozap demands get` | `<id>` | `--input-file <path>` |
-| `botozap demands create` | — | `--input-file <path>` |
-| `botozap demands update` | `<id>` | `--input-file <path>` |
-| `botozap demands activities` | `<id>` | `--input-file <path>` |
-| `botozap demands conversations` | `<id>` | `--input-file <path>` |
-| `botozap demands link-conversation` | `<id>` | `--input-file <path>` |
-| `botozap demands unlink-conversation` | `<id>` | `--input-file <path>` |
-| `botozap radar list` | — | `--input-file <path>` |
-| `botozap radar stage-rules` | — | `--input-file <path>` |
-| `botozap radar stage-rule` | `<id>` | `--input-file <path>` |
-| `botozap journeys list` | — | `--input-file <path>` |
-| `botozap journeys catalog` | — | — |
-| `botozap journeys enable-model` | `<key>` | `--customer-id <uuid>`, `--waba-connection-id <uuid>`, `--phone-number-id <id>` |
-| `botozap journeys get` | `<id>` | `--input-file <path>` |
-| `botozap journeys create` | — | `--input-file <path>` |
-| `botozap journeys update` | `<id>` | `--input-file <path>` |
-| `botozap journeys delete` | `<id>` | `--input-file <path>`, `--yes` |
-| `botozap journeys control` | `<id>` | `--input-file <path>` |
-| `botozap journeys runs` | `<id>` | `--input-file <path>` |
-| `botozap journeys enroll` | `<id>` | `--input-file <path>` |
-| `botozap journeys get-run` | `<id>` | `--input-file <path>` |
-| `botozap journeys control-run` | `<id>` | `--input-file <path>` |
-| `botozap assignments list` | `<id>` | `--input-file <path>` |
+| `botozap ai uploads complete` | — | `--input-file <path>` |
+| `botozap ai uploads prepare` | — | `--input-file <path>` |
+| `botozap ai usage budget` | — | `--input-file <path>` |
+| `botozap ai usage get` | — | `--input-file <path>` |
+| `botozap ai usage rates` | — | `--input-file <path>` |
+| `botozap ai usage reprice` | — | `--input-file <path>` |
+| `botozap ai usage save-budget` | — | `--input-file <path>` |
+| `botozap ai usage save-rate` | — | `--input-file <path>` |
+| `botozap appointments availability` | — | `--input-file <path>` |
+| `botozap appointments create` | — | `--input-file <path>` |
+| `botozap appointments delete` | `<id>` | `--input-file <path>`, `--yes` |
+| `botozap appointments exceptions create` | — | `--input-file <path>` |
+| `botozap appointments exceptions delete` | `<id>` | `--input-file <path>`, `--yes` |
+| `botozap appointments exceptions list` | — | `--input-file <path>` |
+| `botozap appointments exceptions update` | `<id>` | `--input-file <path>` |
+| `botozap appointments get` | `<id>` | `--input-file <path>` |
+| `botozap appointments history` | `<id>` | `--input-file <path>` |
+| `botozap appointments list` | — | `--input-file <path>` |
+| `botozap appointments schedules create` | — | `--input-file <path>` |
+| `botozap appointments schedules list` | — | `--input-file <path>` |
+| `botozap appointments schedules update` | `<id>` | `--input-file <path>` |
+| `botozap appointments services create` | — | `--input-file <path>` |
+| `botozap appointments services list` | — | `--input-file <path>` |
+| `botozap appointments services update` | `<id>` | `--input-file <path>` |
+| `botozap appointments update` | `<id>` | `--input-file <path>` |
 | `botozap assignments create` | `<id>` | `--input-file <path>` |
 | `botozap assignments get` | `<id>` | `--input-file <path>` |
+| `botozap assignments list` | `<id>` | `--input-file <path>` |
 | `botozap assignments update` | `<id>` | `--input-file <path>` |
 | `botozap billing` | — | — |
-| `botozap billing slots create` | — | `--idempotency-key <chave>` |
 | `botozap billing slots cancel` | `<id>` | `--yes` |
+| `botozap billing slots create` | — | `--idempotency-key <chave>` |
+| `botozap calendar calendars` | `<id>` | `--input-file <path>` |
 | `botozap calendar connections` | — | `--input-file <path>` |
 | `botozap calendar disconnect` | `<id>` | `--input-file <path>`, `--yes` |
-| `botozap calendar calendars` | `<id>` | `--input-file <path>` |
-| `botozap calendar refresh` | `<id>` | `--input-file <path>` |
-| `botozap calendar select` | `<id>` | `--input-file <path>` |
 | `botozap calendar jobs` | — | `--input-file <path>` |
-| `botozap calendar retry-job` | `<id>` | `--input-file <path>` |
+| `botozap calendar refresh` | `<id>` | `--input-file <path>` |
 | `botozap calendar resolve-conflict` | `<id>` | `--input-file <path>` |
-| `botozap channel-accounts list` | — | `--channel <canal>`, `--customer-id <id>`, `--page <n>`, `--per-page <n>` |
-| `botozap channel-accounts get` | `<id>` | — |
+| `botozap calendar retry-job` | `<id>` | `--input-file <path>` |
+| `botozap calendar select` | `<id>` | `--input-file <path>` |
+| `botozap channel-accounts comment-ai get` | `<channel_account_id>` | — |
+| `botozap channel-accounts comment-ai runs` | `<channel_account_id>` | `--page <n>`, `--per-page <n>` |
+| `botozap channel-accounts comment-ai set` | `<channel_account_id>` | `--enabled <bool> (valores: true, false)`, `--agent <id>`, `--daily-limit <n>` |
+| `botozap channel-accounts comment-rules create` | `<channel_account_id>` | `--dm-text <texto>`, `--keyword <palavra>`, `--reply-text <texto>`, `--media-id <id>`, `--keywords <json>`, `--excluded-keywords <json>`, `--reply-variations <json>`, `--live <bool> (valores: true, false)`, `--require-follow <bool> (valores: true, false)`, `--non-follower-text <texto>`, `--clear-non-follower-text`, `--next-post <bool> (valores: true, false)`, `--dm-button-title <texto>`, `--delivery-text <texto>`, `--delivery-media <url>`, `--input-file <path>`, `--input <arquivo>`, `--json <objeto>`, `--stdin`, `--inactive` |
+| `botozap channel-accounts comment-rules delete` | `<channel_account_id>`, `<rule_id>` | `--yes` |
+| `botozap channel-accounts comment-rules get` | `<channel_account_id>`, `<rule_id>` | — |
+| `botozap channel-accounts comment-rules list` | `<channel_account_id>` | `--page <n>`, `--per-page <n>` |
+| `botozap channel-accounts comment-rules metrics` | `<channel_account_id>`, `<rule_id>` | `--from <iso> (obrigatória)`, `--to <iso> (obrigatória)` |
+| `botozap channel-accounts comment-rules update` | `<channel_account_id>`, `<rule_id>` | `--dm-text <texto>`, `--keyword <palavra>`, `--clear-keyword`, `--reply-text <texto>`, `--clear-reply-text`, `--media-id <id>`, `--clear-media-id`, `--keywords <json>`, `--excluded-keywords <json>`, `--reply-variations <json>`, `--live <bool> (valores: true, false)`, `--require-follow <bool> (valores: true, false)`, `--non-follower-text <texto>`, `--clear-non-follower-text`, `--next-post <bool> (valores: true, false)`, `--active <bool> (valores: true, false)`, `--dm-button-title <texto>`, `--clear-dm-button-title`, `--delivery-text <texto>`, `--clear-delivery-text`, `--delivery-media <url>`, `--clear-delivery-media`, `--input-file <path>`, `--input <arquivo>`, `--json <objeto>`, `--stdin` |
+| `botozap channel-accounts connection disconnect` | `<channel_account_id>` | `--yes` |
 | `botozap channel-accounts connection get` | `<channel_account_id>` | — |
 | `botozap channel-accounts connection resubscribe` | `<channel_account_id>` | — |
-| `botozap channel-accounts connection disconnect` | `<channel_account_id>` | `--yes` |
-| `botozap channel-accounts comment-ai get` | `<channel_account_id>` | — |
-| `botozap channel-accounts comment-ai set` | `<channel_account_id>` | `--enabled <bool>`, `--agent <id>`, `--daily-limit <n>` |
-| `botozap channel-accounts comment-ai runs` | `<channel_account_id>` | `--page <n>`, `--per-page <n>` |
-| `botozap channel-accounts comment-rules list` | `<channel_account_id>` | `--page <n>`, `--per-page <n>` |
-| `botozap channel-accounts comment-rules get` | `<channel_account_id>`, `<rule_id>` | — |
-| `botozap channel-accounts comment-rules create` | `<channel_account_id>` | `--dm-text <texto>`, `--keyword <palavra>`, `--reply-text <texto>`, `--media-id <id>`, `--keywords <json>`, `--excluded-keywords <json>`, `--reply-variations <json>`, `--live <bool>`, `--require-follow <bool>`, `--non-follower-text <texto>`, `--clear-non-follower-text`, `--next-post <bool>`, `--dm-button-title <texto>`, `--delivery-text <texto>`, `--delivery-media <url>`, `--input-file <path>`, `--input <arquivo>`, `--json <objeto>`, `--stdin`, `--inactive` |
-| `botozap channel-accounts comment-rules update` | `<channel_account_id>`, `<rule_id>` | `--dm-text <texto>`, `--keyword <palavra>`, `--clear-keyword`, `--reply-text <texto>`, `--clear-reply-text`, `--media-id <id>`, `--clear-media-id`, `--keywords <json>`, `--excluded-keywords <json>`, `--reply-variations <json>`, `--live <bool>`, `--require-follow <bool>`, `--non-follower-text <texto>`, `--clear-non-follower-text`, `--next-post <bool>`, `--active <bool>`, `--dm-button-title <texto>`, `--clear-dm-button-title`, `--delivery-text <texto>`, `--clear-delivery-text`, `--delivery-media <url>`, `--clear-delivery-media`, `--input-file <path>`, `--input <arquivo>`, `--json <objeto>`, `--stdin` |
-| `botozap channel-accounts comment-rules delete` | `<channel_account_id>`, `<rule_id>` | `--yes` |
-| `botozap channel-accounts comment-rules metrics` | `<channel_account_id>`, `<rule_id>` | `--from <iso>`, `--to <iso>` |
-| `botozap channel-accounts message-rules list` | `<channel_account_id>` | `--page <n>`, `--per-page <n>` |
-| `botozap channel-accounts message-rules qr` | `<channel_account_id>`, `<rule_id>` | `--out <arquivo>`, `--format <formato> (padrão: png)` |
-| `botozap channel-accounts message-rules get` | `<channel_account_id>`, `<rule_id>` | — |
-| `botozap channel-accounts message-rules create` | `<channel_account_id>` | `--input-file <path>`, `--input <arquivo>`, `--json <objeto>`, `--stdin`, `--require-follow <bool>`, `--non-follower-text <texto>`, `--clear-non-follower-text` |
-| `botozap channel-accounts message-rules update` | `<channel_account_id>`, `<rule_id>` | `--input-file <path>`, `--input <arquivo>`, `--json <objeto>`, `--stdin`, `--require-follow <bool>`, `--non-follower-text <texto>`, `--clear-non-follower-text` |
+| `botozap channel-accounts get` | `<id>` | — |
+| `botozap channel-accounts list` | — | `--channel <canal>`, `--customer-id <id>`, `--page <n>`, `--per-page <n>` |
+| `botozap channel-accounts message-rules create` | `<channel_account_id>` | `--input-file <path>`, `--input <arquivo>`, `--json <objeto>`, `--stdin`, `--require-follow <bool> (valores: true, false)`, `--non-follower-text <texto>`, `--clear-non-follower-text` |
 | `botozap channel-accounts message-rules delete` | `<channel_account_id>`, `<rule_id>` | `--yes` |
-| `botozap channel-accounts messenger-profile get` | — | `--channel-account-id <id>` |
-| `botozap channel-accounts messenger-profile update` | — | `--channel-account-id <id>`, `--input-file <path>`, `--input <arquivo>`, `--stdin`, `--json <patch>` |
-| `botozap channel-accounts messenger-profile delete` | — | `--channel-account-id <id>`, `--yes` |
-| `botozap channel-accounts messenger-profile sync` | — | `--channel-account-id <id>` |
-| `botozap config set` | `<chave>`, `<valor>` | — |
+| `botozap channel-accounts message-rules get` | `<channel_account_id>`, `<rule_id>` | — |
+| `botozap channel-accounts message-rules list` | `<channel_account_id>` | `--page <n>`, `--per-page <n>` |
+| `botozap channel-accounts message-rules qr` | `<channel_account_id>`, `<rule_id>` | `--out <arquivo> (obrigatória)`, `--format <formato> (padrão: png) (valores: png, svg)` |
+| `botozap channel-accounts message-rules update` | `<channel_account_id>`, `<rule_id>` | `--input-file <path>`, `--input <arquivo>`, `--json <objeto>`, `--stdin`, `--require-follow <bool> (valores: true, false)`, `--non-follower-text <texto>`, `--clear-non-follower-text` |
+| `botozap channel-accounts messenger-profile delete` | — | `--channel-account-id <id> (obrigatória)`, `--yes` |
+| `botozap channel-accounts messenger-profile get` | — | `--channel-account-id <id> (obrigatória)` |
+| `botozap channel-accounts messenger-profile sync` | — | `--channel-account-id <id> (obrigatória)` |
+| `botozap channel-accounts messenger-profile update` | — | `--channel-account-id <id> (obrigatória)`, `--input-file <path>`, `--input <arquivo>`, `--stdin`, `--json <patch>` |
 | `botozap config get` | — | — |
 | `botozap config path` | — | — |
-| `botozap contact-stages list` | — | `--input-file <path>` |
-| `botozap contact-stages create` | — | `--input-file <path>` |
-| `botozap contact-stages update` | `<id>` | `--input-file <path>` |
-| `botozap contact-stages delete` | `<id>` | `--input-file <path>`, `--yes` |
-| `botozap contact-stages reorder` | — | `--input-file <path>` |
-| `botozap contact-fields list` | — | `--input-file <path>` |
+| `botozap config set` | `<chave>`, `<valor>` | — |
 | `botozap contact-fields create` | — | `--input-file <path>` |
-| `botozap contact-fields update` | `<id>` | `--input-file <path>` |
 | `botozap contact-fields delete` | `<id>` | `--input-file <path>`, `--yes` |
-| `botozap contacts list` | — | `--follows-business <bool>`, `--customer-id <id>`, `--profile-name-contains <texto>`, `--wa-id-contains <texto>`, `--has-customer <bool>`, `--created-after <data>`, `--created-before <data>`, `--limit <n>`, `--after <cursor>`, `--before <cursor>` |
-| `botozap contacts get` | `<id>` | — |
-| `botozap contacts create` | — | `--wa-id <wa_id>`, `--profile-name <nome>`, `--display-name <nome>`, `--phone <telefone>`, `--user-id <id>`, `--username <username>`, `--customer-id <id>`, `--phone-number-id <id>`, `--tag <tag>` |
-| `botozap contacts update` | `<id>` | `--profile-name <nome>`, `--display-name <nome>`, `--clear-display-name`, `--username <username>`, `--tag <tag>`, `--add-tag <tag>`, `--remove-tag <tag>` |
+| `botozap contact-fields list` | — | `--input-file <path>` |
+| `botozap contact-fields update` | `<id>` | `--input-file <path>` |
+| `botozap contact-stages create` | — | `--input-file <path>` |
+| `botozap contact-stages delete` | `<id>` | `--input-file <path>`, `--yes` |
+| `botozap contact-stages list` | — | `--input-file <path>` |
+| `botozap contact-stages reorder` | — | `--input-file <path>` |
+| `botozap contact-stages update` | `<id>` | `--input-file <path>` |
 | `botozap contacts consents` | `<id>` | — |
-| `botozap contacts record-consent` | `<id>` | `--channel <canal>`, `--purpose <finalidade>`, `--state <estado>`, `--evidence <texto>` |
+| `botozap contacts create` | — | `--wa-id <wa_id> (obrigatória)`, `--profile-name <nome>`, `--display-name <nome>`, `--phone <telefone>`, `--user-id <id>`, `--username <username>`, `--customer-id <id>`, `--phone-number-id <id>`, `--tag <tag>` |
 | `botozap contacts delete` | `<id>` | `--yes` |
-| `botozap conversations list` | — | `--follows-business <bool>`, `--phone-number-id <id>`, `--status <status>`, `--phone-number <e164>`, `--channel <canal>`, `--channel-account-id <uuid>`, `--limit <n>`, `--after <cursor>`, `--before <cursor>` |
-| `botozap conversations get` | `<id>` | — |
-| `botozap conversations update` | `<id>` | `--status <status>` |
-| `botozap conversations typing` | `<id>` | — |
-| `botozap conversations read` | `<id>` | — |
-| `botozap conversations pending-sends` | `<id>` | — |
-| `botozap conversations mark-send` | `<id>`, `<sendId>` | `--outcome <outcome>` |
-| `botozap conversations request-consent` | `<id>` | `--purpose <finalidade>`, `--body <texto>` |
+| `botozap contacts get` | `<id>` | — |
+| `botozap contacts list` | — | `--follows-business <bool> (valores: true, false)`, `--customer-id <id>`, `--profile-name-contains <texto>`, `--wa-id-contains <texto>`, `--has-customer <bool>`, `--created-after <data>`, `--created-before <data>`, `--limit <n>`, `--after <cursor>`, `--before <cursor>` |
+| `botozap contacts record-consent` | `<id>` | `--channel <canal> (valores: whatsapp, instagram) (obrigatória)`, `--purpose <finalidade> (valores: marketing, utility) (obrigatória)`, `--state <estado> (valores: granted, revoked) (obrigatória)`, `--evidence <texto>` |
+| `botozap contacts update` | `<id>` | `--profile-name <nome>`, `--display-name <nome>`, `--clear-display-name`, `--username <username>`, `--tag <tag>`, `--add-tag <tag>`, `--remove-tag <tag>` |
 | `botozap conversations delete` | `<id>` | `--yes` |
-| `botozap customers list` | — | `--page <n>`, `--per-page <n>` |
-| `botozap customers get` | `<id>` | — |
-| `botozap customers create` | — | `--name <nome>`, `--external-customer-id <id>` |
-| `botozap customers update` | `<id>` | `--name <nome>`, `--external-customer-id <id>`, `--opt-out-keyword <palavra>`, `--clear-opt-out-keywords`, `--opt-in-keyword <palavra>`, `--clear-opt-in-keywords`, `--opt-out-confirmation <texto>`, `--opt-in-confirmation <texto>` |
+| `botozap conversations get` | `<id>` | — |
+| `botozap conversations list` | — | `--follows-business <bool> (valores: true, false)`, `--phone-number-id <id>`, `--status <status>`, `--phone-number <e164>`, `--channel <canal>`, `--channel-account-id <uuid>`, `--limit <n>`, `--after <cursor>`, `--before <cursor>` |
+| `botozap conversations mark-send` | `<id>`, `<sendId>` | `--outcome <outcome> (valores: sent, not_sent) (obrigatória)` |
+| `botozap conversations pending-sends` | `<id>` | — |
+| `botozap conversations read` | `<id>` | — |
+| `botozap conversations request-consent` | `<id>` | `--purpose <finalidade> (valores: marketing, utility)`, `--body <texto>` |
+| `botozap conversations typing` | `<id>` | — |
+| `botozap conversations update` | `<id>` | `--status <status> (obrigatória)` |
+| `botozap customers create` | — | `--name <nome> (obrigatória)`, `--external-customer-id <id>` |
 | `botozap customers delete` | `<id>` | `--yes` |
+| `botozap customers get` | `<id>` | — |
+| `botozap customers list` | — | `--page <n>`, `--per-page <n>` |
+| `botozap customers update` | `<id>` | `--name <nome>`, `--external-customer-id <id>`, `--opt-out-keyword <palavra>`, `--clear-opt-out-keywords`, `--opt-in-keyword <palavra>`, `--clear-opt-in-keywords`, `--opt-out-confirmation <texto>`, `--opt-in-confirmation <texto>` |
 | `botozap deliveries list` | — | `--endpoint-id <id>`, `--webhook-id <id>`, `--status <status>`, `--event-type <tipo>`, `--channel-account-id <id>`, `--limit <n>`, `--after <cursor>`, `--before <cursor>` |
 | `botozap deliveries replay` | `<id>` | — |
-| `botozap exports create` | — | `--customer-id <id>`, `--format <formato> (padrão: json)` |
-| `botozap exports list` | — | — |
+| `botozap demands activities` | `<id>` | `--input-file <path>` |
+| `botozap demands conversations` | `<id>` | `--input-file <path>` |
+| `botozap demands create` | — | `--input-file <path>` |
+| `botozap demands get` | `<id>` | `--input-file <path>` |
+| `botozap demands link-conversation` | `<id>` | `--input-file <path>` |
+| `botozap demands list` | — | `--input-file <path>` |
+| `botozap demands unlink-conversation` | `<id>` | `--input-file <path>` |
+| `botozap demands update` | `<id>` | `--input-file <path>` |
+| `botozap exports create` | — | `--customer-id <id>`, `--format <formato> (padrão: json) (valores: json, csv)` |
 | `botozap exports get` | `<id>` | — |
+| `botozap exports list` | — | — |
+| `botozap inbox-tools get` | `<id>` | `--input-file <path>` |
+| `botozap inbox-tools mutate` | `<id>` | `--input-file <path>` |
+| `botozap journeys catalog` | — | — |
+| `botozap journeys control` | `<id>` | `--input-file <path>` |
+| `botozap journeys control-run` | `<id>` | `--input-file <path>` |
+| `botozap journeys create` | — | `--input-file <path>` |
+| `botozap journeys delete` | `<id>` | `--input-file <path>`, `--yes` |
+| `botozap journeys enable-model` | `<key>` | `--customer-id <uuid> (obrigatória)`, `--waba-connection-id <uuid>`, `--phone-number-id <id>` |
+| `botozap journeys enroll` | `<id>` | `--input-file <path>` |
+| `botozap journeys get` | `<id>` | `--input-file <path>` |
+| `botozap journeys get-run` | `<id>` | `--input-file <path>` |
+| `botozap journeys list` | — | `--input-file <path>` |
+| `botozap journeys runs` | `<id>` | `--input-file <path>` |
+| `botozap journeys update` | `<id>` | `--input-file <path>` |
 | `botozap login` | — | `--api-key <chave>` |
 | `botozap logs list` | — | `--source <fonte>`, `--method <metodo>`, `--status-code <codigo>`, `--limit <n>`, `--after <cursor>`, `--before <cursor>` |
 | `botozap logs meta` | — | `--channel-account-id <id>`, `--since <iso>`, `--until <iso>`, `--limit <n>`, `--after <cursor>`, `--before <cursor>` |
-| `botozap media ingest` | — | `--phone-number-id <id>`, `--source <url>`, `--filename <nome>`, `--mime-type <tipo>`, `--delivery <modo>` |
-| `botozap messages send` | — | `--to <destinatario>`, `--text <body>`, `--from <origem>`, `--quick-reply <titulo[=payload]>`, `--quick-replies-json <json>`, `--input-file <path>`, `--input <arquivo>`, `--stdin`, `--reply-to <message_id>`, `--idempotency-key <chave>` |
-| `botozap messages send-media` | — | `--to <destinatario>`, `--type <tipo>`, `--link <url>`, `--file-id <id>`, `--caption <texto>`, `--filename <nome>`, `--voice`, `--reply-to <message_id>`, `--from <origem>`, `--idempotency-key <chave>` |
-| `botozap messages send-interactive` | — | `--to <destinatario>`, `--from <origem>`, `--input-file <path>`, `--input <arquivo>`, `--tag <tag>`, `--stdin`, `--json <interactive>`, `--reply-to <message_id>`, `--idempotency-key <chave>` |
-| `botozap messages send-location` | — | `--to <wa_id>`, `--latitude <n>`, `--longitude <n>`, `--name <nome>`, `--address <endereco>`, `--from <phone_number_id>`, `--reply-to <message_id>`, `--idempotency-key <chave>` |
-| `botozap messages react` | — | `--to <destinatario>`, `--message-id <id>`, `--emoji <emoji>`, `--remove`, `--from <origem>`, `--idempotency-key <chave>` |
-| `botozap messages list` | — | `--phone-number-id <id>`, `--conversation-id <id>`, `--direction <dir>`, `--status <status>`, `--message-type <tipo>`, `--has-media`, `--sort <campo>`, `--limit <n>`, `--after <cursor>`, `--before <cursor>` |
+| `botozap media ingest` | — | `--phone-number-id <id> (obrigatória)`, `--source <url> (obrigatória)`, `--filename <nome>`, `--mime-type <tipo>`, `--delivery <modo>` |
 | `botozap messages get` | `<id>` | — |
-| `botozap numbers list` | — | `--customer-id <id>`, `--page <n>`, `--per-page <n>` |
+| `botozap messages list` | — | `--phone-number-id <id>`, `--conversation-id <id>`, `--direction <dir>`, `--status <status>`, `--message-type <tipo>`, `--has-media`, `--sort <campo> (valores: created_at, event_at)`, `--limit <n>`, `--after <cursor>`, `--before <cursor>` |
+| `botozap messages react` | — | `--to <destinatario> (obrigatória)`, `--message-id <id> (obrigatória)`, `--emoji <emoji>`, `--remove`, `--from <origem>`, `--idempotency-key <chave>` |
+| `botozap messages send` | — | `--to <destinatario>`, `--text <body>`, `--from <origem>`, `--quick-reply <titulo[=payload]>`, `--quick-replies-json <json>`, `--input-file <path>`, `--input <arquivo>`, `--stdin`, `--reply-to <message_id>`, `--idempotency-key <chave>` |
+| `botozap messages send-interactive` | — | `--to <destinatario> (obrigatória)`, `--from <origem>`, `--input-file <path>`, `--input <arquivo>`, `--tag <tag> (valores: human_agent)`, `--stdin`, `--json <interactive>`, `--reply-to <message_id>`, `--idempotency-key <chave>` |
+| `botozap messages send-location` | — | `--to <wa_id> (obrigatória)`, `--latitude <n> (obrigatória)`, `--longitude <n> (obrigatória)`, `--name <nome>`, `--address <endereco>`, `--from <phone_number_id>`, `--reply-to <message_id>`, `--idempotency-key <chave>` |
+| `botozap messages send-media` | — | `--to <destinatario> (obrigatória)`, `--type <tipo> (valores: image, video, audio, document) (obrigatória)`, `--link <url>`, `--file-id <id>`, `--caption <texto>`, `--filename <nome>`, `--voice`, `--reply-to <message_id>`, `--from <origem>`, `--idempotency-key <chave>` |
+| `botozap numbers blocked block` | `<id>` | `--contact-id <uuid>`, `--user <telefone>` |
+| `botozap numbers blocked list` | `<id>` | `--after <cursor>` |
+| `botozap numbers blocked unblock` | `<id>`, `<user>` | — |
 | `botozap numbers get` | `<id>` | — |
-| `botozap numbers update` | `<id>` | `--label <nome>`, `--clear-label` |
+| `botozap numbers health` | `<id>` | — |
+| `botozap numbers history-import get` | `<id>` | — |
+| `botozap numbers history-import set` | `<id>` | `--days <dias> (valores: 0, 30, 180) (obrigatória)` |
+| `botozap numbers list` | — | `--customer-id <id>`, `--page <n>`, `--per-page <n>` |
 | `botozap numbers profile get` | `<id>` | — |
-| `botozap numbers profile update` | `<id>` | `--about <texto>`, `--description <texto>`, `--address <texto>`, `--email <email>`, `--website <url>`, `--clear-websites`, `--vertical <categoria>` |
 | `botozap numbers profile photo` | `<id>`, `<arquivo>` | — |
+| `botozap numbers profile update` | `<id>` | `--about <texto>`, `--description <texto>`, `--address <texto>`, `--email <email>`, `--website <url>`, `--clear-websites`, `--vertical <categoria>` |
+| `botozap numbers prompts clear` | `<id>` | `--yes` |
 | `botozap numbers prompts get` | `<id>` | — |
 | `botozap numbers prompts update` | `<id>` | `--prompt <texto>`, `--clear-prompts`, `--command <nome=descrição>`, `--clear-commands` |
-| `botozap numbers prompts clear` | `<id>` | `--yes` |
-| `botozap numbers qr list` | `<id>` | — |
-| `botozap numbers qr create` | `<id>` | `--message <texto>`, `--format <formato>` |
-| `botozap numbers qr get` | `<id>`, `<code>` | `--format <formato>` |
-| `botozap numbers qr update` | `<id>`, `<code>` | `--message <texto>` |
+| `botozap numbers qr create` | `<id>` | `--message <texto> (obrigatória)`, `--format <formato> (valores: PNG, SVG)` |
 | `botozap numbers qr delete` | `<id>`, `<code>` | `--yes` |
-| `botozap numbers blocked list` | `<id>` | `--after <cursor>` |
-| `botozap numbers blocked block` | `<id>` | `--contact-id <uuid>`, `--user <telefone>` |
-| `botozap numbers blocked unblock` | `<id>`, `<user>` | — |
-| `botozap numbers history-import get` | `<id>` | — |
-| `botozap numbers history-import set` | `<id>` | `--days <dias>` |
-| `botozap numbers health` | `<id>` | — |
-| `botozap numbers sync` | — | `--customer-id <id>` |
+| `botozap numbers qr get` | `<id>`, `<code>` | `--format <formato> (valores: PNG, SVG)` |
+| `botozap numbers qr list` | `<id>` | — |
+| `botozap numbers qr update` | `<id>`, `<code>` | `--message <texto> (obrigatória)` |
 | `botozap numbers resubscribe-webhooks` | `<id>` | — |
-| `botozap setup-links list` | — | `--customer <id>`, `--page <n>`, `--per-page <n>` |
-| `botozap setup-links create` | — | `--customer <id>`, `--channel <canal>`, `--connection-types <lista>`, `--language <código>`, `--success-redirect-url <url>`, `--failure-redirect-url <url>`, `--primary-color <hex>` |
-| `botozap setup-links update` | `<linkId>` | `--customer <id>`, `--status <status>`, `--expires-at <data>`, `--primary-color <hex>`, `--clear-color` |
+| `botozap numbers sync` | — | `--customer-id <id>` |
+| `botozap numbers update` | `<id>` | `--label <nome>`, `--clear-label` |
+| `botozap opportunities activities` | `<id>` | `--input-file <path>` |
+| `botozap opportunities conversations` | `<id>` | `--input-file <path>` |
+| `botozap opportunities create` | — | `--input-file <path>` |
+| `botozap opportunities get` | `<id>` | `--input-file <path>` |
+| `botozap opportunities link-conversation` | `<id>` | `--input-file <path>` |
+| `botozap opportunities list` | — | `--input-file <path>` |
+| `botozap opportunities unlink-conversation` | `<id>` | `--input-file <path>` |
+| `botozap opportunities update` | `<id>` | `--input-file <path>` |
+| `botozap radar list` | — | `--input-file <path>` |
+| `botozap radar stage-rule` | `<id>` | `--input-file <path>` |
+| `botozap radar stage-rules` | — | `--input-file <path>` |
+| `botozap saved-replies create` | — | `--input-file <path>` |
+| `botozap saved-replies delete` | `<id>` | `--input-file <path>`, `--yes` |
+| `botozap saved-replies get` | `<id>` | `--input-file <path>` |
+| `botozap saved-replies list` | — | `--input-file <path>` |
+| `botozap saved-replies update` | `<id>` | `--input-file <path>` |
+| `botozap setup-links create` | — | `--customer <id> (obrigatória)`, `--channel <canal> (valores: whatsapp, instagram)`, `--connection-types <lista>`, `--language <código>`, `--success-redirect-url <url>`, `--failure-redirect-url <url>`, `--primary-color <hex>` |
+| `botozap setup-links list` | — | `--customer <id> (obrigatória)`, `--page <n>`, `--per-page <n>` |
+| `botozap setup-links update` | `<linkId>` | `--customer <id> (obrigatória)`, `--status <status>`, `--expires-at <data>`, `--primary-color <hex>`, `--clear-color` |
 | `botozap status` | — | — |
 | `botozap team-events list` | — | `--since <data>`, `--until <data>`, `--actor-id <id>`, `--action <ação>`, `--target-type <tipo>`, `--target-id <id>`, `--limit <n>`, `--after <cursor>`, `--before <cursor>` |
-| `botozap templates list` | — | `--status <status>`, `--category <categoria>`, `--phone-number-id <id>`, `--page <n>`, `--per-page <n>` |
-| `botozap templates get` | `<id>` | — |
-| `botozap templates create` | — | `--name <nome>`, `--language <idioma>`, `--category <categoria>`, `--components <arquivo>`, `--waba-connection-id <id>`, `--phone-number-id <id>`, `--opt-out-button <texto>` |
-| `botozap templates update` | `<id>` | `--components <arquivo>`, `--category <categoria>`, `--opt-out-button <texto>`, `--clear-opt-out-buttons` |
+| `botozap templates create` | — | `--name <nome> (obrigatória)`, `--language <idioma> (obrigatória)`, `--category <categoria> (obrigatória)`, `--components <arquivo> (obrigatória)`, `--waba-connection-id <id>`, `--phone-number-id <id>`, `--opt-out-button <texto>` |
 | `botozap templates delete` | `<id>` | `--yes` |
+| `botozap templates get` | `<id>` | — |
+| `botozap templates list` | — | `--status <status>`, `--category <categoria>`, `--phone-number-id <id>`, `--page <n>`, `--per-page <n>` |
 | `botozap templates sync` | — | `--customer-id <id>` |
+| `botozap templates update` | `<id>` | `--components <arquivo>`, `--category <categoria>`, `--opt-out-button <texto>`, `--clear-opt-out-buttons` |
 | `botozap usage meta-costs` | — | `--customer-id <id>`, `--from <YYYY-MM-DD>`, `--to <YYYY-MM-DD>` |
 | `botozap users list` | — | `--page <n>`, `--per-page <n>` |
-| `botozap webhooks list` | — | `--limit <n>`, `--after <cursor>`, `--before <cursor>` |
-| `botozap webhooks get` | `<id>` | — |
-| `botozap webhooks create` | — | `--url <url>`, `--events <lista>`, `--secret <segredo>`, `--active <bool>`, `--customer-id <id>`, `--channel-account-id <id>` |
-| `botozap webhooks update` | `<id>` | `--url <url>`, `--events <lista>`, `--secret <segredo>`, `--active <bool>`, `--customer-id <id>`, `--clear-customer`, `--channel-account-id <id>`, `--all-channels` |
+| `botozap webhooks create` | — | `--url <url> (obrigatória)`, `--events <lista> (obrigatória)`, `--secret <segredo>`, `--active <bool>`, `--customer-id <id>`, `--channel-account-id <id>` |
 | `botozap webhooks delete` | `<id>` | `--yes` |
+| `botozap webhooks get` | `<id>` | — |
+| `botozap webhooks list` | — | `--limit <n>`, `--after <cursor>`, `--before <cursor>` |
 | `botozap webhooks test` | `<id>` | — |
+| `botozap webhooks update` | `<id>` | `--url <url>`, `--events <lista>`, `--secret <segredo>`, `--active <bool>`, `--customer-id <id>`, `--clear-customer`, `--channel-account-id <id>`, `--all-channels` |
 
 ## MCP
 
@@ -933,7 +930,8 @@ Node `>=22.12`. Binário: `botozap-mcp`. O pacote não declara `exports` nem `ma
 
 - **Versões do protocolo aceitas:** `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`, `2024-10-07`.
 - **Capacidades anunciadas (catálogo completo):** `{"resources":{"subscribe":true,"listChanged":true},"tools":{"listChanged":true}}`.
-- **Variáveis de ambiente lidas:** `BOTOZAP_API_KEY`, `BOTOZAP_API_URL`, `BOTOZAP_EVENT_BUS_DATABASE_URL`, `BOTOZAP_MCP_ALLOWED_HOSTS`, `BOTOZAP_MCP_ALLOWED_ORIGINS`, `BOTOZAP_MCP_HOST`, `BOTOZAP_MCP_OAUTH_CLIENT_PROFILES`, `BOTOZAP_MCP_PORT`, `BOTOZAP_MCP_RATE_LIMIT_GLOBAL`, `BOTOZAP_MCP_RATE_LIMIT_PER_CLIENT`, `BOTOZAP_MCP_TRANSPORT`, `BOTOZAP_MCP_TRUSTED_PROXY_CIDRS`, `BOTOZAP_MCP_UI_ACCOUNTS`, `BOTOZAP_MCP_UI_DOMAIN`, `BOTOZAP_MCP_UI_ENABLED`, `OAUTH_ENABLED`, `OAUTH_ISSUER_URL`, `OAUTH_RESOURCE_URL`, `OPENAI_APPS_CHALLENGE`.
+- **Variáveis de ambiente do contrato (a tabela do README do pacote):** `BOTOZAP_API_KEY`, `BOTOZAP_API_URL`, `BOTOZAP_MCP_TRANSPORT`, `BOTOZAP_MCP_HOST`, `BOTOZAP_MCP_PORT`, `BOTOZAP_MCP_ALLOWED_HOSTS`, `BOTOZAP_MCP_ALLOWED_ORIGINS`, `BOTOZAP_MCP_RATE_LIMIT_PER_CLIENT`, `BOTOZAP_MCP_RATE_LIMIT_GLOBAL`, `BOTOZAP_MCP_TRUSTED_PROXY_CIDRS`, `BOTOZAP_EVENT_BUS_DATABASE_URL`, `BOTOZAP_MCP_UI_ENABLED`.
+- **Variáveis lidas só pelo MCP remoto do BotoZap, fora do contrato (COMPATIBILITY.md):** `BOTOZAP_MCP_OAUTH_CLIENT_PROFILES`, `BOTOZAP_MCP_UI_ACCOUNTS`, `BOTOZAP_MCP_UI_DOMAIN`, `OAUTH_ENABLED`, `OAUTH_ISSUER_URL`, `OAUTH_RESOURCE_URL`, `OPENAI_APPS_CHALLENGE`.
 - **Templates de resource:** `botozap://events{?after,limit}` (`application/json`).
 - **Resources de UI (só com MCP Apps):** `ui://botozap/booking/<hash>.html`, `ui://botozap/cases/<hash>.html`, `ui://botozap/global/<hash>.html`, `ui://botozap/live/<hash>.html`, `ui://botozap/radar-cards/<hash>.html`, `ui://botozap/reply/<hash>.html`, `ui://botozap/review/<hash>.html`, `ui://botozap/template/<hash>.html`; o `<hash>` muda com o conteúdo da tela.
 - **Prompts:** —.

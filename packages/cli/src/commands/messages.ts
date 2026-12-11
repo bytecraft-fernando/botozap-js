@@ -1,7 +1,8 @@
-import { Command } from "commander";
+import { Command, Option } from "commander";
 import { readFileSync } from "node:fs";
 import type { InteractivePayload, Message, QuickReply, SendMediaParams, SendResult } from "@botozap/sdk";
 import { context, inputFileOptions, inputFilePath, toInt } from "./shared.js";
+import { comValores } from "../valores.js";
 import {
   printJson,
   printTable,
@@ -82,9 +83,12 @@ function replyTo(value: unknown): { reply_to?: { message_id: string } } {
   return { reply_to: { message_id: id } };
 }
 
-function parseSort(raw?: string): "created_at" | "event_at" | undefined {
+const SORTS = ["created_at", "event_at"] as const;
+const TAGS = ["human_agent"] as const;
+
+function parseSort(raw?: string): (typeof SORTS)[number] | undefined {
   if (raw === undefined) return undefined;
-  if (raw === "created_at" || raw === "event_at") return raw;
+  if ((SORTS as readonly string[]).includes(raw)) return raw as (typeof SORTS)[number];
   throw new Error("--sort deve ser created_at ou event_at.");
 }
 
@@ -175,7 +179,7 @@ export function registerMessages(program: Command): void {
       "--to <destinatario>",
       "destinatário: telefone E.164 ou BSUID no WhatsApp; IGSID no Instagram",
     )
-    .requiredOption("--type <tipo>", "image | video | audio | document")
+    .addOption(comValores(new Option("--type <tipo>", "image | video | audio | document").makeOptionMandatory(), MEDIA_TYPES))
     .option("--link <url>", "URL https pública do arquivo (ou --file-id)")
     .option("--file-id <id>", "arquivo pronto da biblioteca do agente (botozap ai files list), no lugar de --link; não vale para audio")
     .option("--caption <texto>", "legenda (image, video ou document; o Instagram não aceita legenda)")
@@ -230,14 +234,14 @@ export function registerMessages(program: Command): void {
     .requiredOption("--to <destinatario>", "telefone/BSUID (WhatsApp) ou IGSID (Instagram)")
     .option("--from <origem>", "ID Meta/UUID do Número ou da Conta de canal");
   inputFileOptions(sendInteractive, "arquivo JSON com o objeto interactive")
-    .option("--tag <tag>", "human_agent (Instagram; sujeito à flag e janela da API)")
+    .addOption(comValores(new Option("--tag <tag>", "human_agent (Instagram; sujeito à flag e janela da API)"), TAGS))
     .option("--stdin", "lê o objeto interactive do stdin")
     .option("--json <interactive>", "objeto interactive inline")
     .option(REPLY_TO_FLAG, REPLY_TO_HELP)
     .option(IDEMPOTENCY_FLAG, IDEMPOTENCY_HELP)
     .action(async (opts, cmd: Command) => {
       const { client, format } = context(cmd);
-      if (opts.tag !== undefined && opts.tag !== "human_agent") throw new Error("--tag deve ser human_agent.");
+      if (opts.tag !== undefined && !(TAGS as readonly string[]).includes(opts.tag)) throw new Error("--tag deve ser human_agent.");
       const file = inputFilePath(opts, format);
       if ([opts.json !== undefined, file !== undefined, Boolean(opts.stdin)].filter(Boolean).length > 1) {
         throw new Error("Use uma fonte só: --json, --input-file ou --stdin.");
@@ -323,7 +327,7 @@ export function registerMessages(program: Command): void {
     .option("--status <status>", "status da mensagem")
     .option("--message-type <tipo>", "tipo (text, image, template, …)")
     .option("--has-media", "apenas mensagens com mídia")
-    .option("--sort <campo>", "created_at (padrão) | event_at; reuse o cursor com o mesmo sort")
+    .addOption(comValores(new Option("--sort <campo>", "created_at (padrão) | event_at; reuse o cursor com o mesmo sort"), SORTS))
     .option("--limit <n>", "quantidade por página")
     .option("--after <cursor>", "cursor da próxima página")
     .option("--before <cursor>", "cursor da página anterior")

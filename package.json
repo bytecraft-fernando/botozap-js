@@ -19,10 +19,11 @@
   "scripts": {
     "build": "pnpm --filter './packages/*' run build",
     "typecheck": "pnpm --filter './packages/*' run typecheck",
-    "test": "pnpm --filter './packages/*' run test",
+    "test": "pnpm --filter './packages/*' run test && pnpm gate:superficie",
     "pack:check": "pnpm --filter './packages/*' exec pnpm pack --dry-run",
     "gate:tarballs": "node --test scripts/verify-package.test.mjs scripts/publish-mcp.test.mjs scripts/verify-exports.test.mjs scripts/cliente-cli.test.mjs && bash scripts/release-gate-tarballs.sh",
     "gate:tipos-sdk": "bash scripts/consumidores-sdk.sh",
+    "gate:superficie": "node --test scripts/superficie-base.test.mjs scripts/superficie-tipos-sdk.test.mjs && node scripts/superficie-publica.mjs --conferir",
     "changeset": "changeset",
     "release:mcp": "bash scripts/publish-mcp.sh"
   },
