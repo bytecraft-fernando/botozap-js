@@ -242,44 +242,59 @@ function melhor(candidatos: string[][]): string[] {
 }
 
 /**
- * Os campos que escolhem o formato do objeto numa união publicada (como `type`):
- * obrigatórios em todo ramo de objeto, com os valores fechados (`const` ou
- * `enum`). Para cada campo, os valores publicados.
+ * Os campos que escolhem o formato do objeto numa união: só o `type`, o dos ramos
+ * de reserva da fase 2 (`openTypeUnion`). Outro campo obrigatório fechado, como
+ * `status` ou `deleted`, não escolhe formato: um ramo que só o declara tem de
+ * manter os campos do objeto publicado. Um ramo de reserva para outro campo (o
+ * `kind` do exemplo do COMPATIBILITY.md) entra nesta lista junto com ele.
  */
-function camposDoFormato(objetos: Schema[], raiz: Schema): Map<string, Set<string>> {
-  const campos = new Map<string, Set<string>>();
-  for (const campo of objetos[0]?.required ?? []) {
-    const valores = new Set<string>();
-    const fechado = objetos.every((objeto) => {
+const CAMPOS_DO_FORMATO = ["type"];
+
+/** O que a versão publicada tinha no campo do formato: os valores e os tipos JSON. */
+type Formato = { valores: Set<string>; tipos: Set<string> };
+
+/**
+ * O campo do formato na versão publicada: obrigatório em todo ramo de objeto, com
+ * os valores fechados (`const` ou `enum`).
+ */
+function camposDoFormato(objetos: Schema[], raiz: Schema): Map<string, Formato> {
+  const campos = new Map<string, Formato>();
+  for (const campo of CAMPOS_DO_FORMATO) {
+    const formato: Formato = { valores: new Set(), tipos: new Set() };
+    const fechado = objetos.length > 0 && objetos.every((objeto) => {
       const schema = objeto.properties?.[campo];
       if (!schema || !(objeto.required ?? []).includes(campo)) return false;
       const deCampo = dominio(schema, raiz);
       if (!deCampo?.size) return false;
-      for (const lista of deCampo.values()) {
+      for (const [tipo, lista] of deCampo) {
         if (lista === "aberto") return false;
-        for (const valor of lista) valores.add(valor);
+        formato.tipos.add(tipo);
+        for (const valor of lista) formato.valores.add(valor);
       }
       return true;
     });
-    if (fechado) campos.set(campo, valores);
+    if (fechado) campos.set(campo, formato);
   }
   return campos;
 }
 
 /**
- * Um ramo de objeto de hoje é formato novo quando declara, obrigatório, o campo
- * que escolhe o formato, com um valor que a versão publicada não tinha. Campo
- * aberto (`string`) é o ramo do tipo novo da fase 2 (`openTypeUnion`), que só
- * aceita o valor desconhecido: o JSON Schema não diz isso, e a política pede ao
+ * Um ramo de objeto de hoje é formato novo quando declara, obrigatório, o campo do
+ * formato, com o mesmo tipo JSON e um valor que a versão publicada não tinha.
+ * Campo aberto (`string`) é o ramo do tipo novo da fase 2 (`openTypeUnion`), que
+ * só aceita o valor desconhecido: o JSON Schema não diz isso, e a política pede ao
  * cliente que trate o formato desconhecido.
  */
-function ehFormatoNovo(ramo: Schema, campos: Map<string, Set<string>>, raiz: Schema): boolean {
-  return [...campos].some(([campo, publicados]) => {
+function ehFormatoNovo(ramo: Schema, campos: Map<string, Formato>, raiz: Schema): boolean {
+  return [...campos].some(([campo, publicado]) => {
     const schema = ramo.properties?.[campo];
     if (!schema || !(ramo.required ?? []).includes(campo)) return false;
     const deHoje = dominio(schema, raiz);
     if (!deHoje?.size) return false;
-    return [...deHoje.values()].every((lista) => lista === "aberto" || [...lista].every((valor) => !publicados.has(valor)));
+    return [...deHoje].every(
+      ([tipo, lista]) =>
+        publicado.tipos.has(tipo) && (lista === "aberto" || [...lista].every((valor) => !publicado.valores.has(valor))),
+    );
   });
 }
 
@@ -300,7 +315,7 @@ function resumo(quebras: string[]): string {
  * Nas uniões, nos dois sentidos:
  * - cada ramo de objeto (ou de lista) publicado se compara com o ramo de hoje mais parecido;
  * - cada ramo de objeto (ou de lista) de hoje mantém os campos e tipos de algum ramo
- *   publicado, ou é formato novo, identificado pelo campo que escolhe o formato
+ *   publicado, ou é formato novo, identificado pelo `type`, o campo que escolhe o formato
  *   (veja {@link ehFormatoNovo}). Um objeto que vira união com um ramo mais pobre quebra.
  */
 export function quebrasDeSaida(antes: Schema, depois: Schema): string[] {

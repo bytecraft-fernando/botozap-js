@@ -270,6 +270,19 @@ describe("as regras da comparação", () => {
     expect(quebrasDeSaida({ anyOf: [a] }, { anyOf: [a, objeto({ type: { const: "a" } }, ["type"])] })).toEqual([
       "$: um ramo de hoje perde o que o objeto publicado garantia ($.x: o campo saiu)",
     ]);
+    // Nem um `type` de outro tipo JSON: quem lê o `type` como texto receberia um número.
+    expect(quebrasDeSaida({ anyOf: [a] }, { anyOf: [a, objeto({ type: { type: "number" } }, ["type"])] })).toEqual([
+      "$: um ramo de hoje perde o que o objeto publicado garantia ($.type: tipo novo: number; $.x: o campo saiu)",
+    ]);
+    // Só o `type` escolhe o formato: um campo obrigatório fechado qualquer, não.
+    const conversa = objeto({ id: texto, status: { type: "string", enum: ["active", "ended"] } }, ["id", "status"]);
+    expect(quebrasDeSaida(objeto({ data: conversa }), objeto({ data: { anyOf: [conversa, objeto({ status: texto }, ["status"])] } }))).toEqual([
+      "$.data: um ramo de hoje perde o que o objeto publicado garantia ($.data.id: o campo saiu)",
+    ]);
+    const apagado = objeto({ id: texto, deleted: { type: "boolean", const: true } }, ["id", "deleted"]);
+    expect(
+      quebrasDeSaida(apagado, { anyOf: [apagado, objeto({ deleted: { type: "boolean", const: false } }, ["deleted"])] }),
+    ).toEqual(["$: um ramo de hoje perde o que o objeto publicado garantia ($.id: o campo saiu; $.deleted: o valor true saiu)"]);
     const lista = (items: Schema) => ({ type: "array", items });
     expect(quebrasDeSaida(lista(texto), { anyOf: [lista(texto), lista({ type: "number" })] })).toEqual([
       "$: um ramo de hoje perde o que a lista publicada garantia ($[]: tipo novo: number)",
