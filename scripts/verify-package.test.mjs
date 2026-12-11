@@ -97,6 +97,7 @@ test("o engines.node exigido sai da frase da seção Runtimes da COMPATIBILITY.m
 test("a frase do engines.node só vale dentro da seção Runtimes, e uma só", () => {
   assert.throws(() => nodeDaPolitica(politica({ Histórico: frase(">=20"), Runtimes: "Sem frase." })), /devolva a frase/);
   assert.equal(nodeDaPolitica(politica({ Histórico: frase(">=20"), Runtimes: frase(">=24"), Depois: frase(">=26") })), ">=24");
+  assert.throws(() => nodeDaPolitica(`${politica({ Runtimes: "Sem frase." })}\n# Anexo\n\n${frase(">=26")}\n`), /devolva a frase/);
   assert.throws(() => nodeDaPolitica(politica({ Runtimes: `${frase(">=22.12")}\n${frase(">=24")}` })), /traz 2 frases .*\(>=22\.12, >=24\): deixe só a do mínimo que vale/);
   assert.throws(() => nodeDaPolitica(politica({ Ambientes: frase(">=24") })), /não tem mais a seção "## Runtimes"/);
 });

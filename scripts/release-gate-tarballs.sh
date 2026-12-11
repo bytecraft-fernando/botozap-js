@@ -30,12 +30,10 @@ case "${1:-}" in
   *) uso ;;
 esac
 
-# O caminho físico (-P). Numa pasta com link no caminho (o TMPDIR do macOS, onde
-# o ensaio põe a cópia, é /var -> /private/var), o verify-package, o
-# verify-exports, o cliente da CLI e o conferir-instalacao saíam com 0 sem
-# conferir nada, porque a guarda deles comparava o caminho lógico com o
-# `import.meta.url`, que o Node resolve sem link. A guarda agora compara o
-# caminho real (scripts/principal.mjs); o -P fica como segunda proteção.
+# O caminho físico (-P): o GATE_ROOT sai sem link simbólico, mesmo com o checkout
+# numa pasta com link no caminho (o TMPDIR do macOS, onde o ensaio põe a cópia, é
+# /var -> /private/var). A guarda dos scripts chamados daqui não depende disso:
+# scripts/principal.mjs compara o caminho real dos dois lados.
 GATE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 GATE_TMP="$(mktemp -d "${TMPDIR:-/tmp}/botozap-release-gate.XXXXXX")"
 GATE_TARBALL_DIR="$GATE_TMP/tarballs"

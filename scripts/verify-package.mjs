@@ -47,7 +47,7 @@ export function lerPolitica(arquivo = POLITICA) {
   }
 }
 
-/** A seção "## Runtimes" da política, até o próximo título do mesmo nível. */
+/** A seção "## Runtimes" da política, até o próximo título de nível 1 ou 2. */
 function secaoDeRuntimes(texto) {
   const titulo = SECAO_DE_RUNTIMES.exec(texto);
   if (!titulo) {
@@ -57,7 +57,7 @@ function secaoDeRuntimes(texto) {
     );
   }
   const corpo = texto.slice(titulo.index + titulo[0].length);
-  const fim = corpo.search(/^## /m);
+  const fim = corpo.search(/^#{1,2} /m);
   return fim < 0 ? corpo : corpo.slice(0, fim);
 }
 
