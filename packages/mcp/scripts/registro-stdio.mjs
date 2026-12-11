@@ -10,7 +10,7 @@
 // não é do `initialize` não entra, e da mensagem com método só entra o nome.
 //
 //   node packages/mcp/scripts/registro-stdio.mjs --pasta <pasta>
-//   node packages/mcp/scripts/registro-stdio.mjs --pasta <pasta> -- npx -y @botozap/mcp@<versão>
+//   node packages/mcp/scripts/registro-stdio.mjs --pasta <pasta> -- pnpm dlx @botozap/mcp@<versão>
 //
 // Sem comando depois do `--`, ele sobe o `dist/index.js` deste pacote com o mesmo
 // `node`. Cada processo grava um arquivo novo na pasta, com a hora e o pid no nome:
@@ -79,13 +79,13 @@ export function leitorDeLinhas(aCadaMensagem) {
   };
 }
 
+/** Antes do `--`, só `--pasta <pasta>`; qualquer outra coisa é erro. */
 function lerArgumentos(argv) {
   const separador = argv.indexOf("--");
   const opcoes = separador === -1 ? argv : argv.slice(0, separador);
   const comando = separador === -1 ? [process.execPath, BIN] : argv.slice(separador + 1);
-  const indice = opcoes.indexOf("--pasta");
-  const pasta = indice === -1 ? undefined : opcoes[indice + 1];
-  if (!pasta || comando.length === 0) throw new Error(USO);
+  const [nome, pasta, ...sobra] = opcoes;
+  if (nome !== "--pasta" || !pasta || pasta.startsWith("--") || sobra.length > 0 || comando.length === 0) throw new Error(USO);
   return { pasta: resolve(pasta), comando };
 }
 
