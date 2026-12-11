@@ -201,6 +201,8 @@ try {
   const aiResult=await client.callTool({name:"ai_agents_list",arguments:{customer_id:"11111111-1111-4111-8111-111111111111"}});
   assert.notEqual(aiResult.isError,true);
   assert.deepEqual(aiResult.structuredContent,{data:[],meta:{page:1,per_page:20,total_count:0,total_pages:0}});
+  // Marca do ensaio: o scripts/ensaio-publicacao.sh conta as linhas com "clean tarball tools-only: ok"
+  // para saber que este passo conferiu. Quem mudar a frase muda também a linha dela no MARCAS de lá.
   process.stdout.write(`clean tarball tools-only: ok (${AI_OPERATIONS.length} AI routes discovered)\n`);
 } finally {
   await client.close().catch(() => {});

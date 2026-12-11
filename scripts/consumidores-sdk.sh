@@ -125,4 +125,6 @@ for perna in "${PERNAS[@]}"; do
   read -r typescript types_node <<<"$perna"
   resumo+="${resumo:+; }$typescript com @types/node $types_node"
 done
+# Marca do ensaio: o scripts/ensaio-publicacao.sh conta as linhas com "Tipos do SDK compilam em" para
+# saber que este passo conferiu. Quem mudar a frase muda também a linha dela no MARCAS de lá.
 echo "Tipos do SDK compilam em ${#CONSUMIDORES[@]} consumidores, e o runtime passa no ESM e no CJS, com TypeScript $resumo."

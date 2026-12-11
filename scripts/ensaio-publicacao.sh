@@ -122,25 +122,32 @@ sem_cor() {
 # conferir não deixa (foi o que a guarda de módulo principal fez numa pasta com
 # link no caminho, como o TMPDIR do macOS). Por caminho, o preparar valida os
 # três tarballs e roda o gate:tarballs e o gate:tipos-sdk, e o verificar roda o
-# gate:tarballs no registro.
+# gate:tarballs no registro. Cada linha de MARCAS é "conta|passo|trecho": o passo
+# é o script que imprime a linha, e um comentário junto dela avisa da marca.
 conferir_gate() {
-  local caminho="$1" esperado marca achado falhou=""
+  local caminho="$1" esperado passo marca achado falhou=""
   echo "Passos do gate no caminho $caminho:"
-  while IFS='|' read -r esperado marca; do
+  while IFS='|' read -r esperado passo marca; do
     achado="$(sem_cor "$ENSAIO/gate-$caminho.log" | grep -cF -- "$marca" || true)"
     echo "  $achado de $esperado: $marca"
-    [[ "$achado" == "$esperado" ]] || falhou=1
+    (( achado == esperado )) && continue
+    falhou+=$'\n'"  $passo ($achado de $esperado, \"$marca\"): "
+    if (( achado < esperado )); then
+      falhou+="ele saiu sem conferir, ou a frase dele mudou e a marca daqui não"
+    else
+      falhou+="ele rodou a mais, ou outra linha do log tem o mesmo trecho"
+    fi
   done <<'MARCAS'
-3|tarball validado: @botozap/
-2|: todo export de valor dos tipos existe no JS
-2|Cliente de referência da CLI:
-2|clean tarball tools-only: ok
-1|Tipos do SDK compilam em
-1|O consumidor do registro instalou os bytes validados
-1|Verificado no registro.
+3|scripts/verify-package.mjs|tarball validado: @botozap/
+2|scripts/verify-exports.mjs|: todo export de valor dos tipos existe no JS
+2|scripts/cliente-cli.mjs|Cliente de referência da CLI:
+2|scripts/packed-tools-only.mjs|clean tarball tools-only: ok
+1|scripts/consumidores-sdk.sh|Tipos do SDK compilam em
+1|scripts/publicar.mjs (conferir-instalacao)|O consumidor do registro instalou os bytes validados
+1|scripts/publicar.mjs (verificar)|Verificado no registro.
 MARCAS
   if [[ -n "$falhou" ]]; then
-    echo "algum passo do gate não deixou a marca no caminho $caminho: ele saiu sem conferir" >&2
+    echo "a conta das marcas do gate não bate no caminho $caminho:$falhou" >&2
     exit 1
   fi
 }

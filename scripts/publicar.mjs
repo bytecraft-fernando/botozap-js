@@ -611,12 +611,16 @@ async function main(passo, args) {
   }
   if (passo === "verificar" && args.length === 1) {
     verificar(path.resolve(args[0]));
+    // Marca do ensaio: o scripts/ensaio-publicacao.sh conta as linhas com "Verificado no registro." para
+    // saber que o verificar chegou ao fim. Quem mudar a frase muda também a linha dela no MARCAS de lá.
     return console.log(`\nVerificado no registro. O registro desta publicação está em ${path.join(path.resolve(args[0]), REGISTRO)}`);
   }
   if (passo === "conferir-instalacao" && args.length === 2) {
     const registro = lerRegistro(path.resolve(args[1]));
     const resolvidos = conferirInstalacao(path.resolve(args[0]), registro);
-    // Sem esta linha, o passo que passou e o que não rodou deixavam o mesmo log.
+    // Marca do ensaio: o scripts/ensaio-publicacao.sh conta as linhas com "O consumidor do registro instalou
+    // os bytes validados". Sem ela, o passo que passou e o que não rodou deixavam o mesmo log.
+    // Quem mudar a frase muda também a linha dela no MARCAS de lá.
     const pacotes = registro.pacotes.map((p) => `${p.nome}@${p.versao}`).join(", ");
     return console.log(
       `O consumidor do registro instalou os bytes validados (${pacotes}), e a CLI e o MCP resolvem do registro um SDK ` +
