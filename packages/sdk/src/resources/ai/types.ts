@@ -1438,7 +1438,7 @@ export type AiCatalogModel = {
     /** Absent: reported by the credential's own provider. `"openrouter"`: the provider's own list
      * price read from OpenRouter's public catalog, for providers whose model list has no prices
      * (OpenAI, Anthropic, Google, DeepSeek). */
-    source?: "openrouter";
+    source?: "openrouter" | (string & {});
   } | null;
 };
 export type AiModelCatalogSnapshot = {
@@ -1693,7 +1693,7 @@ export type AiEvolution = {
 };
 export type AiStyleAdjustmentId = "sem_travessao_longo";
 export type AiStyleAdjustment = {
-  adjustment: AiStyleAdjustmentId;
+  adjustment: AiStyleAdjustmentId | (string & {});
   enabled: boolean;
   /** Opaque CAS revision; "0" when never saved. */
   revision: string;

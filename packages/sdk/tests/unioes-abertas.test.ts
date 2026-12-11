@@ -13,8 +13,9 @@
  *
  * O teste segue os tipos com o compilador do TypeScript a partir do `BotoZap`
  * (e dos `*Event` exportados): o que um método devolve é resposta, o que ele
- * recebe é entrada (num callback, ao contrário). Lista todo campo com união de
- * duas ou mais literais que fere a regra; as exceções ficam abaixo, cada uma
+ * recebe é entrada (num callback, ao contrário). Lista todo campo de enum que
+ * fere a regra, também o de uma literal só (`"interactive"`, que a API pode
+ * acrescentar como qualquer outro); as exceções ficam abaixo, cada uma
  * com o motivo. Um caso novo pede uma decisão aqui.
  *
  * Depois, percorre todo tipo exportado pelo `index`. Campo fechado que só esse
@@ -33,10 +34,25 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
  * Fechados na resposta de propósito: discriminante de união. Abrir o campo que
  * escolhe o formato do objeto tira o estreitamento (`if (x.type === "image")
  * x.campoDeImagem`). Formato novo chega numa minor do SDK, com o ramo novo.
+ * `InstagramGenericElement.type` é o `default_action.type`, que por ora tem um
+ * formato só (`web_url`); o MCP já o trata como união.
  */
 const FECHADOS_NA_RESPOSTA = [
+  "AiAgentChannelSync.status",
+  "AiAudioPricing.unit",
+  "AiCommercialEffect.kind",
+  "AiEvolutionSource.status",
   "AiFlowSettings.kind",
+  "ExportScope.type",
   "FixedRuleMessage.type",
+  "InstagramCommentAiRepliedEvent.type",
+  "InstagramGenericElement.type",
+  "InstagramInteractiveButton.type",
+  "InstagramInteractiveButtonPayload.type",
+  "InstagramInteractiveGenericPayload.type",
+  "InstagramPersistentMenuItem.type",
+  "JourneyCatalogTrigger.kind",
+  "MessageRuleAction.type",
   "QuickReply.content_type",
 ];
 
@@ -71,7 +87,7 @@ const FECHADOS_FORA_DO_ALCANCE = [
 
 /** `free`: tipo exportado que nem o `BotoZap` nem um `*Event` alcançam; a direção é desconhecida. */
 type Direction = "in" | "out" | "free";
-type Use = { dir: Direction; literals: number; open: boolean };
+type Use = { dir: Direction; open: boolean };
 
 function violations(): { closedInResponse: string[]; openInInput: string[]; closedOutside: string[] } {
   const config = ts.getParsedCommandLineOfConfigFile(path.join(ROOT, "tsconfig.json"), {}, {
@@ -83,23 +99,23 @@ function violations(): { closedInResponse: string[]; openInInput: string[]; clos
   const checker = program.getTypeChecker();
   const src = path.join(ROOT, "src");
 
-  /** Literais de string e se há o `(string & {})` que aceita valor novo; null se não é enum. */
-  function shape(type: ts.Type): { literals: number; open: boolean } | null {
+  /** Se há o `(string & {})` que aceita valor novo; null se não é enum (nenhuma literal de string). */
+  function shape(type: ts.Type): { open: boolean } | null {
     if (checker.isArrayType(type)) return shape(checker.getTypeArguments(type as ts.TypeReference)[0]!);
-    let literals = 0;
+    let literal = false;
     let open = false;
     for (const part of type.isUnion() ? type.types : [type]) {
-      if (part.flags & ts.TypeFlags.StringLiteral) literals++;
+      if (part.flags & ts.TypeFlags.StringLiteral) literal = true;
       else if (part.isIntersection() && part.types.some((t) => t.flags & ts.TypeFlags.String)) open = true;
       else if (checker.isArrayType(part)) {
         // Campo opcional: `X[] | undefined`.
         const element = shape(part);
         if (!element) return null;
-        literals += element.literals;
+        literal = true;
         open ||= element.open;
       } else if (!(part.flags & (ts.TypeFlags.Null | ts.TypeFlags.Undefined))) return null;
     }
-    return literals ? { literals, open } : null;
+    return literal ? { open } : null;
   }
 
   function nameOf(decl: ts.Node): string {
@@ -156,7 +172,7 @@ function violations(): { closedInResponse: string[]; openInInput: string[]; clos
       for (const decl of property.declarations ?? []) {
         if (!found || !decl.getSourceFile().fileName.startsWith(src)) continue;
         if (!ts.isPropertySignature(decl) && !ts.isPropertyDeclaration(decl)) continue;
-        uses.set(decl, [...(uses.get(decl) ?? []), { dir, ...found }]);
+        uses.set(decl, [...(uses.get(decl) ?? []), { dir, open: found.open }]);
       }
       walk(propertyType, dir);
     }
@@ -181,9 +197,9 @@ function violations(): { closedInResponse: string[]; openInInput: string[]; clos
   const openInInput = new Set<string>();
   const closedOutside = new Set<string>();
   for (const [decl, list] of uses) {
-    if (list.some((u) => u.dir === "out" && !u.open && u.literals >= 2)) closedInResponse.add(nameOf(decl));
+    if (list.some((u) => u.dir === "out" && !u.open)) closedInResponse.add(nameOf(decl));
     if (list.some((u) => u.dir === "in" && u.open)) openInInput.add(nameOf(decl));
-    if (list.every((u) => u.dir === "free") && list.some((u) => !u.open && u.literals >= 2)) closedOutside.add(nameOf(decl));
+    if (list.every((u) => u.dir === "free") && list.some((u) => !u.open)) closedOutside.add(nameOf(decl));
   }
   return {
     closedInResponse: [...closedInResponse].sort(),
