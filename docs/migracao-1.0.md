@@ -372,10 +372,11 @@ As ferramentas `ai_*` vêm do catálogo de operações de IA do SDK instalado. A
 trouxesse uma operação que o MCP não tinha classificado, ou um campo de um tipo que ele não
 conhecia, o MCP não subia. Isso acontece quando o SDK instalado é mais novo que o MCP: a
 partir da 1.0, com o SDK em `^1`, por exemplo com `npx`, que resolve as dependências sem
-lockfile. Na `0.x`, o MCP publicado fixa a versão exata do SDK, e o caso só aparece com
-`overrides`. Agora a operação não classificada fica sem ferramenta, e o campo de tipo
-desconhecido sai da entrada; se o campo for obrigatório, a ferramenta fica de fora. Cada caso
-gera um aviso no stderr, e as demais ferramentas seguem iguais. **O que fazer:** nada. Para
+lockfile. Na `0.x`, o MCP pede o SDK da mesma minor (`^0.33.0`, por exemplo; as versões
+anteriores fixavam a versão exata), e o caso aparece com uma patch do SDK que traga operação
+nova ou com `overrides`. Agora a operação não classificada fica sem ferramenta, e o campo de
+tipo desconhecido sai da entrada; se o campo for obrigatório, a ferramenta fica de fora. Cada
+caso gera um aviso no stderr, e as demais ferramentas seguem iguais. **O que fazer:** nada. Para
 ter a ferramenta nova, atualize o MCP.
 
 ### O pacote publicado leva o `CHANGELOG.md`

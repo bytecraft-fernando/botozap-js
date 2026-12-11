@@ -57,7 +57,7 @@ fi
 if [[ "$GATE_MODO" != registro ]]; then
   for package_name in sdk cli mcp; do
     # Validar ANTES do override usado para testar candidatos ainda não publicados.
-    # Caso contrário, workspace:* pode ser mascarado pelo SDK local (#209).
+    # Caso contrário, um workspace:^ que chegasse ao tarball seria mascarado pelo SDK local (#209).
     node "$GATE_ROOT/scripts/verify-package.mjs" \
       "$GATE_TARBALL_DIR/$package_name.tgz" \
       "$GATE_ROOT/packages/$package_name/package.json" \
@@ -82,7 +82,7 @@ if [[ "$GATE_MODO" == registro ]]; then
     console.log(r.pacotes.map((p) => `${p.nome}@${p.versao}`).join(" "));
   ' "$GATE_ORIGEM/publicacao.json")
   pnpm add "${GATE_VERSOES[@]}"
-  # Os bytes instalados são os validados, e a CLI e o MCP resolvem o SDK publicado junto.
+  # Os bytes instalados são os validados, e a CLI e o MCP resolvem do registro um SDK da faixa que pedem.
   node "$GATE_ROOT/scripts/publicar.mjs" conferir-instalacao "$GATE_CONSUMER_DIR" "$GATE_ORIGEM"
 else
   printf 'overrides:\n  "@botozap/sdk": "file:%s/sdk.tgz"\n' "$GATE_TARBALL_DIR" \

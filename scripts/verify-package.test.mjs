@@ -10,7 +10,7 @@ import { canalDa, lerPolitica, nodeDaPolitica, verifyManifest, verifyPaths, veri
 const RAIZ = fileURLToPath(new URL("..", import.meta.url));
 const NODE = ">=22.12";
 const expected = { name: "@botozap/mcp", version: "0.2.6", node: NODE, internalDependencies: { "@botozap/sdk": "0.3.2" } };
-const valid = { name: expected.name, version: expected.version, engines: { node: NODE }, dependencies: { "@botozap/sdk": "0.3.2" } };
+const valid = { name: expected.name, version: expected.version, engines: { node: NODE }, dependencies: { "@botozap/sdk": "^0.3.2" } };
 
 const pastas = [];
 after(() => pastas.forEach((pasta) => rmSync(pasta, { recursive: true, force: true })));
@@ -18,9 +18,19 @@ after(() => pastas.forEach((pasta) => rmSync(pasta, { recursive: true, force: tr
 test("recusa a regressão 0.2.5 antes que overrides escondam workspace:*", () => {
   assert.throws(() => verifyManifest({ ...valid, dependencies: { "@botozap/sdk": "workspace:*" } }, expected), /referência local/);
 });
-test("aceita dependência publicada e recusa versão interna divergente", () => {
+test("a CLI e o MCP pedem o SDK pela faixa ^ da versão dele, e por nada mais", () => {
   verifyManifest(valid, expected);
-  assert.throws(() => verifyManifest({ ...valid, dependencies: { "@botozap/sdk": "0.3.1" } }, expected), /fixar a versão/);
+  // A versão exata, `*`, faixas mais largas (piso mais velho, sem teto, outra forma) e um piso que não é o do SDK.
+  const escapar = (texto) => texto.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  for (const pedido of ["0.3.2", "*", "^0.3.1", "^0", ">=0.3.2", "~0.3.2", "0.3.x", "^0.3.3", "latest", undefined]) {
+    const dependencies = pedido === undefined ? {} : { "@botozap/sdk": pedido };
+    const recusa = `dependencies.@botozap/sdk: ${JSON.stringify(pedido)}, e a CLI e o MCP pedem o SDK pela faixa "^0.3.2"`;
+    assert.throws(() => verifyManifest({ ...valid, dependencies }, expected), new RegExp(`${escapar(recusa)}.*Declare "workspace:\\^"`), String(pedido));
+  }
+  assert.throws(() => verifyManifest({ ...valid, dependencies: { "@botozap/sdk": "workspace:^" } }, expected), /referência local/);
+  const rc = { ...expected, internalDependencies: { "@botozap/sdk": "1.0.0-rc.0" } };
+  verifyManifest({ ...valid, dependencies: { "@botozap/sdk": "^1.0.0-rc.0" } }, rc);
+  assert.throws(() => verifyManifest(valid, rc), /faixa "\^1\.0\.0-rc\.0"/);
 });
 test("recusa tarball de outra versão ou outro pacote", () => {
   assert.throws(() => verifyManifest({ ...valid, version: "0.2.5" }, expected), /versão/);
@@ -186,4 +196,33 @@ test("na linha de comando, o que recusa sai com código 1 e a mensagem, sem pilh
   assert.equal(ruim.status, 1);
   assert.match(ruim.stderr, /tarball recusado: .*pacote\.tgz\n {2}main: "\.\/dist\/index\.cjs" não está no tarball/);
   assert.doesNotMatch(ruim.stderr, /at verifyPaths/);
+});
+
+test("na linha de comando, a CLI e o MCP pedem o SDK pelo PACOTES: sem ele em dependencies, ou com ele só em peerDependencies, são recusados", () => {
+  const manifest = (name, campos) => ({ name, version: "0.27.0", engines: { node: nodeDaPolitica() }, ...campos });
+  const rodar = (pacote, fonte = pacote) => {
+    const arquivo = tarball(pacote, []);
+    const pasta = path.dirname(arquivo);
+    writeFileSync(path.join(pasta, "package.json"), JSON.stringify(fonte));
+    writeFileSync(path.join(pasta, "sdk.json"), JSON.stringify({ name: "@botozap/sdk", version: "0.32.0" }));
+    const script = fileURLToPath(new URL("verify-package.mjs", import.meta.url));
+    return spawnSync(process.execPath, [script, arquivo, path.join(pasta, "package.json"), path.join(pasta, "sdk.json")], { encoding: "utf8" });
+  };
+  for (const name of ["@botozap/cli", "@botozap/mcp"]) {
+    const bom = rodar(manifest(name, { dependencies: { "@botozap/sdk": "^0.32.0" } }));
+    assert.equal(bom.status, 0, bom.stderr);
+    // O package.json do checkout também sem o SDK, ou com ele só em peerDependencies (o workspace:^ vira ^0.32.0).
+    const casos = {
+      "sem o SDK": [{}, {}],
+      "com o SDK só em peerDependencies": [{ peerDependencies: { "@botozap/sdk": "^0.32.0" } }, { peerDependencies: { "@botozap/sdk": "workspace:^" } }],
+    };
+    for (const [caso, [noTarball, noCheckout]] of Object.entries(casos)) {
+      const ruim = rodar(manifest(name, noTarball), manifest(name, noCheckout));
+      assert.equal(ruim.status, 1, `${name} ${caso}: ${ruim.stdout}`);
+      assert.match(ruim.stderr, /tarball recusado: .*\n {2}dependencies\.@botozap\/sdk: undefined, e a CLI e o MCP pedem o SDK pela faixa "\^0\.32\.0"/, `${name} ${caso}`);
+    }
+  }
+  const fora = rodar(manifest("@botozap/outro", {}));
+  assert.equal(fora.status, 1);
+  assert.match(fora.stderr, /@botozap\/outro não está no PACOTES \(@botozap\/sdk, @botozap\/cli, @botozap\/mcp\)/);
 });

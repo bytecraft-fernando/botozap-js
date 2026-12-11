@@ -51,7 +51,7 @@ importers:
   packages/cli:
     dependencies:
       '@botozap/sdk':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../sdk
       commander:
         specifier: ^12.1.0
@@ -79,7 +79,7 @@ importers:
   packages/mcp:
     dependencies:
       '@botozap/sdk':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../sdk
       '@modelcontextprotocol/ext-apps':
         specifier: 1.7.5

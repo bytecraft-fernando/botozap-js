@@ -9,7 +9,7 @@
 //   - `publishConfig` além de `access`;
 //   - dependência local em qualquer campo de dependência, e `bundleDependencies`;
 //   - caminho do manifesto (main, module, types, typings, exports, bin) que não está no tarball;
-//   - a CLI e o MCP sem a versão do SDK do checkout.
+//   - a CLI e o MCP (pelo `PACOTES`) sem a faixa `^` da versão do SDK do checkout em `dependencies`.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -29,6 +29,17 @@ export function canalDa(versao) {
   if (RC.test(partes[4])) return "next";
   throw new Error(`pré-versão fora do canal: ${versao}. A candidata é X.Y.Z-rc.N, na dist-tag next`);
 }
+
+/**
+ * Os três pacotes, na ordem de publicação: o SDK antes de quem depende dele. O gate e
+ * o publicar leem daqui quem depende do SDK: a CLI e o MCP pedem a faixa dele por
+ * serem a CLI e o MCP, e não porque o package.json já traz o SDK.
+ */
+export const PACOTES = [
+  { chave: "sdk", nome: "@botozap/sdk", dependeDe: [] },
+  { chave: "cli", nome: "@botozap/cli", dependeDe: ["@botozap/sdk"] },
+  { chave: "mcp", nome: "@botozap/mcp", dependeDe: ["@botozap/sdk"] },
+];
 
 const POLITICA = new URL("../COMPATIBILITY.md", import.meta.url);
 const SECAO_DE_RUNTIMES = /^## Runtimes$/m;
@@ -141,12 +152,19 @@ export function verifyPaths(manifest, files) {
 }
 
 /**
- * A CLI e o MCP fixam a versão do SDK do checkout. É a regra da versão do SDK, separada
- * das outras para mudar sozinha quando a dependência passar a faixa.
+ * A CLI e o MCP pedem o SDK pela faixa `^` da versão dele (`internalDependencies`
+ * traz essa versão): o `workspace:^` do package.json, que o `pnpm pack` troca por
+ * `^<versão>`. Com a versão exata, uma patch do SDK não chega a quem já usa a CLI e
+ * o MCP (COMPATIBILITY.md, "Versões entre os pacotes"); com `*` ou uma faixa mais
+ * larga, eles aceitam um SDK mais velho que o empacotado com eles.
  */
 function verifyInternalDependencies(manifest, internalDependencies) {
   for (const [name, version] of Object.entries(internalDependencies)) {
-    assert.equal(manifest.dependencies?.[name], version, `${name}: o tarball precisa fixar a versão do workspace`);
+    const pedido = manifest.dependencies?.[name];
+    assert.equal(pedido, `^${version}`,
+      `dependencies.${name}: ${JSON.stringify(pedido)}, e a CLI e o MCP pedem o SDK pela faixa "^${version}", da versão ` +
+        'dele empacotada junto (COMPATIBILITY.md, "Versões entre os pacotes"). Declare "workspace:^" em dependencies no ' +
+        "package.json e empacote os três do mesmo checkout com o pnpm; numa pasta do publicar, rode o preparar de novo");
   }
 }
 
@@ -182,14 +200,23 @@ export function verifyTarball(archive, expected) {
   return manifest;
 }
 
-/** O que o tarball de um pacote do checkout precisa ter: nome, versão e a versão do SDK, se depende dele. */
+/**
+ * O que o tarball de um pacote do checkout precisa ter: nome, versão e a versão do SDK de
+ * que ele depende pelo `PACOTES`. A CLI sem o SDK em `dependencies` (fora delas ou só em
+ * `peerDependencies`) também é recusada, como no publicar.
+ */
 function expectedFromCheckout(sourceManifest, sdkManifest) {
   const source = JSON.parse(readFileSync(sourceManifest, "utf8"));
   const sdk = JSON.parse(readFileSync(sdkManifest, "utf8"));
+  const pacote = PACOTES.find((p) => p.nome === source.name);
+  if (!pacote) {
+    throw new Error(`${source.name} não está no PACOTES (${PACOTES.map((p) => p.nome).join(", ")}): o gate só confere os pacotes publicados`);
+  }
+  const versoes = { [sdk.name]: sdk.version };
   return {
     name: source.name,
     version: source.version,
-    internalDependencies: source.dependencies?.[sdk.name] ? { [sdk.name]: sdk.version } : {},
+    internalDependencies: Object.fromEntries(pacote.dependeDe.map((dep) => [dep, versoes[dep]])),
   };
 }
 
