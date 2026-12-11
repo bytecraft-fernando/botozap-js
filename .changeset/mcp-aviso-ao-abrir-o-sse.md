@@ -6,4 +6,4 @@ MCP no Streamable HTTP: quando o stream `GET` (SSE) de uma sessão abre, ou volt
 
 MCP: uma assinatura de Eventos feita enquanto a leitura de outra assinatura da mesma sessão está em andamento tem o probe logo depois dessa leitura, e não no heartbeat seguinte (15 s no HTTP, 1,5 s no stdio).
 
-O README do MCP diz 16 sessões por chave e 15 minutos até recolher a sessão abandonada, os valores que valem desde a 0.10.0.
+O README do MCP diz 16 sessões por chave e 15 minutos até recolher a sessão abandonada, os valores que valem desde a 0.10.0; com o teto por Conta desta versão, uma chave sozinha fica em 8 sessões com os padrões.

@@ -179,7 +179,8 @@ Faz parte do contrato:
 - As variáveis de ambiente da tabela do README do pacote: `BOTOZAP_API_KEY` e `BOTOZAP_API_URL`
   no stdio; `BOTOZAP_MCP_HOST`, `BOTOZAP_MCP_PORT`, `BOTOZAP_MCP_ALLOWED_HOSTS`,
   `BOTOZAP_MCP_ALLOWED_ORIGINS`, `BOTOZAP_MCP_RATE_LIMIT_PER_CLIENT`,
-  `BOTOZAP_MCP_RATE_LIMIT_GLOBAL`, `BOTOZAP_MCP_TRUSTED_PROXY_CIDRS` e
+  `BOTOZAP_MCP_RATE_LIMIT_GLOBAL`, `BOTOZAP_MCP_MAX_SESSIONS_PER_ACCOUNT`,
+  `BOTOZAP_MCP_MAX_HEAP_PERCENT`, `BOTOZAP_MCP_TRUSTED_PROXY_CIDRS` e
   `BOTOZAP_EVENT_BUS_DATABASE_URL` no HTTP. E `BOTOZAP_MCP_UI_ENABLED`, que liga as telas.
 - As ferramentas: nome, argumentos (`inputSchema`), formato da saída (`outputSchema`, entregue
   em `structuredContent`) e as quatro dicas (`readOnlyHint`, `destructiveHint`,
@@ -214,9 +215,9 @@ Fica fora do contrato:
   OpenAI.
 - Importar o pacote como biblioteca (`buildServer` e os outros módulos de `dist/`). O pacote não
   declara `exports`: o contrato é o binário e o protocolo.
-- Os limites do modo HTTP (sessões por processo e por chave, assinaturas por sessão, tempo até
-  recolher uma sessão abandonada) podem subir em qualquer versão. Descer, só numa major ou por
-  segurança.
+- Os limites do modo HTTP (sessões por processo, por Conta e por chave, o percentual do heap
+  acima do qual a sessão nova é recusada, assinaturas por sessão, tempo até recolher uma sessão
+  abandonada) podem subir em qualquer versão. Descer, só numa major ou por segurança.
 
 ### Valores novos nas respostas
 
