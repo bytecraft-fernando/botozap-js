@@ -53,6 +53,27 @@ jobs:
           # que pode estar semanas atrás da mais recente da linha.
           check-latest: true
           cache: pnpm
+      - name: Node desta perna
+        # O Node testado muda sem commit, quando sai um patch da linha: o resumo
+        # do job registra qual rodou. Se o setup-node não consegue ler o
+        # manifesto do actions/node-versions, ele segue calado com a versão do
+        # cache do runner; aqui isso vira um aviso na rodada.
+        shell: bash
+        env:
+          LINHA: ${{ matrix.node-version }}
+        run: |
+          usada="$(node --version)"
+          usada="${usada#v}"
+          echo "Node ${usada} na perna ${LINHA}" | tee -a "$GITHUB_STEP_SUMMARY"
+          mais_nova="$(
+            curl -fsSL --retry 3 --max-time 30 https://raw.githubusercontent.com/actions/node-versions/main/versions-manifest.json |
+              jq -r --arg linha "${LINHA}." '[.[] | select(.stable and (.version | startswith($linha))) | .version] | first // empty'
+          )" || true
+          if [[ -z "$mais_nova" ]]; then
+            echo "::warning::Sem o manifesto do actions/node-versions: a perna ${LINHA} rodou o Node ${usada}, sem conferir se é o mais recente da linha."
+          elif [[ "$mais_nova" != "$usada" ]]; then
+            echo "::warning::A perna ${LINHA} rodou o Node ${usada}, e o mais recente da linha é o ${mais_nova}: o setup-node ficou com o cache do runner."
+          fi
       - run: pnpm install --frozen-lockfile
       - name: Nenhum fetch/cliente HTTP fora do SDK
         shell: bash
