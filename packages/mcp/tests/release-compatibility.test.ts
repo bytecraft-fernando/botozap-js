@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { buildServer, type ApiIdentity } from "../src/server.js";
@@ -8,6 +8,13 @@ import { escoposERotas, listarFerramentas, listarPorPerfil } from "../scripts/ca
 import { quebrasDeDicas, quebrasDeEntrada, quebrasDeSaida } from "./helpers/compatibilidade-de-schema.js";
 import { MESSAGE_ID, CONVERSATION_ID, PHONE_ID } from "./contract-fixtures.js";
 import { fullAccessIdentity } from "./helpers/identity.js";
+
+// Os catálogos com telas leem o HTML das telas do `dist`; o contrato das
+// ferramentas não depende dele, e o teste não depende do build.
+vi.mock("node:fs/promises", async (original) => ({
+  ...(await original<typeof import("node:fs/promises")>()),
+  readFile: vi.fn(async () => '<main id="app"></main>'),
+}));
 
 type Schema = Record<string, any>;
 type Ferramenta = { name: string; inputSchema: Schema; outputSchema?: Schema; annotations?: Record<string, unknown> };
