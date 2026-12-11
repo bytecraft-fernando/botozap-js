@@ -5,6 +5,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { buildServer, refreshServerIdentity } from "../src/server.js";
 import { CONVERSATION_ID, PHONE_ID, CONTACT_ID, CUSTOMER_ID } from "./contract-fixtures.js";
 import { fullAccessIdentity } from "./helpers/identity.js";
+import { validadorSobDemanda } from "./helpers/validador-sob-demanda.js";
 
 vi.mock("node:fs/promises", () => ({ readFile: vi.fn(async () => "<!doctype html><title>BotoZap</title>") }));
 const clients: Client[] = [];
@@ -25,7 +26,7 @@ async function connect(uiEnabled = false, identity = fullAccessIdentity, uiCapab
   });
   const server = await buildServer({ apiKey: "bz_live_secret", baseUrl: "https://api.test/v1", uiEnabled, fetch }, identity);
   const [ct, st] = InMemoryTransport.createLinkedPair();
-  const client = new Client({ name: "extensions-test", version: "1" }, { capabilities: uiCapability !== false ? { extensions: { "io.modelcontextprotocol/ui": { mimeTypes:uiCapability === true ? ["text/html;profile=mcp-app"] : uiCapability } } } as any : {} });
+  const client = new Client({ name: "extensions-test", version: "1" }, { capabilities: uiCapability !== false ? { extensions: { "io.modelcontextprotocol/ui": { mimeTypes:uiCapability === true ? ["text/html;profile=mcp-app"] : uiCapability } } } as any : {}, jsonSchemaValidator: validadorSobDemanda() });
   await Promise.all([server.connect(st), client.connect(ct)]);
   clients.push(client);
   return { client, server, fetch };

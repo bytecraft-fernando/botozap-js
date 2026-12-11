@@ -4,13 +4,14 @@ import {InMemoryTransport} from '@modelcontextprotocol/sdk/inMemory.js';
 import {buildServer} from '../src/server.js';
 import {readLiveConversation} from '../src/resources/live-panel.js';
 import {fullAccessIdentity} from './helpers/identity.js';
+import {validadorSobDemanda} from './helpers/validador-sob-demanda.js';
 import {conversationId,conversation,customerId} from '../web/demo-data.js';
 import {reviewerContract} from './fixtures/app-reviewer.js';
 const clients:Client[]=[];
 async function connect(enabled=true,ui=true,identity=fullAccessIdentity){
  const fetch=vi.fn(async()=>Response.json({data:[],meta:{page:1,per_page:100,total_count:0,total_pages:1}}));
  const server=await buildServer({apiKey:'bz_live_test',baseUrl:'https://api.test/v1',uiEnabled:enabled,fetch},identity);
- const client=new Client({name:'3b',version:'1'},{capabilities:ui?{extensions:{'io.modelcontextprotocol/ui':{mimeTypes:['text/html;profile=mcp-app']}}}as any:{}});
+ const client=new Client({name:'3b',version:'1'},{capabilities:ui?{extensions:{'io.modelcontextprotocol/ui':{mimeTypes:['text/html;profile=mcp-app']}}}as any:{},jsonSchemaValidator:validadorSobDemanda()});
  const [ct,st]=InMemoryTransport.createLinkedPair();await Promise.all([server.connect(st),client.connect(ct)]);clients.push(client);return {client,fetch};
 }
 afterEach(async()=>{vi.unstubAllEnvs();await Promise.allSettled(clients.splice(0).map(c=>c.close()));});
