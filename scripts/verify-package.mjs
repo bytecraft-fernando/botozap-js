@@ -14,7 +14,8 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
+import { ehPrincipal } from "./principal.mjs";
 
 /** X.Y.Z, com pré-versão opcional. O canal sai da pré-versão: veja `canalDa`. */
 export const VERSAO = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?$/;
@@ -192,7 +193,7 @@ function expectedFromCheckout(sourceManifest, sdkManifest) {
   };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+if (ehPrincipal(import.meta.url)) {
   const [archive, source, sdk] = process.argv.slice(2);
   if (!archive || !source || !sdk) throw new Error("Uso: verify-package.mjs tarball package.json sdk/package.json");
   try {

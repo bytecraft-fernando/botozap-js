@@ -30,12 +30,12 @@ case "${1:-}" in
   *) uso ;;
 esac
 
-# O caminho físico (-P): os scripts que este gate chama por ele só rodam quando
-# o `process.argv[1]` bate com o `import.meta.url`, que o Node resolve sem link
-# simbólico. Com o caminho lógico, numa pasta com link no caminho (o TMPDIR do
-# macOS, onde o ensaio põe a cópia, é /var -> /private/var), o verify-package,
-# o verify-exports, o cliente da CLI e o conferir-instalacao saíam com 0 sem
-# conferir nada.
+# O caminho físico (-P). Numa pasta com link no caminho (o TMPDIR do macOS, onde
+# o ensaio põe a cópia, é /var -> /private/var), o verify-package, o
+# verify-exports, o cliente da CLI e o conferir-instalacao saíam com 0 sem
+# conferir nada, porque a guarda deles comparava o caminho lógico com o
+# `import.meta.url`, que o Node resolve sem link. A guarda agora compara o
+# caminho real (scripts/principal.mjs); o -P fica como segunda proteção.
 GATE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 GATE_TMP="$(mktemp -d "${TMPDIR:-/tmp}/botozap-release-gate.XXXXXX")"
 GATE_TARBALL_DIR="$GATE_TMP/tarballs"

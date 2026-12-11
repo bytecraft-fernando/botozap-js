@@ -43,7 +43,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
+import { ehPrincipal } from "./principal.mjs";
 import { canalDa, VERSAO, verifyTarball } from "./verify-package.mjs";
 
 const RAIZ = fileURLToPath(new URL("..", import.meta.url));
@@ -570,13 +571,17 @@ async function main(passo, args) {
     return console.log(`\nVerificado no registro. O registro desta publicação está em ${path.join(path.resolve(args[0]), REGISTRO)}`);
   }
   if (passo === "conferir-instalacao" && args.length === 2) {
-    return conferirInstalacao(path.resolve(args[0]), lerRegistro(path.resolve(args[1])));
+    const registro = lerRegistro(path.resolve(args[1]));
+    conferirInstalacao(path.resolve(args[0]), registro);
+    // Sem esta linha, o passo que passou e o que não rodou deixavam o mesmo log.
+    const pacotes = registro.pacotes.map((p) => `${p.nome}@${p.versao}`).join(", ");
+    return console.log(`O consumidor do registro instalou os bytes validados (${pacotes}), e a CLI e o MCP resolvem o SDK publicado junto`);
   }
   console.error("uso: node scripts/publicar.mjs preparar [--saida <pasta>] | publicar <pasta> | verificar <pasta>");
   process.exitCode = 2;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+if (ehPrincipal(import.meta.url)) {
   try {
     await main(process.argv[2], process.argv.slice(3));
   } catch (erro) {

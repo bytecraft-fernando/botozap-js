@@ -2,11 +2,12 @@
 // falso no lugar do npm. O fluxo inteiro, com o npm e um Verdaccio de verdade,
 // roda no `pnpm release:ensaio`.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   changesetsPendentes,
   compararVersoes,
@@ -450,6 +451,19 @@ test("o consumidor do registro instalou os bytes validados, e a CLI e o MCP reso
   assert.throws(() => conferirInstalacao(consumidor(registro, { integridadeDoMcp: "sha512-outro" }), registro), /@botozap\/mcp@0.29.0: instalou sha512-outro/);
   assert.throws(() => conferirInstalacao(consumidor(registro, { sdkDaCli: "0.31.0" }), registro), /@botozap\/cli resolveu @botozap\/sdk@0.31.0, e não 0.32.0/);
   assert.throws(() => conferirInstalacao(consumidor(registro, { override: true }), registro), /tem override/);
+});
+
+test("o conferir-instalacao do gate diz no log que passou, e não sai calado", () => {
+  const pasta = preparada();
+  const registro = lerRegistro(pasta);
+  const rodar = (dir) => spawnSync(process.execPath, [fileURLToPath(new URL("publicar.mjs", import.meta.url)), "conferir-instalacao", dir, pasta], { encoding: "utf8" });
+  const bom = rodar(consumidor(registro));
+  assert.equal(bom.status, 0, bom.stderr);
+  assert.match(bom.stdout, /O consumidor do registro instalou os bytes validados \(@botozap\/sdk@0\.32\.0, @botozap\/cli@0\.27\.0, @botozap\/mcp@0\.29\.0\)/);
+  const ruim = rodar(consumidor(registro, { integridadeDoMcp: "sha512-outro" }));
+  assert.equal(ruim.status, 1);
+  assert.match(ruim.stderr, /@botozap\/mcp@0\.29\.0: instalou sha512-outro/);
+  assert.equal(ruim.stdout, "");
 });
 
 test("lê a integridade de um pacote no pnpm-lock.yaml, e não a do snapshot", () => {
