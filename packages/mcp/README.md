@@ -212,20 +212,25 @@ padrões, o teto da Conta age antes) e 8 resources de Eventos por sessão. Com o
 padrões, uma chave sozinha tem no máximo 8 sessões (antes, 16); para uma chave
 sozinha voltar a 16, `BOTOZAP_MCP_MAX_SESSIONS_PER_ACCOUNT=16`. Acima de 70% do
 limite do heap do processo (`BOTOZAP_MCP_MAX_HEAP_PERCENT`), a sessão nova é
-recusada, e as abertas seguem; o mesmo vale para a requisição atendida sem sessão
-quando o id da sessão é desconhecido.
+recusada, e as abertas seguem, menos as ociosas (veja abaixo); o mesmo vale para a
+requisição atendida sem sessão quando o id da sessão é desconhecido.
 
-No teto de sessões, a sessão há mais tempo sem uso, sem `POST` ou `DELETE` em
+Só o `POST` e o `DELETE` contam como uso de uma sessão; o GET/SSE, aberto ou
+reaberto, não conta. O `POST` ou `DELETE` conta como em andamento desde que chega,
+inclusive enquanto a credencial é validada na API.
+
+No teto de sessões, a sessão há mais tempo sem `POST` ou `DELETE`, sem nenhum em
 andamento, cede a vaga: primeiro uma da mesma credencial e, no teto da Conta, depois
 uma de outra credencial da mesma Conta. Sessão de outra Conta nunca cede. Quando nada
 pode ceder, ou pela memória, o `initialize` recebe `429` JSON-RPC (`-32000`, "Limite
 de sessões MCP atingido."). No teto, a vaga volta quando uma sessão fecha ou é
 recolhida; pela memória, a sessão nova volta a abrir quando o heap fica abaixo do
 percentual. Na recusa pela memória, a sessão da mesma credencial há mais tempo sem
-uso, sem `POST` ou `DELETE` em andamento, cede antes: quem troca de sessão abre a
-nova quando o heap baixa. Sessão de outra credencial ou de outra Conta não cede por
-esse caminho. No teto de sessões, a sessão que cede a vaga só fecha quando a sessão
-nova vai ser montada, nunca para um pedido que a memória recusa.
+`POST` ou `DELETE` cede antes, se estiver sem nenhum há pelo menos 1 minuto: quem
+troca de sessão abre a nova quando o heap baixa, e a sessão usada há pouco segue,
+mesmo que o `initialize` se repita. Sessão de outra credencial ou de outra Conta não
+cede por esse caminho. No teto de sessões, a sessão que cede a vaga só fecha quando a
+sessão nova vai ser montada, nunca para um pedido que a memória recusa.
 
 `resources/unsubscribe` interrompe o consumo daquele resource; `DELETE /mcp`
 encerra a sessão e libera listeners/timers. Uma sessão que perde o transporte sem
