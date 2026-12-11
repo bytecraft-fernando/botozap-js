@@ -11,10 +11,11 @@ plataforma é fechado; o que vive aqui é a camada que ajuda quem integra.
 > quebrar nos pacotes, o fallback é sempre a API REST direto. O que vale a
 > partir da `1.0` está na [política de compatibilidade](./COMPATIBILITY.md).
 
-**Node suportado:** `>=22.12`, validado em CI no 22.12 e no 24
-(typecheck, testes, build, imports ESM/CJS, smokes de CLI/MCP e instalação dos
-tarballs reais num projeto limpo). A matriz contratual completa também está
-verde contra os handlers reais no repositório privado do core.
+**Node suportado:** `>=22.12`, validado em CI no 22.12 e na versão mais
+recente das linhas 22, 24 e 26 (typecheck, testes, build, imports ESM/CJS,
+smokes de CLI/MCP e instalação dos tarballs reais num projeto limpo). A matriz
+contratual completa também está verde contra os handlers reais no repositório
+privado do core.
 
 **Bugs:** [issues deste repositório](https://github.com/bytecraft-fernando/botozap-js/issues)
 — nunca inclua sua chave de API no relato.
