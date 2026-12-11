@@ -213,8 +213,8 @@ Trate o valor desconhecido: um `default` no `switch`, um texto genérico na tela
 
 - No SDK, todo campo de enum de uma resposta aceita qualquer `string` além dos valores
   conhecidos, para o compilador não prometer uma lista fechada. O padrão é
-  `ConsentState | (string & {})`, que mantém o autocompletar dos valores conhecidos; o
-  `MessageStatus`, mais antigo, usa `| string`. Em regra, o tipo com nome (`ConsentState`) é a
+  `ConsentState | (string & {})`, que mantém o autocompletar dos valores conhecidos.
+  Em regra, o tipo com nome (`ConsentState`) é a
   lista conhecida, e é ela que a entrada aceita: abrir uma entrada numa minor não quebra
   ninguém, fechá-la quebraria. Há entradas abertas de propósito. Os tipos com nome publicados
   abertos antes da 1.0 (`MessageChannel`, `MessageSource`, `BotoZapErrorCode` e outros)
