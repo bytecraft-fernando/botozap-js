@@ -16,7 +16,12 @@
  * recebe é entrada (num callback, ao contrário). Lista todo campo com união de
  * duas ou mais literais que fere a regra; as exceções ficam abaixo, cada uma
  * com o motivo. Um caso novo pede uma decisão aqui.
+ *
+ * Depois, percorre todo tipo exportado pelo `index`. Campo fechado que só esse
+ * passe alcança (um payload exportado com outro nome, que nenhum método devolve)
+ * não tem direção conhecida, e também pede decisão.
  */
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
@@ -50,10 +55,25 @@ const ABERTOS_NA_ENTRADA = [
   "ListWebhookDeliveriesParams.status",
 ];
 
-type Direction = "in" | "out";
+/**
+ * Fechados fora do alcance do `BotoZap`, de propósito. `outcome` e `retry`
+ * decidem se repetir um envio é seguro: o SDK normaliza o valor que não conhece
+ * para `undefined`, que se trata como `unknown`. `AiOperation` é o formato da
+ * tabela `AI_OPERATIONS`, escrita pelo próprio SDK; não vem da API.
+ */
+const FECHADOS_FORA_DO_ALCANCE = [
+  "AiOperation.scope",
+  "BotoZapError.outcome",
+  "BotoZapError.retry",
+  "SendFailureDetails.outcome",
+  "SendFailureDetails.retry",
+];
+
+/** `free`: tipo exportado que nem o `BotoZap` nem um `*Event` alcançam; a direção é desconhecida. */
+type Direction = "in" | "out" | "free";
 type Use = { dir: Direction; literals: number; open: boolean };
 
-function violations(): { closedInResponse: string[]; openInInput: string[] } {
+function violations(): { closedInResponse: string[]; openInInput: string[]; closedOutside: string[] } {
   const config = ts.getParsedCommandLineOfConfigFile(path.join(ROOT, "tsconfig.json"), {}, {
     ...ts.sys,
     onUnRecoverableConfigFileDiagnostic: () => {},
@@ -96,6 +116,7 @@ function violations(): { closedInResponse: string[]; openInInput: string[] } {
 
   const uses = new Map<ts.Node, Use[]>();
   const seen = new Set<string>();
+  const freeSymbols = new Set<ts.Symbol>();
   const skip = new Set(["Blob", "FormData", "AbortSignal", "Date", "ArrayBuffer", "Uint8Array", "File"]);
   const internal = (decl: ts.Declaration | undefined) =>
     !!decl &&
@@ -115,9 +136,16 @@ function violations(): { closedInResponse: string[]; openInInput: string[] } {
     const symbolName = type.getSymbol()?.getName() ?? "";
     if (skip.has(symbolName)) return;
     if (symbolName === "Promise") return checker.getTypeArguments(type as ts.TypeReference).forEach((t) => walk(t, dir));
+    // No passe sem direção, uma visita por declaração: o tipo genérico sem
+    // argumento geraria uma instância nova a cada nível, sem fim.
+    const symbol = type.getSymbol();
+    if (dir === "free" && symbol) {
+      if (freeSymbols.has(symbol)) return;
+      freeSymbols.add(symbol);
+    }
     for (const signature of type.getCallSignatures()) {
       for (const parameter of signature.getParameters()) {
-        walk(checker.getTypeOfSymbol(parameter), dir === "in" ? "out" : "in");
+        walk(checker.getTypeOfSymbol(parameter), dir === "in" ? "out" : dir === "out" ? "in" : "free");
       }
       walk(checker.getReturnTypeOfSignature(signature), dir);
     }
@@ -135,20 +163,33 @@ function violations(): { closedInResponse: string[]; openInInput: string[] } {
   }
 
   const index = checker.getSymbolAtLocation(program.getSourceFile(path.join(src, "index.ts"))!)!;
-  for (const exported of checker.getExportsOfModule(index)) {
-    const symbol = exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
-    if (exported.getName() === "BotoZap" || (/Event$/.test(exported.getName()) && symbol.flags & ts.SymbolFlags.Type)) {
-      walk(checker.getDeclaredTypeOfSymbol(symbol), "out");
-    }
+  const exportedTypes = checker
+    .getExportsOfModule(index)
+    .map((exported) => ({
+      name: exported.getName(),
+      symbol: exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported,
+    }))
+    .filter(({ symbol }) => symbol.flags & ts.SymbolFlags.Type);
+  for (const { name, symbol } of exportedTypes) {
+    if (name === "BotoZap" || /Event$/.test(name)) walk(checker.getDeclaredTypeOfSymbol(symbol), "out");
   }
+  // Depois, todo tipo exportado: o que só este passe alcança (payload com outro
+  // nome, estrutura avulsa) não tem direção conhecida.
+  for (const { symbol } of exportedTypes) walk(checker.getDeclaredTypeOfSymbol(symbol), "free");
 
   const closedInResponse = new Set<string>();
   const openInInput = new Set<string>();
+  const closedOutside = new Set<string>();
   for (const [decl, list] of uses) {
     if (list.some((u) => u.dir === "out" && !u.open && u.literals >= 2)) closedInResponse.add(nameOf(decl));
     if (list.some((u) => u.dir === "in" && u.open)) openInInput.add(nameOf(decl));
+    if (list.every((u) => u.dir === "free") && list.some((u) => !u.open && u.literals >= 2)) closedOutside.add(nameOf(decl));
   }
-  return { closedInResponse: [...closedInResponse].sort(), openInInput: [...openInInput].sort() };
+  return {
+    closedInResponse: [...closedInResponse].sort(),
+    openInInput: [...openInInput].sort(),
+    closedOutside: [...closedOutside].sort(),
+  };
 }
 
 it("campo de enum aceita valor novo na resposta e só os conhecidos na entrada", () => {
@@ -156,4 +197,32 @@ it("campo de enum aceita valor novo na resposta e só os conhecidos na entrada",
 
   expect(found.closedInResponse).toEqual([...FECHADOS_NA_RESPOSTA].sort());
   expect(found.openInInput).toEqual([...ABERTOS_NA_ENTRADA].sort());
+  expect(found.closedOutside).toEqual([...FECHADOS_FORA_DO_ALCANCE].sort());
 }, 120_000);
+
+/**
+ * `"a" | "b" | string` vira `string` para o compilador: some a lista no
+ * autocompletar, e a varredura acima não vê o campo. O aberto é
+ * `(string & {})`. Um id com valor especial (`string | "unassigned"`) não é
+ * enum e fica de fora: só conta a união com duas ou mais literais.
+ */
+it("enum aberto usa (string & {}), não | string", () => {
+  const src = path.join(ROOT, "src");
+  const found: string[] = [];
+  for (const file of fs.readdirSync(src, { recursive: true, encoding: "utf8" })) {
+    if (!file.endsWith(".ts")) continue;
+    const source = ts.createSourceFile(file, fs.readFileSync(path.join(src, file), "utf8"), ts.ScriptTarget.Latest, true);
+    const visit = (node: ts.Node): void => {
+      if (
+        ts.isUnionTypeNode(node) &&
+        node.types.some((t) => t.kind === ts.SyntaxKind.StringKeyword) &&
+        node.types.filter((t) => ts.isLiteralTypeNode(t) && ts.isStringLiteral(t.literal)).length >= 2
+      ) {
+        found.push(`${file}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
+  expect(found).toEqual([]);
+});

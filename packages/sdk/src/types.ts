@@ -1,9 +1,9 @@
-/** Status de uma mensagem no envio. A API pode evoluir os valores. */
 /**
- * Status da mensagem enviada. Mensagem de voz ouvida continua `read` (o
- * momento fica em `Message.played_at` e no evento `whatsapp.message.played`).
+ * Status da mensagem enviada. Aceita valor novo, que a API pode acrescentar.
+ * Mensagem de voz ouvida continua `read` (o momento fica em
+ * `Message.played_at` e no evento `whatsapp.message.played`).
  */
-export type MessageStatus = "sent" | "delivered" | "read" | "failed" | string;
+export type MessageStatus = "sent" | "delivered" | "read" | "failed" | (string & {});
 
 /**
  * Mensagem citada (resposta citando). `message_id` é o UUID interno da citada,
@@ -640,7 +640,7 @@ export interface EventList {
 export interface MediaUploadResult {
   ingest_id: string;
   target: {
-    kind: "meta_media" | "meta_resumable_asset" | string;
+    kind: "meta_media" | "meta_resumable_asset" | (string & {});
     /** Presente em `kind: "meta_media"` — id usável no envio de mensagens. */
     media_id?: string;
     /** Presente em `kind: "meta_resumable_asset"` — handle reutilizável. */

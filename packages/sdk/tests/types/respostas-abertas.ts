@@ -21,6 +21,7 @@ import type {
   Journey,
   JourneyCatalogTrigger,
   JourneyConfig,
+  MessageStatus,
   Opportunity,
   RecordConsentParams,
   SetupLink,
@@ -101,6 +102,33 @@ export async function filtroComValorDaResposta(boto: BotoZap, caso: AiCase) {
     await boto.ai.cases.list({ customer_id: "c", status: caso.status as "open" | "resolved" });
   }
 }
+
+// Devolver à entrada um campo lido da resposta: o valor pode ser um que o SDK não
+// conhece. Confira antes com uma função que devolve a lista conhecida, ou mande só
+// os campos que mudaram (o exemplo do docs/migracao-1.0.md).
+const STATUS_DO_COMPROMISSO: readonly AppointmentStatus[] = ["pending", "confirmed", "cancelled", "completed", "no_show"];
+const statusConhecido = (status: string): status is AppointmentStatus =>
+  (STATUS_DO_COMPROMISSO as readonly string[]).includes(status);
+
+export async function idaEVolta(boto: BotoZap, ap: Appointment) {
+  // @ts-expect-error `ap.status` pode ser um valor novo; a entrada só aceita os conhecidos.
+  await boto.appointments.update(ap.id, { status: ap.status });
+  // @ts-expect-error copiar o registro inteiro para criar outro leva o status junto.
+  await boto.appointments.create({ ...ap, scheduled_at: "2026-12-11T10:00:00Z" });
+  if (statusConhecido(ap.status)) {
+    await boto.appointments.update(ap.id, { status: ap.status, expected_revision: ap.revision });
+  }
+  const { status, ...copia } = ap;
+  void status;
+  await boto.appointments.create({ ...copia, scheduled_at: "2026-12-11T10:00:00Z" });
+}
+
+// `MessageStatus` aceita valor novo sem virar `string`: a lista conhecida continua
+// no autocompletar, e `Record` com o tipo exige as chaves conhecidas.
+export const statusNovo: MessageStatus = "valor_novo";
+// @ts-expect-error faltam sent, delivered, read e failed; use `Partial<Record<…>>`.
+export const contagem: Record<MessageStatus, number> = {};
+export const contagemParcial: Partial<Record<MessageStatus, number>> = { valor_novo: 1 };
 
 // Discriminante continua fechado: o estreitamento por `kind`/`status` funciona.
 export function discriminantes(trigger: JourneyCatalogTrigger, sync: AiAgentChannelSync) {

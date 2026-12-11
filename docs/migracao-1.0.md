@@ -75,6 +75,11 @@ function rotulo(status: AiCase["status"]): string {
 }
 ```
 
+`MessageStatus` e o `kind` de `MediaUploadResult.target` passam de `| string` para
+`| (string & {})`, como os outros: continuam aceitando qualquer string e voltam a mostrar os
+valores conhecidos no autocompletar. Um `Record<MessageStatus, …>` passa a exigir as chaves
+conhecidas; para guardar só as que vieram, use `Partial<Record<MessageStatus, …>>`.
+
 O tipo com nome (`ConsentState`, `AppointmentStatus`, `StageColor`, `AiProvider` e os outros)
 continua sendo a lista conhecida, a mesma que a entrada aceita; é o campo da resposta que
 acrescenta o valor novo (`Consent.state` é `ConsentState | (string & {})`). Guardar o campo
@@ -100,6 +105,27 @@ parâmetro de tipo `V`: sem ele (`JourneyConfig`), é a entrada fechada; a respo
 (`channel` em `conversations.list` e `channelAccounts.list`, `status` em `webhookDeliveries.list`,
 `tool_ids` em `ai.knowledge.coverage`) e o `type` de `contactFields.create`, que recebe o tipo do
 campo da resposta.
+
+Por isso, devolver à entrada um campo lido da resposta deixa de compilar:
+`appointments.update(ap.id, { status: ap.status })`, ou copiar um registro para criar outro
+(`appointments.create({ ...ap, scheduled_at })`). O valor pode ser um que esta versão do SDK não
+conhece, e a entrada só aceita os conhecidos. Mande só os campos que mudaram, ou confira o valor
+antes com uma função que devolve a lista conhecida:
+
+```ts
+const STATUS: readonly AppointmentStatus[] = ["pending", "confirmed", "cancelled", "completed", "no_show"];
+const statusConhecido = (status: string): status is AppointmentStatus =>
+  (STATUS as readonly string[]).includes(status);
+
+// Antes: await boto.appointments.update(ap.id, { status: ap.status });
+if (statusConhecido(ap.status)) {
+  await boto.appointments.update(ap.id, { status: ap.status, expected_revision: ap.revision });
+}
+
+// Antes: await boto.appointments.create({ ...ap, scheduled_at });
+const { status, ...copia } = ap;
+await boto.appointments.create({ ...copia, scheduled_at });
+```
 
 Continuam fechados de propósito: o campo que escolhe o formato do objeto numa união (como
 `JourneyCatalogTrigger.kind`, `FixedRuleMessage.type` e o `kind` do gatilho em
