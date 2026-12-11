@@ -12,10 +12,11 @@ const ts = createRequire(path.join(ROOT, "packages/sdk/package.json"))("typescri
 // resposta (`Conversation`), uma entrada (`ListConversationsParams`), uma lista de
 // valores aberta (`MessageStatus`), uma fechada de entrada (`ExportFormat`), um
 // genérico que só devolve (`CursorList`), um parâmetro sem nome (`exports.create`),
-// três uniões fechadas de resposta que a política deixa crescer (objetos com `kind`
-// em `Gatilho`, valores em `canal`, tipos com nome escolhidos por `tipo` em
-// `Anexo`) e três campos de resposta que não podem ganhar ramo (`codigo`,
-// `fep_expires_at` e `responsavel`).
+// quatro uniões fechadas de resposta que a política deixa crescer (objetos com `kind`
+// em `Gatilho`, valores de texto em `canal`, de número em `prioridade`, tipos com
+// nome escolhidos por `tipo` em `Anexo`) e cinco campos de resposta que não podem
+// ganhar ramo (`codigo`, `fep_expires_at`, `responsavel` e os booleanos `seguidor`
+// e `arquivada`).
 const BASE = `
 type MessageStatus = "sent" | "read" | (string & {});
 type ExportFormat = "json" | "csv";
@@ -35,6 +36,9 @@ interface Conversation {
   anexo?: Anexo;
   codigo: number | null;
   responsavel?: Pessoa | null;
+  prioridade: 1 | 2;
+  seguidor: boolean | null;
+  arquivada: true;
 }
 interface ListConversationsParams { customer_id?: string; limit?: number; destino?: { tipo: "email"; endereco: string } }
 declare class Conversations {
@@ -113,10 +117,29 @@ test("lista de valores num opcional que vira obrigatório não acusa valor saind
   ]);
 });
 
+test("enum de texto de resposta que ganha valor passa, e o --acrescentar o leva", () => {
+  assert.deepEqual(conferir(['canal: "whatsapp" | "instagram";', 'canal: "whatsapp" | "instagram" | "messenger";']), []);
+});
+
+test("enum de número de resposta que ganha valor passa, e o --acrescentar o leva", () => {
+  assert.deepEqual(conferir(["prioridade: 1 | 2;", "prioridade: 1 | 2 | 3;"]), []);
+});
+
+test("booleano de resposta não é enum: ganhar um valor cai, e o enum só cresce na própria espécie", () => {
+  const resposta = "Conversation (resposta: o tipo novo tem de caber no antigo)";
+  const casos = [
+    ["seguidor: boolean | null;", 'seguidor: boolean | "unknown" | null;'],
+    ["arquivada: true;", "arquivada: boolean;"],
+    ["arquivada: true;", 'arquivada: true | "pending";'],
+    ['canal: "whatsapp" | "instagram";', 'canal: "whatsapp" | "instagram" | 1;'],
+    ["prioridade: 1 | 2;", 'prioridade: 1 | 2 | "3";'],
+  ];
+  for (const troca of casos) assert.ok(cabecalhos(conferir(troca)).includes(resposta), troca[1]);
+});
+
 test("ramo novo numa união fechada de resposta passa, como o COMPATIBILITY.md deixa numa minor", () => {
   const novoKind = ['{ kind: "etapa"; etapa: string };', '{ kind: "etapa"; etapa: string } | { kind: "tag"; tag: string };'];
   assert.deepEqual(conferir(novoKind), []);
-  assert.deepEqual(conferir(['canal: "whatsapp" | "instagram";', 'canal: "whatsapp" | "instagram" | "messenger";']), []);
   assert.deepEqual(conferir(
     ["type Anexo = Imagem | Video;", 'interface Audio { tipo: "audio"; url: string; transcricao: string }\ntype Anexo = Imagem | Video | Audio;'],
     ["type Anexo,", "type Anexo, type Audio,"],

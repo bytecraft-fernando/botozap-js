@@ -350,8 +350,9 @@ function ausentes(antes, depois, donosAtuais) {
 
 /**
  * A base com os ramos que o atual acrescentou onde a política deixa: o alvo das
- * asserções de resposta. São dois casos: valor novo numa lista de valores (todo
- * membro da base é um literal) e formato novo numa união escolhida por um campo
+ * asserções de resposta. São dois casos: valor novo num campo de enum (todo
+ * membro da base é um literal de texto, ou todo é um literal de número, e o valor
+ * novo é da mesma espécie; booleano não é enum) e formato novo numa união escolhida por um campo
  * de texto de valor único comum a todos os objetos da base (`kind`, `type`). Os
  * ramos se casam pelo valor ou pelo discriminante; o do atual sem par na base
  * entra. Vale para a união (ou o tipo único) de um alias exportado não genérico
@@ -359,8 +360,9 @@ function ausentes(antes, depois, donosAtuais) {
  */
 function baseLarga(ts, checker, arquivo, atuais) {
   const exportados = nomesExportados(ts, arquivo);
-  const unitario = (tipo) => tipo.isStringLiteral() || tipo.isNumberLiteral() || (tipo.flags & ts.TypeFlags.BooleanLiteral) !== 0;
-  const literal = (tipo) => (tipo.flags & ts.TypeFlags.BooleanLiteral ? checker.typeToString(tipo) : JSON.stringify(tipo.value));
+  // As espécies de enum: texto ou número. `boolean | null` é `true | false | null`
+  // para o TypeScript, mas não é enum: ganhar `"unknown"` é troca de tipo.
+  const especies = [(tipo) => tipo.isStringLiteral(), (tipo) => tipo.isNumberLiteral()];
   const membros = (tipo) => (tipo.isUnion() ? semNulos(ts, tipo) : [tipo]);
   /** O valor de texto único de um campo (`kind: "tag"`), ou `null`. */
   const campoDeTexto = (tipo, campo) => {
@@ -409,18 +411,21 @@ function baseLarga(ts, checker, arquivo, atuais) {
     if (!atual) return [];
     const antigos = membros(checker.getTypeFromTypeNode(node));
     // A política abre dois casos (COMPATIBILITY.md, "Valores novos nas respostas"):
-    // valor novo num campo de enum, em que todo membro da base é um valor, e
+    // valor novo num campo de enum, em que todo membro da base é um literal de
+    // texto, ou todo é um literal de número, e o novo é da mesma espécie; e
     // formato novo numa união escolhida por um campo, em que todo membro da base
     // é um objeto com o mesmo campo de texto de valor único (`kind`, `type`). Fora
-    // disso, nada entra: `number | null` que ganha `"timeout"` cai.
-    const enumeracao = antigos.every(unitario);
-    const objeto = (membro) => !unitario(membro) && (membro.flags & ts.TypeFlags.Object) !== 0;
+    // disso, nada entra: `number | null` que ganha `"timeout"` e `boolean | null`
+    // que ganha `"unknown"` caem.
+    const especie = especies.find((doTipo) => antigos.every(doTipo));
+    const enumeracao = especie !== undefined;
+    const objeto = (membro) => (membro.flags & ts.TypeFlags.Object) !== 0;
     const discriminante = enumeracao || !antigos.every(objeto) ? [] : checker.getPropertiesOfType(antigos[0])
       .map((propriedade) => propriedade.name)
       .filter((campo) => antigos.every((membro) => campoDeTexto(membro, campo) !== null));
     if (!enumeracao && discriminante.length === 0) return [];
     const chave = (membro) => {
-      if (enumeracao) return unitario(membro) ? `=${literal(membro)}` : null;
+      if (enumeracao) return especie(membro) ? `=${JSON.stringify(membro.value)}` : null;
       const valores = objeto(membro) ? discriminante.map((campo) => campoDeTexto(membro, campo)) : [null];
       return valores.every((valor) => valor !== null) ? `{${valores.join(",")}}` : null;
     };
