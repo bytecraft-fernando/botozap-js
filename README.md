@@ -11,10 +11,11 @@ plataforma é fechado; o que vive aqui é a camada que ajuda quem integra.
 > quebrar nos pacotes, o fallback é sempre a API REST direto. O que vale a
 > partir da `1.0` está na [política de compatibilidade](./COMPATIBILITY.md).
 
-**Node suportado:** `>=22.12`, validado em CI no 22.12 e no 24
-(typecheck, testes, build, imports ESM/CJS, smokes de CLI/MCP e instalação dos
-tarballs reais num projeto limpo). A matriz contratual completa também está
-verde contra os handlers reais no repositório privado do core.
+**Node suportado:** `>=22.12`, validado em CI no 22.12 e na versão mais
+recente das linhas 22, 24 e 26 (typecheck, testes, build, imports ESM/CJS,
+smokes de CLI/MCP e instalação dos tarballs reais num projeto limpo). A matriz
+contratual completa também está verde contra os handlers reais no repositório
+privado do core.
 
 **Bugs:** [issues deste repositório](https://github.com/bytecraft-fernando/botozap-js/issues)
 — nunca inclua sua chave de API no relato.
@@ -49,11 +50,20 @@ pnpm typecheck
 pnpm test
 pnpm build
 pnpm gate:tarballs
+pnpm gate:tipos-sdk
 ```
 
 `gate:tarballs` empacota SDK, CLI e MCP, instala os três em um projeto temporário
 limpo e prova imports ESM/CJS, tipos, bins e um cliente MCP tools-only real. O
 diretório temporário é removido ao final e nenhuma credencial live é usada.
+
+`gate:tipos-sdk` instala o SDK empacotado em três projetos consumidores (ESM
+`nodenext`, CJS `node16` e `bundler`) e compila os usos típicos de
+`packages/sdk/tests/consumidores` com o TypeScript mínimo da política e com o
+atual. Nos projetos ESM e CJS, também executa os contratos de runtime (erros,
+`{ data }`, paginação, rede, cancelamento e prazo) contra o `dist/index.js` e o
+`dist/index.cjs`, com `fetch` falso e sem rede. Os dois gates usam o `dist`:
+rode depois do `pnpm build`.
 
 Versionamento com [Changesets](./.changeset) — tudo `0.x`, sem promessa de
 estabilidade prematura. A publicação continua sendo uma ação manual posterior

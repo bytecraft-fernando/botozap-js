@@ -29,10 +29,11 @@ jobs:
           --health-retries 5
     strategy:
       matrix:
-        # Todos os pacotes declaram >=22.12. O leg do mínimo pina '22.12'
-        # (setup-node resolve o patch mais novo de 22.12.x) para validar a
-        # compatibilidade declarada; 24 usa o patch corrente do major.
-        node-version: ["22.12", "24"]
+        # O COMPATIBILITY.md promete o mínimo e a versão mais recente de cada
+        # linha com suporte. Todos os pacotes declaram >=22.12: o leg do mínimo
+        # pina '22.12' (setup-node resolve o patch mais novo de 22.12.x); '22',
+        # '24' e '26' usam a versão corrente de cada linha.
+        node-version: ["22.12", "22", "24", "26"]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -48,6 +49,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
+          # Sem isso, o setup-node usa a versão que já está no cache do runner,
+          # que pode estar semanas atrás da mais recente da linha.
+          check-latest: true
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Nenhum fetch/cliente HTTP fora do SDK
@@ -114,7 +118,7 @@ jobs:
         run: pnpm run pack:check
       - name: Tarballs reais em projeto limpo (ESM/CJS/types/bins/tools-only)
         run: pnpm gate:tarballs
-      - name: Tipos do SDK em consumidores (tarball, ESM e CJS, TypeScript mínimo e atual)
+      - name: Tipos e runtime do SDK em consumidores (tarball, ESM e CJS, TypeScript mínimo e atual)
         run: pnpm gate:tipos-sdk
 
   # A matriz contratual REAL (SDK dist → handlers reais, Postgres local) vive no
