@@ -451,14 +451,25 @@ catch (err) {
 
 ### Recusas de plano
 
-`isPlanError(err)` reconhece recusas que só um upgrade resolve (retry não):
+`isPlanError(err)` reconhece recusas que só um upgrade resolve (retry não).
+Ele decide pelo `code`, não pelo status: 403 também é falta de escopo
+(`forbidden_scope`), e 422 também é campo inválido.
 `403 plan_restricted` nas escritas de IA, Agenda, Calendário, Jornadas, execuções,
-Regras de mensagem do Direct e Perguntas e menu do Instagram
-(`422 plan_restricted` em funil, aquecimento e regras de comentário),
-`429 free_form_limit_reached` (limite de mensagens 1:1 do Free),
+Regras de mensagem do Direct, Perguntas e menu do Instagram, automação do número e
+IA dos comentários (`422 plan_restricted` em funil, transmissões e regras de comentário),
+`403 feature_unavailable` no CRM (`opportunities`, `demands`) e no Radar, leituras
+incluídas (`422 feature_unavailable` nas propostas comerciais da IA, numa Conta que
+tem os agentes de IA e não tem o CRM), `429 free_form_limit_reached` (limite de mensagens 1:1 do Free),
 `402 free_number_cap` (setup além do teto de Números do Free ou envio por um
 Número suspenso) e `402 free_cap` (2º Cliente no Free ou envio por um Cliente
-suspenso). O catálogo de IA tem só `openai` e `anthropic`
+suspenso). Um caso usa o mesmo código e não é plano: a regra de comentário com
+`live: true` responde `422 feature_unavailable` enquanto as lives estão em
+liberação, em qualquer plano. Ali `isPlanError` é `true`, mas assinar não
+resolve: escolha um post. Em `createCommentRule` e `updateCommentRule` com
+`live: true`, trate `feature_unavailable` antes do `isPlanError`. A rota de cada
+recusa está na
+[Referência da API](https://botozap.com.br/docs/referencia#recurso-fora-do-plano).
+O catálogo de IA tem só `openai` e `anthropic`
 (`AI_CREDENTIAL_PROVIDERS`, tipo `AiEnabledProvider`): as entradas (credencial,
 vínculo, modelos, tarifa, agente) só aceitam esses dois; qualquer outro provedor
 responde `422 provider_not_enabled`, também ao reativar a credencial (`update` com
