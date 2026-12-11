@@ -197,9 +197,8 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-    env:
-      BOTOZAP_API_KEY: ${{ secrets.BOTOZAP_SANDBOX_API_KEY }}
-      BOTOZAP_API_URL: ${{ vars.BOTOZAP_SANDBOX_API_URL }}
+    # A chave e a URL do sandbox só chegam aos três passos que as usam, cada um com o
+    # seu `env`: o checkout, as actions, o install e o build rodam sem elas.
     steps:
       - uses: actions/checkout@v4
         with:
@@ -216,6 +215,9 @@ jobs:
       - run: pnpm build
       - name: Exigir exclusivamente credencial sandbox
         shell: bash
+        env:
+          BOTOZAP_API_KEY: ${{ secrets.BOTOZAP_SANDBOX_API_KEY }}
+          BOTOZAP_API_URL: ${{ vars.BOTOZAP_SANDBOX_API_URL }}
         run: |
           if [[ -z "$BOTOZAP_API_KEY" ]]; then
             echo "::error::Configure o secret BOTOZAP_SANDBOX_API_KEY"
@@ -230,18 +232,24 @@ jobs:
             exit 1
           fi
       - name: Enviar mensagem pelo MCP ao sandbox real
+        env:
+          BOTOZAP_API_KEY: ${{ secrets.BOTOZAP_SANDBOX_API_KEY }}
+          BOTOZAP_API_URL: ${{ vars.BOTOZAP_SANDBOX_API_URL }}
         run: pnpm --filter @botozap/mcp smoke:sandbox
       # Smoke do candidato (botozap#423, fase 5): instala o SDK, a CLI e o MCP
       # numa pasta temporária e confere SDK, erros, CLI em script, MCP stdio com
-      # reconexão pelo cursor e isolamento do sandbox. Sem `versao`, o candidato
-      # são os tarballs do `release:preparar` deste commit, que recusa commit com
-      # changeset pendente: o disparo sem `versao` vale no commit da versão. Com
-      # `versao`, os três vêm do npm. A chave precisa dos escopos messages:send,
-      # messages:read e events:read; o script confere isso no GET /v1/me antes de
-      # instalar e mascara a chave em toda saída.
+      # reconexão pelo cursor e isolamento do sandbox. Com `versao`, os três vêm do
+      # npm. Sem `versao`, o candidato são os tarballs do `release:preparar` deste
+      # commit, o que só vale no commit da versão: num commit com changeset
+      # pendente, o passo avisa no log e no resumo do job e pula, sem reprovar o
+      # disparo. A chave precisa dos escopos messages:send, messages:read e
+      # events:read; o script confere isso no GET /v1/me antes de instalar e
+      # mascara a chave em toda saída.
       - name: Smoke do candidato no sandbox real
         shell: bash
         env:
+          BOTOZAP_API_KEY: ${{ secrets.BOTOZAP_SANDBOX_API_KEY }}
+          BOTOZAP_API_URL: ${{ vars.BOTOZAP_SANDBOX_API_URL }}
           VERSAO: ${{ inputs.versao }}
         run: |
           if [[ -n "$VERSAO" ]]; then
