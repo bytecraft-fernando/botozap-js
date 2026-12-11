@@ -51,12 +51,13 @@ const MUDANCAS_DE_PROPOSITO = [
     quebra: "configure_radar_stage_rule perfil: saiu de sandbox",
     motivo:
       "A API sempre recusou a chave sandbox nessa rota (403 sandbox_forbidden): a ferramenta deixou de aparecer para quem nunca pôde usá-la.",
-    onde: ".changeset/menores-revisoes-118-119.md (fase 2 da botozap#423, menores da revisão do #118 e do #119)",
+    onde:
+      "docs/migracao-1.0.md (MCP: A chave sandbox deixa de ver configure_radar_stage_rule) e .changeset/menores-revisoes-118-119.md (fase 2 da botozap#423)",
   },
   {
     quebra: "configure_radar_stage_rule perfil: saiu de sandbox_com_telas",
     motivo: "A mesma mudança, no catálogo da chave sandbox com as telas negociadas.",
-    onde: ".changeset/menores-revisoes-118-119.md",
+    onde: "docs/migracao-1.0.md e .changeset/menores-revisoes-118-119.md, os mesmos da linha acima",
   },
 ];
 
