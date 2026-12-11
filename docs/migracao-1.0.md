@@ -158,6 +158,14 @@ não tem método, use `client.request()`, que segue no contrato.
   `isConsentRevoked` e `isBusinessPaymentRequired` estreitam para o código exato
   (`BotoZapError & { code: "free_cap" }`). Depois de um `instanceof BotoZapError`, o ramo
   falso continua `BotoZapError`, e `if (isPlanError(e)) …; return e.code` passa a compilar.
+- `isPlanError` reconhece também `feature_unavailable`, que entra no fim de `PLAN_ERROR_CODES`.
+  A API recusa com ele o CRM (`opportunities`, `demands`) e o Radar fora do plano, com 403 e
+  leituras incluídas, e as propostas comerciais da IA numa Conta sem o CRM, com 422. Antes, o 403
+  do CRM e do Radar não contava como recusa de plano. Um `switch` que cobre todos os valores do
+  `code` estreitado por `isPlanError` precisa tratar o valor novo. Um caso usa o mesmo código e
+  não é plano: a regra de comentário com `live: true` responde 422 `feature_unavailable` enquanto
+  as lives estão em liberação. Ali `isPlanError` dá `true`, mas assinar não resolve: se você
+  mostra "assine" quando `isPlanError` dá `true`, trate esse caso antes.
 - `AiInput<"agents", "get">` e `AiOutput<"agents", "get">` dão nome à entrada e ao resultado
   de qualquer método de `client.ai`, cujas entradas muitas vezes são declaradas por extenso.
 - `PendingSend` e `PendingSendMarkResult` são exportados.
@@ -307,6 +315,8 @@ completo (chave de API) não precisa mudar nada, a não ser em dois casos. Quem 
 partir do `outputSchema` ajusta esse código. Quem roda automação sem ninguém olhando, num app
 que pede confirmação antes de ferramenta destrutiva, libera `ai_memory_create_entry` na
 configuração do app (veja [abaixo](#criar-entrada-de-memória-passa-a-ser-destrutiva)).
+À parte disso, quem opera o MCP por HTTP confere os limites que desceram por segurança (veja
+[abaixo](#modo-remoto-limites-mais-baixos-por-segurança)).
 
 ### Valor novo num campo de enum chega na resposta
 
@@ -404,6 +414,32 @@ ter a ferramenta nova, atualize o MCP.
 
 O `CHANGELOG.md` passa a ir no pacote do npm, ao lado do `README.md` e da `LICENSE`.
 **O que fazer:** nada.
+
+### Modo remoto: limites mais baixos, por segurança
+
+Só para quem opera o transporte Streamable HTTP (`BOTOZAP_MCP_TRANSPORT=streamable-http`). Três
+padrões desceram, por segurança, para proteger a memória do processo, que é compartilhada entre
+as Contas, e a validação de credenciais na API. A [política](../COMPATIBILITY.md#mcp-botozapmcp)
+permite descer esses limites por segurança.
+
+| Limite | Até a 0.28.0 | Agora | Para mudar |
+| --- | --- | --- | --- |
+| Sessões de uma chave sozinha | 16 | 8: o teto novo é por Conta, somadas todas as credenciais dela, e o de 16 por chave continua | `BOTOZAP_MCP_MAX_SESSIONS_PER_ACCOUNT=16` volta às 16 |
+| Sessão nova com pouca memória | sem recusa | recusada acima de 70% do limite do heap do processo; as abertas seguem, menos as ociosas | `BOTOZAP_MCP_MAX_HEAP_PERCENT`, um inteiro de 1 a 100 |
+| Validações de credencial que a API recusa (`401`) | sem teto | 60 por minuto por cliente/IP (no IPv6, por /64) | `BOTOZAP_MCP_AUTH_FAILURE_LIMIT_PER_CLIENT`, um inteiro positivo |
+
+- **No teto de sessões e pela memória,** o `initialize` recebe `429` JSON-RPC (`-32000`, "Limite
+  de sessões MCP atingido."). No teto, antes da recusa, a sessão há mais tempo sem `POST` ou
+  `DELETE`, sem nenhum em andamento, cede a vaga: primeiro uma da mesma credencial e, no teto da
+  Conta, depois uma de outra credencial da mesma Conta. Sessão de outra Conta nunca cede.
+- **No teto de validações recusadas,** a credencial que o processo ainda não validou recebe `429`
+  JSON-RPC (`-32001`, "Limite de introspecção atingido.") com `Retry-After: 60`, sem ir à API. A
+  validada há menos de 60 s segue atendida.
+
+Os detalhes estão no [README do MCP](../packages/mcp/README.md#streamable-http-operador-da-plataforma).
+**O que fazer:** se os hosts abrem mais de 8 sessões ao mesmo tempo numa Conta, somadas as
+credenciais dela, suba `BOTOZAP_MCP_MAX_SESSIONS_PER_ACCOUNT`. Antes de subir os outros dois, confira a memória do
+processo e o tráfego de credenciais recusadas.
 
 ### Modo remoto: o upload em URL assinada é reconhecido pelo destino
 
