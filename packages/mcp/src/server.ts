@@ -31,6 +31,7 @@ import { registerUsageTools } from "./tools/usage.js";
 import { registerBillingTools } from "./tools/billing.js";
 import { registerExportTools } from "./tools/exports.js";
 import {
+  eventCredentialAccepted,
   registerEventResources,
   type EventSignalSource,
 } from "./resources/events.js";
@@ -63,6 +64,11 @@ export interface BuildServerOptions {
   maxEventSubscriptions?: number;
   /** Sinal compartilhado usado pelo transporte remoto; o payload vem da API. */
   eventSignal?: EventSignalSource;
+  /**
+   * As assinaturas de Eventos pararam porque a API recusou a credencial da
+   * leitura (`401`, ou ela não serve mais a esta sessão).
+   */
+  onEventCredentialRejected?: () => void;
 }
 
 /** Snapshot from `/me`; pass only between internal HTTP bootstrap helpers. */
@@ -76,6 +82,14 @@ export type ApiIdentity = {
 const permissionRefreshers = new WeakMap<McpServer, (identity: ApiIdentity) => void>();
 export function refreshServerIdentity(server: McpServer, identity: ApiIdentity): void {
   permissionRefreshers.get(server)?.(identity);
+}
+
+/**
+ * Um pedido com a credencial aceita atualizou a sessão: as assinaturas de
+ * Eventos paradas voltam se a identidade lê Eventos.
+ */
+export function acceptEventCredential(server: McpServer, identity: ApiIdentity): void {
+  eventCredentialAccepted(server, isToolAllowed(EVENT_RESOURCE_POLICY, identity));
 }
 
 export class IntrospectionError extends Error {
@@ -193,6 +207,7 @@ export async function buildServer(
         maxSubscriptions: options.maxEventSubscriptions,
         pollIntervalMs: options.eventPollIntervalMs ?? 1_500,
         eventSignal: options.eventSignal,
+        onCredentialRejected: options.onEventCredentialRejected,
       })
     : () => {};
   server.registerTool(
