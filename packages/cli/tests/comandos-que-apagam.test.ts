@@ -11,9 +11,11 @@
  * `ai memory archive-entry`, desfeito por `reactivate-entry`), desfazer vínculo
  * (`unlink-conversation`) e desbloquear não pedem.
  *
- * A trava pega também nomes que ainda não existem na árvore (`archive*`,
- * `purge`, `reset`, `destroy`, `wipe`, `erase`, `drop`, `truncate`): um comando
- * novo com esses nomes precisa de `--yes` ou de entrar, com o motivo, em
+ * A trava usa o mesmo `DESTRUCTIVE_NAME` que decide a confirmação de uma
+ * operação de IA nova: a palavra em qualquer posição do nome (`bulk-delete`) e
+ * também nomes que ainda não existem na árvore (`archive*`, `purge`, `reset`,
+ * `destroy`, `wipe`, `erase`, `drop`, `truncate`, `discard`, `uninstall`). Um
+ * comando novo com esses nomes precisa de `--yes` ou de entrar, com o motivo, em
  * `WITH_WAY_BACK`.
  */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -25,6 +27,7 @@ import { AI_CONFIGURABLE_PURPOSES, AI_OPERATIONS } from "@botozap/sdk";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConfirmationError } from "../src/client.js";
 import { AI_CONFIRM } from "../src/commands/ai.js";
+import { DESTRUCTIVE_NAME } from "../src/commands/shared.js";
 import { createProgram } from "../src/program.js";
 
 const CONFIRMED = [
@@ -56,9 +59,6 @@ const CONFIRMED = [
   "botozap webhooks delete",
   "botozap billing slots cancel",
 ].sort();
-
-const DESTRUCTIVE_NAME =
-  /^(delete|remove|cancel|revoke|disconnect|clear|archive|purge|reset|destroy|wipe|erase|drop|truncate)(-|$)/;
 
 /** Comandos com nome destrutivo que têm volta e por isso não pedem `--yes`. */
 const WITH_WAY_BACK: Readonly<Record<string, string>> = {

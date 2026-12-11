@@ -170,9 +170,11 @@ botozap status
 IA (`botozap ai`, BYOK; scopes `agents:read`/`agents:write`). Cada operação lê os
 campos de `--input-file` e mostra os campos em `--help`. Os comandos saem do
 catálogo de operações do `@botozap/sdk` instalado, então crescem com ele: com um
-SDK mais novo, uma operação nova já aparece como comando, e a que apaga (método
-DELETE ou nome como `delete`, `remove`, `purge`) pede `--yes`. A lista abaixo é a
-do SDK que acompanha esta versão da CLI:
+SDK mais novo, uma operação nova já aparece como comando. Ela pede `--yes` quando o
+método é DELETE ou quando muda dado e tem no nome, em qualquer posição, uma palavra
+como `delete`, `remove`, `purge`, `discard` ou `uninstall` (`bulk-delete`,
+`discard-draft`). Uma leitura (GET) nunca pede, mesmo com um nome desses. A lista
+abaixo é a do SDK que acompanha esta versão da CLI:
 
 ```
 botozap ai conversation-control <id>

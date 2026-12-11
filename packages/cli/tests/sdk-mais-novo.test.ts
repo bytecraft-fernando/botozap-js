@@ -5,6 +5,11 @@
  * numa versão nova, e a CLI tem de: subir sem erro, expor a operação nova e
  * executá-la de ponta a ponta, pedir `--yes` na que apaga e manter os próprios
  * comandos quando o nome coincide.
+ *
+ * A confirmação tem dois critérios, e cada operação simulada atende a um só,
+ * para cada um reprovar sozinho: o método DELETE, e o nome destrutivo em
+ * qualquer posição num método que muda dado. Uma leitura (GET) nunca pede,
+ * mesmo com nome destrutivo.
  */
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -20,6 +25,28 @@ import { run } from "./helpers.js";
 const ID = "11111111-1111-4111-8111-111111111111";
 const CUSTOMER = "22222222-2222-4222-8222-222222222222";
 
+/** Operação simulada só com `customer_id`, para os casos da confirmação. */
+const simple = (group: string, name: string, method: string): AiOperation => ({
+  group, name, method, path: `/ai/${group}/${name}`, shape: "item",
+  description: "Operação que esta CLI não conhece.", fields: { customer_id: { type: "uuid", optional: false } },
+});
+
+/** Operações novas que apagam: pedem `--yes`. Cada uma atende a um critério só. */
+const ASKS: readonly (readonly [string, string, string, string])[] = [
+  ["DELETE de nome neutro (só o método)", "knowledge", "expired", "DELETE"],
+  ["POST com o nome no início (só o nome)", "knowledge", "purge", "POST"],
+  ["POST com o nome no meio", "knowledge", "bulkDelete", "POST"],
+  ["POST discard", "agents", "discardDraft", "POST"],
+  ["POST uninstall", "skills", "uninstall", "POST"],
+];
+
+/** Operações novas que não pedem `--yes`. */
+const DOES_NOT_ASK: readonly (readonly [string, string, string, string])[] = [
+  ["GET de nome destrutivo (leitura)", "operator", "dropOffs", "GET"],
+  ["GET que começa com reset (leitura)", "operator", "resetHistory", "GET"],
+  ["POST com a palavra só dentro de outra (unarchive)", "agents", "unarchive", "POST"],
+];
+
 /** O que um SDK mais novo acrescentaria ao catálogo. */
 const NEWER: AiOperation[] = [
   {
@@ -32,10 +59,7 @@ const NEWER: AiOperation[] = [
     group: "novoGrupo", name: "list", method: "GET", path: "/ai/novo-grupo", shape: "offset",
     description: "Grupo que esta CLI não conhece.", fields: { customer_id: { type: "uuid", optional: false } },
   },
-  {
-    group: "knowledge", name: "purge", method: "DELETE", path: "/ai/knowledge/purge", shape: "empty",
-    description: "Apaga tudo.", fields: { customer_id: { type: "uuid", optional: false } },
-  },
+  ...[...ASKS, ...DOES_NOT_ASK].map(([, group, name, method]) => simple(group, name, method)),
   {
     group: "files", name: "upload", method: "POST", path: "/ai/files/upload", shape: "item",
     description: "Mesmo nome do upload próprio da CLI.", fields: { customer_id: { type: "uuid", optional: false } },
@@ -49,6 +73,7 @@ const NEWER: AiOperation[] = [
 const catalog = AI_OPERATIONS as AiOperation[];
 const fetch = vi.fn();
 let directory: string;
+let originalTty: PropertyDescriptor | undefined;
 
 beforeAll(() => {
   catalog.push(...NEWER);
@@ -60,18 +85,25 @@ beforeEach(async () => {
   directory = await mkdtemp(join(tmpdir(), "botozap-cli-sdk-novo-"));
   fetch.mockReset().mockImplementation(async () => Response.json({ data: { id: ID } }));
   vi.stubGlobal("fetch", fetch);
+  // Fora de um terminal: sem `--yes`, a confirmação recusa em vez de perguntar.
+  originalTty = Object.getOwnPropertyDescriptor(process.stdin, "isTTY");
+  Object.defineProperty(process.stdin, "isTTY", { value: false, configurable: true });
 });
 afterEach(async () => {
   vi.unstubAllGlobals();
+  if (originalTty) Object.defineProperty(process.stdin, "isTTY", originalTty);
+  else delete (process.stdin as { isTTY?: boolean }).isTTY;
   await rm(directory, { recursive: true, force: true });
 });
 
-async function call(argv: string[], input: unknown) {
+async function call(argv: string[], input: unknown, extra: string[] = []) {
   const file = join(directory, "input.json");
   await writeFile(file, JSON.stringify(input));
-  return run(registerAi, ["ai", ...argv, "--input-file", file,
+  return run(registerAi, ["ai", ...argv, "--input-file", file, ...extra,
     "--api-key", "bz_live_unit", "--api-url", "https://api.test/v1", "-o", "json"]);
 }
+
+const kebab = (value: string) => value.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
 function find(parent: Command, ...path: string[]): Command | undefined {
   let current: Command | undefined = parent;
@@ -116,18 +148,24 @@ describe("a CLI com um SDK mais novo", () => {
     expect(String(fetch.mock.calls[0]![0])).toBe(`https://api.test/v1/ai/novo-grupo?customer_id=${CUSTOMER}`);
   });
 
-  it("pede --yes na operação nova que apaga", async () => {
-    const refused = await call(["knowledge", "purge"], { customer_id: CUSTOMER });
+  it.each(ASKS)("pede --yes na operação nova que apaga: %s", async (_case, group, name, method) => {
+    const argv = [kebab(group), kebab(name)];
+    const refused = await call(argv, { customer_id: CUSTOMER });
     expect(refused.error).toBeInstanceOf(ConfirmationError);
     expect((refused.error as Error).message).toBe(
-      "Isto executa ai knowledge purge, que pode não ter volta. Confirme com --yes.");
+      `Isto executa ai ${argv.join(" ")}, que pode não ter volta. Confirme com --yes.`);
     expect(fetch).not.toHaveBeenCalled();
 
-    fetch.mockImplementation(async () => new Response(null, { status: 204 }));
-    const confirmed = await run(registerAi, ["ai", "knowledge", "purge", "--yes",
-      "--input-file", join(directory, "input.json"),
-      "--api-key", "bz_live_unit", "--api-url", "https://api.test/v1", "-o", "json"]);
+    const confirmed = await call(argv, { customer_id: CUSTOMER }, ["--yes"]);
     expect(confirmed.error).toBeUndefined();
-    expect((fetch.mock.calls[0]![1] as RequestInit).method).toBe("DELETE");
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect((fetch.mock.calls[0]![1] as RequestInit).method).toBe(method);
+  });
+
+  it.each(DOES_NOT_ASK)("não pede --yes: %s", async (_case, group, name, method) => {
+    const result = await call([kebab(group), kebab(name)], { customer_id: CUSTOMER });
+    expect(result.error).toBeUndefined();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect((fetch.mock.calls[0]![1] as RequestInit).method).toBe(method);
   });
 });

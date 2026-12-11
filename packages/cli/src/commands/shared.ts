@@ -90,6 +90,16 @@ export const YES_FLAG = "--yes";
 export const YES_HELP = "confirma sem perguntar (obrigatório fora de um terminal)";
 
 /**
+ * Nome de comando que apaga, remove, cancela, revoga, desconecta, limpa, arquiva,
+ * descarta, desinstala ou afins. A palavra vale em qualquer posição do nome em
+ * kebab (`delete`, `bulk-delete`, `discard-draft`), mas só inteira: `undelete`
+ * não conta. O nome sozinho não decide: `drop-offs` conta como `drop`, e por
+ * isso uma leitura nunca pede `--yes` (ver `confirmationFor` em `ai.ts`).
+ */
+export const DESTRUCTIVE_NAME =
+  /(^|-)(delete|remove|cancel|revoke|disconnect|clear|archive|purge|reset|destroy|wipe|erase|drop|truncate|discard|uninstall)(-|$)/;
+
+/**
  * Faz uma pergunta e devolve a resposta, ou `null` quando o stdin fecha sem
  * resposta (Ctrl+D, EOF). Sem tratar o fechamento, a pergunta ficava pendente
  * e o Node saía com 0 sem fazer nada. A última linha sem quebra (`printf chave |`)

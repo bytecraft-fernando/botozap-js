@@ -3,6 +3,7 @@ import { basename } from "node:path";
 import type { Command } from "commander";
 import { AI_CONFIGURABLE_PURPOSES, AI_OPERATIONS, type AiOperation } from "@botozap/sdk";
 import { operation } from "./attendance.js";
+import { DESTRUCTIVE_NAME } from "./shared.js";
 const kebab = (value: string) =>
   value.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 /**
@@ -25,20 +26,21 @@ export const AI_CONFIRM: Readonly<Record<string, string>> = {
 };
 /** Arquivar com volta não pede `--yes` (ver `AI_CONFIRM`). */
 const AI_REVERSIBLE: ReadonlySet<string> = new Set(["agents.archive", "memory.archiveEntry"]);
-/** Nome que apaga, remove, cancela, revoga, desconecta, limpa, arquiva ou afins. */
-const DESTRUCTIVE_NAME =
-  /^(delete|remove|cancel|revoke|disconnect|clear|archive|purge|reset|destroy|wipe|erase|drop|truncate)(-|$)/;
 /** Comandos próprios da CLI dentro dos grupos de IA, fora do catálogo do SDK. */
 const OWN_SUBCOMMANDS: Readonly<Record<string, readonly string[]>> = { files: ["upload"] };
 
 /**
  * Aviso da confirmação de uma operação. Uma operação que chega com um SDK mais
- * novo, sem texto próprio em `AI_CONFIRM`, pede `--yes` se o método (DELETE) ou o
- * nome disser que ela apaga.
+ * novo, sem texto próprio em `AI_CONFIRM`, pede `--yes` se muda dado e o método
+ * (DELETE) ou o nome (`DESTRUCTIVE_NAME`, em qualquer posição: `bulk-delete`,
+ * `discard-draft`) disser que ela apaga. Uma leitura (GET) nunca pede, mesmo com
+ * nome destrutivo (`drop-offs`). O que esta regra decidir fica até a 2.0: passar
+ * a pedir `--yes`, ou deixar de pedir, quebra script.
  */
 function confirmationFor(op: AiOperation): string | undefined {
   const key = `${op.group}.${op.name}`;
   if (key in AI_CONFIRM || AI_REVERSIBLE.has(key)) return AI_CONFIRM[key];
+  if (op.method === "GET") return undefined;
   if (op.method === "DELETE" || DESTRUCTIVE_NAME.test(kebab(op.name)))
     return `Isto executa ai ${kebab(op.group)} ${kebab(op.name)}, que pode não ter volta.`;
   return undefined;
