@@ -165,8 +165,9 @@ não tem método, use `client.request()`, que segue no contrato.
 
 ## CLI (`@botozap/cli`)
 
-As mudanças abaixo saem numa `0.x` antes da 1.0. As que quebram algo vêm primeiro, depois o que
-só acrescenta; as descontinuadas, no fim, continuam funcionando até a 2.0.
+Tudo abaixo sai junto, na `0.28.0`: quem vem da `0.26.0` (a última publicada antes) ou da
+`0.27.0` encontra as mesmas mudanças. As que quebram algo vêm primeiro, depois o que só acrescenta;
+as descontinuadas, no fim, continuam funcionando até a 2.0.
 
 ### Comandos que apagam pedem `--yes`
 
