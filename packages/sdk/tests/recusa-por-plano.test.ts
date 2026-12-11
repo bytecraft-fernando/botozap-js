@@ -19,6 +19,18 @@ describe("isPlanError nas recusas por plano", () => {
     ["422 plan_restricted (transmissão)", 422, "plan_restricted", (c: BotoZap) => c.broadcasts.send("b1")],
     ["403 feature_unavailable (CRM, leitura)", 403, "feature_unavailable", (c: BotoZap) => c.opportunities.list({ customer_id: "c1" })],
     ["403 feature_unavailable (Radar)", 403, "feature_unavailable", (c: BotoZap) => c.radar.list({ customer_id: "c1" })],
+    [
+      "422 feature_unavailable (proposta comercial, pedido)",
+      422,
+      "feature_unavailable",
+      (c: BotoZap) => c.ai.commercialProposals.request({ customer_id: "c1", opportunity_id: "o1", request_key: "k1" }),
+    ],
+    [
+      "422 feature_unavailable (proposta comercial, decisão)",
+      422,
+      "feature_unavailable",
+      (c: BotoZap) => c.ai.commercialProposals.decide({ customer_id: "c1", id: "p1", decision: "approve", seq: 1 }),
+    ],
   ])("reconhece %s", async (_nome, status, code, chamar) => {
     const erro = await erroDe(chamar(recusa(status, code)));
 
@@ -27,23 +39,30 @@ describe("isPlanError nas recusas por plano", () => {
     expect(isPlanError(erro)).toBe(true);
   });
 
-  it("reconhece o 422 feature_unavailable das propostas comerciais", () => {
-    expect(isPlanError(new BotoZapError("feature_unavailable", "Recusado.", 422))).toBe(true);
+  // O mesmo 422 feature_unavailable das propostas, sem ser plano: a Regra de comentário com
+  // live: true enquanto as lives estão em liberação. O JSDoc e o README dizem que ali isPlanError
+  // é true e que só a chamada separa os dois casos.
+  it.each([
+    ["createCommentRule", (c: BotoZap) => c.channelAccounts.createCommentRule("ca1", { dm_text: "Oi! Segue o link.", live: true })],
+    ["updateCommentRule", (c: BotoZap) => c.channelAccounts.updateCommentRule("ca1", "r1", { live: true })],
+  ])("dá true no 422 feature_unavailable da live em %s, onde assinar não resolve", async (_nome, chamar) => {
+    const erro = await erroDe(chamar(recusa(422, "feature_unavailable")));
+
+    expect(erro).toMatchObject({ status: 422, code: "feature_unavailable" });
+    expect(isPlanError(erro)).toBe(true);
   });
 
   it.each([
-    ["forbidden_scope", (c: BotoZap) => c.contacts.list()],
-    ["sandbox_forbidden", (c: BotoZap) => c.opportunities.list({ customer_id: "c1" })],
-    ["ip_not_allowed", (c: BotoZap) => c.journeys.delete("j1", 1)],
-  ])("não reconhece o 403 %s, que é de permissão", async (code, chamar) => {
-    const erro = await erroDe(chamar(recusa(403, code)));
+    [403, "forbidden_scope", (c: BotoZap) => c.contacts.list()],
+    // A saúde do número não abre com chave sandbox; o CRM abre.
+    [403, "sandbox_forbidden", (c: BotoZap) => c.phoneNumbers.health("p1")],
+    [403, "ip_not_allowed", (c: BotoZap) => c.journeys.delete("j1", 1)],
+    [422, "invalid_request", (c: BotoZap) => c.contactStages.create({ label: "", color: "pink" })],
+  ])("não reconhece o %i %s, que não é de plano", async (status, code, chamar) => {
+    const erro = await erroDe(chamar(recusa(status, code)));
 
-    expect(erro).toMatchObject({ status: 403, code });
+    expect(erro).toMatchObject({ status, code });
     expect(isPlanError(erro)).toBe(false);
-  });
-
-  it("não reconhece o 422 de campo inválido", () => {
-    expect(isPlanError(new BotoZapError("invalid_request", "Recusado.", 422))).toBe(false);
   });
 
   it("PLAN_ERROR_CODES acrescenta feature_unavailable no fim, sem mexer nos outros", () => {

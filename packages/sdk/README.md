@@ -465,7 +465,9 @@ Número suspenso) e `402 free_cap` (2º Cliente no Free ou envio por um Cliente
 suspenso). Um caso usa o mesmo código e não é plano: a regra de comentário com
 `live: true` responde `422 feature_unavailable` enquanto as lives estão em
 liberação, em qualquer plano. Ali `isPlanError` é `true`, mas assinar não
-resolve: escolha um post. A rota de cada recusa está na
+resolve: escolha um post. Em `createCommentRule` e `updateCommentRule` com
+`live: true`, trate `feature_unavailable` antes do `isPlanError`. A rota de cada
+recusa está na
 [Referência da API](https://botozap.com.br/docs/referencia#recurso-fora-do-plano).
 O catálogo de IA tem só `openai` e `anthropic`
 (`AI_CREDENTIAL_PROVIDERS`, tipo `AiEnabledProvider`): as entradas (credencial,
