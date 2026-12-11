@@ -72,9 +72,13 @@ export function invalidRequest(message: string): BotoZapError {
  * Envio (POST /v1/messages): `invalid_reaction`, `missing_reaction_target`,
  * `reaction_target_not_found`, `reaction_target_invalid`,
  * `reaction_target_expired`, `unsupported_type`, `free_form_limit_reached`
- * (429, limite 1:1 do Free). Plano: `plan_restricted` (403, escritas de IA,
- * Agenda, Calendário, Jornadas, Regras de mensagem do Direct e Perguntas e menu
- * fora do plano), `free_number_cap` (402, setup além do teto de Números do Free
+ * (429, limite 1:1 do Free). Plano (veja {@link isPlanError}):
+ * `plan_restricted` (403 nas escritas de IA, Agenda, Calendário, Jornadas,
+ * Regras de mensagem do Direct e Perguntas e menu; 422 no funil, nas Regras de
+ * comentário e nas transmissões), `feature_unavailable` (403 no CRM e no Radar;
+ * 422 nas propostas comerciais da IA, numa Conta sem o CRM no plano; também 422
+ * na Regra de comentário com `live: true`, que não é plano),
+ * `free_number_cap` (402, setup além do teto de Números do Free
  * ou envio por um Número suspenso no Free), `free_cap` (402, criar o 2º Cliente
  * no Free ou enviar por um Cliente suspenso no Free). Consentimento:
  * `consent_opted_out` (409, registrar aceite sobre uma recusa do contato; nada é
@@ -218,16 +222,37 @@ export type BotoZapErrorCode =
   | "replay_rate_limited"
   | (string & {});
 
-/** Códigos que indicam limite ou restrição do plano contratado. */
+/** Códigos que indicam limite ou restrição do plano contratado (veja {@link isPlanError}). */
 export const PLAN_ERROR_CODES = [
   "plan_restricted",
   "free_form_limit_reached",
   "free_number_cap",
   "free_cap",
+  "feature_unavailable",
 ] as const;
 
 /**
- * True quando o erro é recusa por plano (upgrade resolve; retry não).
+ * True quando o erro é recusa por plano: assinar resolve, repetir não. Decide
+ * pelo `code`, em qualquer status, porque o status sozinho não diz que é plano:
+ * 403 também é falta de escopo (`forbidden_scope`), e 422 também é campo
+ * inválido. Reconhece:
+ *
+ * - `plan_restricted`, com 403 nas escritas de IA, Agenda, Calendário,
+ *   Jornadas, Regras de mensagem do Direct, Perguntas e menu, automação do
+ *   número e IA dos comentários, ou com 422 no funil (`contactStages` e
+ *   `contacts.update` com `stage_id`), nas Regras de comentário e nas
+ *   transmissões;
+ * - `feature_unavailable`, com 403 em todo o CRM (`opportunities`, `demands`) e
+ *   no Radar, leituras incluídas, ou com 422 nas propostas comerciais da IA
+ *   (`request` e `decide`) numa Conta que tem os agentes de IA e não tem o CRM;
+ * - `free_form_limit_reached` (429, limite de respostas 1:1 do Free);
+ * - `free_number_cap` e `free_cap` (402, teto de números e de Clientes do Free).
+ *
+ * Um caso usa o mesmo código e não é plano: a Regra de comentário com
+ * `live: true` responde 422 `feature_unavailable` enquanto as lives estão em
+ * liberação, em qualquer plano. Ali `isPlanError` é `true`, mas assinar não
+ * resolve: escolha um post. A rota de cada recusa está na
+ * [Referência da API](https://botozap.com.br/docs/referencia#recurso-fora-do-plano).
  *
  * Esta e as outras funções `is*` estreitam para `BotoZapError` com aquele `code`:
  * depois de um `instanceof BotoZapError`, o ramo falso continua `BotoZapError`.

@@ -31,7 +31,7 @@ export function ramoVerdadeiroTrazOCodigo(error: unknown) {
   if (isPlanError(error)) {
     expectTypeOf(error).toExtend<BotoZapError>();
     expectTypeOf(error.code).toEqualTypeOf<
-      "plan_restricted" | "free_form_limit_reached" | "free_number_cap" | "free_cap"
+      "plan_restricted" | "free_form_limit_reached" | "free_number_cap" | "free_cap" | "feature_unavailable"
     >();
   }
   if (isFreeCap(error)) expectTypeOf(error.code).toEqualTypeOf<"free_cap">();
