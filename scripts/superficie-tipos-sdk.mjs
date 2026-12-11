@@ -19,11 +19,13 @@
 // Tipo exportado que nenhum método, função, construtor ou constante alcança segue
 // o nome (veja `sentidoDoTipo`).
 //
-// Uma união fechada de resposta pode ganhar ramo numa minor (COMPATIBILITY.md,
-// "Valores novos nas respostas": `JourneyCatalogTrigger`, `outcome` do
-// `BotoZapError`). Para isso o alvo das asserções de resposta é a base com os
+// Numa minor, um campo de enum de resposta pode ganhar valor (`outcome` do
+// `BotoZapError`), e uma união escolhida por um campo como `kind` pode ganhar
+// formato (`JourneyCatalogTrigger`): COMPATIBILITY.md, "Valores novos nas
+// respostas". Para isso o alvo das asserções de resposta é a base com esses
 // ramos novos do atual (veja `baseLarga`); o ramo que já existia continua
-// conferido, e o que sai cai na presença.
+// conferido, e o que sai cai na presença. Qualquer outro tipo que cresce numa
+// resposta (`number | null` que aceita `"timeout"`) é troca de tipo e cai.
 //
 // Atribuição não pega campo opcional que some, nem campo de entrada que some,
 // nem valor que sai de uma união aberta (`"a" | (string & {})`). Para isso a
@@ -338,24 +340,24 @@ function ausentes(antes, depois, donosAtuais) {
 }
 
 /**
- * A base com os ramos que o atual acrescentou a cada união: o alvo das asserções
- * de resposta. Os ramos se casam pelo valor (literal), pelo discriminante (os
- * campos de valor único comuns aos objetos da base, como `kind`) ou pelo nome
- * exportado; ramo do atual sem par na base entra, e ramo sem como casar não
+ * A base com os ramos que o atual acrescentou onde a política deixa: o alvo das
+ * asserções de resposta. São dois casos: valor novo numa lista de valores (todo
+ * membro da base é um literal) e formato novo numa união escolhida por um campo
+ * de texto de valor único comum a todos os objetos da base (`kind`, `type`). Os
+ * ramos se casam pelo valor ou pelo discriminante; o do atual sem par na base
  * entra. Vale para a união (ou o tipo único) de um alias exportado não genérico
  * e a de um campo dele, de campo em campo. Devolve `null` quando nada muda.
  */
-function baseLarga(ts, checker, arquivo, simbolos, atuais) {
+function baseLarga(ts, checker, arquivo, atuais) {
   const exportados = nomesExportados(ts, arquivo);
-  const nomesBase = new Map([...simbolos].map(([nome, simbolo]) => [simbolo, nome]));
-  const nomesAtuais = new Map([...atuais].map(([nome, simbolo]) => [simbolo, nome]));
   const unitario = (tipo) => tipo.isStringLiteral() || tipo.isNumberLiteral() || (tipo.flags & ts.TypeFlags.BooleanLiteral) !== 0;
   const literal = (tipo) => (tipo.flags & ts.TypeFlags.BooleanLiteral ? checker.typeToString(tipo) : JSON.stringify(tipo.value));
   const membros = (tipo) => (tipo.isUnion() ? semNulos(ts, tipo) : [tipo]);
-  const campoUnico = (tipo, campo) => {
+  /** O valor de texto único de um campo (`kind: "tag"`), ou `null`. */
+  const campoDeTexto = (tipo, campo) => {
     const propriedade = checker.getPropertyOfType(tipo, campo);
     const valor = propriedade && checker.getTypeOfSymbol(propriedade);
-    return valor && unitario(valor) ? literal(valor) : null;
+    return valor?.isStringLiteral() ? JSON.stringify(valor.value) : null;
   };
 
   /** Onde o nó está: o alias, a interface ou a classe exportada, e os campos até ele. */
@@ -377,10 +379,15 @@ function baseLarga(ts, checker, arquivo, simbolos, atuais) {
       if (!ts.isTypeLiteralNode(aqui)) return null;
     }
   };
+  /**
+   * O tipo do atual no mesmo lugar. Quando o caminho passa por uma união (o objeto
+   * virou uma união de formatos), o campo de dentro não tem um tipo só: `null`.
+   */
   const tipoAtual = ({ nome, campos }) => {
     let tipo = checker.getDeclaredTypeOfSymbol(atuais.get(nome));
     for (const campo of campos) {
-      const propriedade = checker.getPropertyOfType(checker.getNonNullableType(tipo), campo);
+      const objeto = checker.getNonNullableType(tipo);
+      const propriedade = !objeto.isUnion() && checker.getPropertyOfType(objeto, campo);
       if (!propriedade) return null;
       tipo = checker.getTypeOfSymbol(propriedade);
     }
@@ -392,27 +399,31 @@ function baseLarga(ts, checker, arquivo, simbolos, atuais) {
     const atual = tipoAtual(lugar);
     if (!atual) return [];
     const antigos = membros(checker.getTypeFromTypeNode(node));
-    const objetos = antigos.filter((membro) => !unitario(membro) && membro.flags & ts.TypeFlags.Object);
-    const discriminante = objetos.length === 0 ? [] : checker.getPropertiesOfType(objetos[0])
+    // A política abre dois casos (COMPATIBILITY.md, "Valores novos nas respostas"):
+    // valor novo num campo de enum, em que todo membro da base é um valor, e
+    // formato novo numa união escolhida por um campo, em que todo membro da base
+    // é um objeto com o mesmo campo de texto de valor único (`kind`, `type`). Fora
+    // disso, nada entra: `number | null` que ganha `"timeout"` cai.
+    const enumeracao = antigos.every(unitario);
+    const objeto = (membro) => !unitario(membro) && (membro.flags & ts.TypeFlags.Object) !== 0;
+    const discriminante = enumeracao || !antigos.every(objeto) ? [] : checker.getPropertiesOfType(antigos[0])
       .map((propriedade) => propriedade.name)
-      .filter((campo) => objetos.every((objeto) => campoUnico(objeto, campo) !== null));
-    const chave = (membro, nomes) => {
-      if (unitario(membro)) return `=${literal(membro)}`;
-      const valores = discriminante.map((campo) => campoUnico(membro, campo));
-      if (valores.length && valores.every((valor) => valor !== null)) return `{${valores.join(",")}}`;
-      const nome = nomeExportado(nomes, membro);
-      return nome ? `#${nome}` : null;
+      .filter((campo) => antigos.every((membro) => campoDeTexto(membro, campo) !== null));
+    if (!enumeracao && discriminante.length === 0) return [];
+    const chave = (membro) => {
+      if (enumeracao) return unitario(membro) ? `=${literal(membro)}` : null;
+      const valores = objeto(membro) ? discriminante.map((campo) => campoDeTexto(membro, campo)) : [null];
+      return valores.every((valor) => valor !== null) ? `{${valores.join(",")}}` : null;
     };
-    const conhecidas = new Set(antigos.map((membro) => chave(membro, nomesBase)));
+    const conhecidas = new Set(antigos.map(chave));
     const referencia = lugar.campos.reduce((tipo, campo) => `NonNullable<${tipo}[${JSON.stringify(campo)}]>`, `import("./sdk-atual").${lugar.nome}`);
     const extras = [];
     for (const membro of membros(atual)) {
-      const novo = chave(membro, nomesAtuais);
+      const novo = chave(membro);
       if (novo === null || conhecidas.has(novo)) continue;
       conhecidas.add(novo);
-      if (novo.startsWith("=")) extras.push(novo.slice(1));
-      else if (novo.startsWith("#")) extras.push(`import("./sdk-atual").${novo.slice(1)}`);
-      else extras.push(`Extract<${referencia}, { ${discriminante.map((campo) => `${JSON.stringify(campo)}: ${campoUnico(membro, campo)}`).join("; ")} }>`);
+      if (enumeracao) extras.push(novo.slice(1));
+      else extras.push(`Extract<${referencia}, { ${discriminante.map((campo) => `${JSON.stringify(campo)}: ${campoDeTexto(membro, campo)}`).join("; ")} }>`);
     }
     return extras;
   };
@@ -594,7 +605,7 @@ export function conferirTiposSdk(ts, { base, atual }) {
     donosAtuais,
   ));
 
-  const larga = baseLarga(ts, checker, inicial.getSourceFile(ARQUIVO.base), simbolos, atuais);
+  const larga = baseLarga(ts, checker, inicial.getSourceFile(ARQUIVO.base), atuais);
   const { texto, oQue } = asercoes(ts, checker, {
     simbolos,
     atuais,

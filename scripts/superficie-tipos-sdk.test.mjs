@@ -11,17 +11,20 @@ const ts = createRequire(path.join(ROOT, "packages/sdk/package.json"))("typescri
 // Como o tsup emite: declarações soltas e um `export { … }` no fim. Tem uma
 // resposta (`Conversation`), uma entrada (`ListConversationsParams`), uma lista de
 // valores aberta (`MessageStatus`), uma fechada de entrada (`ExportFormat`), um
-// genérico que só devolve (`CursorList`), um parâmetro sem nome (`exports.create`) e
-// três uniões fechadas de resposta: de objetos com `kind` (`Gatilho`), de valores
-// num campo (`canal`) e de tipos com nome (`Anexo`).
+// genérico que só devolve (`CursorList`), um parâmetro sem nome (`exports.create`),
+// três uniões fechadas de resposta que a política deixa crescer (objetos com `kind`
+// em `Gatilho`, valores em `canal`, tipos com nome escolhidos por `tipo` em
+// `Anexo`) e três campos de resposta que não podem ganhar ramo (`codigo`,
+// `fep_expires_at` e `responsavel`).
 const BASE = `
 type MessageStatus = "sent" | "read" | (string & {});
 type ExportFormat = "json" | "csv";
 interface CursorList<T> { data: T[]; paging: { cursor: string | null } }
 type Gatilho = { kind: "data"; dias: number } | { kind: "etapa"; etapa: string };
-interface Imagem { url: string; largura: number }
-interface Video { url: string; segundos: number }
+interface Imagem { tipo: "imagem"; url: string; largura: number }
+interface Video { tipo: "video"; url: string; segundos: number }
 type Anexo = Imagem | Video;
+interface Pessoa { id: string; nome: string }
 interface Conversation {
   id: string;
   status: MessageStatus;
@@ -30,8 +33,10 @@ interface Conversation {
   gatilho: Gatilho;
   canal: "whatsapp" | "instagram";
   anexo?: Anexo;
+  codigo: number | null;
+  responsavel?: Pessoa | null;
 }
-interface ListConversationsParams { customer_id?: string; limit?: number }
+interface ListConversationsParams { customer_id?: string; limit?: number; destino?: { tipo: "email"; endereco: string } }
 declare class Conversations {
   /** @internal */
   constructor(client: unknown);
@@ -50,7 +55,7 @@ declare class BotoZap {
   requestItem(path: string): Promise<unknown>;
 }
 declare const AI_PURPOSES: readonly ["default", "router"];
-export { AI_PURPOSES, BotoZap, Conversations, Exports, type Anexo, type Conversation, type CursorList, type ExportFormat, type Gatilho, type Imagem, type ListConversationsParams, type MessageStatus, type Video };
+export { AI_PURPOSES, BotoZap, Conversations, Exports, type Anexo, type Conversation, type CursorList, type ExportFormat, type Gatilho, type Imagem, type ListConversationsParams, type MessageStatus, type Pessoa, type Video };
 `;
 
 /** A base normalizada e o atual com as trocas aplicadas, em ordem. */
@@ -113,9 +118,31 @@ test("ramo novo numa união fechada de resposta passa, como o COMPATIBILITY.md d
   assert.deepEqual(conferir(novoKind), []);
   assert.deepEqual(conferir(['canal: "whatsapp" | "instagram";', 'canal: "whatsapp" | "instagram" | "messenger";']), []);
   assert.deepEqual(conferir(
-    ["type Anexo = Imagem | Video;", "interface Audio { url: string; transcricao: string }\ntype Anexo = Imagem | Video | Audio;"],
+    ["type Anexo = Imagem | Video;", 'interface Audio { tipo: "audio"; url: string; transcricao: string }\ntype Anexo = Imagem | Video | Audio;'],
     ["type Anexo,", "type Anexo, type Audio,"],
   ), []);
+  // O formato de hoje é um só, como o `default_action` do Instagram.
+  assert.deepEqual(conferir([
+    'destino?: { tipo: "email"; endereco: string }',
+    'destino?: { tipo: "email"; endereco: string } | { tipo: "webhook"; url: string }',
+  ]), []);
+});
+
+test("tipo que cresce fora dos dois casos da política cai: é troca de tipo, de 2.0", () => {
+  const resposta = "Conversation (resposta: o tipo novo tem de caber no antigo)";
+  const casos = [
+    ["codigo: number | null;", 'codigo: number | "timeout" | null;'],
+    ["fep_expires_at?: string | null;", "fep_expires_at?: string | 0 | null;"],
+    ["fep_expires_at?: string | null;", "fep_expires_at?: string | Imagem | null;"],
+    ["responsavel?: Pessoa | null;", "responsavel?: Pessoa | Imagem | null;"],
+  ];
+  for (const troca of casos) assert.ok(cabecalhos(conferir(troca)).includes(resposta), troca[1]);
+  // Formato novo sem o campo que escolhe o formato (`tipo`) também cai.
+  const semTipo = conferir(
+    ["type Anexo = Imagem | Video;", "interface Audio { url: string; transcricao: string }\ntype Anexo = Imagem | Video | Audio;"],
+    ["type Anexo,", "type Anexo, type Audio,"],
+  );
+  assert.ok(cabecalhos(semTipo).includes("Anexo (resposta: o tipo novo tem de caber no antigo)"));
 });
 
 test("ramo que já existia continua conferido quando outro entra", () => {
@@ -175,7 +202,7 @@ test("construtor que passa a exigir argumento cai", () => {
 test("acréscimo compatível passa: campo novo na resposta, opcional na entrada, valor novo", () => {
   assert.deepEqual(conferir(
     ["  id: string;\n  status", "  id: string;\n  created_at: string;\n  archived?: boolean;\n  status"],
-    ["limit?: number }", "limit?: number; channel?: string }"],
+    ["limit?: number;", "limit?: number; channel?: string;"],
     ['"sent" | "read" | (string & {})', '"sent" | "read" | "failed" | (string & {})'],
     ['"json" | "csv"', '"json" | "csv" | "xlsx"'],
     ['readonly ["default", "router"]', 'readonly ["default", "router", "guard"]'],
