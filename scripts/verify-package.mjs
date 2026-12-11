@@ -14,7 +14,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 /** X.Y.Z, com pré-versão opcional. O canal sai da pré-versão: veja `canalDa`. */
 export const VERSAO = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?$/;
@@ -30,26 +30,60 @@ export function canalDa(versao) {
 }
 
 const POLITICA = new URL("../COMPATIBILITY.md", import.meta.url);
-const FRASE_DO_NODE = /^- O campo `engines` dos três pacotes declara o mínimo: `([^`]+)`/m;
+const SECAO_DE_RUNTIMES = /^## Runtimes$/m;
+const FRASE_DO_NODE = /^- O campo `engines` dos três pacotes declara o mínimo: `([^`]+)`/gm;
+
+/** O texto da COMPATIBILITY.md. Sem ela no checkout, a recusa diz o que fazer, e não só o ENOENT. */
+export function lerPolitica(arquivo = POLITICA) {
+  try {
+    return readFileSync(arquivo, "utf8");
+  } catch (erro) {
+    if (erro.code !== "ENOENT") throw erro;
+    throw new Error(
+      `a política de compatibilidade não foi achada em ${fileURLToPath(arquivo)}, e o engines.node exigido sai da ` +
+        "seção Runtimes dela: rode o verify-package de um checkout inteiro do repositório, com a COMPATIBILITY.md na raiz",
+    );
+  }
+}
+
+/** A seção "## Runtimes" da política, até o próximo título do mesmo nível. */
+function secaoDeRuntimes(texto) {
+  const titulo = SECAO_DE_RUNTIMES.exec(texto);
+  if (!titulo) {
+    throw new Error(
+      'a COMPATIBILITY.md não tem mais a seção "## Runtimes", de onde sai o engines.node exigido: devolva a seção ou ' +
+        "acerte o SECAO_DE_RUNTIMES do verify-package.mjs",
+    );
+  }
+  const corpo = texto.slice(titulo.index + titulo[0].length);
+  const fim = corpo.search(/^## /m);
+  return fim < 0 ? corpo : corpo.slice(0, fim);
+}
 
 /**
  * O `engines.node` que a COMPATIBILITY.md exige dos três pacotes, lido da frase
- * da seção "Runtimes". A política é a fonte: o package.json de cada pacote a segue,
- * e mudar o mínimo do Node pede mudar a política junto.
+ * da seção "Runtimes", e só dela. A política é a fonte: o package.json de cada
+ * pacote a segue, e mudar o mínimo do Node pede mudar a política junto.
  */
-export function nodeDaPolitica(texto = readFileSync(POLITICA, "utf8")) {
-  const achado = FRASE_DO_NODE.exec(texto);
-  if (!achado) {
+export function nodeDaPolitica(texto = lerPolitica()) {
+  const achados = [...secaoDeRuntimes(texto).matchAll(FRASE_DO_NODE)];
+  if (achados.length === 0) {
     throw new Error(
       "a COMPATIBILITY.md não traz mais, na seção Runtimes, a frase \"O campo `engines` dos três pacotes declara o " +
         "mínimo: `...`\", de onde sai o engines.node exigido: devolva a frase ou acerte o FRASE_DO_NODE do verify-package.mjs",
     );
   }
-  return achado[1];
+  if (achados.length > 1) {
+    throw new Error(
+      `a seção Runtimes da COMPATIBILITY.md traz ${achados.length} frases "O campo \`engines\` dos três pacotes declara o ` +
+        `mínimo" (${achados.map((achado) => achado[1]).join(", ")}): deixe só a do mínimo que vale`,
+    );
+  }
+  return achados[0][1];
 }
 
 const CAMPOS_DE_DEPENDENCIA = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"];
-const REFERENCIA_LOCAL = /^(workspace:|file:|link:|portal:|catalog:|~\/|\.\.?(\/|$)|\/)/;
+const REFERENCIA_LOCAL = /^(workspace:|file:|git\+file:|link:|portal:|catalog:|~\/|\.\.?(\/|$)|\/)/;
 
 /** Nenhum campo de dependência aponta para este repositório nem embute o node_modules desta máquina. */
 function verifyDependencies(manifest) {

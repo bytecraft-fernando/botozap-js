@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { after, test } from "node:test";
-import { canalDa, nodeDaPolitica, verifyManifest, verifyPaths, verifyTarball } from "./verify-package.mjs";
+import { canalDa, lerPolitica, nodeDaPolitica, verifyManifest, verifyPaths, verifyTarball } from "./verify-package.mjs";
 
 const RAIZ = fileURLToPath(new URL("..", import.meta.url));
 const NODE = ">=22.12";
@@ -34,7 +34,7 @@ test("recusa publishConfig além do access: o registro e a dist-tag saem do rote
 });
 
 test("recusa referência local em todo campo de dependência, inclusive devDependencies", () => {
-  const locais = ["workspace:*", "workspace:^", "file:../sdk", "link:../sdk", "portal:../sdk", "catalog:", "./sdk", "../sdk", ".", "..", "/tmp/sdk", "~/sdk"];
+  const locais = ["workspace:*", "workspace:^", "file:../sdk", "git+file:///tmp/sdk", "link:../sdk", "portal:../sdk", "catalog:", "./sdk", "../sdk", ".", "..", "/tmp/sdk", "~/sdk"];
   for (const field of ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]) {
     for (const spec of locais) {
       const manifest = { ...valid, [field]: { ...valid[field], outro: spec } };
@@ -81,14 +81,29 @@ test("recusa engines.node diferente do que a política exige", () => {
   }
   verifyManifest({ ...valid, engines: { node: ">=24" } }, { ...expected, node: ">=24" });
 });
-test("o engines.node exigido sai da frase da COMPATIBILITY.md, e os três pacotes a seguem", () => {
-  assert.equal(nodeDaPolitica("# Política\n\n- O campo `engines` dos três pacotes declara o mínimo: `>=24` na 1.1. O CI testa\n"), ">=24");
-  assert.throws(() => nodeDaPolitica("# Política\n\nO Node mínimo é o 24.\n"), /devolva a frase ou acerte o FRASE_DO_NODE/);
-  const politica = nodeDaPolitica();
+/** Uma COMPATIBILITY.md de mentira: as seções dadas, cada uma com o seu texto. */
+const politica = (secoes) => `# Política\n\n${Object.entries(secoes).map(([titulo, texto]) => `## ${titulo}\n\n${texto}\n`).join("\n")}`;
+const frase = (node) => `- O campo \`engines\` dos três pacotes declara o mínimo: \`${node}\` na 1.1. O CI testa`;
+
+test("o engines.node exigido sai da frase da seção Runtimes da COMPATIBILITY.md, e os três pacotes a seguem", () => {
+  assert.equal(nodeDaPolitica(politica({ Runtimes: `### Node\n\n${frase(">=24")}` })), ">=24");
+  assert.throws(() => nodeDaPolitica(politica({ Runtimes: "O Node mínimo é o 24." })), /devolva a frase ou acerte o FRASE_DO_NODE/);
+  const real = nodeDaPolitica();
   for (const pacote of ["sdk", "cli", "mcp"]) {
     const manifest = JSON.parse(readFileSync(path.join(RAIZ, "packages", pacote, "package.json"), "utf8"));
-    assert.equal(manifest.engines?.node, politica, pacote);
+    assert.equal(manifest.engines?.node, real, pacote);
   }
+});
+test("a frase do engines.node só vale dentro da seção Runtimes, e uma só", () => {
+  assert.throws(() => nodeDaPolitica(politica({ Histórico: frase(">=20"), Runtimes: "Sem frase." })), /devolva a frase/);
+  assert.equal(nodeDaPolitica(politica({ Histórico: frase(">=20"), Runtimes: frase(">=24"), Depois: frase(">=26") })), ">=24");
+  assert.throws(() => nodeDaPolitica(politica({ Runtimes: `${frase(">=22.12")}\n${frase(">=24")}` })), /traz 2 frases .*\(>=22\.12, >=24\): deixe só a do mínimo que vale/);
+  assert.throws(() => nodeDaPolitica(politica({ Ambientes: frase(">=24") })), /não tem mais a seção "## Runtimes"/);
+});
+test("sem a COMPATIBILITY.md, a recusa diz que a política não foi achada e o que fazer", () => {
+  assert.throws(() => lerPolitica(new URL("../nao-existe/COMPATIBILITY.md", import.meta.url)),
+    /a política de compatibilidade não foi achada em .*nao-existe\/COMPATIBILITY\.md.*rode o verify-package de um checkout inteiro do repositório/);
+  assert.match(lerPolitica(), /^## Runtimes$/m);
 });
 
 const SDK = {
