@@ -4,18 +4,20 @@
 //
 //   - SDK: o texto para o +5500000000001 e a consulta da mensagem; o template para o
 //     002, com o `whatsapp.message.failed` e o erro 131026 pelos Eventos; o template
-//     para o 003, com o `delivered` e a resposta do contato pelos Eventos. O 002 e o
-//     003 vão por template porque só o 001 tem a janela de 24h sempre aberta.
+//     para o 003, com o `delivered` e, depois dele, a resposta do contato pelos Eventos.
+//     O 002 e o 003 vão por template porque só o 001 tem a janela de 24h sempre aberta.
 //   - Erros: o envio sem `to` volta como BotoZapError com o `code` e o `retry` do
 //     contrato.
 //   - CLI em script: o mesmo envio com `-o json` e código 0, a recusa com código 1 e o
 //     erro em JSON no stderr, e a consulta com `messages get -o json`. A CLI não tem
 //     comando de Eventos: eles ficam com o SDK e o MCP.
-//   - MCP stdio, pelo bin do pacote instalado: o `tools/list`, o `send_message` e a
-//     assinatura do recurso de Eventos, com o `resources/updated` do status. Depois o
-//     processo cai (SIGKILL), um envio acontece sem nenhum processo ouvindo, e um
-//     processo novo assina do cursor guardado. Os Eventos que os dois processos leram
-//     são, um a um e na ordem, os que o SDK lista no mesmo intervalo.
+//   - MCP stdio, pelo bin do pacote instalado: o `tools/list`, o `send_message` com o
+//     recibo do sandbox e a assinatura do recurso de Eventos, com o `resources/updated`
+//     do status. Depois o processo cai (SIGKILL) e um envio acontece sem nenhum processo
+//     ouvindo. O script espera pelo SDK que os Eventos desse envio já estejam no stream,
+//     e só então um processo novo assina do cursor guardado: ele os recupera pelo cursor,
+//     e não como aviso ao vivo. Os Eventos que os dois processos leram são, um a um e na
+//     ordem, os que o SDK lista no mesmo intervalo.
 //   - Isolamento de ambiente: todo Evento que a chave lê é do ambiente sandbox, e todo
 //     identificador de mensagem que ela lista é do sandbox (`wamid.sandbox.` no
 //     WhatsApp, `bz.ig.sandbox.` no Instagram).
@@ -27,18 +29,30 @@
 //   node scripts/smoke-sandbox-candidato.mjs --versao <versão>     os três do npm, nessa versão
 //   node scripts/smoke-sandbox-candidato.mjs --consumidor <pasta>  um consumidor já instalado (o teste)
 //
+// Sem argumento, o candidato é o commit da versão. Num commit com changeset pendente não
+// há o que preparar: o smoke avisa e pula, com código 0, sem chamar a API. No GitHub
+// Actions, o aviso sai também como aviso da rodada e no resumo do job.
+//
 // Garantias:
 //   - Só roda com chave sandbox (`bz_sandbox_`, em BOTOZAP_API_KEY) e com a URL da API
 //     em BOTOZAP_API_URL, sem valor padrão. Antes de instalar, confere pelo `GET /v1/me`
 //     que a chave é do ambiente sandbox e tem os escopos do smoke (ESCOPOS).
-//   - A chave sai mascarada de toda linha que o script imprime, inclusive nos erros. O
-//     preparar e o pnpm rodam sem ela no ambiente.
+//   - A chave sai do ambiente do processo assim que é lida: o preparar, o pnpm e todo
+//     processo filho nascem sem ela. Só a CLI e o MCP a recebem, pelo ambiente que o
+//     script monta para eles.
+//   - Toda linha que o script imprime sai sem a chave, sem UUID (os ids da Conta, do
+//     número, da conversa e do contato) e sem wamid de fora do sandbox (um wamid real
+//     carrega o telefone), inclusive nos erros do SDK, da API, da CLI e do MCP. A saída
+//     do preparar e do pnpm vai direto ao terminal: eles não falam com a API.
 //   - O cliente MCP é o `@modelcontextprotocol/sdk` que o `@botozap/mcp` instalado traz:
 //     nenhuma dependência nova no lockfile.
-//   - O log não traz dado da Conta: nem o id, nem o nome, nem identificador de mensagem
-//     fora do sandbox (um wamid real carrega o telefone).
+//   - O `GET /v1/me` tem prazo de 30 s, e as conferências, de 5 min. A pasta temporária
+//     é apagada no fim, inclusive quando esse prazo estoura.
+//
+// SMOKE_PRAZO_EVENTOS_MS muda o prazo de cada espera por Eventos (60 s por padrão); o
+// teste usa um prazo curto para reprovar sem esperar um minuto.
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -46,7 +60,7 @@ import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { problemasDoJson } from "./cliente-cli.mjs";
 import { ehPrincipal } from "./principal.mjs";
-import { conferirArquivo, lerRegistro } from "./publicar.mjs";
+import { changesetsPendentes, conferirArquivo, lerRegistro, preparar } from "./publicar.mjs";
 import { VERSAO } from "./verify-package.mjs";
 
 const RAIZ = fileURLToPath(new URL("..", import.meta.url));
@@ -66,6 +80,7 @@ const TEMPLATE = { name: "smoke_candidato", language: { code: "pt_BR" } };
 const NOMES = ["sdk", "cli", "mcp"];
 
 const PRAZO_EVENTOS_MS = 60_000;
+const PRAZO_ME_MS = 30_000;
 const PRAZO_PROCESSO_MS = 60_000;
 const PRAZO_CONFERENCIAS_MS = 5 * 60_000;
 const MAX_PAGINAS = 1_000;
@@ -109,11 +124,32 @@ export function mascarar(texto, chave) {
   return segredo.length >= 8 ? semChave.replaceAll(segredo, "***") : semChave;
 }
 
+const DO_BOTOZAP = ["BOTOZAP_API_KEY", "BOTOZAP_API_URL", "BOTOZAP_CONFIG_DIR"];
+
 /** O ambiente de quem roda, sem as variáveis do BotoZap: o dos processos que não usam a chave. Pura. */
 export function semCredencial(env) {
   const copia = { ...env };
-  for (const nome of ["BOTOZAP_API_KEY", "BOTOZAP_API_URL", "BOTOZAP_CONFIG_DIR"]) delete copia[nome];
+  for (const nome of DO_BOTOZAP) delete copia[nome];
   return copia;
+}
+
+/** O prazo de cada espera por Eventos: SMOKE_PRAZO_EVENTOS_MS, se for um inteiro positivo. Pura. */
+export function prazoDosEventos(env) {
+  const ms = Number(env.SMOKE_PRAZO_EVENTOS_MS);
+  return Number.isInteger(ms) && ms > 0 ? ms : PRAZO_EVENTOS_MS;
+}
+
+/**
+ * Por que o smoke pula, ou `null` quando ele roda. Sem `--versao`, o candidato é o commit
+ * da versão: num commit com changeset pendente, o preparar não tem o que validar. Pura.
+ */
+export function motivoDoPulo(origem, pendentes) {
+  if (origem.tipo !== "preparar" || pendentes.length === 0) return null;
+  return (
+    `Sem versao, o smoke do candidato só roda no commit da versão, e este commit tem ${pendentes.length} ` +
+    "changeset(s) pendente(s). Para conferir um candidato, dispare com a entrada versao (a versão publicada, " +
+    "como 1.0.0-rc.0) ou no commit do PR de versão."
+  );
 }
 
 /** O `pnpm-workspace.yaml` e o que o `pnpm add` instala no consumidor, por origem. Pura. */
@@ -142,7 +178,7 @@ const WAMID_REAL = /\bwamid\.(?!sandbox\.)[\w+/=-]+/g;
 
 /**
  * O texto sem os ids internos da Conta (número, conversa, contato) e sem wamid fora do
- * sandbox, para citar a saída de um processo no log público do CI. Pura.
+ * sandbox: toda linha do log público do CI passa por aqui. Pura.
  */
 export function semIdentificadores(texto) {
   return String(texto).replace(UUID, "<uuid>").replace(WAMID_REAL, "wamid.<fora do sandbox>");
@@ -158,18 +194,42 @@ export function problemasDoRecibo(recibo, rotulo) {
 
 const digitos = (valor) => String(valor ?? "").replace(/\D/g, "");
 
-/** Os Eventos que os três envios do SDK geram no sandbox, cada um com o rótulo que falta se não vier. Pura. */
+/** O Evento de status `sufixo` da mensagem do recibo. Pura. */
+const eventoDe = (recibo, sufixo) => (evento) => evento.type === `whatsapp.message.${sufixo}` && evento.message_id === recibo.wamid;
+
+/**
+ * Os Eventos que os três envios do SDK geram no sandbox, cada um com o rótulo que falta
+ * se não vier. `achou` recebe o Evento e tudo o que já se viu do stream. A resposta
+ * simulada do 003 não cita o envio: ela fica amarrada a ele por vir depois do delivered
+ * dele, no mesmo stream. Pura.
+ */
 export function eventosEsperados({ lida, falha, resposta }) {
-  const status = (recibo, sufixo) => (evento) =>
-    evento.type === `whatsapp.message.${sufixo}` && evento.message_id === recibo.wamid;
   const com131026 = (evento) => (evento.data?.errors ?? []).some((erro) => erro?.code === 131026);
   const doContato = (evento) => digitos(evento.data?.contact?.wa_id ?? evento.data?.message?.from) === digitos(NUMEROS.resposta);
+  const depoisDoEntregue = (evento, vistos) =>
+    vistos.some((outro) => eventoDe(resposta, "delivered")(outro) && BigInt(outro.cursor) < BigInt(evento.cursor));
   return [
-    { rotulo: "o delivered do 001", achou: status(lida, "delivered") },
-    { rotulo: "o read do 001", achou: status(lida, "read") },
-    { rotulo: "o failed do 002 com o erro 131026", achou: (evento) => status(falha, "failed")(evento) && com131026(evento) },
-    { rotulo: "o delivered do 003", achou: status(resposta, "delivered") },
-    { rotulo: "a resposta do contato 003", achou: (evento) => evento.type === "whatsapp.message.received" && doContato(evento) },
+    { rotulo: "o delivered do 001", achou: eventoDe(lida, "delivered") },
+    { rotulo: "o read do 001", achou: eventoDe(lida, "read") },
+    { rotulo: "o failed do 002 com o erro 131026", achou: (evento) => eventoDe(falha, "failed")(evento) && com131026(evento) },
+    { rotulo: "o delivered do 003", achou: eventoDe(resposta, "delivered") },
+    {
+      rotulo: "a resposta do contato 003, depois do delivered do envio",
+      achou: (evento, vistos) => evento.type === "whatsapp.message.received" && doContato(evento) && depoisDoEntregue(evento, vistos),
+    },
+  ];
+}
+
+/**
+ * Os Eventos que têm de estar no stream antes de o MCP voltar: o read do envio do
+ * primeiro processo, se ele saiu, e o delivered e o read do envio feito com o MCP fora
+ * do ar. O processo novo só os pode ter pelo cursor. Pura.
+ */
+export function eventosComOMcpForaDoAr(doPrimeiro, semNinguem) {
+  return [
+    ...(idDoSandbox(doPrimeiro?.wamid) ? [{ rotulo: "o read do envio do primeiro processo", achou: eventoDe(doPrimeiro, "read") }] : []),
+    { rotulo: "o delivered do envio com o MCP fora do ar", achou: eventoDe(semNinguem, "delivered") },
+    { rotulo: "o read do envio com o MCP fora do ar", achou: eventoDe(semNinguem, "read") },
   ];
 }
 
@@ -251,18 +311,31 @@ function descrever(erro) {
   return erro instanceof Error ? erro.message : String(erro);
 }
 
+/** O `GET /v1/me` com prazo, do pedido ao fim do corpo: uma API pendurada não segura o job. */
+async function lerIdentidade({ chave, url }, prazoMs) {
+  try {
+    const resposta = await fetch(`${url}/me`, {
+      headers: { authorization: `Bearer ${chave}`, accept: "application/json" },
+      signal: AbortSignal.timeout(prazoMs),
+    });
+    return { status: resposta.status, ok: resposta.ok, corpo: jsonDe(await resposta.text()) };
+  } catch (erro) {
+    if (erro?.name === "TimeoutError") throw new Error(`a API não respondeu ao GET /v1/me em ${prazoMs / 1000} s`);
+    throw erro;
+  }
+}
+
 /**
  * Antes de instalar: a chave é do ambiente sandbox e tem os escopos do smoke. Lança com
  * o motivo; a chave recusada pela API (vencida, revogada) para aqui.
  */
-export async function conferirIdentidade({ chave, url }) {
-  const resposta = await fetch(`${url}/me`, { headers: { authorization: `Bearer ${chave}`, accept: "application/json" } });
-  const corpo = await resposta.json().catch(() => undefined);
+export async function conferirIdentidade(credencial, prazoMs = PRAZO_ME_MS) {
+  const resposta = await lerIdentidade(credencial, prazoMs);
   if (!resposta.ok) {
-    const { code = "sem código", message = "" } = corpo?.error ?? {};
+    const { code = "sem código", message = "" } = resposta.corpo?.error ?? {};
     throw new Error(`a API recusou a chave no GET /v1/me (${resposta.status} ${code}${message ? `: ${message}` : ""})`);
   }
-  const { environment, scopes } = corpo?.data ?? {};
+  const { environment, scopes } = resposta.corpo?.data ?? {};
   if (environment !== "sandbox") throw new Error(`a chave é do ambiente ${environment}, e o smoke só roda no sandbox`);
   const faltam = ESCOPOS.filter((escopo) => !(Array.isArray(scopes) && scopes.includes(escopo)));
   if (faltam.length > 0) {
@@ -287,11 +360,9 @@ function conferirTarballs(pasta, log) {
 /** O consumidor com os três pacotes do candidato instalados. Sem `--consumidor`, ele nasce em `pasta`. */
 function montarConsumidor(origem, pasta, log) {
   if (origem.tipo === "consumidor") return origem.pasta;
-  let fonte = origem;
-  if (origem.tipo === "preparar") {
-    fonte = { tipo: "tarballs", pasta: path.join(pasta, "preparar") };
-    rodar(process.execPath, [path.join(RAIZ, "scripts/publicar.mjs"), "preparar", "--saida", fonte.pasta], RAIZ);
-  }
+  // O preparar roda aqui dentro, e não pelo `release:preparar`: o smoke não publica, e o
+  // "próximo passo" do comando apontaria para uma pasta que some no fim.
+  const fonte = origem.tipo === "preparar" ? { tipo: "tarballs", pasta: preparar(path.join(pasta, "preparar")).pasta } : origem;
   if (fonte.tipo === "tarballs") conferirTarballs(fonte.pasta, log);
   else log(`Candidato: @botozap/sdk, @botozap/cli e @botozap/mcp ${fonte.versao}, do registro do npm`);
   const consumidor = path.join(pasta, "consumidor");
@@ -328,9 +399,10 @@ function versaoDoPacote(arquivo, nome) {
 
 /**
  * A rodada: o SDK e o cliente MCP carregados do consumidor (o MCP pelo que o
- * `@botozap/mcp` instalado traz), a credencial e cada Evento lido, para o isolamento.
+ * `@botozap/mcp` instalado traz), a credencial, o prazo das esperas por Eventos e cada
+ * Evento lido, para o isolamento.
  */
-function novaRodada(consumidor, { chave, url }, pasta) {
+function novaRodada(consumidor, { chave, url }, { pasta, prazoEventosMs }) {
   const sdk = createRequire(path.join(consumidor, "package.json"))("@botozap/sdk");
   const doMcp = createRequire(path.join(realpathSync(path.join(consumidor, "node_modules/@botozap/mcp")), "package.json"));
   const { Client } = doMcp("@modelcontextprotocol/sdk/client/index.js");
@@ -341,6 +413,7 @@ function novaRodada(consumidor, { chave, url }, pasta) {
     url,
     consumidor,
     pasta,
+    prazoEventosMs,
     sdk,
     cliente: new sdk.BotoZap({ apiKey: chave, baseUrl: url }),
     mcp: { Client, StdioClientTransport, getDefaultEnvironment, ResourceUpdatedNotificationSchema },
@@ -364,20 +437,27 @@ async function lerEventos(r, after) {
   throw new Error(`o stream de Eventos passou de ${MAX_PAGINAS} páginas`);
 }
 
-/** Relê o stream de `after` até haver um Evento para cada esperado. Devolve os rótulos que não vieram. */
+/**
+ * Relê o stream de `after` até haver um Evento para cada esperado, ou até o prazo.
+ * Devolve os rótulos que não vieram e o cursor até onde leu.
+ */
 async function esperarEventos(r, after, esperados) {
   const vistos = [];
   let cursor = after;
-  const prazo = Date.now() + PRAZO_EVENTOS_MS;
+  const prazo = Date.now() + r.prazoEventosMs;
   for (;;) {
     const lidos = await lerEventos(r, cursor);
     vistos.push(...lidos.eventos);
     cursor = lidos.cursor;
-    const faltam = esperados.filter(({ achou }) => !vistos.some(achou)).map(({ rotulo }) => rotulo);
-    if (faltam.length === 0 || Date.now() > prazo) return faltam;
+    const faltam = esperados.filter(({ achou }) => !vistos.some((evento) => achou(evento, vistos))).map(({ rotulo }) => rotulo);
+    if (faltam.length === 0 || Date.now() > prazo) return { faltam, cursor };
     await dormir(1_000);
   }
 }
+
+/** Os rótulos que não vieram, como problemas da conferência. */
+const naoChegaram = (r, faltam, contexto = "") =>
+  faltam.map((rotulo) => `não chegou pelos Eventos em ${r.prazoEventosMs / 1000} s${contexto}: ${rotulo}`);
 
 async function conferirSdk(r) {
   const inicio = r.cursor;
@@ -393,13 +473,13 @@ async function conferirSdk(r) {
   else if ((await r.cliente.messages.get(lida.id)).wamid !== lida.wamid) {
     problemas.push("a consulta da mensagem enviada ao 001 não trouxe o wamid do envio");
   }
-  const faltam = await esperarEventos(r, inicio, eventosEsperados({ lida, falha, resposta }));
-  problemas.push(...faltam.map((rotulo) => `não chegou pelos Eventos em ${PRAZO_EVENTOS_MS / 1000} s: ${rotulo}`));
+  const { faltam } = await esperarEventos(r, inicio, eventosEsperados({ lida, falha, resposta }));
+  problemas.push(...naoChegaram(r, faltam));
   return {
     problemas,
     resumo:
-      "texto ao 001 e a consulta da mensagem; template ao 002 com o failed 131026 e ao 003 com o delivered e a " +
-      "resposta do contato, pelos Eventos",
+      "texto ao 001 e a consulta da mensagem; template ao 002 com o failed 131026 e ao 003 com o delivered e, " +
+      "depois dele, a resposta do contato, pelos Eventos",
   };
 }
 
@@ -480,7 +560,14 @@ async function abrirMcp(r) {
     },
     stderr: "pipe",
   });
-  const sessao = { transporte, cliente: new r.mcp.Client({ name: "smoke-sandbox-candidato", version: "1.0.0" }), avisos: 0, vistos: 0, acordar: null };
+  const sessao = {
+    transporte,
+    cliente: new r.mcp.Client({ name: "smoke-sandbox-candidato", version: "1.0.0" }),
+    prazoEventosMs: r.prazoEventosMs,
+    avisos: 0,
+    vistos: 0,
+    acordar: null,
+  };
   let stderr = "";
   transporte.stderr?.on("data", (parte) => (stderr = `${stderr}${parte}`.slice(-2_000)));
   sessao.cliente.setNotificationHandler(r.mcp.ResourceUpdatedNotificationSchema, (aviso) => {
@@ -538,10 +625,10 @@ async function lerPeloRecurso(sessao, estado) {
   throw new Error(`o recurso de Eventos passou de ${MAX_PAGINAS} páginas`);
 }
 
-/** A cada `resources/updated`, relê o recurso, até `condicao` valer; `false` se o prazo acaba antes. */
+/** A cada `resources/updated`, relê o recurso, até `condicao(estado)` valer; `false` se o prazo acaba antes. */
 async function esperarPeloRecurso(sessao, estado, condicao) {
-  const prazo = Date.now() + PRAZO_EVENTOS_MS;
-  while (!condicao(estado.eventos)) {
+  const prazo = Date.now() + sessao.prazoEventosMs;
+  while (!condicao(estado)) {
     const restante = prazo - Date.now();
     if (restante <= 0 || !(await proximoAviso(sessao, restante))) return false;
     await lerPeloRecurso(sessao, estado);
@@ -555,7 +642,10 @@ function reciboDoMcp(resultado) {
   return resultado.structuredContent ?? jsonDe(resultado.content?.[0]?.text ?? "");
 }
 
-/** O primeiro processo: tools/list, send_message e o aviso do status pela assinatura. Cai com SIGKILL no fim. */
+/**
+ * O primeiro processo: tools/list, send_message com o recibo do sandbox e o aviso do
+ * status pela assinatura. Cai com SIGKILL no fim.
+ */
 async function primeiroProcesso(r, estado) {
   const sessao = await abrirMcp(r);
   try {
@@ -564,27 +654,30 @@ async function primeiroProcesso(r, estado) {
     await sessao.cliente.subscribeResource({ uri: `botozap://events?after=${estado.cursor}` });
     const argumentos = { to: NUMEROS.lida, type: "text", text: { body: TEXTO } };
     const recibo = reciboDoMcp(await sessao.cliente.callTool({ name: "send_message", arguments: argumentos }));
-    if (!idDoSandbox(recibo?.wamid)) return { ferramentas: tools.length, problemas: [...problemas, "o send_message não devolveu um wamid do sandbox"] };
-    const doEnvio = (eventos) => eventos.some((evento) => evento.message_id === recibo.wamid);
+    problemas.push(...problemasDoRecibo(recibo, "o recibo do send_message"));
+    if (!idDoSandbox(recibo?.wamid)) return { ferramentas: tools.length, problemas, recibo };
+    const doEnvio = ({ eventos }) => eventos.some((evento) => evento.message_id === recibo.wamid);
     if (!(await esperarPeloRecurso(sessao, estado, doEnvio))) problemas.push("o resources/updated do status do send_message não chegou");
-    return { ferramentas: tools.length, problemas };
+    return { ferramentas: tools.length, problemas, recibo };
   } finally {
     await derrubar(sessao);
   }
 }
 
-/** O segundo processo assina do cursor guardado e recebe os Eventos do envio feito sem nenhum processo ouvindo. */
-async function segundoProcesso(r, estado, semNinguem) {
+/**
+ * O segundo processo assina do cursor guardado e tem de ler, pelo cursor, o stream até
+ * `alvo`: os Eventos que entraram enquanto nenhum processo ouvia.
+ */
+async function segundoProcesso(r, estado, alvo) {
   const sessao = await abrirMcp(r);
   try {
     await sessao.cliente.subscribeResource({ uri: `botozap://events?after=${estado.cursor}` });
-    const doEnvio = (eventos) =>
-      ["delivered", "read"].every((sufixo) =>
-        eventos.some((evento) => evento.type === `whatsapp.message.${sufixo}` && evento.message_id === semNinguem.wamid),
-      );
-    return (await esperarPeloRecurso(sessao, estado, doEnvio))
-      ? []
-      : ["o processo aberto de novo com o cursor não recebeu os Eventos do envio feito com o MCP fora do ar"];
+    const recuperou = (lido) => BigInt(lido.cursor) >= BigInt(alvo);
+    if (await esperarPeloRecurso(sessao, estado, recuperou)) return [];
+    return [
+      "o processo aberto de novo não recuperou pelo cursor os Eventos que entraram com o MCP fora do ar " +
+        `(leu até o cursor ${estado.cursor}, e o stream já ia até o ${alvo})`,
+    ];
   } finally {
     await sessao.cliente.close().catch(() => {});
   }
@@ -596,7 +689,12 @@ async function conferirMcp(r) {
   const estado = { cursor: inicio, eventos: [] };
   const primeiro = await primeiroProcesso(r, estado);
   const semNinguem = await r.cliente.messages.send({ to: NUMEROS.lida, text: TEXTO });
-  const problemas = [...primeiro.problemas, ...(await segundoProcesso(r, estado, semNinguem))];
+  // Com o MCP fora do ar, espera pelo SDK que os Eventos já estejam no stream: o processo
+  // novo não os vê nascer e só os tem pelo cursor guardado. A espera lê desde o início da
+  // conferência, porque o read do primeiro envio pode ter chegado antes da queda.
+  const foraDoAr = await esperarEventos(r, inicio, eventosComOMcpForaDoAr(primeiro.recibo, semNinguem));
+  const problemas = [...primeiro.problemas, ...naoChegaram(r, foraDoAr.faltam, ", com o MCP fora do ar")];
+  problemas.push(...(await segundoProcesso(r, estado, foraDoAr.cursor)));
   const fim = BigInt(estado.cursor);
   const doSdk = (await lerEventos(r, inicio)).eventos.filter((evento) => BigInt(evento.cursor) <= fim);
   problemas.push(...problemasDaReconexao(estado.eventos, doSdk));
@@ -605,8 +703,9 @@ async function conferirMcp(r) {
     problemas,
     resumo:
       `${primeiro.ferramentas} ferramentas no tools/list, o send_message e o resources/updated do status; o processo ` +
-      `caiu (SIGKILL), e o aberto de novo com o cursor leu o envio feito no intervalo: ${estado.eventos.length} Eventos ` +
-      `pelos dois, nenhum perdido nem repetido (cliente MCP: @modelcontextprotocol/sdk@${r.versaoDoClienteMcp} do @botozap/mcp instalado)`,
+      "caiu (SIGKILL), os Eventos do envio feito com ele fora do ar entraram no stream, e o aberto de novo os " +
+      `recuperou pelo cursor: ${estado.eventos.length} Eventos pelos dois, nenhum perdido nem repetido ` +
+      `(cliente MCP: @modelcontextprotocol/sdk@${r.versaoDoClienteMcp} do @botozap/mcp instalado)`,
   };
 }
 
@@ -662,6 +761,49 @@ async function conferir(r, log) {
   return falharam;
 }
 
+/** Avisa o pulo no log e, no GitHub Actions, como aviso da rodada e no resumo do job. */
+function avisarPulo(motivo, env) {
+  console.log(`Smoke do candidato no sandbox: pulado. ${motivo}`);
+  if (env.GITHUB_ACTIONS !== "true") return;
+  console.log(`::warning title=Smoke do candidato pulado::${motivo}`);
+  if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `### Smoke do candidato no sandbox: pulado\n\n${motivo}\n`);
+}
+
+/**
+ * Confere a chave, instala o candidato e roda as conferências. Toda linha sai sem a chave
+ * e sem identificadores, e a pasta temporária some no fim, até no estouro do prazo.
+ */
+async function verificarCandidato(origem, lida, env) {
+  const limpo = (texto) => semIdentificadores(mascarar(texto, lida.chave));
+  const log = (texto) => process.stdout.write(`${limpo(texto)}\n`);
+  const pasta = mkdtempSync(path.join(tmpdir(), "botozap-smoke-candidato-"));
+  const apagar = () => rmSync(pasta, { recursive: true, force: true });
+  try {
+    log(`Smoke do candidato no sandbox: chave ${PREFIXO}*** em ${lida.url}`);
+    await conferirIdentidade(lida);
+    const consumidor = montarConsumidor(origem, pasta, log);
+    log(`Instalados: ${versoesInstaladas(consumidor, origem).join(", ")}\n`);
+    const vigia = setTimeout(() => {
+      process.stderr.write(`Smoke do candidato no sandbox: as conferências passaram de ${PRAZO_CONFERENCIAS_MS / 60_000} min\n`);
+      apagar();
+      process.exit(1);
+    }, PRAZO_CONFERENCIAS_MS);
+    const rodada = novaRodada(consumidor, lida, { pasta, prazoEventosMs: prazoDosEventos(env) });
+    const falharam = await conferir(rodada, log).finally(() => clearTimeout(vigia));
+    if (falharam.length > 0) {
+      log(`\nSmoke do candidato no sandbox: reprovado em ${falharam.join(", ")}.`);
+      return 1;
+    }
+    log("\nSmoke do candidato no sandbox: aprovado.");
+    return 0;
+  } catch (erro) {
+    process.stderr.write(`${limpo(`Smoke do candidato no sandbox: ${descrever(erro)}`)}\n`);
+    return 1;
+  } finally {
+    apagar();
+  }
+}
+
 async function main(argv, env) {
   const origem = lerArgumentos(argv);
   if (!origem) {
@@ -673,30 +815,14 @@ async function main(argv, env) {
     console.error(lida.recusa);
     return 1;
   }
-  const log = (texto) => process.stdout.write(`${mascarar(texto, lida.chave)}\n`);
-  const pasta = mkdtempSync(path.join(tmpdir(), "botozap-smoke-candidato-"));
-  try {
-    log(`Smoke do candidato no sandbox: chave ${PREFIXO}*** em ${lida.url}`);
-    await conferirIdentidade(lida);
-    const consumidor = montarConsumidor(origem, pasta, log);
-    log(`Instalados: ${versoesInstaladas(consumidor, origem).join(", ")}\n`);
-    const vigia = setTimeout(() => {
-      process.stderr.write(`Smoke do candidato no sandbox: as conferências passaram de ${PRAZO_CONFERENCIAS_MS / 60_000} min\n`);
-      process.exit(1);
-    }, PRAZO_CONFERENCIAS_MS);
-    const falharam = await conferir(novaRodada(consumidor, lida, pasta), log).finally(() => clearTimeout(vigia));
-    if (falharam.length > 0) {
-      log(`\nSmoke do candidato no sandbox: reprovado em ${falharam.join(", ")}.`);
-      return 1;
-    }
-    log("\nSmoke do candidato no sandbox: aprovado.");
+  // Daqui em diante a chave só existe em `lida`: o preparar, o pnpm e todo processo filho nascem sem ela.
+  for (const nome of DO_BOTOZAP) delete env[nome];
+  const pulo = motivoDoPulo(origem, origem.tipo === "preparar" ? changesetsPendentes(RAIZ) : []);
+  if (pulo) {
+    avisarPulo(pulo, env);
     return 0;
-  } catch (erro) {
-    process.stderr.write(`${mascarar(`Smoke do candidato no sandbox: ${descrever(erro)}`, lida.chave)}\n`);
-    return 1;
-  } finally {
-    rmSync(pasta, { recursive: true, force: true });
   }
+  return verificarCandidato(origem, lida, env);
 }
 
 if (ehPrincipal(import.meta.url)) {
