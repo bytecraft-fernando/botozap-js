@@ -32,11 +32,14 @@
 // a confirmação digitada. Por pacote, ele lê o registro de novo e repete as
 // recusas do registro; antes da CLI e do MCP, espera o SDK de que cada um depende
 // aparecer com o conteúdo validado e confere o arquivo de novo logo antes do
-// `npm publish`. Depois de cada `npm publish`, confere o `dist.integrity` do
-// registro contra o arquivo, a dist-tag do canal e, num rc, que a `latest` não
-// mudou. Rodar o publicar de novo pula o que já está no registro igual ao
-// validado: é como se retoma uma publicação que parou no meio. Cada rodada entra
-// no publicacao.json sem apagar o que as anteriores registraram.
+// `npm publish`. Também depois da confirmação, pacote a pacote, a trava do canal
+// (`conferirTagDoPublish`) recusa o `npm publish` cuja dist-tag não é a que a
+// versão do próprio tarball pede, e aquele pacote não sai. Depois de cada `npm
+// publish`, confere o `dist.integrity` do registro contra o arquivo, a dist-tag
+// do canal e, num rc, que a `latest` não mudou. Rodar o publicar de novo pula o
+// que já está no registro igual ao validado: é como se retoma uma publicação que
+// parou no meio. Cada rodada entra no publicacao.json sem apagar o que as
+// anteriores registraram.
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
