@@ -6,6 +6,7 @@ import {
   type ServerResponse,
 } from "node:http";
 import { BlockList, isIP } from "node:net";
+import v8 from "node:v8";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -22,6 +23,16 @@ const RATE_LIMIT_WINDOW_MS = 60_000;
 const DEFAULT_RATE_LIMIT_PER_CLIENT = 120;
 const DEFAULT_RATE_LIMIT_GLOBAL = 1_200;
 const MAX_TRACKED_RATE_LIMIT_CLIENTS = 10_000;
+const DEFAULT_MAX_SESSIONS = 1_000;
+// Hosts remotos (Grok, ChatGPT) abrem sessões novas com frequência sem
+// DELETE e continuam usando as antigas; com teto 5, a sessão em uso era
+// reciclada e as tools respondiam "Sessão MCP inválida". Com o teto da Conta
+// (8) abaixo deste, ele só age quando o operador sobe o da Conta.
+const DEFAULT_MAX_SESSIONS_PER_API_KEY = 16;
+/** Sessões simultâneas de uma Conta, somadas todas as credenciais dela. */
+export const DEFAULT_MAX_SESSIONS_PER_ACCOUNT = 8;
+/** Percentual do limite do heap acima do qual o processo recusa sessão nova. */
+export const DEFAULT_MAX_HEAP_PERCENT = 70;
 const LOCALHOST_ALLOWED_HOSTS = ["127.0.0.1", "localhost", "[::1]", "::1"] as const;
 const LOOPBACK_BINDS = new Set(["127.0.0.1", "::1", "localhost"]);
 
@@ -44,6 +55,8 @@ type Session = {
   identityValidatedAt: number;
   identityRefresh?: Promise<ApiIdentity>;
   identityRefreshFingerprint?: Buffer;
+  /** Conta da identidade que abriu a sessão: a vaga dela não muda na renovação. */
+  accountKey: string;
   reservationKey: string;
   backgroundCredential: string;
   closing?: Promise<void>;
@@ -53,8 +66,21 @@ type Session = {
 };
 
 type SessionReservations = {
+  byAccount: Map<string, number>;
   byApiKey: Map<string, number>;
   total: number;
+};
+
+type SessionLimits = {
+  maxSessions: number;
+  perAccount: number;
+  perApiKey: number;
+};
+
+/** Quem pede a vaga: a credencial (ou o vínculo OAuth) e a Conta dela. */
+type SlotOwner = {
+  account: string;
+  binding: string;
 };
 
 type ServerLifecycle = {
@@ -88,6 +114,13 @@ export interface StreamableHttpServerOptions {
   maxSessions?: number;
   /** Teto de sessões simultâneas ligadas à mesma chave. */
   maxSessionsPerApiKey?: number;
+  /** Teto de sessões simultâneas da mesma Conta, somadas todas as credenciais dela. */
+  maxSessionsPerAccount?: number;
+  /**
+   * Percentual do limite do heap do processo (`heap_size_limit` do V8) acima do
+   * qual a sessão nova é recusada. As sessões abertas seguem.
+   */
+  maxHeapPercent?: number;
   /** Requisições MCP por cliente/IP em uma janela fixa de um minuto. */
   rateLimitPerClientPerMinute?: number;
   /** Requisições MCP globais por processo em uma janela fixa de um minuto. */
@@ -136,6 +169,19 @@ export function parsePositiveInteger(
   const value = Number(raw);
   if (!Number.isSafeInteger(value) || value < 1) {
     throw new Error(`${name} deve ser um inteiro positivo.`);
+  }
+  return value;
+}
+
+/** Inteiro de 1 a 100; vazio ou ausente usa o default. */
+export function parsePercent(
+  raw: string | undefined,
+  fallback: number,
+  name: string,
+): number {
+  const value = raw === undefined || raw.trim() === "" ? fallback : Number(raw);
+  if (!Number.isSafeInteger(value) || value < 1 || value > 100) {
+    throw new Error(`${name} deve ser um inteiro de 1 a 100.`);
   }
   return value;
 }
@@ -225,13 +271,13 @@ export async function startStreamableHttpServer(
   const trustedProxyList = buildTrustedProxyList(options.trustedProxyCidrs ?? []);
 
   const sessions = new Map<string, Session>();
-  const reservations: SessionReservations = { byApiKey: new Map(), total: 0 };
+  const reservations: SessionReservations = { byAccount: new Map(), byApiKey: new Map(), total: 0 };
   const lifecycle: ServerLifecycle = { closing: false };
   // Uma instância por servidor: compartilhada entre TODAS as sessões deste
   // processo/instância, nunca entre instâncias independentes (#629).
   const identityCache = createProcessIdentityCache();
   // Hosts como o Grok mantêm a sessão parada enquanto a pessoa conversa e
-  // não reabrem sozinhos após o 404. Cada sessão custa ~5 MB (catálogo
+  // não reabrem sozinhos após o 404. Cada sessão custa ~6 MB (catálogo
   // completo), então o prazo cresce com cautela.
   const idleTimeoutMs = Math.max(1, options.sessionIdleTimeoutMs ?? 15 * 60_000);
   const sweep = setInterval(() => {
@@ -416,64 +462,29 @@ async function handleRequest(
     jsonRpcError(response, 503, -32000, "Servidor MCP em encerramento.");
     return;
   }
+  // Sem memória, nem recicla: recusa antes de fechar uma sessão à toa.
+  if (heapIsFull(options)) {
+    refuseForMemory(response);
+    return;
+  }
   const apiKeyFingerprint = fingerprint(apiKey);
   const apiKeyReservationKey = identity.auth_type === "oauth"
     ? "oauth:" + createHash("sha256").update(JSON.stringify([
         identity.grant_id, identity.user_id, identity.client_id, identity.account_id, identity.environment,
       ])).digest("base64url")
     : apiKeyFingerprint.toString("base64url");
-  const maxSessions = options.maxSessions ?? 1_000;
-  // Hosts remotos (Grok, ChatGPT) abrem sessões novas com frequência sem
-  // DELETE e continuam usando as antigas; com teto 5, a sessão em uso era
-  // reciclada e as tools respondiam "Sessão MCP inválida". ~5 MB por sessão:
-  // 16 limita uma credencial a ~80 MB na Machine de 512 MB.
-  const maxSessionsPerApiKey = options.maxSessionsPerApiKey ?? 16;
-  let sessionsForApiKey = countSessionsForBinding(sessions, apiKeyReservationKey);
-  let reservedForApiKey = reservations.byApiKey.get(apiKeyReservationKey) ?? 0;
-
-  // Alguns hosts criam uma sessão por tool e não enviam DELETE /mcp. Eles podem
-  // ainda deixar o GET/SSE de cada sessão aberto, então `activeRequests` nunca
-  // volta a zero e nem o sweep nem a reciclagem anterior recuperavam a quota.
-  // No teto, substituímos somente a sessão MAIS ANTIGA da MESMA credencial sem
-  // POST/DELETE em andamento. Um listener GET pode ser encerrado: Eventos são
-  // duráveis e recuperáveis por cursor. Sessões de outro tenant nunca cedem vaga.
-  while (
-    sessions.size + reservations.total >= maxSessions ||
-    sessionsForApiKey + reservedForApiKey >= maxSessionsPerApiKey
-  ) {
-    const reclaimed = await reclaimOldestReplaceableSession(sessions, apiKeyReservationKey);
-    if (!reclaimed) break;
-    if (lifecycle.closing) {
-      jsonRpcError(response, 503, -32000, "Servidor MCP em encerramento.");
-      return;
-    }
-    sessionsForApiKey = countSessionsForBinding(sessions, apiKeyReservationKey);
-    reservedForApiKey = reservations.byApiKey.get(apiKeyReservationKey) ?? 0;
+  const owner: SlotOwner = { account: identity.account_id, binding: apiKeyReservationKey };
+  const slot = await reserveSessionSlot(sessions, reservations, sessionLimits(options), owner, lifecycle);
+  if (slot === "closing") {
+    jsonRpcError(response, 503, -32000, "Servidor MCP em encerramento.");
+    return;
   }
-
-  if (sessions.size + reservations.total >= maxSessions) {
+  if (slot === "full") {
+    logSessionRefused("sessions");
     jsonRpcError(response, 429, -32000, "Limite de sessões MCP atingido.");
     return;
   }
-  if (
-    sessionsForApiKey + reservedForApiKey >=
-    maxSessionsPerApiKey
-  ) {
-    jsonRpcError(response, 429, -32000, "Limite de sessões MCP atingido.");
-    return;
-  }
-
-  reservations.total += 1;
-  reservations.byApiKey.set(apiKeyReservationKey, reservedForApiKey + 1);
-  let reservationReleased = false;
-  const releaseReservation = () => {
-    if (reservationReleased) return;
-    reservationReleased = true;
-    reservations.total -= 1;
-    const remaining = (reservations.byApiKey.get(apiKeyReservationKey) ?? 1) - 1;
-    if (remaining === 0) reservations.byApiKey.delete(apiKeyReservationKey);
-    else reservations.byApiKey.set(apiKeyReservationKey, remaining);
-  };
+  const releaseReservation = slot;
 
   let session: Session | undefined;
   let initializedSessionId: string | undefined;
@@ -491,7 +502,7 @@ async function handleRequest(
   });
   let server: McpServer | undefined;
   try {
-    server = await buildServer({
+    server = await buildServerWithinHeap(options, {
       apiKey,
       uiEnabled: options.uiEnabled,
       baseUrl: options.baseUrl,
@@ -516,6 +527,10 @@ async function handleRequest(
         return { credential, identity: current };
       },
     }, identity);
+    if (!server) {
+      refuseForMemory(response);
+      return;
+    }
     session = {
       activeForegroundRequests: 0,
       activeRequests: 0,
@@ -523,6 +538,7 @@ async function handleRequest(
       identity,
       identityFingerprint: apiKeyFingerprint,
       identityValidatedAt: Date.now(),
+      accountKey: owner.account,
       reservationKey: apiKeyReservationKey,
       backgroundCredential: apiKey,
       lastActivityAt: Date.now(),
@@ -531,7 +547,6 @@ async function handleRequest(
     };
     await server.connect(transport);
     if (lifecycle.closing) {
-      await server.close().catch(() => {});
       jsonRpcError(response, 503, -32000, "Servidor MCP em encerramento.");
       return;
     }
@@ -539,13 +554,14 @@ async function handleRequest(
   } catch (error) {
     if (initializedSessionId && session) {
       await closeSession(sessions, initializedSessionId, session, "init_failed");
-    } else {
-      await server?.close().catch(() => {});
-      releaseReservation();
     }
     throw error;
   } finally {
     releaseReservation();
+    // Sem sessão aberta (o transporte recusou o initialize, houve erro ou o
+    // processo está encerrando), o servidor montado não entra no mapa nem na
+    // contagem: fecha aqui para não ficar vivo.
+    if (!initializedSessionId) await server?.close().catch(() => {});
   }
 }
 
@@ -728,9 +744,8 @@ async function handleOrphanSessionRequest(
     jsonRpcError(response, 503, -32000, "Servidor MCP em encerramento.");
     return;
   }
-  logUnknownSession(sessionId, "served_stateless");
-  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
-  const server = await buildServer({
+  // O atendimento avulso monta o catálogo inteiro, como uma sessão nova.
+  const server = await buildServerWithinHeap(options, {
     apiKey,
     uiEnabled: options.uiEnabled,
     baseUrl: options.baseUrl,
@@ -741,11 +756,25 @@ async function handleOrphanSessionRequest(
     resolveRequestAuth: async (): Promise<RequestAuthContext> =>
       requestAuthContext.getStore() ?? { credential: apiKey, identity },
   }, identity);
-  response.on("close", () => {
-    void server.close().catch(() => {});
-  });
+  if (!server) {
+    refuseForMemory(response);
+    return;
+  }
+  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
   try {
+    // Conecta antes de qualquer fechamento: as assinaturas do servidor só se
+    // soltam quando o transporte fecha.
     await server.connect(transport);
+    // O cliente pode ter desistido durante a autenticação ou a espera na fila:
+    // o "close" já passou e ninguém mais fecharia o servidor montado.
+    if (response.destroyed) {
+      await server.close();
+      return;
+    }
+    response.on("close", () => {
+      void server.close().catch(() => {});
+    });
+    logUnknownSession(sessionId, "served_stateless");
     await requestAuthContext.run({ credential: apiKey, identity }, () =>
       transport.handleRequest(request, response, body));
   } catch (error) {
@@ -856,28 +885,142 @@ function closeSession(
   return session.closing;
 }
 
-function countSessionsForBinding(
+function sessionLimits(options: StreamableHttpServerOptions): SessionLimits {
+  return {
+    maxSessions: options.maxSessions ?? DEFAULT_MAX_SESSIONS,
+    perAccount: options.maxSessionsPerAccount ?? DEFAULT_MAX_SESSIONS_PER_ACCOUNT,
+    perApiKey: options.maxSessionsPerApiKey ?? DEFAULT_MAX_SESSIONS_PER_API_KEY,
+  };
+}
+
+/**
+ * Cada servidor guarda o catálogo inteiro (alguns MB). Acima do percentual do
+ * limite do heap, a sessão nova (e o atendimento avulso) é recusada como no
+ * teto de sessões; as abertas seguem, e a vaga volta quando sessões fecham ou
+ * expiram. O heap usado conta também o lixo ainda não coletado.
+ */
+function heapIsFull(options: StreamableHttpServerOptions): boolean {
+  const percent = options.maxHeapPercent ?? DEFAULT_MAX_HEAP_PERCENT;
+  const { used_heap_size: used, heap_size_limit: limit } = v8.getHeapStatistics();
+  return used * 100 > limit * percent;
+}
+
+function refuseForMemory(response: ServerResponse): void {
+  logSessionRefused("memory");
+  jsonRpcError(response, 429, -32000, "Limite de sessões MCP atingido.");
+}
+
+/**
+ * Os servidores se montam um de cada vez, e a checagem do heap roda logo antes
+ * de cada montagem: assim ela vê a memória das montagens anteriores. Sem a
+ * fila, uma rajada de inicializações passava inteira pela checagem antes de
+ * qualquer uma alocar. O heap é do processo, e a fila também.
+ */
+let buildQueueTail: Promise<unknown> = Promise.resolve();
+
+/** Monta na fila do processo; `undefined` quando o heap passou do percentual. */
+function buildServerWithinHeap(
+  options: StreamableHttpServerOptions,
+  ...args: Parameters<typeof buildServer>
+): Promise<McpServer | undefined> {
+  const build = buildQueueTail.then(() => (heapIsFull(options) ? undefined : buildServer(...args)));
+  // Sem guardar o resultado: a fila não segura o último servidor montado.
+  buildQueueTail = build.then(() => undefined, () => undefined);
+  return build;
+}
+
+function logSessionRefused(reason: "memory" | "sessions"): void {
+  console.error(JSON.stringify({ event: "mcp_session_refused", reason }));
+}
+
+/**
+ * Reserva a vaga de uma sessão nova antes do `buildServer`. Alguns hosts criam
+ * uma sessão por tool e não enviam DELETE /mcp; eles podem ainda deixar o
+ * GET/SSE de cada sessão aberto, e então `activeRequests` nunca volta a zero e
+ * o sweep não as recolhe. Por isso, no teto, a sessão há mais tempo sem uso,
+ * sem POST/DELETE em andamento, cede a vaga. Um listener GET pode ser encerrado:
+ * Eventos são duráveis e recuperáveis por cursor.
+ *
+ * Quem cede: no teto do processo e no da chave, só uma sessão da mesma
+ * credencial; no da Conta, primeiro uma da mesma credencial e, sem ela, uma de
+ * outra credencial da mesma Conta. Sessão de outra Conta nunca cede vaga.
+ * Quando nada pode ceder, devolve `"full"`.
+ */
+async function reserveSessionSlot(
   sessions: Map<string, Session>,
-  binding: string,
+  reservations: SessionReservations,
+  limits: SessionLimits,
+  owner: SlotOwner,
+  lifecycle: ServerLifecycle,
+): Promise<"closing" | "full" | (() => void)> {
+  for (
+    let cap = reachedSessionCap(sessions, reservations, limits, owner);
+    cap;
+    cap = reachedSessionCap(sessions, reservations, limits, owner)
+  ) {
+    const reclaimed =
+      await reclaimOldestReplaceableSession(sessions, (s) => s.reservationKey === owner.binding) ||
+      (cap === "account" &&
+        await reclaimOldestReplaceableSession(sessions, (s) => s.accountKey === owner.account));
+    if (!reclaimed) return "full";
+    if (lifecycle.closing) return "closing";
+  }
+  return reserveSlot(reservations, owner);
+}
+
+function reachedSessionCap(
+  sessions: Map<string, Session>,
+  reservations: SessionReservations,
+  limits: SessionLimits,
+  owner: SlotOwner,
+): "account" | "apiKey" | "process" | undefined {
+  if (sessions.size + reservations.total >= limits.maxSessions) return "process";
+  const forApiKey = countSessions(sessions, (s) => s.reservationKey === owner.binding) +
+    (reservations.byApiKey.get(owner.binding) ?? 0);
+  if (forApiKey >= limits.perApiKey) return "apiKey";
+  const forAccount = countSessions(sessions, (s) => s.accountKey === owner.account) +
+    (reservations.byAccount.get(owner.account) ?? 0);
+  return forAccount >= limits.perAccount ? "account" : undefined;
+}
+
+/** Conta a vaga em voo até o `onsessioninitialized`; devolve a liberação, que é idempotente. */
+function reserveSlot(reservations: SessionReservations, owner: SlotOwner): () => void {
+  reservations.total += 1;
+  addCount(reservations.byApiKey, owner.binding, 1);
+  addCount(reservations.byAccount, owner.account, 1);
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    reservations.total -= 1;
+    addCount(reservations.byApiKey, owner.binding, -1);
+    addCount(reservations.byAccount, owner.account, -1);
+  };
+}
+
+function addCount(counts: Map<string, number>, key: string, delta: number): void {
+  const next = (counts.get(key) ?? 0) + delta;
+  if (next > 0) counts.set(key, next);
+  else counts.delete(key);
+}
+
+function countSessions(
+  sessions: Map<string, Session>,
+  belongs: (session: Session) => boolean,
 ): number {
-  return [...sessions.values()].filter((candidate) =>
-    candidate.reservationKey === binding,
-  ).length;
+  let count = 0;
+  for (const session of sessions.values()) if (belongs(session)) count += 1;
+  return count;
 }
 
 async function reclaimOldestReplaceableSession(
   sessions: Map<string, Session>,
-  binding: string,
+  belongs: (session: Session) => boolean,
 ): Promise<boolean> {
   let oldest: [string, Session] | undefined;
   for (const candidate of sessions) {
     const [, session] = candidate;
-    if (
-      session.activeForegroundRequests !== 0 ||
-      session.reservationKey !== binding
-    ) {
-      continue;
-    }
+    if (session.activeForegroundRequests !== 0 || !belongs(session)) continue;
     if (!oldest || session.lastActivityAt < oldest[1].lastActivityAt) {
       oldest = candidate;
     }
