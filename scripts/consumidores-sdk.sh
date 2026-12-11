@@ -26,13 +26,18 @@
 # Uso: pnpm build && pnpm gate:tipos-sdk
 set -euo pipefail
 
-# Cada perna: a versão do TypeScript e a @types/node 22 (o Node mínimo dos
-# pacotes) que vai com ela. A do mínimo é a da dist-tag `ts5.0` da @types/node.
-# Subir o mínimo segue o COMPATIBILITY.md; o atual acompanha a versão estável do
-# TypeScript.
+# Cada perna: a versão do TypeScript e a da @types/node. O mínimo vai com a
+# dist-tag `ts5.0` da @types/node, da linha 22 (o Node mínimo dos pacotes). O
+# atual vai com a @types/node de cada linha do Node com suporte, porque num
+# consumidor sem lib DOM o `fetch`, o `Blob`, os `Headers` e o `AbortSignal` do
+# d.ts do SDK vêm dela: a mais nova publicada há mais de um dia, para o pnpm não
+# abrir exceção ao `minimumReleaseAge`. Subir o mínimo segue o COMPATIBILITY.md;
+# o atual acompanha a versão estável do TypeScript e as linhas do Node.
 PERNAS=(
   "5.0.4 22.13.14"
   "7.0.2 22.20.7"
+  "7.0.2 24.19.4"
+  "7.0.2 26.6.11"
 )
 # Cada consumidor e o JS do SDK que o runtime dele tem de carregar ("-": só tipos).
 CONSUMIDORES=(
