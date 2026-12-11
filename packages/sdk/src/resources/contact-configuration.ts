@@ -5,7 +5,7 @@ export interface ContactStage {
   /** Só as quatro etapas padrão têm chave fixa; a criada pelo cliente vem `null`. */
   key: string | null;
   label: string;
-  color: StageColor;
+  color: StageColor | (string & {});
   position: number;
   /**
    * Regra da etapa: para onde o contato vai quando manda mensagem estando nela.
@@ -17,11 +17,12 @@ export interface ContactField {
   id: string;
   key: string;
   label: string;
-  type: "text" | "number" | "boolean" | "date";
+  type: "text" | "number" | "boolean" | "date" | (string & {});
   position: number;
   created_at: string;
 }
 export class ContactStages {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   list(params: { customer_id?: string } = {}): Promise<ContactStage[]> {
     return this.client.requestItem("GET", "/contact-stages", {
@@ -69,6 +70,7 @@ export class ContactStages {
   }
 }
 export class ContactFields {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   list(): Promise<ContactField[]> {
     return this.client.requestItem("GET", "/contact-fields");

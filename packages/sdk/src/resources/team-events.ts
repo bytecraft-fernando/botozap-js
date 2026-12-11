@@ -57,6 +57,7 @@ export interface ListTeamEventsParams extends CursorParams {
  * de onde. Só leitura, mais novo primeiro.
  */
 export class TeamEvents {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
 
   /**

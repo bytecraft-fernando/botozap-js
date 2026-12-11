@@ -23,6 +23,7 @@ export interface SavedReplyQuery extends OffsetParams {
   include_account?: boolean;
 }
 export class SavedReplies {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   list(params: SavedReplyQuery = {}): Promise<OffsetList<SavedReply>> {
     return this.client.requestOffsetList("GET", "/saved-replies", {

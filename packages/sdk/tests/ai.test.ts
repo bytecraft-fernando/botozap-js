@@ -98,7 +98,7 @@ it("handles bodyless deletion and never exports the discarded agents API", async
   expect(
     new Set(AI_OPERATIONS.map((op) => `${op.method} ${op.path}`)).size,
   ).toBe(AI_OPERATIONS.length);
-  expect(() => c.ai.invoke("unknown", "send", {})).toThrow();
+  await expect(c.ai.invoke("unknown", "send", {})).rejects.toMatchObject({ code: "invalid_request", status: 0 });
 });
 it("covers every public AI method/path in the independently captured API inventory", async () => {
   const { default: routes } = await import("./fixtures/ai-routes.json");
@@ -198,11 +198,11 @@ it.each([
   { unit: "duration", usd_per_minute: 1, max_input_tokens: 1 },
 ])(
   "rejects invalid audio tariffs from generic invoke before HTTP (%j)",
-  (audio_pricing) => {
+  async (audio_pricing) => {
     const { c, fetch } = client();
-    expect(() =>
+    await expect(
       c.ai.invoke("usage", "saveRate", { customer_id: id, audio_pricing }),
-    ).toThrow("audio_pricing");
+    ).rejects.toMatchObject({ code: "invalid_request", status: 0, message: expect.stringContaining("audio_pricing") });
     expect(fetch).not.toHaveBeenCalled();
   },
 );

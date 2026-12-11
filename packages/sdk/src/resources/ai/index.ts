@@ -1,3 +1,4 @@
+import type { Known } from "../../types.js";
 import type { BotoZap } from "../../client.js";
 import type { OffsetList } from "../../types.js";
 import type {
@@ -108,13 +109,15 @@ import type {
   AiStyleAdjustmentId,
 } from "./types.js";
 import type { OffsetMeta } from "../../types.js";
+import { invalidRequest } from "../../errors.js";
 import { assertAudioPricing } from "./audio-pricing.js";
 import { uploadArtifact } from "./upload.js";
 import { AI_OPERATIONS, type AiOperation } from "./operations.js";
 export * from "./types.js";
 export * from "./operations.js";
 
-function request<T>(client: BotoZap, op: AiOperation, raw: object): Promise<T> {
+/** Valida a entrada antes do HTTP. É `async`: a recusa local sai como promessa rejeitada. */
+async function request<T>(client: BotoZap, op: AiOperation, raw: object): Promise<T> {
   const input = { ...raw } as Record<string, unknown>;
   if (
     op.group === "usage" &&
@@ -125,17 +128,17 @@ function request<T>(client: BotoZap, op: AiOperation, raw: object): Promise<T> {
   const path = op.path.replace(/:([a-z_]+)/g, (_, key: string) => {
     const value = input[key];
     if (typeof value !== "string" || !value)
-      throw new Error(`Campo obrigatório: ${key}`);
+      throw invalidRequest(`Campo obrigatório: ${key}`);
     delete input[key];
     return encodeURIComponent(value);
   });
   if (op.shape === "multipart") {
     const { file, file_name, ...fields } = input;
     if (!(file instanceof Blob) || typeof file_name !== "string")
-      throw new Error("Informe file Blob e file_name.");
+      throw invalidRequest("Informe file Blob e file_name.");
     const limit = op.group === "skills" ? 5 * 1024 * 1024 : 20 * 1024 * 1024;
     if (!file.size || file.size > limit)
-      throw new Error("Arquivo vazio ou excede o limite do upload.");
+      throw invalidRequest("Arquivo vazio ou excede o limite do upload.");
     return uploadArtifact<T>(client, {
       ...fields,
       file,
@@ -159,6 +162,7 @@ function named(group: string, name: string): AiOperation {
   return op;
 }
 export class AiAgentsResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** GET /ai/agents */
   list(input: AiPage): Promise<OffsetList<AiAgent>> {
@@ -210,7 +214,7 @@ export class AiAgentsResource {
   ): Promise<{
     revision: string;
     paused: boolean;
-    mode: "automatic" | "assisted";
+    mode: "automatic" | "assisted" | (string & {});
     /** Canais que ficaram de fora ao ativar; os outros foram ligados. */
     skipped?: AiAgentSkippedChannel[];
   }> {
@@ -248,6 +252,7 @@ export class AiAgentsResource {
   }
 }
 export class AiCredentialsResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** GET /ai/credentials */
   list(input: AiScope): Promise<AiCredential[]> {
@@ -282,6 +287,7 @@ export class AiCredentialsResource {
   }
 }
 export class AiProvidersResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /**
    * GET /ai/providers. A lista `providers` traz só `openai` e `anthropic`;
@@ -294,7 +300,7 @@ export class AiProvidersResource {
     purposes: Record<string, string>;
     credentials: AiCredential[];
     bindings: AiBinding[];
-    configurable_purposes: AiConfigurablePurpose[];
+    configurable_purposes: (AiConfigurablePurpose | (string & {}))[];
     configuration_sources: Record<
       "agent_turn" | "agent_operator" | "router",
       string
@@ -336,10 +342,11 @@ export class AiProvidersResource {
   }
 }
 export class AiExecutionsResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** GET /ai/executions */
   list(
-    input: AiPage & { agent_id?: string; status?: AiExecution["status"] },
+    input: AiPage & { agent_id?: string; status?: Known<AiExecution["status"]> },
   ): Promise<OffsetList<AiExecution>> {
     return request(this.client, AI_OPERATIONS[20]!, input);
   }
@@ -381,6 +388,7 @@ export class AiKnowledgeResource {
     return request(this.client, AI_OPERATIONS[102]!, input);
   }
 
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** GET /ai/knowledge */
   list(input: AiScope): Promise<AiKnowledgeSource[]> {
@@ -494,6 +502,7 @@ export class AiMemoryResource {
     return request(this.client, AI_OPERATIONS[105]!, input);
   }
 
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** GET /ai/memory */
   get(input: AiScope): Promise<AiMemory> {
@@ -563,6 +572,7 @@ export class AiSkillsResource {
     return request(this.client, AI_OPERATIONS[104]!, input);
   }
 
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** GET /ai/skills */
   list(input: AiScope): Promise<AiSkill[]> {
@@ -612,7 +622,7 @@ export class AiSkillsResource {
   }
   /** Quase acionamentos por palavra de sondagem, para curadoria humana. */
   nearMisses(
-    input: AiScope & { status?: AiSkillNearMiss["status"]; skill_id?: string },
+    input: AiScope & { status?: Known<AiSkillNearMiss["status"]>; skill_id?: string },
   ): Promise<AiSkillNearMiss[]> {
     return request(this.client, named("skills", "nearMisses"), input);
   }
@@ -631,6 +641,7 @@ export class AiSkillsResource {
   }
 }
 export class AiFollowupFlowsResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** GET /ai/followup-flows */
   list(input: AiScope): Promise<AiFlow[]> {
@@ -684,6 +695,7 @@ export class AiFollowupFlowsResource {
   }
 }
 export class AiFollowupsResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** GET /ai/followups/enrollments */
   list(
@@ -800,6 +812,7 @@ export class AiFollowupsResource {
   }
 }
 export class AiRoutersResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** GET /ai/routers */
   list(input: AiScope): Promise<AiRouter[]> {
@@ -872,11 +885,12 @@ export class AiCasesResource {
     return request(this.client, AI_OPERATIONS[98]!, input);
   }
 
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** GET /ai/cases */
   list(
     input: AiPage & {
-      status?: AiCase["status"];
+      status?: Known<AiCase["status"]>;
       kind?: AiCaseKind;
       source?: AiCaseSource;
     },
@@ -907,7 +921,7 @@ export class AiCasesResource {
   update(
     input: AiScope & { id: string } & {
       expected_revision: number;
-      status?: AiCase["status"];
+      status?: Known<AiCase["status"]>;
       assigned_user_id?: string | null;
       message?: string;
       resume_agent?: boolean;
@@ -917,13 +931,14 @@ export class AiCasesResource {
   }
 }
 export class AiAlertsResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** GET /ai/alerts */
   list(
     input: AiPage & {
-      status?: AiAlert["status"];
+      status?: Known<AiAlert["status"]>;
       kind?: string;
-      severity?: AiAlert["severity"];
+      severity?: Known<AiAlert["severity"]>;
     },
   ): Promise<OffsetList<AiAlertListItem>> {
     return request(this.client, AI_OPERATIONS[77]!, input);
@@ -938,13 +953,14 @@ export class AiAlertsResource {
   update(
     input: AiScope & { id: string } & {
       expected_revision: number;
-      status: AiAlert["status"];
+      status: Known<AiAlert["status"]>;
     },
   ): Promise<AiAlert> {
     return request(this.client, AI_OPERATIONS[78]!, input);
   }
 }
 export class AiNoticesResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** GET /ai/notices */
   get(input: AiScope): Promise<AiNoticeSettings> {
@@ -988,10 +1004,11 @@ export class AiNoticesResource {
   }
 }
 export class AiProposalsResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** GET /ai/proposals */
   list(
-    input: AiPage & { agent_id?: string; status?: AiProposal["status"] },
+    input: AiPage & { agent_id?: string; status?: Known<AiProposal["status"]> },
   ): Promise<OffsetList<AiProposal>> {
     return request(this.client, AI_OPERATIONS[85]!, input);
   }
@@ -1023,6 +1040,7 @@ export class AiProposalsResource {
   }
 }
 export class AiUsageResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** Medições e estimativas de consumo BYOK, sem cobrança ou crédito BotoZap. */
   get(
@@ -1064,6 +1082,7 @@ export class AiUsageResource {
   }
 }
 export class AiUploadsResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   prepare(input: AiArtifactUploadInput): Promise<AiPreparedUpload> {
     return request(this.client, AI_OPERATIONS[106]!, input);
@@ -1075,11 +1094,12 @@ export class AiUploadsResource {
   }
 }
 export class AiCommercialProposalsResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** Propostas de próxima ação; status decided reúne approved e dismissed. */
   list(
     input: AiPage & {
-      status?: AiCommercialProposal["status"] | "decided";
+      status?: Known<AiCommercialProposal["status"] | "decided">;
       opportunity_id?: string;
     },
   ): Promise<OffsetList<AiCommercialProposal>> {
@@ -1121,6 +1141,7 @@ export class AiCommercialProposalsResource {
   }
 }
 export class AiEligibilityResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** Configurações e gate de cada canal. */
   get(input: AiScope): Promise<AiEligibilityOverview> {
@@ -1170,6 +1191,7 @@ export class AiEligibilityResource {
   }
 }
 export class AiInferencesResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** Chamadas de modelo do ledger BYOK; meta.summary agrega falhas e pontos do período. */
   list(
@@ -1189,6 +1211,7 @@ export class AiInferencesResource {
   }
 }
 export class AiOperatorResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** Promessas por agente (days 1–90, padrão 30). */
   metrics(
@@ -1200,7 +1223,7 @@ export class AiOperatorResource {
   promises(
     input: AiScope & {
       agent_id?: string;
-      status?: AiTurnPromise["status"];
+      status?: Known<AiTurnPromise["status"]>;
       limit?: number;
     },
   ): Promise<AiTurnPromise[]> {
@@ -1208,6 +1231,7 @@ export class AiOperatorResource {
   }
 }
 export class AiEvolutionResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** Cada fonte volta com status próprio; falha nunca vira zero. */
   get(
@@ -1217,6 +1241,7 @@ export class AiEvolutionResource {
   }
 }
 export class AiStyleAdjustmentsResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   list(input: AiScope): Promise<{ adjustments: AiStyleAdjustment[] }> {
     return request(this.client, named("styleAdjustments", "list"), input);
@@ -1230,6 +1255,7 @@ export class AiStyleAdjustmentsResource {
 }
 /** Biblioteca de fotos, vídeos e PDFs que o agente manda na conversa (#1447). */
 export class AiFilesResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   /** GET /ai/files */
   list(input: AiScope): Promise<AiAgentFile[]> {
@@ -1252,8 +1278,8 @@ export class AiFilesResource {
    * assinada, complete). Repetir com os mesmos bytes e dados reaproveita o envio. Vídeo do iPhone e foto
    * grande voltam `processing` e ficam `ready` depois da conversão.
    */
-  upload(input: AiScope & { file: Blob; file_name: string; name: string; description: string; caption?: string | null; onUploadPrepared?: AiUploadReceiptCallback }): Promise<AiAgentFile> {
-    if (!input.file.size || input.file.size > 25 * 1024 * 1024) throw new Error("Arquivo vazio ou maior que 25 MiB.");
+  async upload(input: AiScope & { file: Blob; file_name: string; name: string; description: string; caption?: string | null; onUploadPrepared?: AiUploadReceiptCallback }): Promise<AiAgentFile> {
+    if (!(input.file instanceof Blob) || !input.file.size || input.file.size > 25 * 1024 * 1024) throw invalidRequest("Arquivo vazio ou maior que 25 MiB.");
     return uploadArtifact<AiAgentFile>(this.client, { ...input, kind: "file" });
   }
 }
@@ -1281,6 +1307,7 @@ export class Ai {
   readonly operator: AiOperatorResource;
   readonly evolution: AiEvolutionResource;
   readonly styleAdjustments: AiStyleAdjustmentsResource;
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {
     this.uploads = new AiUploadsResource(client);
     this.files = new AiFilesResource(client);
@@ -1307,13 +1334,35 @@ export class Ai {
     this.styleAdjustments = new AiStyleAdjustmentsResource(client);
   }
   /** Executes only a declared operation. Prefer typed module methods in application code. */
-  invoke(
+  async invoke(
     group: string,
     name: string,
     input: Record<string, unknown>,
   ): Promise<unknown> {
     const op = AI_OPERATIONS.find((o) => o.group === group && o.name === name);
-    if (!op) throw new Error("Operação IA desconhecida.");
+    if (!op) throw invalidRequest(`Operação IA desconhecida: ${group}.${name}.`);
     return request(this.client, op, input);
   }
 }
+
+/** Grupo de `client.ai` que tem métodos: `"agents"`, `"cases"`, `"knowledge"`… */
+export type AiResourceName = {
+  [K in keyof Ai]: Ai[K] extends (...args: never) => unknown ? never : K;
+}[keyof Ai];
+
+/** Método do grupo `G` de `client.ai`: `AiMethodName<"agents">` inclui `"get"` e `"publish"`. */
+export type AiMethodName<G extends AiResourceName> = {
+  [K in keyof Ai[G]]: Ai[G][K] extends (...args: never) => unknown ? K : never;
+}[keyof Ai[G]];
+
+/**
+ * Entrada de `client.ai[G][M]`. Muitos métodos de IA declaram a entrada por
+ * extenso (`AiScope & { id: string }`); este tipo dá nome a ela:
+ * `AiInput<"agents", "get">` é a entrada de `client.ai.agents.get`.
+ */
+export type AiInput<G extends AiResourceName, M extends AiMethodName<G>> =
+  Ai[G][M & keyof Ai[G]] extends (input: infer I) => unknown ? I : never;
+
+/** Resultado de `client.ai[G][M]`, sem a `Promise`: `AiOutput<"agents", "get">`. */
+export type AiOutput<G extends AiResourceName, M extends AiMethodName<G>> =
+  Ai[G][M & keyof Ai[G]] extends (...args: never) => Promise<infer O> ? O : never;

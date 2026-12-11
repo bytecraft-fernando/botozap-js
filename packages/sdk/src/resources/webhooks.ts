@@ -57,6 +57,7 @@ export interface UpdateWebhookParams {
 
 /** Webhooks: endpoints assinados que recebem os eventos da conta. */
 export class Webhooks {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
 
   /** Lista os endpoints de webhook da conta (paginação por cursor). */
