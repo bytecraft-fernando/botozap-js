@@ -201,6 +201,7 @@ botozap ai operator             metrics | promises
 botozap ai evolution            get
 botozap ai style-adjustments    list | save
 botozap ai files                list | get | update | remove | upload
+botozap ai voice                get | save-key | set-model | revalidate | remove | voices
 ```
 
 ### Flags globais
@@ -232,8 +233,8 @@ templates delete                webhooks delete                  billing slots c
 channel-accounts connection disconnect          channel-accounts comment-rules delete
 channel-accounts message-rules delete           channel-accounts messenger-profile delete
 ai credentials remove           ai providers remove-binding      ai knowledge remove
-ai skills remove                ai files remove                  ai followups cancel-promise
-ai routers archive              ai eligibility revoke-authorization
+ai skills remove                ai files remove                  ai voice remove
+ai followups cancel-promise     ai routers archive               ai eligibility revoke-authorization
 ```
 
 Arquivar com volta não pede: `ai agents archive` desarquiva com o mesmo comando
