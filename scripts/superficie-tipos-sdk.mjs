@@ -10,6 +10,11 @@
 // - tipo usado nos dois sentidos: as duas coisas;
 // - lista de valores (união de literais): o antigo tem de caber no novo, ou seja,
 //   valor só entra;
+// - tupla de literais exportada (`PLAN_ERROR_CODES`): valor só entra, e no fim;
+//   nenhum sai nem muda de lugar. Os tipos que derivam dela ganham o valor junto,
+//   também onde a base os marca como resposta: o `code` que o `isPlanError`
+//   estreita, e o `AiEnabledProvider` do `AI_CREDENTIAL_PROVIDERS` nas entradas de
+//   IA que uma leitura reaproveita num `Omit` (veja `sentidos`);
 // - método do cliente, função e construtor: a assinatura nova aceita a chamada
 //   antiga e devolve o que cabia no retorno antigo, com parâmetros comparados no
 //   sentido certo (sem a bivariância que o TypeScript dá aos métodos).
@@ -20,12 +25,15 @@
 // o nome (veja `sentidoDoTipo`).
 //
 // Numa minor, um campo de enum de resposta pode ganhar valor (`outcome` do
-// `BotoZapError`), e uma união escolhida por um campo como `kind` pode ganhar
-// formato (`JourneyCatalogTrigger`): COMPATIBILITY.md, "Valores novos nas
-// respostas". Para isso o alvo das asserções de resposta é a base com esses
-// ramos novos do atual (veja `baseLarga`); o ramo que já existia continua
-// conferido, e o que sai cai na presença. Qualquer outro tipo que cresce numa
-// resposta (`number | null` que aceita `"timeout"`) é troca de tipo e cai.
+// `BotoZapError`), uma união escolhida por um campo como `kind` pode ganhar
+// formato (`JourneyCatalogTrigger`), e uma tupla de literais exportada pode
+// ganhar valor no fim (`PLAN_ERROR_CODES`), com os tipos que derivam dela:
+// COMPATIBILITY.md, "Valores novos nas respostas". Para isso o alvo das
+// asserções de resposta é a base com esses ramos e valores novos do atual (veja
+// `baseLarga`); o que já existia continua conferido, e o que sai cai na presença.
+// Qualquer outro tipo que cresce numa resposta (`number | null` que aceita
+// `"timeout"`) é troca de tipo e cai. A base larga gerada com a sintaxe quebrada
+// é erro da trava: ela não passa calada.
 //
 // Atribuição não pega campo opcional que some, nem campo de entrada que some,
 // nem valor que sai de uma união aberta (`"a" | (string & {})`). Para isso a
@@ -348,13 +356,74 @@ function ausentes(antes, depois, donosAtuais) {
   return falhas;
 }
 
+/** Os valores de uma tupla de literais de texto ou de número (`readonly ["a", "b"]`), ou `null`. */
+function valoresDaTupla(checker, tipo) {
+  if (!checker.isTupleType(tipo)) return null;
+  const elementos = checker.getTypeArguments(tipo);
+  const literal = (elemento) => elemento.isStringLiteral() || elemento.isNumberLiteral();
+  return elementos.every(literal) ? elementos.map((elemento) => JSON.stringify(elemento.value)) : null;
+}
+
+/** A tupla de hoje começa pela da base, na mesma ordem: o que ela tem a mais está no fim. */
+function cresceNoFim(antes, depois) {
+  return depois !== null && antes.every((valor, indice) => depois[indice] === valor);
+}
+
+/**
+ * Tupla de literais exportada (`PLAN_ERROR_CODES`, `AI_PURPOSES`): a de hoje começa
+ * pela da base, na mesma ordem. Valor que sai, que entra no meio ou que muda de
+ * lugar cai aqui, porque a posição faz parte do tipo (`PLAN_ERROR_CODES[1]`). O
+ * valor novo no fim passa e vai para a base larga (`tuplasQueCrescem`).
+ */
+function tuplasForaDoFim(ts, checker, simbolos, atuais) {
+  const falhas = [];
+  for (const [nome, simbolo] of simbolos) {
+    const antes = simbolo.flags & ts.SymbolFlags.Variable && valoresDaTupla(checker, checker.getTypeOfSymbol(simbolo));
+    if (!antes || !atuais.has(nome)) continue;
+    const tipoAtual = checker.getTypeOfSymbol(atuais.get(nome));
+    const depois = valoresDaTupla(checker, tipoAtual);
+    if (cresceNoFim(antes, depois)) continue;
+    falhas.push([
+      `${nome} (lista de valores: nenhum valor sai nem muda de lugar, e o novo entra no fim)`,
+      `    base: [${antes.join(", ")}]`,
+      `    atual: ${depois ? `[${depois.join(", ")}]` : checker.typeToString(tipoAtual)}`,
+    ].join("\n"));
+  }
+  return falhas;
+}
+
+/**
+ * Os valores que o atual acrescentou no fim de uma tupla de literais exportada,
+ * escritos na tupla da base larga: assim o tipo que deriva dela (o `code` que o
+ * `isPlanError` estreita, `(typeof PLAN_ERROR_CODES)[number]`) aceita o valor
+ * novo, e o `--acrescentar` o leva para a base. Devolve as inserções no texto.
+ */
+function tuplasQueCrescem(ts, checker, arquivo, atuais) {
+  const exportados = nomesExportados(ts, arquivo);
+  const insercoes = [];
+  for (const [local, declaracoes] of declaracoesDeTopo(ts, arquivo)) {
+    const nome = exportados.get(local);
+    for (const declaracao of declaracoes) {
+      const tipo = ts.isVariableDeclaration(declaracao) ? declaracao.type : undefined;
+      const tupla = tipo && ts.isTypeOperatorNode(tipo) ? tipo.type : tipo;
+      if (!nome || !atuais.has(nome) || !tupla || !ts.isTupleTypeNode(tupla)) continue;
+      const antes = valoresDaTupla(checker, checker.getTypeFromTypeNode(tipo));
+      const depois = valoresDaTupla(checker, checker.getTypeOfSymbol(atuais.get(nome)));
+      if (!antes || !cresceNoFim(antes, depois) || depois.length === antes.length) continue;
+      insercoes.push([tupla.elements.end, `${antes.length ? ", " : ""}${depois.slice(antes.length).join(", ")}`]);
+    }
+  }
+  return insercoes;
+}
+
 /**
  * A base com os ramos que o atual acrescentou onde a política deixa: o alvo das
- * asserções de resposta. São dois casos: valor novo num campo de enum (todo
+ * asserções de resposta. São três casos: valor novo no fim de uma tupla de
+ * literais exportada (`tuplasQueCrescem`), valor novo num campo de enum (todo
  * membro da base é um literal de texto, ou todo é um literal de número, e o valor
  * novo é da mesma espécie; booleano não é enum) e formato novo numa união escolhida por um campo
- * de texto de valor único comum a todos os objetos da base (`kind`, `type`). Os
- * ramos se casam pelo valor ou pelo discriminante; o do atual sem par na base
+ * de texto de valor único comum a todos os objetos da base (`kind`, `type`). Nos
+ * dois últimos, os ramos se casam pelo valor ou pelo discriminante; o do atual sem par na base
  * entra. Vale para a união (ou o tipo único) de um alias exportado não genérico
  * e a de um campo dele, de campo em campo. Devolve `null` quando nada muda.
  */
@@ -442,7 +511,7 @@ function baseLarga(ts, checker, arquivo, atuais) {
     return extras;
   };
 
-  const insercoes = [];
+  const insercoes = tuplasQueCrescem(ts, checker, arquivo, atuais);
   const visitar = (node) => {
     const candidato = ts.isUnionTypeNode(node) || ts.isTypeLiteralNode(node) ||
       (ts.isLiteralTypeNode(node) && node.literal.kind !== ts.SyntaxKind.NullKeyword);
@@ -534,6 +603,8 @@ function asercoes(ts, checker, { simbolos, atuais, marcas, metodos, metodosAtuai
     }
     if (simbolo.flags & (ts.SymbolFlags.Function | ts.SymbolFlags.Variable)) {
       const tipo = checker.getTypeOfSymbol(simbolo);
+      // A tupla de literais se confere na ordem, em `tuplasForaDoFim`.
+      if (simbolo.flags & ts.SymbolFlags.Variable && valoresDaTupla(checker, tipo)) continue;
       const elementos = checker.isArrayType(tipo) || checker.isTupleType(tipo) ? checker.getTypeArguments(tipo) : [];
       const literais = elementos.flatMap((elemento) => (elemento.isUnion() ? elemento.types : [elemento]));
       if (literais.length > 0 && literais.every((literal) => literal.isLiteral())) {
@@ -618,6 +689,7 @@ export function conferirTiposSdk(ts, { base, atual }) {
     presenca(ts, inicial, checker, atuais, metodosNovos),
     donosAtuais,
   ));
+  falhas.push(...tuplasForaDoFim(ts, checker, simbolos, atuais));
 
   const larga = baseLarga(ts, checker, inicial.getSourceFile(ARQUIVO.base), atuais);
   const { texto, oQue } = asercoes(ts, checker, {
@@ -630,6 +702,10 @@ export function conferirTiposSdk(ts, { base, atual }) {
     larga,
   });
   const final = programa(ts, { ...arquivos, ...(larga ? { [ARQUIVO.larga]: larga } : {}), [ARQUIVO.conferencia]: texto }, inicial);
+  // Com a sintaxe quebrada, o TypeScript se recupera com tipos de erro, e toda
+  // asserção que mira a base larga passaria calada.
+  const [quebra] = larga ? final.getSyntacticDiagnostics(final.getSourceFile(ARQUIVO.larga)) : [];
+  if (quebra) throw new Error(`a base larga gerada não compila: ${ts.flattenDiagnosticMessageText(quebra.messageText, " ")}`);
   const arquivo = final.getSourceFile(ARQUIVO.conferencia);
   const diagnosticos = [...final.getSyntacticDiagnostics(arquivo), ...final.getSemanticDiagnostics(arquivo)];
   for (const diagnostico of diagnosticos) {
