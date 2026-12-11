@@ -83,8 +83,7 @@ explícita. Não há fallback para uma chave de plataforma.
 ## Voz das respostas
 
 `voice` guarda a chave da conta ElevenLabs do Cliente (#2101), base da resposta em
-áudio do agente, que chega numa próxima atualização da API. A ElevenLabs cobra o uso
-direto na conta dela. Uma configuração por
+áudio do agente (`voice_reply`, abaixo). A ElevenLabs cobra o uso direto na conta dela. Uma configuração por
 Cliente: `get` (ou `null`), `saveKey` (grava ou troca a chave e valida na hora),
 `setModel`, `revalidate`, `remove` e `voices` (as vozes da conta, lidas com a chave
 dele). As respostas trazem só `last4`, o estado da validação (`pending`, `valid`,
@@ -110,6 +109,25 @@ const voz = await boto.ai.voice.saveKey({ customer_id, key: process.env.ELEVENLA
 if (voz.validation_status !== "valid" || voz.last_error) console.log(voz.last_error_message);
 await boto.ai.voice.setModel({ customer_id, model: "eleven_v4" });
 const vozes = await boto.ai.voice.voices({ customer_id });
+```
+
+Cada agente liga a resposta em áudio na própria configuração, com `voice_reply`:
+- `mode`: `off`, `when_audio` (quando a última mensagem do contato é áudio) ou `always`;
+- `voice_id`: o de `voices`;
+- `voice_name`: o nome, só para mostrar.
+
+Com o áudio ligado e sem `voice_id`, o rascunho salva, mas a publicação pede a voz. A
+resposta sai como mensagem de voz só no WhatsApp. Saem por escrito:
+- o que o contato precisa copiar (link, e-mail, telefone, número longo, código);
+- a parte com mais de 1.200 caracteres;
+- a parte com botões ou lista;
+- tudo, quando a chave falta ou a ElevenLabs recusa.
+
+Na conversa, o áudio do agente vem com o texto falado em `transcription` (`messages.list`).
+
+```ts
+await boto.ai.agents.saveDraft({ customer_id, id: agentId, name: "Mari", expected_revision,
+  config: { ...config, voice_reply: { mode: "when_audio", voice_id: vozes[0].voice_id, voice_name: vozes[0].name } } });
 ```
 
 ## Concorrência, tentativas e paginação
