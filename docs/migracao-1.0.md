@@ -292,10 +292,10 @@ O pacote publicado passa a levar o `CHANGELOG.md`. Nada a fazer.
 
 ## MCP (`@botozap/mcp`)
 
-Tudo abaixo sai numa minor da série `0.x`, depois da `0.29.0`; o
-[CHANGELOG](../packages/mcp/CHANGELOG.md) diz qual. Nenhuma ferramenta, argumento ou campo
-de saída sai. Quem usa o catálogo completo (chave de API) continua funcionando sem mudar
-nada; o ajuste, quando existe, é em código que gera tipos a partir do `outputSchema`.
+Tudo abaixo sai junto, na `0.30.0`: quem vem da `0.28.0` (a última publicada antes) ou da
+`0.29.0` encontra as mesmas mudanças. Nenhuma ferramenta, argumento ou campo de saída sai.
+Quem usa o catálogo completo (chave de API) continua funcionando sem mudar nada; o ajuste,
+quando existe, é em código que gera tipos a partir do `outputSchema`.
 
 ### Valor novo num campo de enum chega na resposta
 
@@ -355,11 +355,13 @@ removido, como nas demais saídas tipadas. **O que fazer:** nada.
 
 As ferramentas `ai_*` vêm do catálogo de operações de IA do SDK instalado. Antes, se esse SDK
 trouxesse uma operação que o MCP não tinha classificado, ou um campo de um tipo que ele não
-conhecia, o MCP não subia. Isso acontece quando o SDK é mais novo que o MCP, por exemplo com
-`npx`, que resolve as dependências sem lockfile. Agora a operação não classificada fica sem
-ferramenta, e o campo de tipo desconhecido sai da entrada; se o campo for obrigatório, a
-ferramenta fica de fora. Cada caso gera um aviso no stderr, e as demais ferramentas seguem
-iguais. **O que fazer:** nada. Para ter a ferramenta nova, atualize o MCP.
+conhecia, o MCP não subia. Isso acontece quando o SDK instalado é mais novo que o MCP: a
+partir da 1.0, com o SDK em `^1`, por exemplo com `npx`, que resolve as dependências sem
+lockfile. Na `0.x`, o MCP publicado fixa a versão exata do SDK, e o caso só aparece com
+`overrides`. Agora a operação não classificada fica sem ferramenta, e o campo de tipo
+desconhecido sai da entrada; se o campo for obrigatório, a ferramenta fica de fora. Cada caso
+gera um aviso no stderr, e as demais ferramentas seguem iguais. **O que fazer:** nada. Para
+ter a ferramenta nova, atualize o MCP.
 
 ### O pacote publicado leva o `CHANGELOG.md`
 

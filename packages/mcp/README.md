@@ -104,10 +104,13 @@ O pacote pode ser executado diretamente do npm:
 pnpm dlx @botozap/mcp
 ```
 
-Para integrações reproduzíveis, fixe a versão: na `0.x`, a versão exata
-(`pnpm dlx @botozap/mcp@<versão>`, a lista está no [CHANGELOG](./CHANGELOG.md));
-a partir da `1.0`, `@botozap/mcp@1`, que só recebe mudanças compatíveis. Os
-exemplos abaixo usam a versão mais recente.
+Para receber só mudanças compatíveis, use `@botozap/mcp@1` a partir da `1.0`; ele
+recebe cada `1.x` nova. Na `0.x`, uma minor pode quebrar: fixe a versão exata
+(`pnpm dlx @botozap/mcp@<versão>`, a lista está no [CHANGELOG](./CHANGELOG.md)).
+O `dlx` e o `npx` resolvem as dependências sem lockfile, e a partir da `1.0` isso
+inclui o SDK. Para rodar sempre as mesmas versões, instale o MCP num projeto com
+lockfile, como diz a [política](https://github.com/bytecraft-fernando/botozap-js/blob/main/COMPATIBILITY.md#versões-entre-os-pacotes).
+Os exemplos abaixo usam a versão mais recente.
 
 Para desenvolver o monorepo localmente:
 
