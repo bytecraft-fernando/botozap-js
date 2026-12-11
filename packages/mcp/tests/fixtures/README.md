@@ -30,19 +30,24 @@ existem nas duas versões:
 
 - `inputSchema`: toda entrada que a versão publicada aceitava continua aceita;
 - `outputSchema`: todo campo e tipo continua, e a saída pode crescer. Numa união, todo ramo
-  de hoje mantém os campos e tipos de um ramo publicado, ou é formato novo: declara o campo
-  que escolhe o formato (`type`) com um valor novo, como o ramo de reserva da fase 2;
+  de hoje mantém os campos e tipos de um ramo publicado, ou é formato novo: declara o `type`,
+  obrigatório e com o mesmo tipo JSON, com um valor novo, como o ramo de reserva da fase 2.
+  Só o `type` escolhe o formato; outro campo fechado, como `status` ou `deleted`, não;
 - as quatro dicas (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`);
 - o perfil: a ferramenta continua em cada catálogo em que estava.
 
-A ferramenta que some do catálogo não cai aqui: cai no gate de tarballs, que usa a mesma
-base (abaixo), e na base da superfície congelada. Uma diferença de propósito entra na lista
+A ferramenta que some do catálogo não cai aqui. Ela cai no gate de tarballs, que usa a
+mesma base (abaixo), se for do catálogo sem telas, e na base da superfície congelada, que
+olha todas, inclusive as 8 só de tela. Uma diferença de propósito entra na lista
 `MUDANCAS_DE_PROPOSITO` do teste, uma por linha, com o motivo e onde está escrita.
 
 O gate de tarballs (`scripts/packed-tools-only.mjs`, no `pnpm gate:tarballs` e na prova
 pós-registry do `scripts/publish-mcp.sh`) sobe o pacote empacotado pelo binário, com a
 credencial do perfil `completo` da base, e confere os nomes: nenhuma ferramenta do
-`completo` publicado sai, e as novas desde a versão da base são uma lista exata.
+`completo` publicado sai, e as novas desde a versão da base são uma lista exata. A
+credencial tem os escopos da versão da base: uma ferramenta nova que exige um escopo que
+não existia nela não aparece no catálogo empacotado e não entra no `added`. Quem a trava,
+até a base subir, é a base da superfície congelada, que coleta com os escopos de hoje.
 
 ### Gerar de novo
 
