@@ -81,8 +81,6 @@
 
   Tipos: `SetupLink.theme_config` deixa de ser `unknown` e passa a `SetupLinkTheme | null`. Quem monta um `SetupLink` à mão (num mock, por exemplo) com outro valor precisa ajustar.
 
-  Publicação: numa API sem `theme_config`, a cor é ignorada em silêncio no create e no update que também leve `status` ou `expires_at`, e o link volta com `theme_config: null`; um update só com `theme_config` (`--primary-color` ou `--clear-color` sozinhos na CLI) recebe `422 no_fields`. O schema de saída do MCP aceita os dois, então não há ordem de publicação obrigatória.
-
 - 52fae66: Id da chamada nos logs da API: `request_id` (o mesmo `x-request-id` da resposta) no tipo `ApiLog` do SDK, na saída de `list_api_logs` do MCP e na coluna "ID DA CHAMADA" de `botozap logs list`.
 - 0443c46: Avisos da Meta contados por hora (`GET /v1/api_logs/meta_hourly`): `apiLogs.metaHourly` no SDK, a ferramenta `list_meta_webhook_hourly` no MCP e `botozap logs meta` na CLI. Cada item é uma hora, com o total recebido, os que o BotoZap não conseguiu processar e a conta de cada número ou conta do Instagram.
 
