@@ -1051,7 +1051,7 @@ só vê as ferramentas dos seus escopos.
 | `ai_memory_approve_entry` | `customer_id`, `id`, `expected_revision` | — | `data`, `error` | destrutiva | completo |
 | `ai_memory_archive_entry` | `customer_id`, `id`, `expected_revision` | — | `data`, `error` | destrutiva, idempotente | completo |
 | `ai_memory_checkpoints` | `customer_id` | `agent_id`, `conversation_id` | `data`, `error` | leitura, idempotente | completo |
-| `ai_memory_create_entry` | `customer_id`, `title`, `body` | `contact_id` | `data`, `error` | — | completo |
+| `ai_memory_create_entry` | `customer_id`, `title`, `body` | `contact_id` | `data`, `error` | destrutiva | completo |
 | `ai_memory_entries` | `customer_id` | `status`, `contact_id` | `data`, `error` | leitura, idempotente | completo |
 | `ai_memory_entry_events` | `customer_id`, `id` | — | `data`, `error` | leitura, idempotente | completo |
 | `ai_memory_get` | `customer_id` | — | `data`, `error` | leitura, idempotente | completo |

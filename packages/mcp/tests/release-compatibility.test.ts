@@ -60,6 +60,13 @@ const MUDANCAS_DE_PROPOSITO = [
     motivo: "A mesma mudança, no catálogo da chave sandbox com as telas negociadas.",
     onde: "docs/migracao-1.0.md e .changeset/menores-revisoes-118-119.md, os mesmos da linha acima",
   },
+  {
+    quebra: "ai_memory_create_entry dica: destructiveHint: false → true",
+    motivo:
+      "A entrada manual nasce ativa, sem aprovação nem publicação, e entra na hora nas instruções do agente: pela regra de ai-tool-effects.ts, que já punha editar, aprovar, reativar e publicar entre as destrutivas.",
+    onde:
+      "docs/migracao-1.0.md (MCP: Criar entrada de memória passa a ser destrutiva) e .changeset/mcp-memoria-destrutiva-e-orientacao.md (botozap#423)",
+  },
 ];
 
 const base = JSON.parse(readFileSync(new URL("./fixtures/mcp-publicado.json", import.meta.url), "utf8")) as Base;
