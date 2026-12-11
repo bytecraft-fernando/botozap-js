@@ -123,10 +123,23 @@ pacotes. Sem login, rode `npm login` antes.
 pnpm release:ensaio
 ```
 
-Ele trabalha numa cópia do commit atual, e o seu checkout não muda. Com changeset pendente, a cópia roda
-o `pnpm changeset version`, como o PR de versão vai fazer, e o ensaio publica as versões que vão sair.
-Ele termina com "Ensaio aprovado" e lista os pedidos de publicação que o Verdaccio recebeu, um por
-pacote. Se reprovar, não siga: o defeito é do fluxo ou do pacote, e se corrige num PR.
+Ele trabalha numa cópia do commit atual, e o seu checkout não muda. Publica por dois caminhos:
+
+- **latest:** as versões que vão sair. Com changeset pendente, a cópia roda o `pnpm changeset version`,
+  como o PR de versão vai fazer;
+- **next:** um rc sintético, feito na mesma cópia pelo modo pre (`pre enter rc`, um changeset `major` dos
+  três e o `version`). O `pre.json` e as versões ficam só na cópia.
+
+Depois de cada caminho, ele lê as dist-tags do Verdaccio e confere a versão estável na `latest` e o rc
+na `next`, sem mudar a `latest`. Confere também que cada passo do gate deixou a sua marca no log, na
+conta certa (os tarballs validados, os exports, os clientes da CLI, os tipos do SDK, a instalação pelo
+consumidor do registro, a leitura do registro): um passo que sai sem conferir nada reprova o ensaio. Antes de publicar, prova que a guarda
+de rede barra o npm e que o publicar recusa um registro que não é da máquina. Ele termina com "Ensaio
+aprovado" e lista os pedidos de publicação que o Verdaccio aceitou, um por pacote em cada caminho. O
+`NODE_ENV` e a cor do terminal de quem roda não mudam o resultado. Se reprovar, não siga: o defeito é
+do fluxo ou do pacote, e se corrige num PR.
+
+O CI roda o mesmo ensaio, no Node 24 e sem segredo nenhum, em todo PR e na `main`.
 
 ### 3. Preparar
 
