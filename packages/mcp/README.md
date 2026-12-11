@@ -237,7 +237,9 @@ encerra a sessão e libera listeners/timers. Uma sessão que perde o transporte 
 enviar `DELETE` é recolhida após 15 minutos sem request ativo (varredura a cada
 30 s). Acima do percentual do heap, a varredura recolhe também a sessão sem `POST`
 ou `DELETE` há 15 minutos, mesmo com o GET/SSE aberto; os Eventos se recuperam pelo
-cursor. Abaixo do percentual, o GET aberto segura a sessão. Esses limites podem
+cursor. Abaixo do percentual, o GET aberto segura a sessão, menos a sessão OAuth com
+os Eventos parados pela credencial recusada (veja [Resource de Eventos](#resource-de-eventos)):
+ela também é recolhida sem `POST` ou `DELETE` há 15 minutos. Esses limites podem
 subir em qualquer versão; descer, só numa major ou por segurança.
 
 ## Usar com Claude Code
@@ -338,7 +340,27 @@ de mensagem em retries e replay. Cada Evento fica 90 dias no stream; um cursor
 anterior ao mais antigo guardado continua dele.
 
 No stdio, o tail usa intervalo padrão de 1,5 segundo e para no `unsubscribe` ou
-no fim da sessão. No remoto, o PostgreSQL acorda o processo MCP mesmo quando o
+no fim da sessão.
+
+Quando a leitura de Eventos falha por rede, `429` ou `5xx`, o tail espera o dobro
+do intervalo a cada falha seguida, até 5 minutos; nesse recuo, nem o sinal nem
+uma assinatura nova adiantam a leitura, e a primeira leitura que dá certo volta
+ao intervalo normal. Quando a API recusa a credencial (`401`), as assinaturas
+param, sem consultar de novo:
+
+- no stdio, até o servidor reiniciar com uma chave válida;
+- no Streamable HTTP, a sessão de chave fecha na hora, porque está presa à chave
+  e a chave recusada não volta. Abra outra sessão com uma chave válida;
+- a sessão OAuth fica aberta e as assinaturas voltam no próximo pedido da sessão
+  com o token renovado. Sem esse pedido, a sessão é recolhida na varredura (veja
+  acima).
+
+Quando a identidade perde `events:read` (`403`), as assinaturas param sem fechar
+a sessão. No Streamable HTTP, voltam no primeiro pedido aceito depois que a
+identidade, revalidada a cada 60 segundos, tem o escopo de novo; no stdio,
+reconecte. Enquanto a sessão está aberta, a assinatura parada continua
+registrada: quando o tail volta, a leitura recomeça do cursor dela, sem perder
+Evento. No remoto, o PostgreSQL acorda o processo MCP mesmo quando o
 Evento foi persistido por outra instância; a consulta escopada continua sendo a
 fonte do payload e o heartbeat cobre sinais perdidos. Receber a notification não
 significa que todo host inicia automaticamente uma nova execução do agente.
