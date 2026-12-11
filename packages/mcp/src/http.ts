@@ -135,8 +135,9 @@ export interface StreamableHttpServerOptions {
   maxSessionsPerAccount?: number;
   /**
    * Percentual do limite do heap do processo (`heap_size_limit` do V8) acima do
-   * qual a sessão nova é recusada. As sessões abertas seguem, menos as que a
-   * varredura recolhe: a sessão sem `POST` nem `DELETE` no prazo de ociosidade,
+   * qual a sessão nova é recusada. As sessões abertas seguem, menos as ociosas:
+   * a credencial que pede sessão nova cede a dela há mais tempo sem uso, e a
+   * varredura recolhe a sessão sem `POST` nem `DELETE` no prazo de ociosidade,
    * mesmo com o GET/SSE aberto.
    */
   maxHeapPercent?: number;
@@ -545,11 +546,6 @@ async function handleRequest(
     jsonRpcError(response, 503, -32000, "Servidor MCP em encerramento.");
     return;
   }
-  // Sem memória, nem recicla: recusa antes de fechar uma sessão à toa.
-  if (heapIsFull(options)) {
-    refuseForMemory(response);
-    return;
-  }
   const apiKeyFingerprint = fingerprint(apiKey);
   const apiKeyReservationKey = identity.auth_type === "oauth"
     ? "oauth:" + createHash("sha256").update(JSON.stringify([
@@ -557,18 +553,8 @@ async function handleRequest(
       ])).digest("base64url")
     : apiKeyFingerprint.toString("base64url");
   const owner: SlotOwner = { account: identity.account_id, binding: apiKeyReservationKey };
-  const slot = await reserveSessionSlot(sessions, reservations, sessionLimits(options), owner, lifecycle);
-  if (slot === "closing") {
-    jsonRpcError(response, 503, -32000, "Servidor MCP em encerramento.");
-    return;
-  }
-  if (slot === "full") {
-    logSessionRefused("sessions");
-    jsonRpcError(response, 429, -32000, "Limite de sessões MCP atingido.");
-    return;
-  }
-  const releaseReservation = slot;
 
+  let releaseReservation = () => {};
   let session: Session | undefined;
   let initializedSessionId: string | undefined;
   const transport = new StreamableHTTPServerTransport({
@@ -585,35 +571,59 @@ async function handleRequest(
   });
   let server: McpServer | undefined;
   try {
-    server = await buildServerWithinHeap(options, {
-      apiKey,
-      uiEnabled: options.uiEnabled,
-      baseUrl: options.baseUrl,
-      fetch: options.fetch,
-      eventPollIntervalMs: options.eventPollIntervalMs ?? 15_000,
-      eventSignal: options.eventSignal,
-      maxEventSubscriptions: options.maxEventSubscriptions,
-      resolveRequestAuth: async (): Promise<RequestAuthContext> => {
-        const foreground = requestAuthContext.getStore();
-        if (foreground) {
-          const compatible = identity.auth_type === "oauth"
-            ? sameOAuthBinding(identity, foreground.identity)
-            : sameFingerprint(apiKeyFingerprint, foreground.credential);
-          if (!compatible) throw new IntrospectionError(401, "invalid_session_binding");
-          return foreground;
-        }
-        // Polls share the session cache and use the latest accepted token.
-        const credential = session?.backgroundCredential ?? apiKey;
-        const current = session
-          ? await resolveSessionIdentity(session, credential, options, identityCache)
-          : identity;
-        return { credential, identity: current };
-      },
-    }, identity);
-    if (!server) {
+    // A checagem do heap, a sessão que cede a vaga e a montagem vêm na mesma vez
+    // da fila: nenhuma sessão fecha para dar vaga a um pedido que a memória recusa.
+    const opening = await withinBuildQueue(async () => {
+      if (heapIsFull(options)) {
+        // Sem memória, a sessão ociosa da própria credencial cede antes da
+        // recusa: quem troca de sessão abre a nova quando o heap baixar, sem que
+        // as sessões que deixou para trás tranquem a Conta.
+        await reclaimOldestReplaceableSession(sessions, (s) => s.reservationKey === owner.binding);
+        return "memory" as const;
+      }
+      const slot = await reserveSessionSlot(sessions, reservations, sessionLimits(options), owner, lifecycle);
+      if (typeof slot !== "function") return slot;
+      releaseReservation = slot;
+      return buildServer({
+        apiKey,
+        uiEnabled: options.uiEnabled,
+        baseUrl: options.baseUrl,
+        fetch: options.fetch,
+        eventPollIntervalMs: options.eventPollIntervalMs ?? 15_000,
+        eventSignal: options.eventSignal,
+        maxEventSubscriptions: options.maxEventSubscriptions,
+        resolveRequestAuth: async (): Promise<RequestAuthContext> => {
+          const foreground = requestAuthContext.getStore();
+          if (foreground) {
+            const compatible = identity.auth_type === "oauth"
+              ? sameOAuthBinding(identity, foreground.identity)
+              : sameFingerprint(apiKeyFingerprint, foreground.credential);
+            if (!compatible) throw new IntrospectionError(401, "invalid_session_binding");
+            return foreground;
+          }
+          // Polls share the session cache and use the latest accepted token.
+          const credential = session?.backgroundCredential ?? apiKey;
+          const current = session
+            ? await resolveSessionIdentity(session, credential, options, identityCache)
+            : identity;
+          return { credential, identity: current };
+        },
+      }, identity);
+    });
+    if (opening === "memory") {
       refuseForMemory(response);
       return;
     }
+    if (opening === "closing") {
+      jsonRpcError(response, 503, -32000, "Servidor MCP em encerramento.");
+      return;
+    }
+    if (opening === "full") {
+      logSessionRefused("sessions");
+      jsonRpcError(response, 429, -32000, "Limite de sessões MCP atingido.");
+      return;
+    }
+    server = opening;
     session = {
       activeForegroundRequests: 0,
       activeRequests: 0,
@@ -1026,9 +1036,9 @@ function sessionLimits(options: StreamableHttpServerOptions): SessionLimits {
 /**
  * Cada servidor guarda o catálogo inteiro (alguns MB). Acima do percentual do
  * limite do heap, a sessão nova (e o atendimento avulso) é recusada como no
- * teto de sessões; as abertas seguem, menos as que a varredura recolhe, e a
- * vaga volta quando sessões fecham ou expiram. O heap usado conta também o lixo
- * ainda não coletado.
+ * teto de sessões; as abertas seguem, menos as ociosas (a da credencial que
+ * pede sessão nova e as que a varredura recolhe), e a vaga volta quando sessões
+ * fecham ou expiram. O heap usado conta também o lixo ainda não coletado.
  */
 function heapIsFull(options: StreamableHttpServerOptions): boolean {
   const percent = options.maxHeapPercent ?? DEFAULT_MAX_HEAP_PERCENT;
@@ -1049,15 +1059,20 @@ function refuseForMemory(response: ServerResponse): void {
  */
 let buildQueueTail: Promise<unknown> = Promise.resolve();
 
+/** Roda `task` na vez dela na fila do processo. */
+function withinBuildQueue<T>(task: () => Promise<T>): Promise<T> {
+  const run = buildQueueTail.then(task);
+  // Sem guardar o resultado: a fila não segura o último servidor montado.
+  buildQueueTail = run.then(() => undefined, () => undefined);
+  return run;
+}
+
 /** Monta na fila do processo; `undefined` quando o heap passou do percentual. */
 function buildServerWithinHeap(
   options: StreamableHttpServerOptions,
   ...args: Parameters<typeof buildServer>
 ): Promise<McpServer | undefined> {
-  const build = buildQueueTail.then(() => (heapIsFull(options) ? undefined : buildServer(...args)));
-  // Sem guardar o resultado: a fila não segura o último servidor montado.
-  buildQueueTail = build.then(() => undefined, () => undefined);
-  return build;
+  return withinBuildQueue(async () => (heapIsFull(options) ? undefined : buildServer(...args)));
 }
 
 function refuseRequestLimit(response: ServerResponse): void {

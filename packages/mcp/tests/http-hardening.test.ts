@@ -816,9 +816,11 @@ describe("teto de sessões por Conta e pela memória do processo", () => {
     expect(eventSignal.count).toBe(1);
   });
 
-  it("sem memória, a Conta cheia recusa a sessão nova sem reciclar nenhuma", async () => {
+  it("sem memória, a credencial que pede sessão nova cede a dela há mais tempo sem uso, e só esse pedido é recusado", async () => {
     const api = capApi(keyPrincipals);
     const { remote, eventSignal } = await startCapped(api);
+    // A sessão de outra Conta é a mais antiga; na Conta cheia, a primeira chave tem as sessões 0, 3 e 6.
+    const [other] = await openSessions(remote.url, 1, () => KEY_B);
     const opened = await openSessions(remote.url, 8, (i) => KEYS_A[i % KEYS_A.length]!);
     const heap = v8.getHeapStatistics();
     const spy = vi.spyOn(v8, "getHeapStatistics")
@@ -826,8 +828,26 @@ describe("teto de sessões por Conta e pela memória do processo", () => {
 
     expectSessionLimit(await openSession(remote.url, KEYS_A[0]!));
     expect(eventSignal.count).toBe(8);
+    // A sessão com POST em andamento não cede: a seguinte da mesma credencial cede no lugar dela.
+    const busy = await holdBusy(api, remote.url, [opened[3]!]);
+    try {
+      expectSessionLimit(await openSession(remote.url, KEYS_A[0]!));
+      expect(eventSignal.count).toBe(7);
+      expectSessionLimit(await openSession(remote.url, KEYS_A[0]!));
+      expect(eventSignal.count).toBe(7);
+    } finally {
+      api.releaseAll();
+      await busy.settled;
+    }
+
+    // Com o heap abaixo do percentual, a nova tentativa abre.
     spy.mockRestore();
-    for (const session of opened) expect(await isLive(remote.url, session)).toBe(true);
+    expect((await openSession(remote.url, KEYS_A[0]!)).status).toBe(200);
+    expect(eventSignal.count).toBe(8);
+    for (const index of [0, 6]) expect(await isLive(remote.url, opened[index]!)).toBe(false);
+    for (const session of [other!, ...opened.filter((_, index) => index !== 0 && index !== 6)]) {
+      expect(await isLive(remote.url, session)).toBe(true);
+    }
   });
 
   it("sem memória, a varredura recolhe a sessão sem POST nem DELETE no prazo, mesmo com o GET aberto", async () => {
@@ -862,6 +882,34 @@ describe("teto de sessões por Conta e pela memória do processo", () => {
       // A varredura foi criada com o relógio falso: fecha antes de o afterEach voltar ao real.
       await remote.close();
     }
+  });
+
+  it("sem memória para montar a sessão nova, nenhuma sessão fecha para dar vaga a ela", async () => {
+    const keys = ["bz_live_vaga_1", "bz_live_vaga_2", "bz_live_vaga_3", "bz_live_vaga_4"];
+    let together: (() => Promise<void>) | undefined;
+    const api = capApi(
+      new Map(keys.map((key) => [key, keyIdentity(ACCOUNT_A)])),
+      () => together?.() ?? Promise.resolve(),
+    );
+    const { remote, eventSignal } = await startCapped(api, { maxSessionsPerAccount: 2 });
+    const [, second] = await openSessions(remote.url, 2, (i) => keys[i]!);
+    // Cada servidor montado daqui em diante soma 10% ao heap, e a sessão fechada não devolve
+    // nada: o lixo dela ainda não foi coletado.
+    const built = eventSignal.subscriptions;
+    const heap = v8.getHeapStatistics();
+    vi.spyOn(v8, "getHeapStatistics").mockImplementation(() => ({
+      ...heap, heap_size_limit: 1_000, used_heap_size: 650 + 100 * (eventSignal.subscriptions - built),
+    }));
+    // As duas chaves sem sessão pedem juntas, na Conta cheia.
+    together = arriveTogether(2);
+
+    const results = await Promise.all([openSession(remote.url, keys[2]!), openSession(remote.url, keys[3]!)]);
+
+    // Uma monta no lugar da sessão mais antiga; a outra é recusada pela memória sem fechar a segunda.
+    expect(results.filter((result) => result.status === 200)).toHaveLength(1);
+    for (const refused of results.filter((result) => result.status !== 200)) expectSessionLimit(refused);
+    expect(eventSignal.count).toBe(2);
+    expect(await isLive(remote.url, second!)).toBe(true);
   });
 
   it("o atendimento avulso de quem desistiu durante a autenticação não deixa servidor montado", async () => {
@@ -949,8 +997,10 @@ const INITIALIZE = {
 class CountingEventSignal implements EventSignalSource {
   private readonly listeners = new Set<() => void>();
   private maxListeners = 0;
+  private totalSubscriptions = 0;
 
   subscribe(listener: () => void): () => void {
+    this.totalSubscriptions += 1;
     this.listeners.add(listener);
     this.maxListeners = Math.max(this.maxListeners, this.listeners.size);
     return () => {
@@ -966,6 +1016,11 @@ class CountingEventSignal implements EventSignalSource {
   /** O maior número de servidores vivos ao mesmo tempo. */
   get peak(): number {
     return this.maxListeners;
+  }
+
+  /** Quantos servidores assinaram o sinal até agora, contando os que já fecharam. */
+  get subscriptions(): number {
+    return this.totalSubscriptions;
   }
 }
 
