@@ -18,7 +18,7 @@ export const appMessages=[
     "channel_account": {
       "id": "00000000-0000-4000-8000-000000000010",
       "channel": "whatsapp",
-      "display": "+5511989669559"
+      "display": "+5511123456789"
     },
     "conversation_id": "00000000-0000-4000-8000-000000000003",
     "phone_number_id": "00000000-0000-4000-8000-000000000004",
@@ -46,7 +46,7 @@ export const appMessages=[
     "channel_account": {
       "id": "00000000-0000-4000-8000-000000000010",
       "channel": "whatsapp",
-      "display": "+5511989669559"
+      "display": "+5511123456789"
     },
     "conversation_id": "00000000-0000-4000-8000-000000000003",
     "phone_number_id": "00000000-0000-4000-8000-000000000004",
@@ -74,7 +74,7 @@ export const appMessages=[
     "channel_account": {
       "id": "00000000-0000-4000-8000-000000000010",
       "channel": "whatsapp",
-      "display": "+5511989669559"
+      "display": "+5511123456789"
     },
     "conversation_id": "00000000-0000-4000-8000-000000000003",
     "phone_number_id": "00000000-0000-4000-8000-000000000004",
@@ -100,7 +100,7 @@ export const appMessages=[
     "channel_account": {
       "id": "00000000-0000-4000-8000-000000000010",
       "channel": "whatsapp",
-      "display": "+5511989669559"
+      "display": "+5511123456789"
     },
     "conversation_id": "00000000-0000-4000-8000-000000000003",
     "phone_number_id": "00000000-0000-4000-8000-000000000004",
@@ -126,7 +126,7 @@ export const appMessages=[
     "channel_account": {
       "id": "00000000-0000-4000-8000-000000000010",
       "channel": "whatsapp",
-      "display": "+5511989669559"
+      "display": "+5511123456789"
     },
     "conversation_id": "00000000-0000-4000-8000-000000000003",
     "phone_number_id": "00000000-0000-4000-8000-000000000004",
@@ -152,7 +152,7 @@ export const appMessages=[
     "channel_account": {
       "id": "00000000-0000-4000-8000-000000000010",
       "channel": "whatsapp",
-      "display": "+5511989669559"
+      "display": "+5511123456789"
     },
     "conversation_id": "00000000-0000-4000-8000-000000000003",
     "phone_number_id": "00000000-0000-4000-8000-000000000004",
@@ -180,7 +180,7 @@ export const appMessages=[
     "channel_account": {
       "id": "00000000-0000-4000-8000-000000000010",
       "channel": "whatsapp",
-      "display": "+5511989669559"
+      "display": "+5511123456789"
     },
     "conversation_id": "00000000-0000-4000-8000-000000000003",
     "phone_number_id": "00000000-0000-4000-8000-000000000004",
