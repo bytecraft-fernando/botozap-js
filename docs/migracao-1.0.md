@@ -374,9 +374,9 @@ olhando, libere a ferramenta na configuração do app.
 ### O `initialize` traz `instructions`
 
 O servidor passa a mandar `instructions` no `initialize`, nos dois transportes: uma
-orientação curta para o modelo sobre o conteúdo de mensagens, contatos e conversas e sobre
-mudanças de configuração. O app cliente decide se a usa. O texto fica fora do contrato, como
-as descrições das ferramentas. **O que fazer:** nada.
+orientação curta para o modelo sobre o conteúdo de mensagens, comentários, contatos e
+conversas e sobre mudanças de configuração. O app cliente decide se a usa. O texto fica fora
+do contrato, como as descrições das ferramentas. **O que fazer:** nada.
 
 ### Campo novo em objeto de resposta é removido, não recusado
 
