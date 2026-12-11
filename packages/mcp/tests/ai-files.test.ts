@@ -3,6 +3,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { buildServer } from "../src/server.js";
 import { fullAccessIdentity } from "./helpers/identity.js";
+import { validadorSobDemanda } from "./helpers/validador-sob-demanda.js";
 
 /** Arquivos do agente (#1447) no MCP: o upload em base64, os arquivos na configuração do agente e as anotações. */
 const id = "11111111-1111-4111-8111-111111111111",
@@ -16,7 +17,7 @@ async function connect() {
   });
   const server = await buildServer({ apiKey: "bz_live_fake", baseUrl: "https://example.test/v1", fetch }, fullAccessIdentity);
   const [a, b] = InMemoryTransport.createLinkedPair();
-  const client = new Client({ name: "ai-files-test", version: "1" });
+  const client = new Client({ name: "ai-files-test", version: "1" }, { jsonSchemaValidator: validadorSobDemanda() });
   await Promise.all([server.connect(b), client.connect(a)]);
   clients.push(client);
   return { client, fetch };

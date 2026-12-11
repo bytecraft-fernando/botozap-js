@@ -5,6 +5,7 @@ import { buildServer, type ApiIdentity } from "../src/server.js";
 import { assertToolHints, MCP_TOOL_POLICIES } from "../src/permissions.js";
 import { ASSISTANT_TOOLS } from "../src/catalog-profile.js";
 import { fullAccessIdentity } from "./helpers/identity.js";
+import { validadorSobDemanda } from "./helpers/validador-sob-demanda.js";
 
 vi.mock("node:fs/promises", async (original) => ({
   ...(await original<any>()),
@@ -29,6 +30,7 @@ async function listTools(identity: ApiIdentity, ui: boolean) {
   const server = await buildServer({ apiKey: "bz_live_test", baseUrl: "https://api.test/v1", uiEnabled: ui, fetch }, identity);
   const client = new Client({ name: "annotations", version: "1" }, {
     capabilities: ui ? { extensions: { "io.modelcontextprotocol/ui": { mimeTypes: ["text/html;profile=mcp-app"] } } } as any : {},
+    jsonSchemaValidator: validadorSobDemanda(),
   });
   const [ct, st] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(st), client.connect(ct)]);

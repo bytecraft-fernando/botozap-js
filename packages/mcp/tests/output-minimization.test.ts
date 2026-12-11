@@ -4,6 +4,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { buildServer } from "../src/server.js";
 import { fullAccessIdentity } from "./helpers/identity.js";
 import { CONTACT_ID, CUSTOMER_ID, MESSAGE_ID, PHONE_ID, CONNECTION_ID, CONVERSATION_ID, TEMPLATE_ID, messageFixture, cursorPagingFixture } from "./contract-fixtures.js";
+import { validadorSobDemanda } from "./helpers/validador-sob-demanda.js";
 
 const API_KEY = "bz_live_output_minimization_test";
 const BASE_URL = "https://api.test/v1";
@@ -16,7 +17,7 @@ afterEach(async () => {
 async function connect(fetch: typeof globalThis.fetch): Promise<Client> {
   const server = await buildServer({ apiKey: API_KEY, baseUrl: BASE_URL, fetch }, fullAccessIdentity);
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-  const client = new Client({ name: "output-minimization-test", version: "1" });
+  const client = new Client({ name: "output-minimization-test", version: "1" }, { jsonSchemaValidator: validadorSobDemanda() });
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
   clients.push(client);
   return client;

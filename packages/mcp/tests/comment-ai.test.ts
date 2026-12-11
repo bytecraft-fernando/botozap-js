@@ -6,6 +6,7 @@ import { MCP_TOOL_POLICIES } from "../src/permissions.js";
 import { TOOL_ROUTES } from "../src/tool-routes.js";
 import { ASSISTANT_TOOLS } from "../src/catalog-profile.js";
 import { fullAccessIdentity } from "./helpers/identity.js";
+import { validadorSobDemanda } from "./helpers/validador-sob-demanda.js";
 const CHANNEL = "20000000-0000-4000-8000-000000000001", AGENT = "30000000-0000-4000-8000-000000000001";
 const summary = { enabled: false, agent_id: null, daily_limit: 50, status: "inactive", answered_today: 2, reserved_today: 3, timezone: "America/Sao_Paulo", gate_mode: "pre_go_live", readiness: ["Escolha um agente publicado."] };
 const run = { id: AGENT, comment_id: "1789", comment_text: null, author_username: null, media_id: null, execution_id: null, status: "skipped", action: null, reason: "rule_won", reason_message: "Regra tem prioridade", reply_text: null, dm_status: "skipped", reply_status: "skipped", created_at: "2026-10-15T12:00:00Z", completed_at: null };
@@ -15,7 +16,7 @@ afterEach(async () => { await Promise.allSettled(clients.splice(0).map(c => c.cl
 async function connect(responses: Response[] = [], identity: ApiIdentity = fullAccessIdentity) {
   const fetch = vi.fn(async () => { const response = responses.shift(); if (!response) throw Error("requisição inesperada"); return response; });
   const server = await buildServer({ apiKey: "bz_live_test", baseUrl: "https://api.test/v1", fetch }, identity);
-  const client = new Client({ name: "comment-ai-test", version: "1" });
+  const client = new Client({ name: "comment-ai-test", version: "1" }, { jsonSchemaValidator: validadorSobDemanda() });
   const [ct, st] = InMemoryTransport.createLinkedPair(); await Promise.all([server.connect(st), client.connect(ct)]); clients.push(client);
   return { client, fetch };
 }

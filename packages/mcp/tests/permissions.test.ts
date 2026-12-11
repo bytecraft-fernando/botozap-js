@@ -4,6 +4,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { fullAccessIdentity } from "./helpers/identity.js";
 import { buildServer } from "../src/server.js";
 import { getToolPolicy, MCP_TOOL_POLICIES } from "../src/permissions.js";
+import { validadorSobDemanda } from "./helpers/validador-sob-demanda.js";
 
 const clients: Client[] = [];
 const ACCOUNT_ID = "00000000-0000-4000-8000-000000000001";
@@ -27,7 +28,7 @@ async function connect(
     fetch,
   });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-  const client = new Client({ name: "permission-test", version: "1" }, { capabilities: uiEnabled ? { extensions: { "io.modelcontextprotocol/ui": { mimeTypes: ["text/html;profile=mcp-app"] } } } as any : {} });
+  const client = new Client({ name: "permission-test", version: "1" }, { capabilities: uiEnabled ? { extensions: { "io.modelcontextprotocol/ui": { mimeTypes: ["text/html;profile=mcp-app"] } } } as any : {}, jsonSchemaValidator: validadorSobDemanda() });
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
   clients.push(client);
   return { client, fetch };
@@ -99,7 +100,7 @@ describe("filtro de permissões MCP", () => {
     });
     const server = await buildServer({ apiKey: "bz_live_account_name_test", baseUrl: "https://api.test/v1", fetch });
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    const client = new Client({ name: "account-name-test", version: "1" });
+    const client = new Client({ name: "account-name-test", version: "1" }, { jsonSchemaValidator: validadorSobDemanda() });
     await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
     clients.push(client);
 

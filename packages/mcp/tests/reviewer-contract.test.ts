@@ -4,6 +4,7 @@ import {InMemoryTransport} from '@modelcontextprotocol/sdk/inMemory.js';
 import {buildServer} from '../src/server.js';
 import {fullAccessIdentity} from './helpers/identity.js';
 import {reviewerContract as fixture} from './fixtures/app-reviewer.js';
+import {validadorSobDemanda} from './helpers/validador-sob-demanda.js';
 vi.mock('node:fs/promises',async original=>({...await original<any>(),readFile:vi.fn(async()=>'<main id="app"></main>')}));
 const sentByClient=new WeakMap<Client,any[]>();
 const clients:Client[]=[];afterEach(async()=>{await Promise.all(clients.splice(0).map(c=>c.close()));});
@@ -24,7 +25,7 @@ async function connect(additive=false){
   throw new Error('Unexpected '+path);
  });
  const server=await buildServer({apiKey:'bz_live_test',baseUrl:'https://api.test/v1',uiEnabled:true,fetch},{...fullAccessIdentity,account_name:fixture.account_name});
- const client=new Client({name:'reviewer-contract',version:'1'},{capabilities:{extensions:{'io.modelcontextprotocol/ui':{mimeTypes:['text/html;profile=mcp-app']}}} as any});
+ const client=new Client({name:'reviewer-contract',version:'1'},{capabilities:{extensions:{'io.modelcontextprotocol/ui':{mimeTypes:['text/html;profile=mcp-app']}}} as any,jsonSchemaValidator:validadorSobDemanda()});
  const [ct,st]=InMemoryTransport.createLinkedPair();await Promise.all([server.connect(st),client.connect(ct)]);clients.push(client);sentByClient.set(client,sends);return client;
 }
 const calls:[string,Record<string,unknown>][]=[['get_profile',{}],['get_channel_account',{id:fixture.contacts[10]!.channel_account!.id}],['list_messages',{}],['list_contacts',{}],['get_contact',{id:fixture.contacts[0]!.id}],['list_conversations',{}],['get_conversation',{id:fixture.conversations[0]!.id}],['list_customers',{}],['open_botozap',{}],['open_review_panel',{}],['list_radar',{customer_id:fixture.customers[0]!.id}],['stage_review_reply',{conversation_id:fixture.conversations[0]!.id,text:'Olá, posso ajudar?'}]];

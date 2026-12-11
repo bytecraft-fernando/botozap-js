@@ -22,6 +22,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { buildServer } from "../src/server.js";
 import { fullAccessIdentity } from "./helpers/identity.js";
+import { validadorSobDemanda } from "./helpers/validador-sob-demanda.js";
 
 const API_KEY = "bz_sandbox_test-key";
 const BASE_URL = "https://sandbox.test/v1";
@@ -80,7 +81,7 @@ const fetchStub = (async (input: unknown, init?: RequestInit) => {
 async function connect(): Promise<Client> {
   const server = await buildServer({ apiKey: API_KEY, baseUrl: BASE_URL, fetch: fetchStub }, { ...fullAccessIdentity, environment: "sandbox" });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-  const client = new Client({ name: "sandbox-smoke-client", version: "0.0.0" });
+  const client = new Client({ name: "sandbox-smoke-client", version: "0.0.0" }, { jsonSchemaValidator: validadorSobDemanda() });
   await Promise.all([
     server.connect(serverTransport),
     client.connect(clientTransport),

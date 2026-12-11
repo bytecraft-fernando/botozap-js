@@ -3,6 +3,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { buildServer } from "../src/server.js";
 import { fullAccessIdentity } from "./helpers/identity.js";
+import { validadorSobDemanda } from "./helpers/validador-sob-demanda.js";
 
 /** Etapa criada pelo cliente vem com `key: null` da API; o MCP não pode recusar a própria resposta. */
 const customer = "22222222-2222-4222-8222-222222222222";
@@ -14,7 +15,7 @@ async function connect(payload: unknown) {
   const fetch = vi.fn(async () => new Response(JSON.stringify(payload), { status: 200 }));
   const server = await buildServer({ apiKey: "bz_live_PRIVATE", baseUrl: "https://api.test/v1", fetch }, fullAccessIdentity);
   const [c, s] = InMemoryTransport.createLinkedPair();
-  const client = new Client({ name: "stage-test", version: "1" });
+  const client = new Client({ name: "stage-test", version: "1" }, { jsonSchemaValidator: validadorSobDemanda() });
   await Promise.all([server.connect(s), client.connect(c)]);
   clients.push(client);
   return client;

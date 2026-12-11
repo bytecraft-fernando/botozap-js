@@ -13,6 +13,7 @@ import { MCP_TOOL_POLICIES } from "../src/permissions.js";
 import { TOOL_ROUTES } from "../src/tool-routes.js";
 import { alertCopy } from "../src/agent-inbox.js";
 import { fullAccessIdentity } from "./helpers/identity.js";
+import { validadorSobDemanda } from "./helpers/validador-sob-demanda.js";
 
 const ID = "a1000000-0000-4000-8000-000000000001";
 const CONV = "a1000000-0000-4000-8000-0000000000c1";
@@ -93,7 +94,7 @@ async function connect(
     return responder(url.pathname, method);
   });
   const server = await buildServer({ apiKey: "bz_live_consent_test", baseUrl: "https://api.test/v1", fetch }, identity);
-  const client = new Client({ name: "consent-test", version: "1" });
+  const client = new Client({ name: "consent-test", version: "1" }, { jsonSchemaValidator: validadorSobDemanda() });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
   clients.push(client);

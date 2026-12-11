@@ -6,6 +6,7 @@ import { MCP_TOOL_POLICIES } from "../src/permissions.js";
 import { ASSISTANT_TOOLS } from "../src/catalog-profile.js";
 import { messageFixture, cursorPagingFixture } from "./contract-fixtures.js";
 import { fullAccessIdentity } from "./helpers/identity.js";
+import { validadorSobDemanda } from "./helpers/validador-sob-demanda.js";
 
 const BASE_URL = "https://api.test/v1";
 const IGSID = "17841400000000123";
@@ -33,7 +34,7 @@ async function connect(responses: unknown[], identity: ApiIdentity = fullAccessI
     return Response.json(next.body, { status: next.status ?? 200 });
   }) as typeof globalThis.fetch;
   const server = await buildServer({ apiKey: "bz_live_instagram_mcp", baseUrl: BASE_URL, fetch, uiEnabled: ui }, identity);
-  const client = new Client({ name: "instagram-test", version: "0" });
+  const client = new Client({ name: "instagram-test", version: "0" }, { jsonSchemaValidator: validadorSobDemanda() });
   const [ct, st] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(st), client.connect(ct)]);
   clients.push(client);

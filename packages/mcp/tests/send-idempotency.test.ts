@@ -3,6 +3,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { buildServer } from "../src/server.js";
 import { fullAccessIdentity } from "./helpers/identity.js";
+import { validadorSobDemanda } from "./helpers/validador-sob-demanda.js";
 
 it("prepares a key before dispatch and retains it when the host repeats after timeout", async () => {
   const sent: { key: string | null; body: unknown }[] = [];
@@ -11,7 +12,7 @@ it("prepares a key before dispatch and retains it when the host repeats after ti
     if (sent.length === 1) throw new Error("response timed out after acceptance");
     return Response.json({ id: null, wamid: "wamid.accepted", to: "5511999999999", status: "accepted" });
   } }, fullAccessIdentity);
-  const client = new Client({ name: "retry-test", version: "1" });
+  const client = new Client({ name: "retry-test", version: "1" }, { jsonSchemaValidator: validadorSobDemanda() });
   const [ct, st] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(st), client.connect(ct)]);
   try {
@@ -31,7 +32,7 @@ it("prepares a key before dispatch and retains it when the host repeats after ti
 
 it("forwards confirmed rejection hints through the SDK and MCP structured error", async () => {
   const server = await buildServer({ apiKey: "bz_live_fixture", fetch: async () => Response.json({ error: { code: "dispatch_unavailable", message: "Retry later", outcome: "rejected", retry: "backoff", internal_debug: "omit" } }, { status: 503 }) }, fullAccessIdentity);
-  const client = new Client({ name: "rejected-send-test", version: "1" });
+  const client = new Client({ name: "rejected-send-test", version: "1" }, { jsonSchemaValidator: validadorSobDemanda() });
   const [ct, st] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(st), client.connect(ct)]);
   try {

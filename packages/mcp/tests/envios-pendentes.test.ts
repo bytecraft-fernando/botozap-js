@@ -10,6 +10,7 @@ import { ASSISTANT_TOOLS } from "../src/catalog-profile.js";
 import { MCP_TOOL_POLICIES } from "../src/permissions.js";
 import { TOOL_ROUTES } from "../src/tool-routes.js";
 import { fullAccessIdentity } from "./helpers/identity.js";
+import { validadorSobDemanda } from "./helpers/validador-sob-demanda.js";
 
 const CONV = "a1000000-0000-4000-8000-0000000000c1";
 const SEND = "a1000000-0000-4000-8000-0000000000f1";
@@ -28,7 +29,7 @@ async function connect(responder: (path: string, method: string) => Response) {
     return responder(url.pathname, init?.method ?? "GET");
   });
   const server = await buildServer({ apiKey: "bz_live_pendentes_test", baseUrl: "https://api.test/v1", fetch }, fullAccessIdentity);
-  const client = new Client({ name: "pendentes-test", version: "1" });
+  const client = new Client({ name: "pendentes-test", version: "1" }, { jsonSchemaValidator: validadorSobDemanda() });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
   clients.push(client);
