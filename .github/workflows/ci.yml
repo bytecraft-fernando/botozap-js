@@ -114,6 +114,8 @@ jobs:
         run: pnpm run pack:check
       - name: Tarballs reais em projeto limpo (ESM/CJS/types/bins/tools-only)
         run: pnpm gate:tarballs
+      - name: Tipos do SDK em consumidores (tarball, ESM e CJS, TypeScript mínimo e atual)
+        run: pnpm gate:tipos-sdk
 
   # A matriz contratual REAL (SDK dist → handlers reais, Postgres local) vive no
   # repositório privado do core (botozap/tests/api-contract/sdk-*). O workflow
