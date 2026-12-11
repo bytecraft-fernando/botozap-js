@@ -3,6 +3,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { buildServer, type ApiIdentity } from "../../src/server.js";
 import { fullAccessIdentity } from "./identity.js";
+import { validadorSobDemanda } from "./validador-sob-demanda.js";
 
 /** Chamada que o servidor MCP fez à API falsa. */
 export type Captured = { method: string; path: string; body: unknown };
@@ -28,7 +29,7 @@ export async function connectWithFakeApi(
     return responder(method);
   });
   const server = await buildServer({ apiKey: "bz_live_fake_api_test", baseUrl: "https://api.test/v1", fetch }, identity);
-  const client = new Client({ name: "fake-api-test", version: "1" });
+  const client = new Client({ name: "fake-api-test", version: "1" }, { jsonSchemaValidator: validadorSobDemanda() });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
   clients.push(client);
