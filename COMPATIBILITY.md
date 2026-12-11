@@ -200,6 +200,14 @@ Faz parte do contrato:
 - Com a mesma credencial e os mesmos escopos, uma ferramenta que aparece no catálogo continua
   aparecendo em toda a 1.x.
 
+Na troca de uma das quatro dicas (veja [Como numeramos as versões](#como-numeramos-as-versões)):
+
+- Ela nunca sai numa patch, nem quando corrige uma dica que estava errada: a que passa a pedir
+  mais cuidado sai numa minor, e a que passa a pedir menos cuidado, numa major.
+- A que passa a pedir mais cuidado é minor mesmo quando o app passa a pedir confirmação antes de
+  rodar a ferramenta. As dicas orientam o app e não garantem que uma automação rode sem ninguém
+  olhando: quem automatiza libera a ferramenta na configuração do app.
+
 Fica fora do contrato:
 
 - O texto das descrições das ferramentas e dos argumentos. Ele muda para o modelo usar melhor a
