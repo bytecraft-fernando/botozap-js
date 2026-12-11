@@ -210,11 +210,11 @@ describe("CLI — paridade Instagram onda 1", () => {
   it.each(["input", "stdin"])("send-interactive --%s lê o objeto e mostra o recibo Instagram", async (source) => {
     fetch.mockImplementation(async () => Response.json({ ...igReceipt, type: "interactive" }, { status: 201 }));
     const dir = mkdtempSync(join(tmpdir(), "botozap-ig-"));
-    const file = join(dir, "card.json");
-    const raw = JSON.stringify(igInteractiveCases[1]);
-    writeFileSync(file, raw);
-    stdinFixture.body = raw;
     try {
+      const file = join(dir, "card.json");
+      const raw = JSON.stringify(igInteractiveCases[1]);
+      writeFileSync(file, raw);
+      stdinFixture.body = raw;
       const result = await run(registerMessages, ["messages", "send-interactive", "--to", IGSID, "--from", ACCOUNT,
         ...(source === "input" ? ["--input", file] : ["--stdin"]), ...base]);
       expect(result.error).toBeUndefined();
@@ -276,10 +276,10 @@ describe("CLI — paridade Instagram onda 1", () => {
     fetch.mockImplementation(async () => Response.json({ data: profile }));
     const patch = { ice_breakers: [], persistent_menu: igButtons };
     const dir = mkdtempSync(join(tmpdir(), "botozap-ig-profile-"));
-    const file = join(dir, "patch.json");
-    writeFileSync(file, JSON.stringify(patch));
-    stdinFixture.body = JSON.stringify(patch);
     try {
+      const file = join(dir, "patch.json");
+      writeFileSync(file, JSON.stringify(patch));
+      stdinFixture.body = JSON.stringify(patch);
       const result = await run(registerChannelAccounts, ["channel-accounts", "messenger-profile", "update",
         "--channel-account-id", ACCOUNT, ...(source === "input" ? ["--input", file] : ["--stdin"]), ...json]);
       expect(result.error).toBeUndefined();
@@ -369,9 +369,9 @@ describe("CLI — Instagram onda 2", () => {
     const payload = operation === "create" ? { dm_text: "Toque", ...waveTwoFields }
       : { dm_button_title: null, delivery_text: null, delivery_media: null };
     const dir = mkdtempSync(join(tmpdir(), "botozap-ig2-"));
-    const file = join(dir, "rule.json"); writeFileSync(file, JSON.stringify(payload));
-    fetch.mockImplementation(async () => Response.json({ data: { ...extendedRule, ...payload } }));
     try {
+      const file = join(dir, "rule.json"); writeFileSync(file, JSON.stringify(payload));
+      fetch.mockImplementation(async () => Response.json({ data: { ...extendedRule, ...payload } }));
       const result = await run(registerChannelAccounts, ["channel-accounts", "comment-rules", operation, ACCOUNT,
         ...(operation === "update" ? [RULE] : []), "--input", file, ...json]);
       expect(result.error).toBeUndefined(); expect(request().body).toEqual(payload);
@@ -379,10 +379,11 @@ describe("CLI — Instagram onda 2", () => {
   });
   it.each(["create", "update"])("message-rules %s --input/--stdin preservam JSON", async (operation) => {
     const payload = operation === "create" ? waveTwoMessageInput : { actions: waveTwoMessageInput.actions, story_contains: null };
-    const dir = mkdtempSync(join(tmpdir(), "botozap-ig2-")); const file = join(dir, "rule.json");
-    writeFileSync(file, JSON.stringify(payload)); stdinFixture.body = JSON.stringify(payload);
-    fetch.mockImplementation(async () => Response.json({ data: waveTwoMessageRule }));
+    const dir = mkdtempSync(join(tmpdir(), "botozap-ig2-"));
     try {
+      const file = join(dir, "rule.json");
+      writeFileSync(file, JSON.stringify(payload)); stdinFixture.body = JSON.stringify(payload);
+      fetch.mockImplementation(async () => Response.json({ data: waveTwoMessageRule }));
       for (const flags of [["--input", file], ["--stdin"]]) {
         const result = await run(registerChannelAccounts, ["channel-accounts", "message-rules", operation, ACCOUNT,
           ...(operation === "update" ? [RULE] : []), ...flags, ...json]);

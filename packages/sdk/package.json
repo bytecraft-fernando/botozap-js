@@ -28,7 +28,7 @@
     "build": "tsup",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tests/types/tsconfig.json",
     "test": "vitest run",
-    "prepublishOnly": "pnpm build"
+    "prepublishOnly": "node -e \"console.error('Este pacote sai pelo roteiro de docs/publicacao.md (pnpm release:preparar, na raiz do repositório). O publish na pasta do pacote não passa pelos gates.'); process.exit(1)\""
   },
   "engines": {
     "node": ">=22.12"

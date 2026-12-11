@@ -13,7 +13,8 @@ o cache HTTP. Não autoriza deploy ou publicação.
    verificar também usuário, cliente, grant e rotas permitidas.
 3. Executar os testes proporcionais de SDK/MCP, build e validação dos tarballs
    com pnpm. Confirmar inicialização MCP nas bases já atualizadas.
-4. Só então publicar os tarballs validados do SDK e MCP com `npm publish`.
+4. Só então publicar o SDK e o MCP, pelo roteiro de [`publicacao.md`](publicacao.md).
+   Só quem mantém os pacotes publica.
 
 A API precisa entrar **antes de publicar ambos os pacotes**. Clientes com
 `npx @botozap/mcp` ou `pnpm dlx @botozap/mcp` sem versão podem obter o pacote novo
