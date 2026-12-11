@@ -45,6 +45,7 @@ import { availableParallelism, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
+import { ehPrincipal } from "./principal.mjs";
 
 /** A guarda de rede que todo processo da CLI carrega pelo NODE_OPTIONS. */
 const GUARDA = fileURLToPath(new URL("./cliente-cli-rede.cjs", import.meta.url));
@@ -700,7 +701,7 @@ async function acrescentar() {
   console.log(`Acrescentado a ${ARQUIVO_DAS_ENTRADAS}:\n${novos.map((nome) => `  - ${nome}`).join("\n")}`);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+if (ehPrincipal(import.meta.url)) {
   if (process.argv[2] === "--acrescentar") {
     await acrescentar();
   } else if (!process.argv[2]) {

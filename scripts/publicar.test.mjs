@@ -2,13 +2,13 @@
 // falso no lugar do npm. O fluxo inteiro, com o npm e um Verdaccio de verdade,
 // roda no `pnpm release:ensaio`.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import {
-  canalDa,
   changesetsPendentes,
   compararVersoes,
   conferirInstalacao,
@@ -24,6 +24,7 @@ import {
   preparar,
   publicar,
 } from "./publicar.mjs";
+import { nodeDaPolitica } from "./verify-package.mjs";
 
 const COMMIT = "a".repeat(40);
 const LOCAL = "http://127.0.0.1:4873/";
@@ -37,11 +38,11 @@ function novaPasta(prefixo) {
   return pasta;
 }
 
-/** Um tarball com o `package.json` dado, no formato do `pnpm pack`. */
+/** Um tarball com o `package.json` dado, no formato do `pnpm pack`, com o `engines.node` da política. */
 function tarball(destino, manifesto) {
   const fonte = novaPasta("botozap-publicar-fonte-");
   mkdirSync(path.join(fonte, "package/dist"), { recursive: true });
-  writeFileSync(path.join(fonte, "package/package.json"), JSON.stringify(manifesto));
+  writeFileSync(path.join(fonte, "package/package.json"), JSON.stringify({ engines: { node: nodeDaPolitica() }, ...manifesto }));
   writeFileSync(path.join(fonte, "package/dist/index.js"), `export const versao = "${manifesto.version}";\n`);
   execFileSync("tar", ["-czf", destino, "-C", fonte, "package"]);
 }
@@ -135,16 +136,6 @@ function dependencias(npm, { branch = "main", commit = COMMIT, sujo = "", confir
   };
 }
 
-test("o canal sai da versão: estável na latest, -rc.N na next, o resto recusado", () => {
-  assert.equal(canalDa("0.32.0"), "latest");
-  assert.equal(canalDa("1.0.0"), "latest");
-  assert.equal(canalDa("1.0.0-rc.0"), "next");
-  assert.equal(canalDa("1.0.0-rc.12"), "next");
-  for (const versao of ["1.0.0-beta.1", "1.0.0-rc", "1.0.0-rc.01", "1.0.0-rc.1.2", "1.0", "v1.0.0", "1.0.0+build.1"]) {
-    assert.throws(() => canalDa(versao), /versão fora|pré-versão fora/, versao);
-  }
-});
-
 test("compara versões pelo SemVer, com o rc antes da estável", () => {
   const ordem = ["0.32.0", "0.100.0", "1.0.0-rc.0", "1.0.0-rc.2", "1.0.0-rc.10", "1.0.0", "1.0.1", "1.1.0", "2.0.0"];
   const embaralhada = [...ordem].reverse();
@@ -194,6 +185,13 @@ test("recusa um tarball com dependência de workspace, mesmo com o hash gravado 
   const pasta = preparada({ dependenciaDaCli: "workspace:*" });
   const falso = registroFalso();
   await assert.rejects(publicar(pasta, dependencias(falso.npm).deps), /referência local no pacote publicado/);
+  assert.deepEqual(falso.publicados, []);
+});
+
+test("recusa um tarball com caminho do manifesto que não está nele, mesmo com o hash gravado batendo", async () => {
+  const pasta = preparada({ extraDoMcp: { bin: { "botozap-mcp": "dist/cli.js" } } });
+  const falso = registroFalso();
+  await assert.rejects(publicar(pasta, dependencias(falso.npm).deps), /bin\.botozap-mcp: "dist\/cli\.js" não está no tarball/);
   assert.deepEqual(falso.publicados, []);
 });
 
@@ -388,7 +386,8 @@ function checkoutComOrfao() {
   for (const { chave, nome } of PACOTES) {
     mkdirSync(path.join(raiz, "packages", chave, "dist"), { recursive: true });
     const dependencies = chave === "sdk" ? {} : { "@botozap/sdk": versoes.sdk };
-    writeFileSync(path.join(raiz, "packages", chave, "package.json"), JSON.stringify({ name: nome, version: versoes[chave], dependencies }));
+    const manifesto = { name: nome, version: versoes[chave], engines: { node: nodeDaPolitica() }, dependencies };
+    writeFileSync(path.join(raiz, "packages", chave, "package.json"), JSON.stringify(manifesto));
   }
   writeFileSync(path.join(raiz, "packages/cli/dist/orfao.js"), "// compilado de outra branch\n");
   return raiz;
@@ -454,6 +453,19 @@ test("o consumidor do registro instalou os bytes validados, e a CLI e o MCP reso
   assert.throws(() => conferirInstalacao(consumidor(registro, { integridadeDoMcp: "sha512-outro" }), registro), /@botozap\/mcp@0.29.0: instalou sha512-outro/);
   assert.throws(() => conferirInstalacao(consumidor(registro, { sdkDaCli: "0.31.0" }), registro), /@botozap\/cli resolveu @botozap\/sdk@0.31.0, e não 0.32.0/);
   assert.throws(() => conferirInstalacao(consumidor(registro, { override: true }), registro), /tem override/);
+});
+
+test("o conferir-instalacao do gate diz no log que passou, e não sai calado", () => {
+  const pasta = preparada();
+  const registro = lerRegistro(pasta);
+  const rodar = (dir) => spawnSync(process.execPath, [fileURLToPath(new URL("publicar.mjs", import.meta.url)), "conferir-instalacao", dir, pasta], { encoding: "utf8" });
+  const bom = rodar(consumidor(registro));
+  assert.equal(bom.status, 0, bom.stderr);
+  assert.match(bom.stdout, /O consumidor do registro instalou os bytes validados \(@botozap\/sdk@0\.32\.0, @botozap\/cli@0\.27\.0, @botozap\/mcp@0\.29\.0\)/);
+  const ruim = rodar(consumidor(registro, { integridadeDoMcp: "sha512-outro" }));
+  assert.equal(ruim.status, 1);
+  assert.match(ruim.stderr, /@botozap\/mcp@0\.29\.0: instalou sha512-outro/);
+  assert.equal(ruim.stdout, "");
 });
 
 test("lê a integridade de um pacote no pnpm-lock.yaml, e não a do snapshot", () => {

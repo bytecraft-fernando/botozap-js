@@ -8,7 +8,7 @@
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { ehPrincipal } from "./principal.mjs";
 
 const FORMATS = [
   // `mode` decide qual condição de `exports` vale (import ou require).
@@ -57,7 +57,7 @@ export function missingValueExports(consumerDir, packageName) {
   return missing;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+if (ehPrincipal(import.meta.url)) {
   const [consumerDir, packageName] = process.argv.slice(2);
   if (!consumerDir || !packageName) {
     console.error("uso: node scripts/verify-exports.mjs <pasta-do-consumidor> <pacote>");

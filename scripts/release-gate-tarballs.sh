@@ -30,7 +30,11 @@ case "${1:-}" in
   *) uso ;;
 esac
 
-GATE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# O caminho físico (-P): o GATE_ROOT sai sem link simbólico, mesmo com o checkout
+# numa pasta com link no caminho (o TMPDIR do macOS, onde o ensaio põe a cópia, é
+# /var -> /private/var). A guarda dos scripts chamados daqui não depende disso:
+# scripts/principal.mjs compara o caminho real dos dois lados.
+GATE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 GATE_TMP="$(mktemp -d "${TMPDIR:-/tmp}/botozap-release-gate.XXXXXX")"
 GATE_TARBALL_DIR="$GATE_TMP/tarballs"
 GATE_CONSUMER_DIR="$GATE_TMP/consumer"
