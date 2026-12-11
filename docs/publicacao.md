@@ -104,10 +104,11 @@ e atualiza versões e CHANGELOGs. Publique depois do merge, com o CI verde no co
 commit com changeset pendente: fora do modo pre, qualquer `.changeset/*.md` além do README; no modo pre,
 o changeset que não está no `.changeset/pre.json`.
 
-A primeira publicação por este roteiro também sai depois desse PR. O SDK 0.32.0, a CLI 0.27.0 e o MCP
-0.29.0 foram versionados em 04/12/2026 e não chegaram ao npm, e a `main` acumulou changesets desde então.
-Pelo `pnpm changeset status` de 11/12/2026, o PR leva o SDK à 0.33.0, a CLI à 0.28.0 e o MCP à 0.30.0. A
-0.32.0, a 0.27.0 e a 0.29.0 não vão ao npm.
+A primeira publicação por este roteiro é a do SDK 0.33.0, da CLI 0.28.0 e do MCP 0.30.0, que o PR de
+versão de 11/12/2026 levou à `main`. O SDK 0.32.0, a CLI 0.27.0 e o MCP 0.29.0, versionados em 04/12/2026,
+não vão ao npm: o que eles traziam sai na 0.33.0, na 0.28.0 e na 0.30.0, com os changesets que a `main`
+acumulou depois. Os blocos deles continuam nos CHANGELOGs, e quem atualiza da última versão publicada
+(SDK 0.31.0, CLI 0.26.0 e MCP 0.28.0) lê os dois blocos.
 
 O rc da 1.0 segue o modo pre:
 
