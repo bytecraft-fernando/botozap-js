@@ -73,4 +73,5 @@ if ((${#falhas[@]} > 0)); then
   printf '  - %s\n' "${falhas[@]}" >&2
   exit 1
 fi
-echo "Tipos do SDK compilam em ${#CONSUMIDORES[@]} consumidores com TypeScript $(printf '%s ' "${TYPESCRIPT_VERSOES[@]%% *}" | sed 's/ $//; s/ / e /')."
+versoes="$(printf '%s, ' "${TYPESCRIPT_VERSOES[@]%% *}")"
+echo "Tipos do SDK compilam em ${#CONSUMIDORES[@]} consumidores com TypeScript ${versoes%, }."
