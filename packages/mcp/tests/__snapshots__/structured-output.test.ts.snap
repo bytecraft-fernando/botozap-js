@@ -447,7 +447,7 @@ exports[`MCP — output schemas e structured content > anuncia schemas não vazi
               "type": "string",
             },
             "transcription": {
-              "description": "Áudio recebido: transcrição que a IA já fez; null quando não há.",
+              "description": "Áudio recebido: transcrição que a IA já fez; resposta em áudio do agente: o texto que ele falou; null quando não há.",
               "type": [
                 "string",
                 "null",
@@ -1198,7 +1198,7 @@ exports[`MCP — output schemas e structured content > anuncia schemas não vazi
                 "type": "string",
               },
               "transcription": {
-                "description": "Áudio recebido: transcrição que a IA já fez; null quando não há.",
+                "description": "Áudio recebido: transcrição que a IA já fez; resposta em áudio do agente: o texto que ele falou; null quando não há.",
                 "type": [
                   "string",
                   "null",

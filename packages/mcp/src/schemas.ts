@@ -407,7 +407,7 @@ export const fullMessageSchema = messageSchema
       .string()
       .nullable()
       .optional()
-      .describe("Áudio recebido: transcrição que a IA já fez; null quando não há."),
+      .describe("Áudio recebido: transcrição que a IA já fez; resposta em áudio do agente: o texto que ele falou; null quando não há."),
   })
   .strip() satisfies z.ZodType<OpenEnums<Omit<Message, "phone_number_id"> & {phone_number_id: string | null}>>;
 
