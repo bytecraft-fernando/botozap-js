@@ -239,9 +239,22 @@ function sentidos(ts, arquivo) {
  */
 function presenca(ts, program, checker, simbolos, metodos) {
   const nomes = new Map([...simbolos].map(([nome, simbolo]) => [simbolo, nome]));
+  const semNulos = (uniao) => uniao.types.filter((membro) => !(membro.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Null)));
+  const unioes = [...simbolos.values()]
+    .filter((simbolo) => simbolo.flags & ts.SymbolFlags.TypeAlias)
+    .map((simbolo) => checker.getDeclaredTypeOfSymbol(simbolo))
+    .filter((tipo) => tipo.isUnion())
+    .map((tipo) => new Set(semNulos(tipo)));
+  // Num opcional, `Formato | undefined` perde o nome do alias: é o próprio alias,
+  // e os valores dele contam nele, não em cada campo que o usa.
+  const uniaoExportada = (tipo) => {
+    if (!tipo.isUnion()) return false;
+    const membros = semNulos(tipo);
+    return unioes.some((uniao) => uniao.size === membros.length && membros.every((membro) => uniao.has(membro)));
+  };
   const caminhos = new Map();
   const andar = (tipo, caminho, dono, profundidade) => {
-    if (profundidade > 8 || profundidade > 0 && nomeExportado(nomes, tipo)) return;
+    if (profundidade > 8 || profundidade > 0 && (nomeExportado(nomes, tipo) || uniaoExportada(tipo))) return;
     const seguir = (filho, aqui) => andar(filho, aqui, dono, profundidade + 1);
     if (tipo.isStringLiteral() || tipo.isNumberLiteral()) {
       caminhos.set(`${caminho}=${JSON.stringify(tipo.value)}`, dono);
@@ -250,7 +263,7 @@ function presenca(ts, program, checker, simbolos, metodos) {
     if (tipo.isUnion()) {
       // `X | undefined` de um opcional não é uma união de ramos: virar obrigatório
       // não tira ramo nenhum.
-      const membros = tipo.types.filter((membro) => !(membro.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Null)));
+      const membros = semNulos(tipo);
       for (const membro of membros) {
         const ramo = membros.length > 1 && nomeExportado(nomes, membro);
         if (ramo) caminhos.set(`${caminho}|${ramo}`, dono);

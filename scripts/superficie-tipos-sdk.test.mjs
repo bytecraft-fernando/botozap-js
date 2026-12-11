@@ -88,6 +88,17 @@ test("opcional que vira obrigatório numa entrada cai", () => {
   ]);
 });
 
+test("lista de valores num opcional que vira obrigatório não acusa valor saindo", () => {
+  // `ExportFormat | undefined` perde o nome do alias; os valores contam no próprio alias.
+  const base = BASE.replace("limit?: number", "limit?: number; format?: ExportFormat");
+  const atual = base.replace("format?: ExportFormat", "format: ExportFormat");
+  const falhas = conferirTiposSdk(ts, { base: normalizarDts(ts, base), atual: normalizarDts(ts, atual) });
+  assert.deepEqual(cabecalhos(falhas), [
+    "ListConversationsParams (entrada: o tipo antigo tem de caber no novo)",
+    "client.conversations.list (aceita a chamada antiga e devolve o que cabia no retorno antigo)",
+  ]);
+});
+
 test("obrigatório que vira opcional numa resposta cai", () => {
   const falhas = conferir(["  id: string;\n  status", "  id?: string;\n  status"]);
   assert.equal(cabecalhos(falhas)[0], "Conversation (resposta: o tipo novo tem de caber no antigo)");
