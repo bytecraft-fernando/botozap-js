@@ -22,8 +22,8 @@ export type SendFailureDetails = {
  * cancelamento, validação local, resposta fora do formato), não há headers e
  * `status` é 0, com três exceções: `invalid_credential` (401, credencial
  * malformada, sem ir à API), `conversation_recipient_unavailable` (422,
- * `conversations.reply` numa conversa cujo Contato não tem telefone, sem
- * enviar) e `upload_transport_error` quando o armazenamento recusa o arquivo de
+ * `conversations.reply` numa conversa cujo Contato não tem `wa_id` nem
+ * `phone`, sem enviar) e `upload_transport_error` quando o armazenamento recusa o arquivo de
  * um upload da IA (com o status que ele devolveu). Ramifique pelo `code`.
  */
 export class BotoZapError extends Error {
@@ -141,7 +141,7 @@ export function invalidRequest(message: string): BotoZapError {
  * com o status do armazenamento quando ele recusa o arquivo). O
  * `conversations.reply` também falha sem enviar, com
  * `conversation_recipient_unavailable` (422), quando o Contato da conversa não
- * tem telefone.
+ * tem `wa_id` (o telefone, o BSUID ou, no Instagram, o IGSID) nem `phone`.
  */
 export type BotoZapErrorCode =
   | "network_error"

@@ -103,8 +103,8 @@ Faz parte do contrato:
   vazio que o provider de `accessToken` devolve, passam pelo construtor: a chamada falha sem ir à
   API, com `code: "invalid_credential"` e `status: 401`, o mesmo status da credencial que a API
   recusa. E `client.conversations.reply` lê a conversa antes de enviar: se o Contato não tem
-  telefone, a chamada falha sem enviar, com `code: "conversation_recipient_unavailable"` e
-  `status: 422`. `headers` só vem quando a API respondeu com erro; em todos os casos acima, ele
+  `wa_id` nem `phone` (o `wa_id` é o telefone, o BSUID ou, no Instagram, o IGSID), a chamada
+  falha sem enviar, com `code: "conversation_recipient_unavailable"` e `status: 422`. `headers` só vem quando a API respondeu com erro; em todos os casos acima, ele
   falta.
 - O `AbortSignal` em `signal`, aceito por `events.list` e `client.request()`, cancela a
   requisição.

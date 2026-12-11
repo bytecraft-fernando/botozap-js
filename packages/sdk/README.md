@@ -415,7 +415,8 @@ Três falhas que não são resposta da API saem com `status` diferente de 0:
   token vazio que o provider de `accessToken` devolve, passam pelo construtor, e
   a chamada falha sem ir à API, com `invalid_credential` e `status` 401, o mesmo
   da credencial que a API recusa;
-- `conversations.reply` numa conversa cujo Contato não tem telefone: o SDK lê a
+- `conversations.reply` numa conversa cujo Contato não tem `wa_id` nem `phone`
+  (o `wa_id` é o telefone, o BSUID ou, no Instagram, o IGSID): o SDK lê a
   conversa e falha sem enviar, com `conversation_recipient_unavailable` e
   `status` 422;
 - o arquivo que o armazenamento recusa num upload da IA (`ai.files.upload`,
