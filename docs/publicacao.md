@@ -45,6 +45,7 @@ Antes de pedir a confirmação, o publicar confere os três pacotes de uma vez. 
 nada sai. Ele recusa:
 
 - o checkout em outro commit que o da preparação, ou com alterações;
+- uma pasta que já publicou em outro registro;
 - fora da `main`, um registro que não seja da própria máquina (o ensaio roda em qualquer branch);
 - um tarball que mudou depois do preparar (o sha512 não bate);
 - um manifesto com dependência local (`workspace:`, `file:`, `link:`, `catalog:` ou caminho) ou com
@@ -52,17 +53,18 @@ nada sai. Ele recusa:
 - uma versão que já está no registro com outros bytes;
 - uma versão que puxaria para trás a `latest` ou, num rc, a `next`;
 - uma versão que já está no registro igual, mas com a dist-tag do canal apontando para outra versão;
-- um rc que está na `latest`.
+- um rc que está na `latest` de um pacote que já tem versão estável. No pacote novo, o registro põe a
+  `latest` na primeira versão, mesmo que ela seja um rc.
 
-A versão com outros bytes aparece quando o pacote mudou sem versão nova: o README, o `package.json` ou
-o compilado. Por exemplo, uma release só da CLI com o README do MCP alterado. O conserto é acrescentar um
-changeset do pacote que mudou e fazer o PR de versão.
+A versão com outros bytes aparece quando o pacote mudou sem versão nova: o README, o CHANGELOG, a
+LICENSE, o `package.json` ou o compilado. Por exemplo, uma release só da CLI com o README do MCP
+alterado. O conserto é acrescentar um changeset do pacote que mudou e fazer o PR de versão.
 
 Num registro que não seja da própria máquina, o publicar só segue num terminal e com a confirmação
-digitada. A cada pacote, ele lê o registro de novo e repete essas recusas. Antes da CLI e do MCP, espera
-aparecer no registro o SDK de que cada um depende, com o conteúdo validado. Logo antes de cada
-`npm publish`, confere o arquivo outra vez. Depois, lê o `dist.integrity` do registro e o compara com
-o arquivo.
+digitada. A cada pacote, ele lê o registro de novo e repete as recusas que dependem dele. Antes da CLI e
+do MCP, espera aparecer no registro o SDK de que cada um depende, com o conteúdo validado. Logo antes de
+cada `npm publish`, confere o arquivo outra vez. Depois, lê o `dist.integrity` do registro e o compara
+com o arquivo.
 
 O pnpm empacota e o npm publica. O `pnpm pack` troca o `workspace:*` pela versão do SDK no tarball. Uma
 pasta publicada direto pelo npm levaria o `workspace:*`, como aconteceu na 0.2.5 do MCP. O `npm publish`
@@ -73,9 +75,16 @@ de um `.tgz` sobe os bytes do arquivo e não roda o `prepublishOnly`.
 ### 0. A versão na `main`
 
 A versão nova entra por um PR `chore(release)` com o `pnpm changeset version`, que consome os changesets
-e atualiza versões e CHANGELOGs. Publique depois do merge, com o CI verde no commit.
+e atualiza versões e CHANGELOGs. Publique depois do merge, com o CI verde no commit. O preparar recusa um
+commit com changeset pendente: fora do modo pre, qualquer `.changeset/*.md` além do README; no modo pre,
+o changeset que não está no `.changeset/pre.json`.
 
-Para uma candidata:
+A primeira publicação por este roteiro também sai depois desse PR. O SDK 0.32.0, a CLI 0.27.0 e o MCP
+0.29.0 foram versionados em 04/12/2026 e não chegaram ao npm, e a `main` acumulou changesets desde então.
+Pelo `pnpm changeset status` de 11/12/2026, o PR leva o SDK à 0.33.0, a CLI à 0.28.0 e o MCP à 0.30.0. A
+0.32.0, a 0.27.0 e a 0.29.0 não vão ao npm.
+
+O rc da 1.0 segue o modo pre:
 
 1. Num PR, rode `pnpm changeset pre enter rc` e acrescente o changeset da versão (`major` nos três, para
    a 1.0). O `pnpm changeset version` gera `1.0.0-rc.0`.
@@ -105,6 +114,8 @@ pacotes. Sem login, rode `npm login` antes.
 pnpm release:ensaio
 ```
 
+Ele trabalha numa cópia do commit atual, e o seu checkout não muda. Com changeset pendente, a cópia roda
+o `pnpm changeset version`, como o PR de versão vai fazer, e o ensaio publica as versões que vão sair.
 Ele termina com "Ensaio aprovado" e lista os pedidos de publicação que o Verdaccio recebeu, um por
 pacote. Se reprovar, não siga: o defeito é do fluxo ou do pacote, e se corrige num PR.
 
@@ -135,9 +146,13 @@ pnpm release:publicar <pasta>
 Ele mostra o registro e o que vai sair, com o hash de cada pacote, e pede que você digite `publicar`. O
 npm pede o 2FA a cada pacote. Ao fim, o `publicacao.json` da pasta tem, de cada pacote:
 
-- `situacao`: `publicado` agora, ou `ja_estava` igual ao validado;
+- `situacao`: `publicado` por esta pasta, ou `ja_estava` igual ao validado;
 - `integrity_no_registro`;
-- as dist-tags antes e depois.
+- as dist-tags antes e depois;
+- quem publicou e quando.
+
+Ele tem também as `rodadas`: quem rodou o publicar, quando e o que aconteceu com cada pacote. Uma
+retomada acrescenta uma rodada e não apaga o que a anterior registrou.
 
 ### 5. Verificar
 
