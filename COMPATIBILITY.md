@@ -98,7 +98,10 @@ Faz parte do contrato:
   (`onUploadPrepared` em `client.ai.files.upload`, `client.ai.knowledge.upload` e
   `client.ai.skills.importZip`): ele interrompe a chamada e chega como você o lançou. Nesses três
   uploads, a falha ao mandar o arquivo para o armazenamento tem `code: "upload_transport_error"`
-  em vez de `network_error`.
+  em vez de `network_error`. A chave ou o token com espaço ou com vírgula, e o token vazio que
+  o provider de `accessToken` devolve, passam pelo construtor: a chamada falha sem ir à API, com
+  `code: "invalid_credential"` e `status: 401`, o mesmo status da credencial que a API recusa. É
+  a única falha sem resposta HTTP com `status` diferente de 0.
 - O `AbortSignal` em `signal`, aceito por `events.list` e `client.request()`, cancela a
   requisição.
 - `client.request()`, para chamar uma rota da API que ainda não tem método. Erro HTTP e
@@ -141,8 +144,9 @@ Faz parte do contrato:
   desembrulhado). Campos podem entrar; nenhum sai nem muda de tipo na 1.x.
 - Os erros de execução (API, rede, configuração, confirmação recusada) vão para o stderr. Com
   `-o json`, saem como `{ "error": { "code", "message", "status" } }`, com `meta_code` e
-  `rate_limit` quando houver. Erro sem resposta HTTP tem `status: 0`. Erro de uso, encontrado
-  antes de executar (flag desconhecida, argumento faltando), sai em texto.
+  `rate_limit` quando houver. Erro sem resposta HTTP tem `status: 0`, exceto a chave com espaço
+  ou com vírgula, que sai com `invalid_credential` e `status: 401`, como no SDK. Erro de uso,
+  encontrado antes de executar (flag desconhecida, argumento faltando), sai em texto.
 - Com `-o json`, o stdout traz só o JSON do resultado, e o stderr só o JSON do erro, quando
   houver. Nenhum aviso (de descontinuação ou qualquer outro) sai em texto nesse modo. São três
   as exceções: o erro de uso, descrito acima; `--help` e `--version`, que imprimem texto; e a

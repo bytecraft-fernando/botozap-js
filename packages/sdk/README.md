@@ -380,7 +380,11 @@ cancelado por outro motivo; não repita),
 nem `file_id`) e `malformed_response` (resposta fora do formato que o método
 espera). Ramifique pelo `code`, nunca pela `message`. Opção inválida no
 construtor, como uma `baseUrl` que não é URL http(s), lança `Error` comum na
-criação do cliente.
+criação do cliente. A exceção ao `status` 0 é a credencial malformada: a chave
+ou o token com espaço ou com vírgula, e o token vazio que o provider de
+`accessToken` devolve, passam pelo construtor, e a chamada falha sem ir à API,
+com `invalid_credential` e `status` 401, o mesmo da credencial que a API recusa,
+sem `headers`.
 
 Quando houve resposta HTTP (`status > 0`), o erro expõe também `err.headers` (os headers da resposta). Útil num `429`, para ler `Retry-After` / `X-RateLimit-*` e decidir quando reenviar:
 
