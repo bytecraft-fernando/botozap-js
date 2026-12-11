@@ -152,7 +152,7 @@ Faz parte do contrato:
   as exceções: o erro de uso, descrito acima; `--help` e `--version`, que imprimem texto; e a
   pergunta feita num terminal (a confirmação de um comando que apaga, sem `--yes`, e a chave no
   `botozap login`), que sai em texto no stderr porque alguém precisa lê-la para responder. Fora
-  de um terminal, a CLI não pergunta nada.
+  de um terminal, nesse modo, a CLI não pergunta nada.
 - O código de saída: `0` no sucesso e `1` em qualquer falha.
 - A chave de API nunca aparece na saída; `botozap config get` mostra a chave mascarada.
 - A confirmação de comandos que apagam: o que hoje pede confirmação continua pedindo, `--yes`
@@ -229,8 +229,9 @@ Trate o valor desconhecido: um `default` no `switch`, um texto genérico na tela
   `contactFields.create`. Ficam fechados na resposta, de propósito:
   - o campo que escolhe o formato do objeto numa união (como `JourneyCatalogTrigger.kind`),
     para o estreitamento por `if (x.kind === …)` funcionar. O formato novo chega numa minor do
-    SDK, com o ramo novo; até lá, a API pode mandá-lo, então trate o caso desconhecido também
-    nesses campos;
+    SDK, com o ramo novo. Um `switch` que confere com `never` que cobriu todos os ramos deixa de
+    compilar nessa minor; isso não conta como quebra. Até lá, a API pode mandar o formato novo,
+    então trate o caso desconhecido também nesses campos;
   - `outcome` e `retry` do `BotoZapError`, que decidem se repetir um envio é seguro: valor que o
     SDK não conhece chega como `undefined`, e se trata como `unknown`.
 - Na CLI, o JSON repassa o valor que a API mandou.
@@ -299,8 +300,9 @@ Estas mudanças podem sair numa patch ou minor, sempre com o motivo no CHANGELOG
 - **Meta.** Quando a Meta tira um recurso do ar, a API passa a responder com erro documentado,
   e o método e a ferramenta continuam existindo até a próxima major. Um campo que perde o dado
   continua na resposta, passa a vir `null` e é descontinuado. Se o tipo não aceitava `null`,
-  passa a aceitar nessa mesma versão. É a única mudança na resposta da API que muda um tipo fora
-  de uma major, porque a alternativa seria o dado sumir sem aviso.
+  passa a aceitar nessa mesma versão. É a única mudança na resposta da API que, fora de uma
+  major, muda o tipo de um campo que já existia, porque a alternativa seria o dado sumir sem
+  aviso.
 
 ## Runtimes
 
