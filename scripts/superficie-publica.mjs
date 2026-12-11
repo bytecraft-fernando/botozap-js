@@ -13,9 +13,9 @@
 // acrescenta: `--acrescentar` recusa gravar se algo da base sumiu ou mudou, e
 // também regrava o docs/superficie-publica.md. `--regerar` grava a superfície de
 // hoje por cima, inclusive o que saiu: use só numa quebra de propósito, com o
-// motivo no PR (por exemplo, uma remoção da fase 2 antes do candidato da 1.0), ou
-// num ramo novo de uma união fechada de resposta, que a política deixa entrar
-// numa minor mas a conferência dos tipos não distingue de uma quebra.
+// motivo no PR (por exemplo, uma remoção da fase 2 antes do candidato da 1.0).
+// Ramo novo numa união fechada de resposta, que o COMPATIBILITY.md deixa entrar
+// numa minor, passa com `--acrescentar`.
 //
 // Nada aqui chama a API: o MCP é montado em memória com uma identidade que tem
 // todos os escopos e um fetch que recusa qualquer requisição.

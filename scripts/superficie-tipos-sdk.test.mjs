@@ -11,16 +11,25 @@ const ts = createRequire(path.join(ROOT, "packages/sdk/package.json"))("typescri
 // Como o tsup emite: declarações soltas e um `export { … }` no fim. Tem uma
 // resposta (`Conversation`), uma entrada (`ListConversationsParams`), uma lista de
 // valores aberta (`MessageStatus`), uma fechada de entrada (`ExportFormat`), um
-// genérico que só devolve (`CursorList`) e um parâmetro sem nome (`exports.create`).
+// genérico que só devolve (`CursorList`), um parâmetro sem nome (`exports.create`) e
+// três uniões fechadas de resposta: de objetos com `kind` (`Gatilho`), de valores
+// num campo (`canal`) e de tipos com nome (`Anexo`).
 const BASE = `
 type MessageStatus = "sent" | "read" | (string & {});
 type ExportFormat = "json" | "csv";
 interface CursorList<T> { data: T[]; paging: { cursor: string | null } }
+type Gatilho = { kind: "data"; dias: number } | { kind: "etapa"; etapa: string };
+interface Imagem { url: string; largura: number }
+interface Video { url: string; segundos: number }
+type Anexo = Imagem | Video;
 interface Conversation {
   id: string;
   status: MessageStatus;
   fep_expires_at?: string | null;
   contact: { name: string | null; phone?: string };
+  gatilho: Gatilho;
+  canal: "whatsapp" | "instagram";
+  anexo?: Anexo;
 }
 interface ListConversationsParams { customer_id?: string; limit?: number }
 declare class Conversations {
@@ -41,7 +50,7 @@ declare class BotoZap {
   requestItem(path: string): Promise<unknown>;
 }
 declare const AI_PURPOSES: readonly ["default", "router"];
-export { AI_PURPOSES, BotoZap, Conversations, Exports, type Conversation, type CursorList, type ExportFormat, type ListConversationsParams, type MessageStatus };
+export { AI_PURPOSES, BotoZap, Conversations, Exports, type Anexo, type Conversation, type CursorList, type ExportFormat, type Gatilho, type Imagem, type ListConversationsParams, type MessageStatus, type Video };
 `;
 
 /** A base normalizada e o atual com as trocas aplicadas, em ordem. */
@@ -97,6 +106,25 @@ test("lista de valores num opcional que vira obrigatório não acusa valor saind
     "ListConversationsParams (entrada: o tipo antigo tem de caber no novo)",
     "client.conversations.list (aceita a chamada antiga e devolve o que cabia no retorno antigo)",
   ]);
+});
+
+test("ramo novo numa união fechada de resposta passa, como o COMPATIBILITY.md deixa numa minor", () => {
+  const novoKind = ['{ kind: "etapa"; etapa: string };', '{ kind: "etapa"; etapa: string } | { kind: "tag"; tag: string };'];
+  assert.deepEqual(conferir(novoKind), []);
+  assert.deepEqual(conferir(['canal: "whatsapp" | "instagram";', 'canal: "whatsapp" | "instagram" | "messenger";']), []);
+  assert.deepEqual(conferir(
+    ["type Anexo = Imagem | Video;", "interface Audio { url: string; transcricao: string }\ntype Anexo = Imagem | Video | Audio;"],
+    ["type Anexo,", "type Anexo, type Audio,"],
+  ), []);
+});
+
+test("ramo que já existia continua conferido quando outro entra", () => {
+  const falhas = conferir(['{ kind: "etapa"; etapa: string };', '{ kind: "etapa"; etapa: number } | { kind: "tag"; tag: string };']);
+  assert.ok(cabecalhos(falhas).includes("Gatilho (resposta: o tipo novo tem de caber no antigo)"));
+  const trocado = conferir(['canal: "whatsapp" | "instagram";', 'canal: "whatsapp" | "messenger";']);
+  assert.deepEqual(cabecalhos(trocado), ['Conversation.canal: o valor "instagram" saiu']);
+  const semData = conferir(['{ kind: "data"; dias: number } | { kind: "etapa"; etapa: string };', '{ kind: "etapa"; etapa: string } | { kind: "tag"; tag: string };']);
+  assert.deepEqual(cabecalhos(semData), ["Gatilho.dias: o campo saiu", 'Gatilho.kind: o valor "data" saiu']);
 });
 
 test("obrigatório que vira opcional numa resposta cai", () => {

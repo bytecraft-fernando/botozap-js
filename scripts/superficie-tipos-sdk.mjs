@@ -19,10 +19,11 @@
 // Tipo exportado que nenhum método, função, construtor ou constante alcança segue
 // o nome (veja `sentidoDoTipo`).
 //
-// Uma consequência que é de propósito: um ramo novo numa união fechada de resposta
-// (`JourneyCatalogTrigger.kind`, `outcome` do `BotoZapError`) cai na conferência
-// dos métodos, embora a política deixe entrar numa minor. Ele pede `--regerar`
-// com o motivo no PR, para a mudança aparecer na revisão.
+// Uma união fechada de resposta pode ganhar ramo numa minor (COMPATIBILITY.md,
+// "Valores novos nas respostas": `JourneyCatalogTrigger`, `outcome` do
+// `BotoZapError`). Para isso o alvo das asserções de resposta é a base com os
+// ramos novos do atual (veja `baseLarga`); o ramo que já existia continua
+// conferido, e o que sai cai na presença.
 //
 // Atribuição não pega campo opcional que some, nem campo de entrada que some,
 // nem valor que sai de uma união aberta (`"a" | (string & {})`). Para isso a
@@ -32,6 +33,7 @@
 const PASTA = "/__superficie__";
 const ARQUIVO = {
   base: `${PASTA}/sdk-base.d.ts`,
+  larga: `${PASTA}/sdk-larga.d.ts`,
   atual: `${PASTA}/sdk-atual.d.ts`,
   conferencia: `${PASTA}/conferencia.ts`,
 };
@@ -124,6 +126,11 @@ function daLib(program, simbolo) {
 
 function nomeExportado(nomes, tipo) {
   return nomes.get(tipo.aliasSymbol) ?? nomes.get(tipo.getSymbol());
+}
+
+/** Os membros de uma união sem `undefined` e `null`. */
+function semNulos(ts, uniao) {
+  return uniao.types.filter((membro) => !(membro.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Null)));
 }
 
 /** Nome local → nome exportado, pelo `export { … }` do fim do d.ts. */
@@ -239,17 +246,16 @@ function sentidos(ts, arquivo) {
  */
 function presenca(ts, program, checker, simbolos, metodos) {
   const nomes = new Map([...simbolos].map(([nome, simbolo]) => [simbolo, nome]));
-  const semNulos = (uniao) => uniao.types.filter((membro) => !(membro.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Null)));
   const unioes = [...simbolos.values()]
     .filter((simbolo) => simbolo.flags & ts.SymbolFlags.TypeAlias)
     .map((simbolo) => checker.getDeclaredTypeOfSymbol(simbolo))
     .filter((tipo) => tipo.isUnion())
-    .map((tipo) => new Set(semNulos(tipo)));
+    .map((tipo) => new Set(semNulos(ts, tipo)));
   // Num opcional, `Formato | undefined` perde o nome do alias: é o próprio alias,
   // e os valores dele contam nele, não em cada campo que o usa.
   const uniaoExportada = (tipo) => {
     if (!tipo.isUnion()) return false;
-    const membros = semNulos(tipo);
+    const membros = semNulos(ts, tipo);
     return unioes.some((uniao) => uniao.size === membros.length && membros.every((membro) => uniao.has(membro)));
   };
   const caminhos = new Map();
@@ -263,7 +269,7 @@ function presenca(ts, program, checker, simbolos, metodos) {
     if (tipo.isUnion()) {
       // `X | undefined` de um opcional não é uma união de ramos: virar obrigatório
       // não tira ramo nenhum.
-      const membros = semNulos(tipo);
+      const membros = semNulos(ts, tipo);
       for (const membro of membros) {
         const ramo = membros.length > 1 && nomeExportado(nomes, membro);
         if (ramo) caminhos.set(`${caminho}|${ramo}`, dono);
@@ -331,6 +337,102 @@ function ausentes(antes, depois, donosAtuais) {
   return falhas;
 }
 
+/**
+ * A base com os ramos que o atual acrescentou a cada união: o alvo das asserções
+ * de resposta. Os ramos se casam pelo valor (literal), pelo discriminante (os
+ * campos de valor único comuns aos objetos da base, como `kind`) ou pelo nome
+ * exportado; ramo do atual sem par na base entra, e ramo sem como casar não
+ * entra. Vale para a união (ou o tipo único) de um alias exportado não genérico
+ * e a de um campo dele, de campo em campo. Devolve `null` quando nada muda.
+ */
+function baseLarga(ts, checker, arquivo, simbolos, atuais) {
+  const exportados = nomesExportados(ts, arquivo);
+  const nomesBase = new Map([...simbolos].map(([nome, simbolo]) => [simbolo, nome]));
+  const nomesAtuais = new Map([...atuais].map(([nome, simbolo]) => [simbolo, nome]));
+  const unitario = (tipo) => tipo.isStringLiteral() || tipo.isNumberLiteral() || (tipo.flags & ts.TypeFlags.BooleanLiteral) !== 0;
+  const literal = (tipo) => (tipo.flags & ts.TypeFlags.BooleanLiteral ? checker.typeToString(tipo) : JSON.stringify(tipo.value));
+  const membros = (tipo) => (tipo.isUnion() ? semNulos(ts, tipo) : [tipo]);
+  const campoUnico = (tipo, campo) => {
+    const propriedade = checker.getPropertyOfType(tipo, campo);
+    const valor = propriedade && checker.getTypeOfSymbol(propriedade);
+    return valor && unitario(valor) ? literal(valor) : null;
+  };
+
+  /** Onde o nó está: o alias, a interface ou a classe exportada, e os campos até ele. */
+  const raiz = (declaracao, campos) => {
+    const nome = declaracao.name && !declaracao.typeParameters?.length && exportados.get(declaracao.name.text);
+    return nome && atuais.has(nome) ? { nome, campos } : null;
+  };
+  const endereco = (node) => {
+    const campos = [];
+    for (let aqui = node; ;) {
+      const pai = aqui.parent;
+      if (ts.isTypeAliasDeclaration(pai) && pai.type === aqui) return raiz(pai, campos);
+      const campo = (ts.isPropertySignature(pai) || ts.isPropertyDeclaration(pai)) && pai.type === aqui &&
+        !membroOculto(ts, pai) && (ts.isIdentifier(pai.name) || ts.isStringLiteral(pai.name));
+      if (!campo) return null;
+      campos.unshift(pai.name.text);
+      aqui = pai.parent;
+      if (ts.isInterfaceDeclaration(aqui) || ts.isClassDeclaration(aqui)) return raiz(aqui, campos);
+      if (!ts.isTypeLiteralNode(aqui)) return null;
+    }
+  };
+  const tipoAtual = ({ nome, campos }) => {
+    let tipo = checker.getDeclaredTypeOfSymbol(atuais.get(nome));
+    for (const campo of campos) {
+      const propriedade = checker.getPropertyOfType(checker.getNonNullableType(tipo), campo);
+      if (!propriedade) return null;
+      tipo = checker.getTypeOfSymbol(propriedade);
+    }
+    return tipo;
+  };
+
+  /** Os ramos do atual sem par na base, escritos para a base larga. */
+  const ramosNovos = (node, lugar) => {
+    const atual = tipoAtual(lugar);
+    if (!atual) return [];
+    const antigos = membros(checker.getTypeFromTypeNode(node));
+    const objetos = antigos.filter((membro) => !unitario(membro) && membro.flags & ts.TypeFlags.Object);
+    const discriminante = objetos.length === 0 ? [] : checker.getPropertiesOfType(objetos[0])
+      .map((propriedade) => propriedade.name)
+      .filter((campo) => objetos.every((objeto) => campoUnico(objeto, campo) !== null));
+    const chave = (membro, nomes) => {
+      if (unitario(membro)) return `=${literal(membro)}`;
+      const valores = discriminante.map((campo) => campoUnico(membro, campo));
+      if (valores.length && valores.every((valor) => valor !== null)) return `{${valores.join(",")}}`;
+      const nome = nomeExportado(nomes, membro);
+      return nome ? `#${nome}` : null;
+    };
+    const conhecidas = new Set(antigos.map((membro) => chave(membro, nomesBase)));
+    const referencia = lugar.campos.reduce((tipo, campo) => `NonNullable<${tipo}[${JSON.stringify(campo)}]>`, `import("./sdk-atual").${lugar.nome}`);
+    const extras = [];
+    for (const membro of membros(atual)) {
+      const novo = chave(membro, nomesAtuais);
+      if (novo === null || conhecidas.has(novo)) continue;
+      conhecidas.add(novo);
+      if (novo.startsWith("=")) extras.push(novo.slice(1));
+      else if (novo.startsWith("#")) extras.push(`import("./sdk-atual").${novo.slice(1)}`);
+      else extras.push(`Extract<${referencia}, { ${discriminante.map((campo) => `${JSON.stringify(campo)}: ${campoUnico(membro, campo)}`).join("; ")} }>`);
+    }
+    return extras;
+  };
+
+  const insercoes = [];
+  const visitar = (node) => {
+    const candidato = ts.isUnionTypeNode(node) || ts.isTypeLiteralNode(node) ||
+      (ts.isLiteralTypeNode(node) && node.literal.kind !== ts.SyntaxKind.NullKeyword);
+    const lugar = candidato && endereco(node);
+    const extras = lugar ? ramosNovos(node, lugar) : [];
+    if (extras.length) insercoes.push([node.end, ` | ${extras.join(" | ")}`]);
+    ts.forEachChild(node, visitar);
+  };
+  visitar(arquivo);
+  if (!insercoes.length) return null;
+  let texto = arquivo.text;
+  for (const [posicao, trecho] of insercoes.sort(([a], [b]) => b - a)) texto = texto.slice(0, posicao) + trecho + texto.slice(posicao);
+  return texto;
+}
+
 /** União de literais (aberta ou não) ou um literal só: a regra é valor só entrar. */
 function listaDeValores(ts, checker, simbolo) {
   if (!(simbolo.flags & ts.SymbolFlags.TypeAlias)) return false;
@@ -368,10 +470,14 @@ function sentidoDoTipo(marcas, nome) {
   return [...marca].sort();
 }
 
-/** O arquivo de asserções e, para cada linha dele, o que ela confere. */
-function asercoes(ts, checker, { simbolos, atuais, marcas, metodos, metodosAtuais, classesDoCliente }) {
+/**
+ * O arquivo de asserções e, para cada linha dele, o que ela confere. O que é
+ * resposta mira `Larga`, a base com os ramos novos das uniões (`baseLarga`).
+ */
+function asercoes(ts, checker, { simbolos, atuais, marcas, metodos, metodosAtuais, classesDoCliente, larga }) {
   const linhas = [
     'import * as Antigo from "./sdk-base";',
+    `import * as Larga from "./${larga ? "sdk-larga" : "sdk-base"}";`,
     'import * as Novo from "./sdk-atual";',
     "declare const marca: unique symbol;",
     "interface Marca { readonly [marca]: true }",
@@ -396,7 +502,7 @@ function asercoes(ts, checker, { simbolos, atuais, marcas, metodos, metodosAtuai
         continue;
       }
       for (const sentido of sentidoDoTipo(marcas, nome)) {
-        if (sentido === RESPOSTA) conferir(`${nome} (resposta: o tipo novo tem de caber no antigo)`, antigo, novo);
+        if (sentido === RESPOSTA) conferir(`${nome} (resposta: o tipo novo tem de caber no antigo)`, `Larga.${nome}${argumentos}`, novo);
         else conferir(`${nome} (entrada: o tipo antigo tem de caber no novo)`, novo, antigo);
       }
       continue;
@@ -408,7 +514,7 @@ function asercoes(ts, checker, { simbolos, atuais, marcas, metodos, metodosAtuai
       if (literais.length > 0 && literais.every((literal) => literal.isLiteral())) {
         conferir(`${nome} (lista de valores: nenhum valor sai)`, `(typeof Novo.${nome})[number]`, `(typeof Antigo.${nome})[number]`);
       } else {
-        conferir(`${nome} (o valor novo tem de caber no tipo antigo)`, `typeof Antigo.${nome}`, `typeof Novo.${nome}`);
+        conferir(`${nome} (o valor novo tem de caber no tipo antigo)`, `typeof Larga.${nome}`, `typeof Novo.${nome}`);
       }
       continue;
     }
@@ -419,7 +525,7 @@ function asercoes(ts, checker, { simbolos, atuais, marcas, metodos, metodosAtuai
           `ConstructorParameters<typeof Novo.${nome}>`, `ConstructorParameters<typeof Antigo.${nome}>`);
       }
       if (!classesDoCliente.has(nome) && argumentosDeTipo(simbolo) === "") {
-        conferir(`${nome} (campos públicos: o novo tem de caber no antigo)`, `Publico<Antigo.${nome}>`, `Publico<Novo.${nome}>`);
+        conferir(`${nome} (campos públicos: o novo tem de caber no antigo)`, `Publico<Larga.${nome}>`, `Publico<Novo.${nome}>`);
       }
     }
   }
@@ -428,7 +534,7 @@ function asercoes(ts, checker, { simbolos, atuais, marcas, metodos, metodosAtuai
     if (!metodosAtuais.has(rotulo)) continue;
     const acesso = [...caminho, nome].map((campo) => `[${JSON.stringify(campo)}]`).join("");
     conferir(`${rotulo} (aceita a chamada antiga e devolve o que cabia no retorno antigo)`,
-      `Estrita<Antigo.BotoZap${acesso}>`, `Estrita<Novo.BotoZap${acesso}>`);
+      `Estrita<Larga.BotoZap${acesso}>`, `Estrita<Novo.BotoZap${acesso}>`);
   }
   return { texto: `${linhas.join("\n")}\n`, oQue };
 }
@@ -459,6 +565,7 @@ function classesDoCliente(ts, checker, cliente, simbolos) {
 function resumo(ts, diagnostico, maximo = 5) {
   const texto = ts.flattenDiagnosticMessageText(diagnostico.messageText, "\n")
     .replaceAll(`import("${ARQUIVO.base.replace(/\.d\.ts$/, "")}").`, "base.")
+    .replaceAll(`import("${ARQUIVO.larga.replace(/\.d\.ts$/, "")}").`, "base.")
     .replaceAll(`import("${ARQUIVO.atual.replace(/\.d\.ts$/, "")}").`, "atual.");
   const linhas = texto.split("\n").map((linha) => `    ${linha.trim()}`);
   return (linhas.length > maximo ? ["    …", ...linhas.slice(-maximo)] : linhas).join("\n");
@@ -487,6 +594,7 @@ export function conferirTiposSdk(ts, { base, atual }) {
     donosAtuais,
   ));
 
+  const larga = baseLarga(ts, checker, inicial.getSourceFile(ARQUIVO.base), simbolos, atuais);
   const { texto, oQue } = asercoes(ts, checker, {
     simbolos,
     atuais,
@@ -494,8 +602,9 @@ export function conferirTiposSdk(ts, { base, atual }) {
     metodos,
     metodosAtuais,
     classesDoCliente: classesDoCliente(ts, checker, simbolos.get("BotoZap"), simbolos),
+    larga,
   });
-  const final = programa(ts, { ...arquivos, [ARQUIVO.conferencia]: texto }, inicial);
+  const final = programa(ts, { ...arquivos, ...(larga ? { [ARQUIVO.larga]: larga } : {}), [ARQUIVO.conferencia]: texto }, inicial);
   const arquivo = final.getSourceFile(ARQUIVO.conferencia);
   const diagnosticos = [...final.getSyntacticDiagnostics(arquivo), ...final.getSemanticDiagnostics(arquivo)];
   for (const diagnostico of diagnosticos) {
