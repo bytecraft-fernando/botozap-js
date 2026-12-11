@@ -192,7 +192,10 @@ ainda não validada recebe `429` JSON-RPC (`-32001`, "Limite de introspecção
 atingido.") com `Retry-After: 60`, sem ir à API; a credencial validada há menos
 de 60 s segue atendida. A credencial recusada fica guardada por 10 s pela impressão (nunca em
 claro): repetir a mesma credencial nesse prazo responde `401` sem nova validação
-e sem contar de novo no teto.
+e sem contar de novo no teto. Só conta como recusa o `401` com o envelope de erro da
+API. O `401` ou o `403` sem ele (a página de bloqueio de um proxy, de um WAF ou de
+uma CDN) responde `503` JSON-RPC (`-32001`, "A API BotoZap está indisponível para
+validar a credencial."), não fica guardado e não conta no teto.
 
 Use uma conexão PostgreSQL persistente/direta ou pooler em modo de sessão;
 pooler em modo de transação não preserva `LISTEN`. O bus carrega somente um
@@ -237,7 +240,9 @@ encerra a sessão e libera listeners/timers. Uma sessão que perde o transporte 
 enviar `DELETE` é recolhida após 15 minutos sem request ativo (varredura a cada
 30 s). Acima do percentual do heap, a varredura recolhe também a sessão sem `POST`
 ou `DELETE` há 15 minutos, mesmo com o GET/SSE aberto; os Eventos se recuperam pelo
-cursor. Abaixo do percentual, o GET aberto segura a sessão. Esses limites podem
+cursor. Abaixo do percentual, o GET aberto segura a sessão, menos a sessão OAuth com
+os Eventos parados pela credencial recusada (veja [Resource de Eventos](#resource-de-eventos)):
+ela também é recolhida sem `POST` ou `DELETE` há 15 minutos. Esses limites podem
 subir em qualquer versão; descer, só numa major ou por segurança.
 
 ## Usar com Claude Code
@@ -342,6 +347,30 @@ no fim da sessão. No remoto, o PostgreSQL acorda o processo MCP mesmo quando o
 Evento foi persistido por outra instância; a consulta escopada continua sendo a
 fonte do payload e o heartbeat cobre sinais perdidos. Receber a notification não
 significa que todo host inicia automaticamente uma nova execução do agente.
+
+Quando a leitura de Eventos falha por rede, `429` ou `5xx`, o tail espera o dobro
+do intervalo a cada falha seguida, até 5 minutos; nesse recuo, nem o sinal nem
+uma assinatura nova adiantam a leitura, e a primeira leitura que dá certo volta
+ao intervalo normal. O `401` ou o `403` sem o envelope de erro da API (a página
+de bloqueio de um proxy, de um WAF ou de uma CDN) também recua. Quando a própria
+API recusa a credencial (`401`), as assinaturas param, sem consultar de novo:
+
+- no stdio, até o servidor reiniciar com uma chave válida;
+- no Streamable HTTP, a sessão de chave fecha na hora, porque está presa à chave
+  e a chave recusada não volta. Abra outra sessão com uma chave válida;
+- a sessão OAuth fica aberta, e as assinaturas voltam no próximo pedido aceito da
+  sessão, que é o que traz o token renovado. Como a identidade da sessão fica
+  guardada por até 60 segundos, nesse prazo o pedido com o token já recusado
+  também é aceito: as assinaturas voltam por uma leitura, que recebe `401` e para
+  de novo. Sem pedido aceito, a sessão é recolhida na varredura (veja acima).
+
+Quando a API recusa a leitura (`403`, por exemplo porque a identidade perdeu
+`events:read`), as assinaturas param sem fechar a sessão. No Streamable HTTP,
+voltam no primeiro pedido aceito em que a identidade, revalidada a cada 60
+segundos, tem o escopo, e param de novo se a API recusar outra vez; no stdio,
+reconecte. Enquanto a sessão está aberta, a assinatura parada continua
+registrada: quando o tail volta, a leitura recomeça do cursor dela, sem perder
+Evento.
 
 No Streamable HTTP, a notification sai pelo stream `GET` (SSE) da sessão, que o
 cliente abre depois de inicializar e reabre quando ele cai. O que o servidor

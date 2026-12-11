@@ -9,7 +9,7 @@ import { requestAuthContext, type RequestAuthContext } from "./auth-context.js";
 import { createRequire } from "node:module";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { BotoZapError, createClient, DEFAULT_API_URL } from "./client.js";
+import { BotoZapError, createClient, DEFAULT_API_URL, isApiRefusal } from "./client.js";
 import { createRegister } from "./register.js";
 import { EVENT_RESOURCE_POLICY, GET_PROFILE_ANNOTATIONS, isToolAllowed, toolAnnotations } from "./permissions.js";
 import { registerContactConfigurationTools } from "./tools/contact-configuration.js";
@@ -31,6 +31,7 @@ import { registerUsageTools } from "./tools/usage.js";
 import { registerBillingTools } from "./tools/billing.js";
 import { registerExportTools } from "./tools/exports.js";
 import {
+  eventCredentialAccepted,
   registerEventResources,
   type EventSignalSource,
 } from "./resources/events.js";
@@ -63,6 +64,11 @@ export interface BuildServerOptions {
   maxEventSubscriptions?: number;
   /** Sinal compartilhado usado pelo transporte remoto; o payload vem da API. */
   eventSignal?: EventSignalSource;
+  /**
+   * As assinaturas de Eventos pararam porque a API recusou a credencial da
+   * leitura (`401`, ou ela não serve mais a esta sessão).
+   */
+  onEventCredentialRejected?: () => void;
 }
 
 /** Snapshot from `/me`; pass only between internal HTTP bootstrap helpers. */
@@ -76,6 +82,14 @@ export type ApiIdentity = {
 const permissionRefreshers = new WeakMap<McpServer, (identity: ApiIdentity) => void>();
 export function refreshServerIdentity(server: McpServer, identity: ApiIdentity): void {
   permissionRefreshers.get(server)?.(identity);
+}
+
+/**
+ * Um pedido com a credencial aceita atualizou a sessão: as assinaturas de
+ * Eventos paradas voltam se a identidade lê Eventos.
+ */
+export function acceptEventCredential(server: McpServer, identity: ApiIdentity): void {
+  eventCredentialAccepted(server, isToolAllowed(EVENT_RESOURCE_POLICY, identity));
 }
 
 export class IntrospectionError extends Error {
@@ -117,10 +131,13 @@ async function introspect(client: ReturnType<typeof createClient>): Promise<ApiI
   } catch (error) {
     if (error instanceof IntrospectionError) throw error;
     if (error instanceof BotoZapError) {
-      if (error.status === 401) throw new IntrospectionError(401, "invalid_api_key");
-      if (error.status === 403) throw new IntrospectionError(403, "api_key_forbidden");
+      if (isApiRefusal(error, 401)) throw new IntrospectionError(401, "invalid_api_key");
+      if (isApiRefusal(error, 403)) throw new IntrospectionError(403, "api_key_forbidden");
       if (error.status === 429) throw new IntrospectionError(429, "rate_limited");
-      throw new IntrospectionError(error.status === 0 || error.status >= 500 ? 503 : 502, "introspection_failed");
+      // O 401 e o 403 que chegam aqui vêm sem o envelope da API: a validação ficou
+      // indisponível, sem recusar a credencial.
+      const unavailable = error.status === 0 || error.status >= 500 || error.status === 401 || error.status === 403;
+      throw new IntrospectionError(unavailable ? 503 : 502, "introspection_failed");
     }
     throw new IntrospectionError(503, "introspection_unavailable");
   }
@@ -193,6 +210,7 @@ export async function buildServer(
         maxSubscriptions: options.maxEventSubscriptions,
         pollIntervalMs: options.eventPollIntervalMs ?? 1_500,
         eventSignal: options.eventSignal,
+        onCredentialRejected: options.onEventCredentialRejected,
       })
     : () => {};
   server.registerTool(

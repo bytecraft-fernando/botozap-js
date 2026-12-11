@@ -31,6 +31,15 @@ export interface ClientOptions {
   resolveRequestAuth?: () => Promise<RequestAuthContext>;
 }
 
+/**
+ * Recusa com código, da API ou do próprio MCP. O SDK dá `http_error` à resposta
+ * de erro sem o envelope `{ error }` da API: o 401 ou o 403 assim vem de algo no
+ * caminho (WAF, CDN, proxy) e não diz nada da credencial.
+ */
+export function isApiRefusal(error: unknown, status: 401 | 403): boolean {
+  return error instanceof BotoZapError && error.status === status && error.code !== "http_error";
+}
+
 /** Instancia o cliente do SDK. `baseUrl` indefinido → default do SDK. */
 export function createClient(options: ClientOptions): Client {
   return new BotoZap({

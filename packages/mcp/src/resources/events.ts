@@ -9,10 +9,12 @@ import {
   ResourceTemplate,
   type McpServer,
 } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { Client } from "../client.js";
+import { isApiRefusal, type Client } from "../client.js";
 
 export const EVENTS_URI_TEMPLATE = "botozap://events{?after,limit}";
 const DEFAULT_LIMIT = 100;
+/** Teto do recuo entre leituras que falham (a não ser que o intervalo seja maior). */
+const MAX_BACKOFF_MS = 5 * 60_000;
 
 type EventCursor = {
   after: string;
@@ -33,9 +35,19 @@ export interface EventSignalSource {
 }
 
 /**
+ * Por que as assinaturas pararam sem reagendar: a API recusou a credencial
+ * (`401`, ou ela não serve mais a esta sessão) ou a leitura (`403`).
+ */
+type Stop = "credential" | "forbidden";
+
+/**
  * Tail de baixa latência ativo somente enquanto o cliente stdio mantém uma
  * assinatura. A notification é apenas um sinal; o payload continua vindo do
  * resource, que relê o stream durável da API pelo cursor informado na URI.
+ * A leitura que falha por rede, `429`, `5xx` ou com um 401 ou 403 sem o
+ * envelope da API dobra o intervalo até o teto, e a que dá certo o devolve ao
+ * normal. A recusa da API (`401` ou `403`) para o tail até um pedido com a
+ * credencial aceita (`credentialAccepted`).
  */
 class EventSubscriptions {
   private readonly subscriptions = new Map<string, Subscription>();
@@ -44,6 +56,11 @@ class EventSubscriptions {
   private polling = false;
   private signalPending = false;
   private closed = false;
+  private stopped: Stop | undefined;
+  /** Rodadas seguidas que falharam sem recusa da API: medem o recuo. */
+  private failedRounds = 0;
+  /** Conta as credenciais aceitas: a recusa de uma leitura anterior a elas não para nada. */
+  private acceptedCredentials = 0;
   private readonly unsubscribeEventSignal: (() => void) | undefined;
 
   constructor(
@@ -52,6 +69,7 @@ class EventSubscriptions {
     private readonly pollIntervalMs: number,
     private readonly maxSubscriptions: number,
     eventSignal?: EventSignalSource,
+    private readonly onCredentialRejected?: () => void,
   ) {
     this.unsubscribeEventSignal = eventSignal?.subscribe(() => {
       this.signalPending = true;
@@ -103,6 +121,21 @@ class EventSubscriptions {
     }
   }
 
+  /**
+   * Um pedido com a credencial aceita atualizou a sessão. As assinaturas paradas
+   * voltam se a identidade lê Eventos; se não lê, ficam paradas até ler.
+   */
+  credentialAccepted(canRead: boolean): void {
+    this.acceptedCredentials += 1;
+    if (this.closed || !this.stopped) return;
+    if (!canRead) {
+      this.stopped = "forbidden";
+      return;
+    }
+    this.stopped = undefined;
+    this.schedule(0);
+  }
+
   close(): void {
     this.closed = true;
     this.subscriptions.clear();
@@ -113,20 +146,28 @@ class EventSubscriptions {
   }
 
   private schedule(delayMs: number): void {
-    if (this.closed || this.subscriptions.size === 0) {
+    if (this.closed || this.stopped || this.subscriptions.size === 0) {
       return;
     }
     if (this.polling) return;
+    // Depois de uma falha, nem o sinal nem a assinatura nova adiantam a leitura.
+    const delay = this.failedRounds > 0 ? this.backoffMs() : delayMs;
     if (this.timer) {
-      if (delayMs > 0) return;
+      if (delay > 0) return;
       clearTimeout(this.timer);
       this.timer = undefined;
     }
     this.timer = withoutRequestAuth(() => setTimeout(() => {
       this.timer = undefined;
       void this.poll();
-    }, delayMs));
+    }, delay));
     this.timer.unref?.();
+  }
+
+  /** O dobro do intervalo a cada rodada que falha, até o teto. */
+  private backoffMs(): number {
+    const ceiling = Math.max(MAX_BACKOFF_MS, this.pollIntervalMs);
+    return Math.min(ceiling, this.pollIntervalMs * 2 ** Math.min(this.failedRounds, 30));
   }
 
   private async poll(): Promise<void> {
@@ -135,6 +176,9 @@ class EventSubscriptions {
     this.signalPending = false;
     const abortController = new AbortController();
     this.pollAbortController = abortController;
+    const acceptedBefore = this.acceptedCredentials;
+    let read = false;
+    let failure: Stop | "failed" | undefined;
     try {
       for (const [uri, subscription] of [...this.subscriptions]) {
         try {
@@ -143,6 +187,7 @@ class EventSubscriptions {
             limit: DEFAULT_LIMIT,
             signal: abortController.signal,
           });
+          read = true;
 
           // A assinatura pode ter sido cancelada enquanto o fetch estava no ar.
           if (this.closed || this.subscriptions.get(uri) !== subscription) continue;
@@ -154,9 +199,13 @@ class EventSubscriptions {
           await this.server.server.sendResourceUpdated({ uri });
           subscription.cursor = page.paging.cursor;
           if (page.paging.has_more) this.signalPending = true;
-        } catch {
-          // Falhas transitórias não encerram a sessão MCP. A leitura explícita
-          // continua expondo o erro estruturado do SDK ao cliente.
+        } catch (error) {
+          // O cancelamento (`unsubscribe` ou fim da sessão) não é falha da API.
+          // A leitura explícita continua expondo o erro estruturado do SDK ao
+          // cliente.
+          if (abortController.signal.aborted) break;
+          failure = failureOf(error);
+          break;
         }
       }
     } finally {
@@ -164,12 +213,43 @@ class EventSubscriptions {
         this.pollAbortController = undefined;
       }
       this.polling = false;
-      this.schedule(this.signalPending ? 0 : this.pollIntervalMs);
+      this.settle(failure, read, acceptedBefore);
     }
+  }
+
+  /**
+   * Fecha a rodada. A recusa da credencial ou o `403` param as assinaturas sem
+   * reagendar, a não ser que uma credencial tenha sido aceita durante a rodada:
+   * aí a leitura se repete com ela. As outras falhas recuam.
+   */
+  private settle(failure: Stop | "failed" | undefined, read: boolean, acceptedBefore: number): void {
+    if (failure === "credential" || failure === "forbidden") {
+      // A API respondeu: as falhas de antes não atrasam a leitura que volta.
+      this.failedRounds = 0;
+      if (this.acceptedCredentials !== acceptedBefore) {
+        this.schedule(0);
+        return;
+      }
+      this.stopped = failure;
+      if (failure === "credential") this.onCredentialRejected?.();
+      return;
+    }
+    if (failure === "failed") this.failedRounds += 1;
+    else if (read) this.failedRounds = 0;
+    this.schedule(this.signalPending ? 0 : this.pollIntervalMs);
   }
 }
 
-const hintRepeaters = new WeakMap<McpServer, () => void>();
+/**
+ * A recusa da API (`401` ou `403` com código) para as assinaturas; o resto
+ * recua, inclusive o 401 ou o 403 sem o envelope da API, que vem de algo no
+ * caminho (WAF, CDN, proxy) e não diz nada da credencial.
+ */
+function failureOf(error: unknown): Stop | "failed" {
+  return isApiRefusal(error, 401) ? "credential" : isApiRefusal(error, 403) ? "forbidden" : "failed";
+}
+
+const subscriptionsByServer = new WeakMap<McpServer, EventSubscriptions>();
 
 /**
  * Repete o aviso das assinaturas de Eventos do servidor. O transporte HTTP
@@ -177,13 +257,27 @@ const hintRepeaters = new WeakMap<McpServer, () => void>();
  * aberto foi descartado, e o cursor da assinatura já tinha avançado.
  */
 export function repeatEventHints(server: McpServer): void {
-  hintRepeaters.get(server)?.();
+  subscriptionsByServer.get(server)?.repeatHints();
+}
+
+/**
+ * O transporte HTTP chama quando um pedido com a credencial aceita atualiza a
+ * sessão: as assinaturas paradas pela credencial recusada ou pelo `403` voltam,
+ * se `canRead`.
+ */
+export function eventCredentialAccepted(server: McpServer, canRead: boolean): void {
+  subscriptionsByServer.get(server)?.credentialAccepted(canRead);
 }
 
 export interface RegisterEventResourcesOptions {
   maxSubscriptions?: number;
   pollIntervalMs: number;
   eventSignal?: EventSignalSource;
+  /**
+   * A API recusou a credencial de uma leitura (`401`, ou a credencial não serve
+   * mais a esta sessão) e as assinaturas pararam.
+   */
+  onCredentialRejected?: () => void;
 }
 
 export function registerEventResources(
@@ -197,8 +291,9 @@ export function registerEventResources(
     Math.max(1, options.pollIntervalMs),
     Math.max(1, options.maxSubscriptions ?? 8),
     options.eventSignal,
+    options.onCredentialRejected,
   );
-  hintRepeaters.set(server, () => subscriptions.repeatHints());
+  subscriptionsByServer.set(server, subscriptions);
 
   server.registerResource(
     "events",
