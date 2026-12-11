@@ -16,7 +16,8 @@ const ts = createRequire(path.join(ROOT, "packages/sdk/package.json"))("typescri
 // em `Gatilho`, valores de texto em `canal`, de número em `prioridade`, tipos com
 // nome escolhidos por `tipo` em `Anexo`) e cinco campos de resposta que não podem
 // ganhar ramo (`codigo`, `fep_expires_at`, `responsavel` e os booleanos `seguidor`
-// e `arquivada`).
+// e `arquivada`). E uma tupla de valores (`AI_PURPOSES`) com uma função que estreita
+// para os valores dela (`isPurpose`), como o `PLAN_ERROR_CODES` e o `isPlanError`.
 const BASE = `
 type MessageStatus = "sent" | "read" | (string & {});
 type ExportFormat = "json" | "csv";
@@ -59,7 +60,8 @@ declare class BotoZap {
   requestItem(path: string): Promise<unknown>;
 }
 declare const AI_PURPOSES: readonly ["default", "router"];
-export { AI_PURPOSES, BotoZap, Conversations, Exports, type Anexo, type Conversation, type CursorList, type ExportFormat, type Gatilho, type Imagem, type ListConversationsParams, type MessageStatus, type Pessoa, type Video };
+declare function isPurpose(valor: unknown): valor is (typeof AI_PURPOSES)[number];
+export { AI_PURPOSES, BotoZap, Conversations, Exports, type Anexo, type Conversation, type CursorList, type ExportFormat, type Gatilho, type Imagem, type ListConversationsParams, type MessageStatus, type Pessoa, type Video, isPurpose };
 `;
 
 /** A base normalizada e o atual com as trocas aplicadas, em ordem. */
@@ -208,6 +210,28 @@ test("valor que sai de uma lista aberta ou fechada cai", () => {
   assert.equal(fechada[0], 'ExportFormat: o valor "csv" saiu');
   assert.ok(cabecalhos(fechada).includes("ExportFormat (lista de valores: nenhum valor sai)"));
   assert.match(conferir(['readonly ["default", "router"]', 'readonly ["default"]']).join("\n"), /AI_PURPOSES \(lista de valores/);
+});
+
+test("tupla de valores que ganha valor no fim passa, e a função que estreita para ela também", () => {
+  // Sem o valor novo na tupla da base larga, `isPurpose` cairia: o tipo que ela
+  // estreita ganhou "guard", como o `isPlanError` com o `PLAN_ERROR_CODES`.
+  assert.deepEqual(conferir(['readonly ["default", "router"]', 'readonly ["default", "router", "guard", "vision"]']), []);
+  const vazia = BASE.replace('readonly ["default", "router"]', "readonly []");
+  const atual = BASE.replace('readonly ["default", "router"]', 'readonly ["default"]');
+  assert.deepEqual(conferirTiposSdk(ts, { base: normalizarDts(ts, vazia), atual: normalizarDts(ts, atual) }), []);
+});
+
+test("tupla de valores que ganha valor no meio, muda a ordem, perde valor ou deixa de ser tupla cai", () => {
+  const tupla = "AI_PURPOSES (lista de valores: nenhum valor sai nem muda de lugar, e o novo entra no fim)";
+  const funcao = "isPurpose (o valor novo tem de caber no tipo antigo)";
+  const meio = conferir(['readonly ["default", "router"]', 'readonly ["default", "guard", "router"]']);
+  assert.deepEqual(cabecalhos(meio), [tupla, funcao]);
+  assert.equal(meio[0], `${tupla}\n    base: ["default", "router"]\n    atual: ["default", "guard", "router"]`);
+  assert.deepEqual(cabecalhos(conferir(['readonly ["default", "router"]', 'readonly ["router", "default"]'])), [tupla]);
+  assert.deepEqual(cabecalhos(conferir(['readonly ["default", "router"]', 'readonly ["default"]'])), [tupla]);
+  const lista = conferir(['readonly ["default", "router"]', "readonly string[]"]);
+  assert.deepEqual(cabecalhos(lista), [tupla, funcao]);
+  assert.match(lista[0], /atual: readonly string\[\]$/);
 });
 
 test("parâmetro opcional do método que vira obrigatório cai", () => {
