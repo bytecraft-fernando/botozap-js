@@ -132,6 +132,15 @@ export class Templates {
    * sem id da Meta, 409 `template_not_synced`. Só com `opt_out_buttons`, marca
    * quais botões de resposta rápida são de saída, sem alterar o template na
    * Meta. Scope `templates:write`.
+   *
+   * Recusas da Meta ao editar: autorização recusada (erro 190) ou ausente
+   * responde 409 `reconnect_required`. No erro 100/33 ou 404, a API confere se
+   * ainda lê a conta do WhatsApp: sem acesso, 409 `reconnect_required`; com
+   * acesso ou sem resposta, 404 `not_found`, e `templates.sync()` decide: tira
+   * o template daqui, se ele saiu da Meta, ou responde 409
+   * `reconnect_required`, se o número perdeu o acesso. No 409, reconecte o
+   * número em Configurações › Canais. Outra recusa da Meta responde 502
+   * `meta_error`, com o código do erro da Meta na mensagem (não em `metaCode`).
    */
   update(id: string, params: UpdateTemplateParams): Promise<Template> {
     return this.client.requestItem<Template>(
@@ -163,6 +172,15 @@ export class Templates {
    * Exclui o template na Meta e aqui, como o Excluir do painel. Com o id da Meta
    * apaga só aquela versão de idioma; sem ele, a Meta apaga todas as do mesmo
    * nome. Não dá para desfazer. Só chave de produção. Scope `templates:write`.
+   *
+   * Quando a Meta recusa, nada é apagado aqui. Autorização recusada (erro 190)
+   * ou ausente responde 409 `reconnect_required`. No erro 100/33 ou 404, a API
+   * confere se ainda lê a conta do WhatsApp: sem acesso ou sem resposta, 409
+   * `reconnect_required`; com acesso, 404 `not_found`, porque o template já
+   * saiu da Meta (chame `templates.sync()` para tirá-lo daqui também). No 409,
+   * reconecte o número em Configurações › Canais. Outra recusa da Meta responde
+   * 502 `meta_error`, com o código do erro da Meta na mensagem (não em
+   * `metaCode`).
    */
   delete(id: string): Promise<DeletedTemplate> {
     return this.client.requestItem<DeletedTemplate>("DELETE", `/templates/${encodeURIComponent(id)}`);

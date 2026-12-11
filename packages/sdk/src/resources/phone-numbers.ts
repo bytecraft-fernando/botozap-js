@@ -389,12 +389,16 @@ export class PhoneNumbers {
    * traz da Meta o número exibido, o nome verificado e `quality_rating`, aplica
    * o nome de exibição aprovado nos números que o BotoZap registrou (a
    * coexistência fica de fora), tira o bloqueio de pagamento que a Meta já
-   * liberou e confere o token e a inscrição do app. Nenhuma conexão
-   * sincronizou: 409 `reconnect_required` (reconecte o número) ou 502
-   * `meta_error`; sem número conectado (na conta ou no Cliente), 422
-   * `no_phone`; `customer_id` que não é da conta, 422 `invalid_customer`. O
-   * limite é o do botão de Canais, somado a ele: 5 por minuto por conta (429 `rate_limited`). Scope
-   * `numbers:write`.
+   * liberou e confere o token e a inscrição do app. Quando nenhuma conexão
+   * sincroniza, a resposta é 409 `reconnect_required` se todas falharam por
+   * acesso (sem autorização guardada, autorização recusada pela Meta, erro
+   * 190, ou conta do WhatsApp que ela não deixa mais o app ler ou não acha,
+   * erro 100/33 ou 404): reconecte o número em Configurações › Canais e
+   * sincronize de novo. Se alguma falhou por outro erro da Meta, 502
+   * `meta_error`: tente de novo em instantes. Sem número conectado (na conta ou
+   * no Cliente), 422 `no_phone`; `customer_id` que não é da conta, 422
+   * `invalid_customer`. O limite é o do botão de Canais, somado a ele: 5 por
+   * minuto por conta (429 `rate_limited`). Scope `numbers:write`.
    */
   sync(params: SyncPhoneNumbersParams = {}): Promise<PhoneNumberSyncResult> {
     return this.client.requestItem<PhoneNumberSyncResult>("POST", "/phone_numbers/sync", { body: params });
