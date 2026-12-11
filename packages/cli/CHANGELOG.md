@@ -1,5 +1,79 @@
 # @botozap/cli
 
+## 0.28.0
+
+### Minor Changes
+
+- f419520: Superfície da 1.0 (botozap#423, fase 2), ainda na `0.x`. Algumas mudanças quebram; o que fazer em cada uma está no [guia de migração](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/migracao-1.0.md#cli-botozapcli).
+
+  - Todo comando que apaga, remove, cancela, revoga, desconecta ou limpa pede `--yes`, e o `ai routers archive` também: 27 comandos, contra 3 antes. Num terminal a CLI pergunta; fora dele, recusa sem chamar a API, com o código `confirmation_required` (antes, `error`). Resposta negativa e Ctrl+D na pergunta também recusam com esse código; antes, o Ctrl+D saía como `error` ou, com o stderr redirecionado, terminava com código 0.
+  - Os comandos `ai` crescem com o `@botozap/sdk` instalado: operação nova do SDK vira comando e funciona de ponta a ponta. Ela pede `--yes` quando o método é DELETE ou quando muda dado e tem no nome, em qualquer posição, uma palavra como `delete`, `remove`, `purge`, `discard` ou `uninstall` (`bulk-delete`, `discard-draft`); uma leitura (GET) nunca pede. Operação ou grupo novo com o nome de um comando próprio da CLI (como `ai files upload`) fica de fora; antes, o nome repetido derrubava a CLI inteira.
+  - Erros locais (`config_error`, `confirmation_required` e o `error` genérico) saem com `status: 0` no `-o json`.
+  - `messages send` e `messages send-interactive` recusam duas fontes de JSON ao mesmo tempo (`--json`, `--input-file`, `--stdin`), em vez de ignorar uma delas calados.
+  - `-o` aceita maiúsculas (`-o JSON`) e recusa formato desconhecido como erro de uso, em vez de cair calado no formato humano.
+  - `login` lê a chave sem quebra de linha no fim (`printf %s "$CHAVE" | botozap login`) e trata stdin vazio ou Ctrl+D como nenhuma chave. Antes, a chave sem quebra e o stdin vazio terminavam com código 0 sem gravar nem avisar.
+  - `login`, `config set` e `config path` respondem em JSON com `-o json`, sempre com a chave mascarada. No `login`, o stderr fica vazio: só a pergunta da chave aparece ali, e só quando o stdin é um terminal.
+  - Operação sem corpo de resposta imprime `{ "success": true }`, como o MCP. `contacts`, `customers`, `webhooks`, `conversations` e `numbers qr delete` mantêm `"deleted": true`, e `billing slots cancel` mantém `"canceled": true`, ao lado de `success`.
+
+  Descontinuado, funciona até a 2.0:
+
+  - `--input` vira `--input-file` em `messages send`, `messages send-interactive`, `comment-rules create`/`update`, `message-rules create`/`update` e `messenger-profile update`. `--input` continua aceito, com aviso no stderr no formato humano; com `-o json`, sem aviso, e o stderr fica só com o JSON de erro.
+
+  O README lista todos os comandos (faltavam `ai`, `appointments`, `saved-replies`, `inbox-tools`, `opportunities`, `demands`, `radar`, `journeys`, `assignments`, `calendar`, `contact-stages`, `contact-fields`, `numbers sync` e `numbers resubscribe-webhooks`), e o pacote passa a levar o `CHANGELOG.md`.
+
+- d6d5023: Sincronizar números (`phoneNumbers.sync`, `botozap numbers sync`, ferramenta `sync_phone_numbers`): o Sincronizar da tela de Canais pela API (`POST /v1/phone_numbers/sync`). Em cada conexão ativa (ou de um Cliente, com `customer_id`), traz da Meta o número exibido, o nome verificado e a qualidade, aplica o nome de exibição aprovado nos números que o BotoZap registrou (a coexistência fica de fora), tira o bloqueio de pagamento que a Meta já liberou e confere o token e a inscrição do app. Devolve `connections`, `synced`, `failed` e `updated`.
+
+  Quando nenhuma conexão sincroniza, a resposta é 409 `reconnect_required` se todas falharam por acesso (sem autorização guardada, autorização recusada pela Meta, erro 190, ou conta do WhatsApp que ela não deixa mais o app ler ou não acha, erro 100/33 ou 404): reconecte o número em Configurações › Canais e sincronize de novo. Se alguma falhou por outro erro da Meta, a resposta é 502 `meta_error` (botozap#2075).
+
+- 313a7bc: Voz das respostas (#2101): a chave da conta ElevenLabs do Cliente, base da resposta em áudio do agente. SDK: `ai.voice` (`get`, `saveKey`, `setModel`, `revalidate`, `remove`, `voices`), `AiVoiceSettings`, `AiVoice` e `AI_VOICE_MODELS`. MCP: `ai_voice_get`, `ai_voice_save_key`, `ai_voice_set_model`, `ai_voice_revalidate`, `ai_voice_remove` e `ai_voice_voices`. CLI: os comandos `ai voice`.
+
+### Patch Changes
+
+- 576f9c0: `webhooks create --active`, `webhooks update --active` e `contacts list --has-customer` recusam valor que não é `true` nem `false` (botozap#423). Antes, a CLI descartava esse valor sem avisar: o `webhooks update --active ture` sozinho mandava a atualização sem campo nenhum e voltava 422 `no_fields` da API, como se nenhum campo tivesse sido informado; com outra flag, como `--url`, saía com 0, aplicava o resto e não mudava o `active`; o `webhooks create` saía com 0 e criava o webhook com o padrão da API; e o `contacts list` saía com 0 e listava sem o filtro. Agora o valor fora da lista é uma recusa local, como nas outras flags booleanas da CLI: código 1, sem chamar a API, e, com `-o json`, `{ "error": { "code", "message", "status": 0 } }` no stderr. A ajuda mostra os valores aceitos dessas três flags. `true` e `false` continuam como antes.
+- d3899aa: A saída de texto da CLI (tabelas, detalhes, linhas e a mensagem de erro) mostra os caracteres de controle como visíveis (botozap#423). O C0 e o DEL viram o símbolo do Unicode para o caractere, como `␛` para o ESC e `␊` para a quebra de linha, e o C1 vira `�`. Uma sequência de escape que viesse num campo aparece como texto, sem mudar o terminal. O TAB continua como está. Na tabela, quebra de linha e TAB continuam virando espaço, como antes. No detalhe, um valor com várias linhas continua nas linhas de baixo, recuado até a coluna dos valores. Acento, emoji e o resto do texto saem iguais.
+
+  No `-o json`, o JSON do resultado, no stdout, e o do erro, no stderr, passam a escapar também o DEL e o C1, de `\u007f` a `\u009f`, como o C0 já saía escapado. O JSON continua válido, e o `JSON.parse` devolve o mesmo valor de antes.
+
+- 58c0914: A CLI passa a pedir o `@botozap/sdk` pela faixa `^` da versão com que sai, e não mais pela versão exata: quem instala a CLI recebe as correções do SDK sem esperar uma versão nova dela (na 0.x, a faixa fica na minor do SDK: `^0.33.0` aceita da 0.33.0 até antes da 0.34.0) (botozap#423).
+- 540d119: A ajuda mostra os valores aceitos das flags que a CLI já validava sozinha: `-o, --output` (`human`, `json`), `messages send-media --type`, `messages send-interactive --tag`, `messages list --sort`, `conversations mark-send --outcome`, `conversations request-consent --purpose`, `numbers history-import set --days`, `numbers qr create`/`get --format` e as flags `true`/`false` de `channel-accounts` (`--enabled`, `--live`, `--require-follow`, `--next-post`, `--active`). Nada muda no que cada flag aceita nem nos erros: valor fora da lista continua saindo com a mesma mensagem e, com `-o json`, no JSON de erro.
+- dc7b491: Encerrar e reabrir conversa (`conversations.update`, `botozap conversations update`, ferramenta `update_conversation`): o texto passa a dizer o que a API faz. `status: "ended"` encerra a conversa como o botão Encerrar do painel (preenche `closed_at`, tira da lista padrão da caixa de entrada, volta sozinha quando o contato escreve; 409 `conversation_changed` se o contato escreveu no mesmo instante) e `status: "active"` a reabre como o botão Reabrir. Nenhum dos dois mexe na janela de 24h da Meta. A ferramenta do MCP dizia que `ended` fechava a janela de 24h e que `active` não fazia nada.
+- 4ae02c2: SDK: os campos de enum da resposta que tinham um valor só também aceitam valor novo, como os outros (botozap#423). `AiStyleAdjustment.adjustment` passa a `AiStyleAdjustmentId | (string & {})`, `ConsentRequestResult.type` a `"interactive" | (string & {})`, `AiCatalogModel.pricing.source` a `"openrouter" | (string & {})` e o `data.channel` de `InstagramCommentAiRepliedEvent` a `"instagram" | (string & {})`. A entrada de `ai.styleAdjustments.save` continua aceitando só `AiStyleAdjustmentId`. Guardar um desses campos numa variável do tipo literal, ou devolvê-lo ao `ai.styleAdjustments.save`, deixa de compilar: use o tipo do próprio campo (`AiStyleAdjustment["adjustment"]`) ou trate o valor novo antes.
+
+  SDK e CLI: o README diz que a chave com espaço ou com vírgula (e o token vazio do provider de `accessToken`) sai como `invalid_credential` com `status` 401, sem chegar à API, e não com `status` 0.
+
+- f6b58f8: Encerrar e reabrir conversa: o botão do painel se chama Fechar, e as ferramentas de envio avisam que enviar não reabre uma conversa fechada.
+- c3b55e9: SDK: `HistoryImport.window_days`, `HistoryImport.default_window_days` e `AiEvolution.days` aceitam um número novo na resposta (`HistoryImportWindowDays | (number & {})` e `7 | 30 | 90 | (number & {})`), como os outros campos de enum (botozap#423). A entrada continua com a lista conhecida: `setHistoryImport` com 0, 30 ou 180 e `ai.evolution.get` com 7, 30 ou 90. Guardar um desses campos numa variável de tipo literal (`HistoryImportWindowDays`), ou devolvê-lo à entrada, deixa de compilar: use o tipo do próprio campo (`HistoryImport["window_days"]`) ou trate o valor novo antes.
+
+  SDK: o JSDoc de `templates.sync()` diz que a autorização recusada pela Meta (190) e a conta do WhatsApp que ela não deixa mais ler ou não acha (100/33 ou 404) respondem 409 `reconnect_required`, e que as outras falhas da Meta respondem 502 `meta_error` (botozap#408). O JSDoc de `BotoZapError` e o README dizem quais falhas que não são resposta da API saem com `status` diferente de 0 (`invalid_credential` com 401, `conversation_recipient_unavailable` com 422 no `conversations.reply` e `upload_transport_error` com o status do armazenamento) e que `headers` só vem quando a API respondeu com erro. O README lista o que a chave sandbox usa e ganha a seção do guia Primeiro envio pela API.
+
+  MCP: `configure_radar_stage_rule` deixa de aparecer no catálogo da chave sandbox, que a API sempre recusou nessa rota com 403 `sandbox_forbidden`. A descrição de `sync_templates` cita o 409 `reconnect_required` e o 502 `meta_error`, e o README lista as ferramentas que a chave sandbox vê.
+
+  CLI: o README diz que o arquivo que o armazenamento recusa num upload da IA sai com `upload_transport_error` e o status que o armazenamento devolveu.
+
+- 838b793: O que os pacotes dizem sobre editar e excluir template passa a seguir o contrato de erro novo da API (botozap#2075). O comportamento dos pacotes não muda: o erro da API já chegava com o código e o status. Ao editar (`components`) ou excluir, autorização recusada pela Meta (erro 190) ou ausente responde 409 `reconnect_required`. No erro 100/33 ou 404, a API confere se ainda lê a conta do WhatsApp: sem acesso, 409 `reconnect_required`; com acesso, 404 `not_found`, porque o template saiu da Meta, e a sincronização de templates o tira daqui. Sem resposta dessa conferência, editar responde 404 `not_found` e excluir responde 409 `reconnect_required`. Quando a Meta recusa, o excluir não apaga nada aqui. Outra recusa da Meta responde 502 `meta_error`; quando a Meta informa o código do erro, ele vem no texto da mensagem, só para leitura (a mensagem não é contrato). As mesmas rotas têm outros 409 e 404: decida pelo `code`.
+
+  SDK: o JSDoc de `templates.update()`, `templates.delete()` e o trecho de templates em `BotoZapErrorCode` descrevem essas respostas. Nenhum tipo muda.
+
+  MCP: as descrições de `update_template` e `delete_template` dizem o que fazer com cada recusa: no 409 `reconnect_required`, reconectar o número em Configurações › Canais; no 404 `not_found` que diz que a Meta não encontra mais o template, rodar `sync_templates`.
+
+  CLI: a ajuda de `templates update` e `templates delete` diz o mesmo, com `botozap templates sync` no lugar da ferramenta.
+
+- d860425: Saúde do número (`phoneNumbers.health`, `botozap numbers health`, ferramenta `phone_number_health`): com o token aceito e a forma de pagamento da conta travada na Meta (bloqueio `meta_payment_method`, mesmo que outro motivo venha antes em `readiness`), a API passou a conferir se a Meta já liberou e, se liberou, tira o bloqueio na hora, como o "Já resolvi" do aviso do painel. A resposta traz `checks.meta_payment_method`: `cleared` (a Meta liberou e o bloqueio saiu), `blocked` (ainda não liberou) ou `unknown` (não deu para conferir agora). O texto da ferramenta, do método e dos READMEs passa a contar isso; o contrato de `checks` já era aberto, então nada muda no código.
+- Updated dependencies [dc7b491]
+- Updated dependencies [4ae02c2]
+- Updated dependencies [f6b58f8]
+- Updated dependencies [c3b55e9]
+- Updated dependencies [89fdb57]
+- Updated dependencies [e1be642]
+- Updated dependencies [838b793]
+- Updated dependencies [d860425]
+- Updated dependencies [7a77290]
+- Updated dependencies [d6d5023]
+- Updated dependencies [514a738]
+- Updated dependencies [313a7bc]
+- Updated dependencies [5cbcc34]
+  - @botozap/sdk@0.33.0
+
 ## 0.27.0
 
 ### Minor Changes
