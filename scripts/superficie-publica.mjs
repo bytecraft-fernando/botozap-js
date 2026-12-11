@@ -1,18 +1,39 @@
 // Inventário da superfície pública do SDK, da CLI e do MCP, lido dos pacotes
-// construídos. Gera o docs/superficie-publica.md que acompanha o COMPATIBILITY.md.
+// construídos, e a trava que impede essa superfície de perder ou mudar algo.
 //
 //   pnpm build
-//   node scripts/superficie-publica.mjs > docs/superficie-publica.md
-//   node scripts/superficie-publica.mjs --json   # o mesmo levantamento em JSON
+//   node scripts/superficie-publica.mjs                 # o docs/superficie-publica.md
+//   node scripts/superficie-publica.mjs --json          # o mesmo levantamento em JSON
+//   node scripts/superficie-publica.mjs --conferir      # a trava (pnpm gate:superficie)
+//   node scripts/superficie-publica.mjs --acrescentar   # leva o que entrou para a base
+//   node scripts/superficie-publica.mjs --regerar       # refaz a base: só quebra de propósito
+//
+// A base fica em scripts/superficie/: base.json (os nomes; veja superficie-base.mjs)
+// e sdk.d.ts (a forma dos tipos do SDK; veja superficie-tipos-sdk.mjs). Ela só
+// acrescenta: `--acrescentar` recusa gravar se algo da base sumiu ou mudou, e
+// também regrava o docs/superficie-publica.md. `--regerar` grava a superfície de
+// hoje por cima, inclusive o que saiu: use só numa quebra de propósito, com o
+// motivo no PR (por exemplo, uma remoção da fase 2 antes do candidato da 1.0), ou
+// num ramo novo de uma união fechada de resposta, que a política deixa entrar
+// numa minor mas a conferência dos tipos não distingue de uma quebra.
 //
 // Nada aqui chama a API: o MCP é montado em memória com uma identidade que tem
 // todos os escopos e um fetch que recusa qualquer requisição.
 import { createRequire } from "node:module";
-import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { acrescimos, compararBase, projetarBase, variaveisDoReadme, variaveisLidas } from "./superficie-base.mjs";
+import { conferirTiposSdk, normalizarDts } from "./superficie-tipos-sdk.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const CAMINHO = {
+  doc: join(ROOT, "docs/superficie-publica.md"),
+  base: join(ROOT, "scripts/superficie/base.json"),
+  baseSdk: join(ROOT, "scripts/superficie/sdk.d.ts"),
+  dtsSdk: join(ROOT, "packages/sdk/dist/index.d.ts"),
+  readmeMcp: join(ROOT, "packages/mcp/README.md"),
+};
 const manifest = (name) =>
   JSON.parse(readFileSync(join(ROOT, "packages", name, "package.json"), "utf8"));
 const load = (relative) => import(pathToFileURL(join(ROOT, relative)).href);
@@ -31,12 +52,15 @@ function sdkSurface() {
     ["Tipos", ts.SymbolFlags.TypeAlias],
     ["Enums", ts.SymbolFlags.Enum],
   ];
+  // O que é `@internal` fica fora do contrato (COMPATIBILITY.md), da lista e da base.
+  const internal = (symbol) =>
+    (symbol.declarations ?? []).some((declaration) => ts.getJSDocTags(declaration).some((tag) => tag.tagName.text === "internal"));
   const exports = Object.fromEntries(kinds.map(([label]) => [label, []]));
   let client;
   for (const exported of checker.getExportsOfModule(checker.getSymbolAtLocation(program.getSourceFile(entry)))) {
     const symbol = exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
     const kind = kinds.find(([, flag]) => symbol.flags & flag);
-    if (kind) exports[kind[0]].push(exported.name);
+    if (kind && !internal(symbol)) exports[kind[0]].push(exported.name);
     if (exported.name === "BotoZap") client = symbol;
   }
   for (const names of Object.values(exports)) names.sort();
@@ -44,6 +68,7 @@ function sdkSurface() {
 
   const hidden = (property) =>
     property.name.startsWith("#") ||
+    internal(property) ||
     (property.declarations ?? []).some(
       (declaration) =>
         (ts.getCombinedModifierFlags(declaration) & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) !== 0,
@@ -51,6 +76,7 @@ function sdkSurface() {
   const resources = [];
   const visit = (type, path, depth) => {
     const methods = [];
+    const names = [];
     const children = [];
     for (const property of checker.getPropertiesOfType(type)) {
       if (hidden(property)) continue;
@@ -58,6 +84,7 @@ function sdkSurface() {
       const propertyType = checker.getTypeOfSymbolAtLocation(property, declaration);
       const signatures = propertyType.getCallSignatures();
       if (signatures.length > 0) {
+        names.push(property.name);
         for (const signature of signatures) {
           const text = checker.signatureToString(signature, undefined, ts.TypeFormatFlags.NoTruncation);
           methods.push(`${property.name}${text}`);
@@ -66,28 +93,30 @@ function sdkSurface() {
         children.push([propertyType, `${path}.${property.name}`]);
       }
     }
-    resources.push({ path, methods });
+    resources.push({ path, methods, names });
     for (const [childType, childPath] of children) visit(childType, childPath, depth + 1);
   };
   visit(checker.getDeclaredTypeOfSymbol(client), "client", 0);
   return { manifest: manifest("sdk"), exports, resources };
 }
 
+/** O que a base e a lista precisam de uma flag do commander. */
+const option = (o) => ({
+  flags: o.flags,
+  long: o.long,
+  short: o.short,
+  required: o.required,
+  optional: o.optional,
+  variadic: o.variadic,
+  mandatory: o.mandatory,
+  defaultValue: o.defaultValue,
+  argChoices: o.argChoices,
+});
+
 async function cliSurface() {
-  const { Command } = requireFrom("cli")("commander");
-  // Mesmas opções globais do src/index.ts, que roda a CLI ao ser importado.
-  const program = new Command("botozap")
-    .option("-v, --version")
-    .option("--api-key <chave>")
-    .option("--api-url <url>")
-    .option("-o, --output <formato>", "", "human");
-  const folder = join(ROOT, "packages/cli/dist/commands");
-  for (const file of readdirSync(folder).filter((name) => name.endsWith(".js")).sort()) {
-    const module = await load(`packages/cli/dist/commands/${file}`);
-    for (const [name, register] of Object.entries(module)) {
-      if (name.startsWith("register") && typeof register === "function") register(program);
-    }
-  }
+  // A mesma árvore do binário: o `createProgram` que o `index.ts` roda.
+  const { createProgram } = await load("packages/cli/dist/program.js");
+  const program = createProgram();
   const commands = [];
   const walk = (command, path) => {
     for (const child of command.commands) {
@@ -95,26 +124,28 @@ async function cliSurface() {
       if (child.commands.length === 0 || child._actionHandler) {
         commands.push({
           command: words.join(" "),
+          aliases: child.aliases(),
           args: child.registeredArguments.map(
             (argument) => (argument.required ? `<${argument.name()}>` : `[${argument.name()}]`) + (argument.variadic ? "..." : ""),
           ),
-          options: child.options.map((option) =>
-            option.defaultValue === undefined ? option.flags : `${option.flags} (padrão: ${option.defaultValue})`),
+          options: child.options.map(option),
         });
       }
       walk(child, words);
     }
   };
   walk(program, ["botozap"]);
-  return {
-    manifest: manifest("cli"),
-    globalOptions: program.options.map((option) =>
-      option.defaultValue === undefined ? option.flags : `${option.flags} (padrão: ${option.defaultValue})`),
-    commands,
-  };
+  commands.sort((a, b) => (a.command < b.command ? -1 : a.command > b.command ? 1 : 0));
+  return { manifest: manifest("cli"), globalOptions: program.options.map(option), commands };
 }
 
 async function mcpSurface() {
+  // Variáveis do MCP remoto do BotoZap mudam o catálogo (contas com as telas,
+  // perfis OAuth). O inventário é o do pacote, então elas não valem aqui, mesmo
+  // que estejam no shell de quem roda.
+  for (const name of ["BOTOZAP_MCP_UI_ACCOUNTS", "BOTOZAP_MCP_OAUTH_CLIENT_PROFILES", "BOTOZAP_MCP_UI_DOMAIN"]) {
+    delete process.env[name];
+  }
   const require = requireFrom("mcp");
   const { Client } = require("@modelcontextprotocol/sdk/client/index.js");
   const { InMemoryTransport } = require("@modelcontextprotocol/sdk/inMemory.js");
@@ -196,21 +227,21 @@ async function mcpSurface() {
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  const env = new Set();
   const source = join(ROOT, "packages/mcp/src");
-  for (const file of readdirSync(source, { recursive: true })) {
-    if (!String(file).endsWith(".ts")) continue;
-    const text = readFileSync(join(source, String(file)), "utf8");
-    for (const match of text.matchAll(/process\.env\.([A-Z0-9_]+)|process\.env\[["']([A-Z0-9_]+)["']\]/g)) {
-      env.add(match[1] ?? match[2]);
-    }
-  }
+  const env = variaveisLidas(readdirSync(source, { recursive: true })
+    .filter((file) => String(file).endsWith(".ts"))
+    .map((file) => readFileSync(join(source, String(file)), "utf8")));
+  // As variáveis do contrato são as da tabela do README (COMPATIBILITY.md). Cada
+  // uma tem de ser lida pelo código: renomear lá e não aqui também cai.
+  const contractEnv = variaveisDoReadme(readFileSync(CAMINHO.readmeMcp, "utf8"));
 
   return {
     manifest: manifest("mcp"),
     protocolVersions: SUPPORTED_PROTOCOL_VERSIONS,
     capabilities: plain.capabilities,
     env: [...env].sort(),
+    contractEnv,
+    unreadContractEnv: contractEnv.filter((name) => !env.has(name)),
     counts: { plain: plain.tools.length, withUi: withUi.tools.length, assistant: assistant.tools.length },
     templates: plain.templates.map((template) => ({
       uriTemplate: template.uriTemplate,
@@ -227,6 +258,12 @@ async function mcpSurface() {
 
 const code = (text) => `\`${String(text).replaceAll("|", "\\|")}\``;
 const list = (items) => (items.length ? items.map(code).join(", ") : "—");
+const flag = (option) => [
+  option.flags,
+  option.defaultValue === undefined ? null : `(padrão: ${option.defaultValue})`,
+  option.argChoices ? `(valores: ${option.argChoices.join(", ")})` : null,
+  option.mandatory ? "(obrigatória)" : null,
+].filter(Boolean).join(" ");
 const hints = (annotations) =>
   [
     annotations.readOnlyHint ? "leitura" : null,
@@ -242,8 +279,11 @@ function markdown({ sdk, cli, mcp }) {
     "# Superfície pública dos pacotes",
     "",
     "Gerado por `node scripts/superficie-publica.mjs` a partir dos pacotes construídos",
-    "(`pnpm build`). Não edite à mão: rode o script de novo. O que desta lista é",
-    "contrato, e o que não é, está no [COMPATIBILITY.md](../COMPATIBILITY.md).",
+    "(`pnpm build`). Não edite à mão: `node scripts/superficie-publica.mjs --acrescentar`",
+    "regrava esta lista junto com a base congelada (`scripts/superficie/`), e o",
+    "`pnpm gate:superficie` falha se ela estiver velha. O que desta lista é contrato, e o",
+    "que não é, está no [COMPATIBILITY.md](../COMPATIBILITY.md). O que é `@internal` no",
+    "SDK fica fora.",
     "",
     "| Pacote | Versão lida | Superfície |",
     "| --- | --- | --- |",
@@ -277,13 +317,13 @@ function markdown({ sdk, cli, mcp }) {
     "",
     `Node \`${cli.manifest.engines?.node}\`. Binário: ${list(Object.keys(cli.manifest.bin ?? {}))}.`,
     "",
-    `Opções globais: ${list(cli.globalOptions)}.`,
+    `Opções globais: ${list(cli.globalOptions.map(flag))}.`,
     "",
     "| Comando | Argumentos | Opções |",
     "| --- | --- | --- |",
   );
   for (const command of cli.commands) {
-    lines.push(`| ${code(command.command)} | ${list(command.args)} | ${list(command.options)} |`);
+    lines.push(`| ${code(command.command)} | ${list(command.args)} | ${list(command.options.map(flag))} |`);
   }
   lines.push(
     "",
@@ -293,7 +333,8 @@ function markdown({ sdk, cli, mcp }) {
     "",
     `- **Versões do protocolo aceitas:** ${list(mcp.protocolVersions)}.`,
     `- **Capacidades anunciadas (catálogo completo):** ${code(JSON.stringify(mcp.capabilities))}.`,
-    `- **Variáveis de ambiente lidas:** ${list(mcp.env)}.`,
+    `- **Variáveis de ambiente do contrato (a tabela do README do pacote):** ${list(mcp.contractEnv)}.`,
+    `- **Variáveis lidas só pelo MCP remoto do BotoZap, fora do contrato:** ${list(mcp.env.filter((name) => !mcp.contractEnv.includes(name)))}.`,
     `- **Templates de resource:** ${mcp.templates.map((t) => `${code(t.uriTemplate)} (${code(t.mimeType)})`).join(", ") || "—"}.`,
     `- **Resources de UI (só com MCP Apps):** ${mcp.uiResources.map((r) => code(r.uri)).join(", ") || "—"}; o \`<hash>\` muda com o conteúdo da tela.`,
     `- **Prompts:** ${list(mcp.prompts)}.`,
@@ -314,11 +355,98 @@ function markdown({ sdk, cli, mcp }) {
   return lines.join("\n") + "\n";
 }
 
+/** Pacote cujo `src` mudou depois do último build: a trava leria o código velho. */
+function distAtrasado() {
+  const marcos = { sdk: "dist/index.d.ts", cli: "dist/program.js", mcp: "dist/server.js" };
+  return Object.entries(marcos).flatMap(([pacote, marco]) => {
+    const dist = statSync(join(ROOT, "packages", pacote, marco), { throwIfNoEntry: false });
+    if (!dist) return [`packages/${pacote}/${marco} não existe`];
+    const fonte = join(ROOT, "packages", pacote, "src");
+    const novo = readdirSync(fonte, { recursive: true })
+      .map((arquivo) => join(fonte, String(arquivo)))
+      .find((arquivo) => statSync(arquivo).isFile() && statSync(arquivo).mtimeMs > dist.mtimeMs);
+    return novo ? [`packages/${pacote}/${marco} é mais velho que ${relative(ROOT, novo)}`] : [];
+  });
+}
+
+/** Compara a superfície de hoje com a base; devolve o que falhou, o que entrou e o que gravar. */
+function conferir(surface) {
+  const ts = requireFrom("sdk")("typescript");
+  const atual = projetarBase(surface);
+  const dtsAtual = normalizarDts(ts, readFileSync(CAMINHO.dtsSdk, "utf8"));
+  const doc = markdown(surface);
+  const incoerencias = surface.mcp.unreadContractEnv.map((name) =>
+    `mcp: ${name} está na tabela de variáveis do README, mas o código do MCP não lê process.env.${name}`);
+  const gravar = () => {
+    writeFileSync(CAMINHO.base, `${JSON.stringify(atual, null, 2)}\n`);
+    writeFileSync(CAMINHO.baseSdk, dtsAtual);
+    writeFileSync(CAMINHO.doc, doc);
+  };
+  if (!existsSync(CAMINHO.base) || !existsSync(CAMINHO.baseSdk)) {
+    return { incoerencias, semBase: true, falhas: [], novidades: ["a base inteira"], gravar };
+  }
+  const base = JSON.parse(readFileSync(CAMINHO.base, "utf8"));
+  const dtsBase = readFileSync(CAMINHO.baseSdk, "utf8");
+  const novidades = [
+    ...acrescimos(base, atual),
+    ...(dtsBase === dtsAtual ? [] : ["sdk: a forma dos tipos mudou sem quebrar (scripts/superficie/sdk.d.ts)"]),
+    ...(readFileSync(CAMINHO.doc, "utf8") === doc ? [] : ["docs/superficie-publica.md está velho"]),
+  ];
+  return {
+    incoerencias,
+    falhas: [...compararBase(base, atual), ...conferirTiposSdk(ts, { base: dtsBase, atual: dtsAtual })],
+    novidades,
+    gravar,
+  };
+}
+
+const lista = (titulo, itens) => (itens.length ? `${titulo}\n${itens.map((item) => `  - ${item}`).join("\n")}\n` : "");
+const COMO_QUEBRAR = [
+  "Na 1.x, nada da superfície sai nem muda: acrescente um campo, um método, uma flag ou uma",
+  "ferramenta nova em vez de mudar o que existe (COMPATIBILITY.md). Se a quebra é de",
+  "propósito, como uma remoção da fase 2 antes do candidato da 1.0, rode",
+  "`node scripts/superficie-publica.mjs --regerar` e ponha o motivo no PR.",
+].join("\n");
+
+/** Os modos da trava. Devolve o texto e o código de saída. */
+function trava(modo, surface) {
+  const atrasado = distAtrasado();
+  if (atrasado.length) return { texto: lista("Rode `pnpm build` antes:", atrasado), codigo: 1 };
+  const { incoerencias, semBase, falhas, novidades, gravar } = conferir(surface);
+  if (incoerencias.length) return { texto: lista("A superfície de hoje não fecha:", incoerencias), codigo: 1 };
+  if (semBase && modo !== "--regerar") {
+    return { texto: "Não há base em scripts/superficie/: rode `node scripts/superficie-publica.mjs --regerar` uma vez.\n", codigo: 1 };
+  }
+  if (modo === "--regerar") {
+    gravar();
+    return { texto: lista("Base refeita. Saiu ou mudou (explique no PR):", falhas) + lista("Entrou:", novidades), codigo: 0 };
+  }
+  if (falhas.length) {
+    const recusa = modo === "--acrescentar" ? "Nada foi gravado. " : "";
+    return { texto: `${lista("Saiu ou mudou da superfície congelada:", falhas)}\n${recusa}${COMO_QUEBRAR}\n`, codigo: 1 };
+  }
+  if (modo === "--acrescentar") {
+    if (novidades.length) gravar();
+    return { texto: lista("Acrescentado à base:", novidades) || "A base já estava em dia.\n", codigo: 0 };
+  }
+  if (novidades.length) {
+    return {
+      texto: `${lista("Entrou na superfície e ainda não está na base:", novidades)}\nRode \`node scripts/superficie-publica.mjs --acrescentar\` e versione o resultado.\n`,
+      codigo: 1,
+    };
+  }
+  return { texto: "Superfície congelada: nada saiu nem mudou, e a base e o docs/superficie-publica.md estão em dia.\n", codigo: 0 };
+}
+
 const surface = { sdk: sdkSurface(), cli: await cliSurface(), mcp: await mcpSurface() };
 if (!surface.sdk.resources.length || !surface.cli.commands.length || !surface.mcp.tools.length) {
   throw new Error("inventário vazio: rode `pnpm build` antes");
 }
-const output = process.argv.includes("--json") ? JSON.stringify(surface, null, 2) + "\n" : markdown(surface);
+const modo = ["--conferir", "--acrescentar", "--regerar"].find((opcao) => process.argv.includes(opcao));
+const { texto, codigo } = modo
+  ? trava(modo, surface)
+  : { texto: process.argv.includes("--json") ? JSON.stringify(surface, null, 2) + "\n" : markdown(surface), codigo: 0 };
 // O servidor MCP deixa timers da sessão em memória, então o processo sai à força,
-// mas só depois de o stdout esvaziar: num pipe a escrita é assíncrona.
-process.stdout.write(output, () => process.exit(0));
+// mas só depois de a saída esvaziar: num pipe a escrita é assíncrona.
+const saida = codigo === 0 ? process.stdout : process.stderr;
+saida.write(texto, () => process.exit(codigo));

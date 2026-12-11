@@ -1,0 +1,4926 @@
+{
+  "sdk": {
+    "exports": {
+      "classes": [
+        "AgendaConfiguration",
+        "AgendaExceptions",
+        "Ai",
+        "AiAgentsResource",
+        "AiAlertsResource",
+        "AiCasesResource",
+        "AiCommercialProposalsResource",
+        "AiCredentialsResource",
+        "AiEligibilityResource",
+        "AiEvolutionResource",
+        "AiExecutionsResource",
+        "AiFilesResource",
+        "AiFollowupFlowsResource",
+        "AiFollowupsResource",
+        "AiInferencesResource",
+        "AiKnowledgeResource",
+        "AiMemoryResource",
+        "AiNoticesResource",
+        "AiOperatorResource",
+        "AiProposalsResource",
+        "AiProvidersResource",
+        "AiRoutersResource",
+        "AiSkillsResource",
+        "AiStyleAdjustmentsResource",
+        "AiUploadsResource",
+        "AiUsageResource",
+        "ApiLogs",
+        "Appointments",
+        "BillingResource",
+        "BillingSlots",
+        "BotoZap",
+        "BotoZapError",
+        "Broadcasts",
+        "Calendar",
+        "ChannelAccounts",
+        "ContactFields",
+        "ContactStages",
+        "Contacts",
+        "Conversations",
+        "CrmResource",
+        "Customers",
+        "Events",
+        "Exports",
+        "Inbox",
+        "Journeys",
+        "MeResource",
+        "Media",
+        "Messages",
+        "PhoneNumberBlockedUsers",
+        "PhoneNumberQrCodes",
+        "PhoneNumbers",
+        "Radar",
+        "SavedReplies",
+        "TeamEvents",
+        "Templates",
+        "Usage",
+        "Users",
+        "WebhookDeliveries",
+        "Webhooks"
+      ],
+      "funcoes": [
+        "isBusinessPaymentRequired",
+        "isConsentOptedOut",
+        "isConsentRevoked",
+        "isFreeCap",
+        "isFreeNumberCap",
+        "isNotConnected",
+        "isPlanError"
+      ],
+      "constantes": [
+        "AI_CONFIGURABLE_PURPOSES",
+        "AI_CREDENTIAL_PROVIDERS",
+        "AI_OPERATIONS",
+        "AI_PURPOSES",
+        "PLAN_ERROR_CODES",
+        "WEBHOOK_CATEGORIES"
+      ],
+      "tipos": [
+        "AccountExport",
+        "AddRecipientsError",
+        "AddRecipientsResult",
+        "AgendaRecord",
+        "AiAgent",
+        "AiAgentChannelServing",
+        "AiAgentChannelSync",
+        "AiAgentConfig",
+        "AiAgentConfigRead",
+        "AiAgentCoverage",
+        "AiAgentDiagnostic",
+        "AiAgentFile",
+        "AiAgentFileDetail",
+        "AiAgentFilePatch",
+        "AiAgentInput",
+        "AiAgentSkippedChannel",
+        "AiAgentVersion",
+        "AiAlert",
+        "AiAlertBulkFilters",
+        "AiAlertListItem",
+        "AiArtifactUploadInput",
+        "AiAudioPricing",
+        "AiBinding",
+        "AiBindingTarget",
+        "AiBindingTargetRead",
+        "AiBudget",
+        "AiBudgetInput",
+        "AiCapabilitySignal",
+        "AiCapabilityUsage",
+        "AiCapabilityUsageList",
+        "AiCase",
+        "AiCaseChat",
+        "AiCaseEvent",
+        "AiCaseKind",
+        "AiCaseReply",
+        "AiCaseReplyInput",
+        "AiCaseSource",
+        "AiCatalogItems",
+        "AiCatalogModel",
+        "AiCatalogProduct",
+        "AiCatalogSyncInput",
+        "AiCatalogSyncResult",
+        "AiChannelGate",
+        "AiCommercialDecision",
+        "AiCommercialEffect",
+        "AiCommercialJob",
+        "AiCommercialProposal",
+        "AiCommercialRequest",
+        "AiCommercialSettings",
+        "AiConfigurablePurpose",
+        "AiContactAuthorization",
+        "AiConversationCheckpoint",
+        "AiCredential",
+        "AiDiagnosticCheck",
+        "AiDiagnosticStatus",
+        "AiDraftResult",
+        "AiEligibilityOverview",
+        "AiEligibilitySettings",
+        "AiEnabledProvider",
+        "AiEnrollment",
+        "AiEvolution",
+        "AiEvolutionSource",
+        "AiExecution",
+        "AiExecutionCitations",
+        "AiExecutionSecurity",
+        "AiField",
+        "AiFlow",
+        "AiFlowGraph",
+        "AiFlowInput",
+        "AiFlowSettings",
+        "AiFlowVersion",
+        "AiFollowupEffect",
+        "AiFollowupEvent",
+        "AiFollowupPromise",
+        "AiFollowupPromiseDetail",
+        "AiFollowupPromiseStatus",
+        "AiFollowupQueueFilters",
+        "AiFollowupQueuePage",
+        "AiFollowupQueueRow",
+        "AiGateMode",
+        "AiInference",
+        "AiInferenceOrigin",
+        "AiInferenceOutcome",
+        "AiInferenceSummary",
+        "AiInput",
+        "AiKnowledgeChunk",
+        "AiKnowledgeCitation",
+        "AiKnowledgeConversation",
+        "AiKnowledgeHit",
+        "AiKnowledgeImport",
+        "AiKnowledgePreview",
+        "AiKnowledgeSearchDiagnostics",
+        "AiKnowledgeSource",
+        "AiMemory",
+        "AiMemoryEntry",
+        "AiMemoryEntryEvent",
+        "AiMethodName",
+        "AiModelCatalogSnapshot",
+        "AiModelCatalogSync",
+        "AiNoticeCheck",
+        "AiNoticeEffect",
+        "AiNoticeField",
+        "AiNoticeJob",
+        "AiNoticeSettings",
+        "AiOperation",
+        "AiOperatorMetrics",
+        "AiOutput",
+        "AiPage",
+        "AiPlatformSkill",
+        "AiPlatformSkillComposition",
+        "AiPreparedUpload",
+        "AiProposal",
+        "AiProvider",
+        "AiProviderInfo",
+        "AiProviderModel",
+        "AiPurpose",
+        "AiRate",
+        "AiRateInput",
+        "AiRecord",
+        "AiResourceName",
+        "AiRevision",
+        "AiRouter",
+        "AiRouterConfig",
+        "AiRouterTest",
+        "AiScope",
+        "AiSkill",
+        "AiSkillInput",
+        "AiSkillNearMiss",
+        "AiSkillVersion",
+        "AiSourceKind",
+        "AiStyleAdjustment",
+        "AiStyleAdjustmentId",
+        "AiToolId",
+        "AiTurnPromise",
+        "AiUploadReceiptCallback",
+        "AiUsageSummary",
+        "AiUsageTokens",
+        "AiWindow",
+        "ApiLog",
+        "Appointment",
+        "AppointmentAvailability",
+        "AppointmentExceptionInput",
+        "AppointmentFields",
+        "AppointmentHistory",
+        "AppointmentQuery",
+        "AppointmentScheduleInput",
+        "AppointmentServiceInput",
+        "AppointmentStatus",
+        "Assignment",
+        "AvailabilityQuery",
+        "Billing",
+        "BillingGuarantee",
+        "BillingPlan",
+        "BlockUserParams",
+        "BlockUserResult",
+        "BlockedUser",
+        "BotoZapErrorCode",
+        "BotoZapEvent",
+        "BotoZapOptions",
+        "Broadcast",
+        "BroadcastRecipient",
+        "BroadcastRecipientInput",
+        "BusinessSlot",
+        "CalendarConnection",
+        "CalendarJob",
+        "CalendarSelection",
+        "ChannelAccount",
+        "ChannelAccountRef",
+        "CommentAiDeliveryStatus",
+        "CommentRule",
+        "CommentRuleCounters",
+        "CommentRuleMetrics",
+        "CommentRuleMetricsParams",
+        "CommentRuleStatus",
+        "ConnectionBilling",
+        "ConnectionBillingOutcome",
+        "ConnectionBillingRefusal",
+        "Consent",
+        "ConsentChannel",
+        "ConsentOrigin",
+        "ConsentPurpose",
+        "ConsentRequestResult",
+        "ConsentState",
+        "Contact",
+        "ContactConsents",
+        "ContactField",
+        "ContactStage",
+        "ContactWarning",
+        "Conversation",
+        "ConversationEntryPoint",
+        "ConversationNote",
+        "ConversationReadResult",
+        "ConversationReferral",
+        "ConversationReminder",
+        "ConversationTypingResult",
+        "ConversationalAutomation",
+        "ConversationalCommand",
+        "CreateAppointment",
+        "CreateAssignmentParams",
+        "CreateBroadcastParams",
+        "CreateBusinessSlotOptions",
+        "CreateCommentRuleParams",
+        "CreateContactParams",
+        "CreateCustomerParams",
+        "CreateDemand",
+        "CreateExportParams",
+        "CreateMessageRuleParams",
+        "CreateOpportunity",
+        "CreateQrCodeParams",
+        "CreateSetupLinkParams",
+        "CreateTemplateParams",
+        "CreateWebhookParams",
+        "CrmActivity",
+        "CrmConversation",
+        "CrmFields",
+        "CrmMetadata",
+        "CrmQuery",
+        "CrmRecord",
+        "CursorList",
+        "CursorPaging",
+        "CursorParams",
+        "Customer",
+        "CustomerBusinessSlot",
+        "DeleteCommentRuleResult",
+        "DeleteMessageRuleResult",
+        "DeletedTemplate",
+        "Demand",
+        "DemandFields",
+        "EnableJourneyModelParams",
+        "EventList",
+        "EventPaging",
+        "ExportDownload",
+        "ExportFormat",
+        "ExportScope",
+        "ExportStatus",
+        "FixedRuleMessage",
+        "HistoryImport",
+        "HistoryImportStatus",
+        "HistoryImportWindowDays",
+        "InboxMutation",
+        "InboxMutationResult",
+        "InboxState",
+        "InboxTools",
+        "InitialConsent",
+        "InstagramCommentAi",
+        "InstagramCommentAiAutomation",
+        "InstagramCommentAiRepliedEvent",
+        "InstagramCommentAiRun",
+        "InstagramConnection",
+        "InstagramGenericElement",
+        "InstagramIceBreaker",
+        "InstagramInteractiveButton",
+        "InstagramInteractiveButtonPayload",
+        "InstagramInteractiveGenericPayload",
+        "InstagramInteractivePayload",
+        "InstagramPersistentMenuItem",
+        "InstagramTokenStatus",
+        "InteractiveButtonPayload",
+        "InteractiveCtaUrlPayload",
+        "InteractiveHeader",
+        "InteractiveListPayload",
+        "InteractivePayload",
+        "Journey",
+        "JourneyCatalogItem",
+        "JourneyCatalogSegment",
+        "JourneyCatalogTrigger",
+        "JourneyConfig",
+        "JourneyEnrollment",
+        "JourneyModelEnableResult",
+        "JourneyQuery",
+        "JourneyRun",
+        "JourneyStep",
+        "ListApiLogsParams",
+        "ListBroadcastsParams",
+        "ListChannelAccountsParams",
+        "ListContactsParams",
+        "ListConversationsParams",
+        "ListEventsParams",
+        "ListMessagesParams",
+        "ListMetaHourlyParams",
+        "ListPhoneNumbersParams",
+        "ListRecipientsParams",
+        "ListTeamEventsParams",
+        "ListTemplatesParams",
+        "ListWebhookDeliveriesParams",
+        "Me",
+        "MediaAsset",
+        "MediaUploadResult",
+        "Message",
+        "MessageChannel",
+        "MessageContent",
+        "MessageEdit",
+        "MessageReplyTo",
+        "MessageRule",
+        "MessageRuleAction",
+        "MessageRuleQrParams",
+        "MessageRuleTrigger",
+        "MessageSort",
+        "MessageSource",
+        "MessageStatus",
+        "MessengerProfile",
+        "MessengerProfileConfig",
+        "MetaCostCategory",
+        "MetaCostDay",
+        "MetaCostEstimate",
+        "MetaCostGroup",
+        "MetaCostReport",
+        "MetaCostSource",
+        "MetaCostSync",
+        "MetaCostUnavailableReason",
+        "MetaCostsParams",
+        "MetaWebhookHour",
+        "OffsetList",
+        "OffsetMeta",
+        "OffsetParams",
+        "Opportunity",
+        "OpportunityFields",
+        "PendingSend",
+        "PendingSendMarkResult",
+        "PhoneNumber",
+        "PhoneNumberSyncResult",
+        "QrImageFormat",
+        "QuickReply",
+        "RadarEntry",
+        "RadarPage",
+        "RadarQuery",
+        "RecordConsentParams",
+        "ReplyConversationParams",
+        "ReplyToParam",
+        "RequestConsentParams",
+        "RequestOptions",
+        "SavedReply",
+        "SavedReplyInput",
+        "SavedReplyQuery",
+        "ScheduleBroadcastParams",
+        "SendAudioParams",
+        "SendDocumentParams",
+        "SendFailureDetails",
+        "SendImageParams",
+        "SendInteractiveParams",
+        "SendLocationParams",
+        "SendMediaParams",
+        "SendOptions",
+        "SendReactionParams",
+        "SendReactionResult",
+        "SendResult",
+        "SendTemplateParams",
+        "SendTextParams",
+        "SendVideoParams",
+        "SetHistoryImportParams",
+        "SetupLink",
+        "SetupLinkTheme",
+        "SetupLinkThemeConfig",
+        "StageColor",
+        "StageRule",
+        "StageRuleInput",
+        "SyncPhoneNumbersParams",
+        "SyncTemplatesParams",
+        "TeamEvent",
+        "TeamEventActor",
+        "TeamEventTarget",
+        "Template",
+        "TemplatePayload",
+        "TemplateSyncResult",
+        "UnblockUserResult",
+        "UpdateAppointment",
+        "UpdateBroadcastParams",
+        "UpdateCommentAiParams",
+        "UpdateCommentRuleParams",
+        "UpdateContactParams",
+        "UpdateConversationalAutomationParams",
+        "UpdateCustomerParams",
+        "UpdateMessageRuleParams",
+        "UpdateMessengerProfileParams",
+        "UpdatePhoneNumberParams",
+        "UpdateSetupLinkParams",
+        "UpdateTemplateParams",
+        "UpdateWebhookParams",
+        "UpdateWhatsAppProfileParams",
+        "UploadMediaParams",
+        "UploadProfilePhotoParams",
+        "User",
+        "Webhook",
+        "WebhookAuthorizationHeaders",
+        "WebhookCategory",
+        "WebhookChannelHealth",
+        "WebhookChannelHealthStatus",
+        "WebhookDelivery",
+        "WebhookDeliveryReplay",
+        "WebhookDeliveryStatus",
+        "WebhookSubscription",
+        "WebhookSubscriptionState",
+        "WhatsAppBusinessProfile",
+        "WhatsAppBusinessVertical",
+        "WhatsAppQrCode"
+      ]
+    },
+    "metodos": {
+      "client": [
+        "request"
+      ],
+      "client.messages": [
+        "get",
+        "list",
+        "send",
+        "sendInteractive",
+        "sendLocation",
+        "sendMedia",
+        "sendReaction",
+        "sendTemplate"
+      ],
+      "client.customers": [
+        "create",
+        "createSetupLink",
+        "delete",
+        "get",
+        "list",
+        "listSetupLinks",
+        "update",
+        "updateSetupLink"
+      ],
+      "client.templates": [
+        "create",
+        "delete",
+        "get",
+        "list",
+        "sync",
+        "update"
+      ],
+      "client.broadcasts": [
+        "addRecipients",
+        "cancel",
+        "create",
+        "get",
+        "list",
+        "listRecipients",
+        "removeRecipients",
+        "schedule",
+        "send",
+        "update"
+      ],
+      "client.contacts": [
+        "create",
+        "delete",
+        "get",
+        "list",
+        "listConsents",
+        "recordConsent",
+        "update"
+      ],
+      "client.conversations": [
+        "controlAgent",
+        "createAssignment",
+        "delete",
+        "get",
+        "getAssignment",
+        "list",
+        "listAssignments",
+        "listPendingSends",
+        "markPendingSend",
+        "markRead",
+        "reply",
+        "requestConsent",
+        "typing",
+        "update",
+        "updateAssignment"
+      ],
+      "client.webhooks": [
+        "create",
+        "delete",
+        "get",
+        "list",
+        "test",
+        "update"
+      ],
+      "client.phoneNumbers": [
+        "clearConversationalAutomation",
+        "delete",
+        "get",
+        "getConversationalAutomation",
+        "getHistoryImport",
+        "getProfile",
+        "health",
+        "list",
+        "resubscribeWebhooks",
+        "setHistoryImport",
+        "sync",
+        "update",
+        "updateConversationalAutomation",
+        "updateProfile",
+        "uploadProfilePhoto"
+      ],
+      "client.phoneNumbers.qrCodes": [
+        "create",
+        "delete",
+        "get",
+        "list",
+        "update"
+      ],
+      "client.phoneNumbers.blockedUsers": [
+        "block",
+        "list",
+        "unblock"
+      ],
+      "client.channelAccounts": [
+        "createCommentRule",
+        "createMessageRule",
+        "deleteCommentRule",
+        "deleteMessageRule",
+        "deleteMessengerProfile",
+        "disconnect",
+        "get",
+        "getCommentAi",
+        "getCommentRule",
+        "getCommentRuleMetrics",
+        "getConnection",
+        "getMessageRule",
+        "getMessageRuleQr",
+        "getMessengerProfile",
+        "list",
+        "listCommentAiRuns",
+        "listCommentRules",
+        "listMessageRules",
+        "resubscribeConnection",
+        "syncMessengerProfile",
+        "updateCommentAi",
+        "updateCommentRule",
+        "updateMessageRule",
+        "updateMessengerProfile"
+      ],
+      "client.contactStages": [
+        "create",
+        "delete",
+        "list",
+        "reorder",
+        "update"
+      ],
+      "client.contactFields": [
+        "create",
+        "delete",
+        "list",
+        "update"
+      ],
+      "client.calendar": [
+        "calendars",
+        "connections",
+        "disconnect",
+        "jobs",
+        "refresh",
+        "resolveConflict",
+        "retryJob",
+        "select"
+      ],
+      "client.ai": [
+        "invoke"
+      ],
+      "client.ai.uploads": [
+        "complete",
+        "prepare"
+      ],
+      "client.ai.files": [
+        "get",
+        "list",
+        "remove",
+        "update",
+        "upload"
+      ],
+      "client.ai.agents": [
+        "archive",
+        "capabilityUsage",
+        "create",
+        "diagnostic",
+        "duplicate",
+        "get",
+        "list",
+        "operation",
+        "preview",
+        "publish",
+        "restore",
+        "saveDraft"
+      ],
+      "client.ai.credentials": [
+        "create",
+        "get",
+        "list",
+        "remove",
+        "revalidate",
+        "update"
+      ],
+      "client.ai.providers": [
+        "catalog",
+        "get",
+        "models",
+        "removeBinding",
+        "saveBinding",
+        "syncCatalog"
+      ],
+      "client.ai.executions": [
+        "decide",
+        "get",
+        "list"
+      ],
+      "client.ai.knowledge": [
+        "catalogItems",
+        "chunks",
+        "citations",
+        "conversationPermission",
+        "conversationPreview",
+        "conversations",
+        "coverage",
+        "create",
+        "get",
+        "importSource",
+        "list",
+        "reindex",
+        "remove",
+        "search",
+        "searchDiagnostics",
+        "syncCatalog",
+        "update",
+        "upload"
+      ],
+      "client.ai.memory": [
+        "approveEntry",
+        "archiveEntry",
+        "checkpoints",
+        "createEntry",
+        "entries",
+        "entryEvents",
+        "get",
+        "publish",
+        "reactivateEntry",
+        "setEnabled",
+        "updateEntry",
+        "versions"
+      ],
+      "client.ai.skills": [
+        "catalog",
+        "composition",
+        "create",
+        "decideNearMiss",
+        "get",
+        "importZip",
+        "install",
+        "list",
+        "nearMisses",
+        "reference",
+        "remove",
+        "update",
+        "versions"
+      ],
+      "client.ai.followupFlows": [
+        "control",
+        "create",
+        "get",
+        "installModel",
+        "list",
+        "models",
+        "publish",
+        "rollback",
+        "update",
+        "versions"
+      ],
+      "client.ai.followups": [
+        "cancelPromise",
+        "control",
+        "decideEffect",
+        "enroll",
+        "get",
+        "getPromise",
+        "list",
+        "promises",
+        "queue",
+        "resolveEffect",
+        "resolvePromise",
+        "schedulePromise"
+      ],
+      "client.ai.routers": [
+        "activateMember",
+        "archive",
+        "create",
+        "get",
+        "list",
+        "operation",
+        "test",
+        "update"
+      ],
+      "client.ai.cases": [
+        "chatHistory",
+        "consult",
+        "events",
+        "get",
+        "list",
+        "messages",
+        "reply",
+        "update"
+      ],
+      "client.ai.alerts": [
+        "list",
+        "resolveBulk",
+        "update"
+      ],
+      "client.ai.notices": [
+        "diagnostics",
+        "effect",
+        "get",
+        "jobs",
+        "options",
+        "retry",
+        "test",
+        "update"
+      ],
+      "client.ai.proposals": [
+        "analyze",
+        "decide",
+        "list",
+        "saveSettings",
+        "settings"
+      ],
+      "client.ai.usage": [
+        "budget",
+        "get",
+        "rates",
+        "reprice",
+        "saveBudget",
+        "saveRate"
+      ],
+      "client.ai.commercialProposals": [
+        "decide",
+        "jobs",
+        "list",
+        "request",
+        "saveSettings",
+        "settings"
+      ],
+      "client.ai.eligibility": [
+        "authorizations",
+        "channel",
+        "get",
+        "revokeAuthorization",
+        "saveChannel",
+        "saveSettings"
+      ],
+      "client.ai.inferences": [
+        "list"
+      ],
+      "client.ai.operator": [
+        "metrics",
+        "promises"
+      ],
+      "client.ai.evolution": [
+        "get"
+      ],
+      "client.ai.styleAdjustments": [
+        "list",
+        "save"
+      ],
+      "client.appointments": [
+        "availability",
+        "create",
+        "delete",
+        "get",
+        "history",
+        "list",
+        "update"
+      ],
+      "client.appointments.services": [
+        "create",
+        "list",
+        "update"
+      ],
+      "client.appointments.schedules": [
+        "create",
+        "list",
+        "update"
+      ],
+      "client.appointments.exceptions": [
+        "create",
+        "delete",
+        "list",
+        "update"
+      ],
+      "client.journeys": [
+        "catalog",
+        "control",
+        "controlRun",
+        "create",
+        "delete",
+        "enableModel",
+        "enroll",
+        "get",
+        "getRun",
+        "list",
+        "runs",
+        "update"
+      ],
+      "client.savedReplies": [
+        "create",
+        "delete",
+        "get",
+        "list",
+        "update"
+      ],
+      "client.inbox": [
+        "get",
+        "mutate"
+      ],
+      "client.opportunities": [
+        "activities",
+        "conversations",
+        "create",
+        "get",
+        "linkConversation",
+        "list",
+        "unlinkConversation",
+        "update"
+      ],
+      "client.demands": [
+        "activities",
+        "conversations",
+        "create",
+        "get",
+        "linkConversation",
+        "list",
+        "unlinkConversation",
+        "update"
+      ],
+      "client.radar": [
+        "configureStageRule",
+        "list",
+        "stageRules"
+      ],
+      "client.media": [
+        "get",
+        "upload"
+      ],
+      "client.events": [
+        "list"
+      ],
+      "client.usage": [
+        "metaCosts"
+      ],
+      "client.billing": [
+        "get"
+      ],
+      "client.billing.slots": [
+        "cancel",
+        "create"
+      ],
+      "client.exports": [
+        "create",
+        "get",
+        "list"
+      ],
+      "client.teamEvents": [
+        "list"
+      ],
+      "client.users": [
+        "list"
+      ],
+      "client.apiLogs": [
+        "list",
+        "metaHourly"
+      ],
+      "client.webhookDeliveries": [
+        "list",
+        "replay"
+      ],
+      "client.me": [
+        "get"
+      ]
+    }
+  },
+  "cli": {
+    "binarios": [
+      "botozap"
+    ],
+    "opcoesGlobais": {
+      "--api-key": {
+        "valor": "obrigatório"
+      },
+      "--api-url": {
+        "valor": "obrigatório"
+      },
+      "--output": {
+        "curta": "-o",
+        "valor": "obrigatório",
+        "padrao": "human"
+      },
+      "--version": {
+        "curta": "-v"
+      }
+    },
+    "comandos": {
+      "botozap ai agents archive": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai agents capability-usage": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai agents create": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai agents diagnostic": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai agents duplicate": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai agents get": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai agents list": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai agents operation": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai agents preview": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai agents publish": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai agents restore": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai agents save-draft": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai alerts list": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai alerts resolve-bulk": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai alerts update": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai cases chat-history": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai cases consult": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai cases events": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai cases get": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai cases list": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai cases messages": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai cases reply": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai cases update": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai commercial-proposals decide": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai commercial-proposals jobs": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai commercial-proposals list": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai commercial-proposals request": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai commercial-proposals save-settings": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai commercial-proposals settings": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai conversation-control": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai credentials create": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai credentials get": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai credentials list": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai credentials remove": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          },
+          "--yes": {}
+        }
+      },
+      "botozap ai credentials revalidate": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai credentials update": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai eligibility authorizations": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai eligibility channel": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai eligibility get": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai eligibility revoke-authorization": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          },
+          "--yes": {}
+        }
+      },
+      "botozap ai eligibility save-channel": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai eligibility save-settings": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai evolution get": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai executions decide": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai executions get": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai executions list": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai files get": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai files list": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai files remove": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          },
+          "--yes": {}
+        }
+      },
+      "botozap ai files update": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai files upload": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai followup-flows control": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai followup-flows create": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai followup-flows get": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai followup-flows install-model": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai followup-flows list": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai followup-flows models": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai followup-flows publish": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai followup-flows rollback": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai followup-flows update": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai followup-flows versions": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai followups cancel-promise": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          },
+          "--yes": {}
+        }
+      },
+      "botozap ai followups control": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai followups decide-effect": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai followups enroll": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai followups get": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai followups get-promise": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai followups list": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai followups promises": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai followups queue": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai followups resolve-effect": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai followups resolve-promise": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai followups schedule-promise": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai inferences list": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai knowledge catalog-items": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai knowledge chunks": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai knowledge citations": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai knowledge conversation-permission": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai knowledge conversation-preview": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai knowledge conversations": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai knowledge coverage": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai knowledge create": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai knowledge get": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai knowledge import-source": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai knowledge list": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai knowledge reindex": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai knowledge remove": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          },
+          "--yes": {}
+        }
+      },
+      "botozap ai knowledge search": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai knowledge search-diagnostics": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai knowledge sync-catalog": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai knowledge update": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai knowledge upload": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai memory approve-entry": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai memory archive-entry": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai memory checkpoints": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai memory create-entry": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai memory entries": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai memory entry-events": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai memory get": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai memory publish": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai memory reactivate-entry": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai memory set-enabled": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai memory update-entry": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai memory versions": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai notices diagnostics": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai notices effect": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai notices get": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai notices jobs": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai notices options": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai notices retry": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai notices test": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai notices update": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai operator metrics": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai operator promises": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai proposals analyze": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai proposals decide": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai proposals list": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai proposals save-settings": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai proposals settings": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai providers catalog": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai providers get": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai providers models": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai providers remove-binding": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          },
+          "--yes": {}
+        }
+      },
+      "botozap ai providers save-binding": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai providers sync-catalog": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai routers activate-member": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai routers archive": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          },
+          "--yes": {}
+        }
+      },
+      "botozap ai routers create": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai routers get": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai routers list": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai routers operation": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai routers test": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai routers update": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai skills catalog": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai skills composition": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai skills create": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai skills decide-near-miss": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai skills get": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai skills import-zip": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai skills install": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai skills list": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai skills near-misses": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai skills reference": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai skills remove": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          },
+          "--yes": {}
+        }
+      },
+      "botozap ai skills update": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai skills versions": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai style-adjustments list": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai style-adjustments save": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai uploads complete": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai uploads prepare": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai usage budget": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai usage get": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai usage rates": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai usage reprice": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai usage save-budget": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai usage save-rate": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap appointments availability": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap appointments create": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap appointments delete": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          },
+          "--yes": {}
+        }
+      },
+      "botozap appointments exceptions create": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap appointments exceptions delete": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          },
+          "--yes": {}
+        }
+      },
+      "botozap appointments exceptions list": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap appointments exceptions update": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap appointments get": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap appointments history": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap appointments list": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap appointments schedules create": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap appointments schedules list": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap appointments schedules update": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap appointments services create": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap appointments services list": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap appointments services update": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap appointments update": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap assignments create": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap assignments get": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap assignments list": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap assignments update": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap billing": {
+        "argumentos": [],
+        "opcoes": {}
+      },
+      "botozap billing slots cancel": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--yes": {}
+        }
+      },
+      "botozap billing slots create": {
+        "argumentos": [],
+        "opcoes": {
+          "--idempotency-key": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap calendar calendars": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap calendar connections": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap calendar disconnect": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          },
+          "--yes": {}
+        }
+      },
+      "botozap calendar jobs": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap calendar refresh": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap calendar resolve-conflict": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap calendar retry-job": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap calendar select": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap channel-accounts comment-ai get": {
+        "argumentos": [
+          "<channel_account_id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap channel-accounts comment-ai runs": {
+        "argumentos": [
+          "<channel_account_id>"
+        ],
+        "opcoes": {
+          "--page": {
+            "valor": "obrigatório"
+          },
+          "--per-page": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap channel-accounts comment-ai set": {
+        "argumentos": [
+          "<channel_account_id>"
+        ],
+        "opcoes": {
+          "--agent": {
+            "valor": "obrigatório"
+          },
+          "--daily-limit": {
+            "valor": "obrigatório"
+          },
+          "--enabled": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap channel-accounts comment-rules create": {
+        "argumentos": [
+          "<channel_account_id>"
+        ],
+        "opcoes": {
+          "--clear-non-follower-text": {},
+          "--delivery-media": {
+            "valor": "obrigatório"
+          },
+          "--delivery-text": {
+            "valor": "obrigatório"
+          },
+          "--dm-button-title": {
+            "valor": "obrigatório"
+          },
+          "--dm-text": {
+            "valor": "obrigatório"
+          },
+          "--excluded-keywords": {
+            "valor": "obrigatório"
+          },
+          "--inactive": {},
+          "--input": {
+            "valor": "obrigatório"
+          },
+          "--input-file": {
+            "valor": "obrigatório"
+          },
+          "--json": {
+            "valor": "obrigatório"
+          },
+          "--keyword": {
+            "valor": "obrigatório"
+          },
+          "--keywords": {
+            "valor": "obrigatório"
+          },
+          "--live": {
+            "valor": "obrigatório"
+          },
+          "--media-id": {
+            "valor": "obrigatório"
+          },
+          "--next-post": {
+            "valor": "obrigatório"
+          },
+          "--non-follower-text": {
+            "valor": "obrigatório"
+          },
+          "--reply-text": {
+            "valor": "obrigatório"
+          },
+          "--reply-variations": {
+            "valor": "obrigatório"
+          },
+          "--require-follow": {
+            "valor": "obrigatório"
+          },
+          "--stdin": {}
+        }
+      },
+      "botozap channel-accounts comment-rules delete": {
+        "argumentos": [
+          "<channel_account_id>",
+          "<rule_id>"
+        ],
+        "opcoes": {
+          "--yes": {}
+        }
+      },
+      "botozap channel-accounts comment-rules get": {
+        "argumentos": [
+          "<channel_account_id>",
+          "<rule_id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap channel-accounts comment-rules list": {
+        "argumentos": [
+          "<channel_account_id>"
+        ],
+        "opcoes": {
+          "--page": {
+            "valor": "obrigatório"
+          },
+          "--per-page": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap channel-accounts comment-rules metrics": {
+        "argumentos": [
+          "<channel_account_id>",
+          "<rule_id>"
+        ],
+        "opcoes": {
+          "--from": {
+            "valor": "obrigatório",
+            "exigida": true
+          },
+          "--to": {
+            "valor": "obrigatório",
+            "exigida": true
+          }
+        }
+      },
+      "botozap channel-accounts comment-rules update": {
+        "argumentos": [
+          "<channel_account_id>",
+          "<rule_id>"
+        ],
+        "opcoes": {
+          "--active": {
+            "valor": "obrigatório"
+          },
+          "--clear-delivery-media": {},
+          "--clear-delivery-text": {},
+          "--clear-dm-button-title": {},
+          "--clear-keyword": {},
+          "--clear-media-id": {},
+          "--clear-non-follower-text": {},
+          "--clear-reply-text": {},
+          "--delivery-media": {
+            "valor": "obrigatório"
+          },
+          "--delivery-text": {
+            "valor": "obrigatório"
+          },
+          "--dm-button-title": {
+            "valor": "obrigatório"
+          },
+          "--dm-text": {
+            "valor": "obrigatório"
+          },
+          "--excluded-keywords": {
+            "valor": "obrigatório"
+          },
+          "--input": {
+            "valor": "obrigatório"
+          },
+          "--input-file": {
+            "valor": "obrigatório"
+          },
+          "--json": {
+            "valor": "obrigatório"
+          },
+          "--keyword": {
+            "valor": "obrigatório"
+          },
+          "--keywords": {
+            "valor": "obrigatório"
+          },
+          "--live": {
+            "valor": "obrigatório"
+          },
+          "--media-id": {
+            "valor": "obrigatório"
+          },
+          "--next-post": {
+            "valor": "obrigatório"
+          },
+          "--non-follower-text": {
+            "valor": "obrigatório"
+          },
+          "--reply-text": {
+            "valor": "obrigatório"
+          },
+          "--reply-variations": {
+            "valor": "obrigatório"
+          },
+          "--require-follow": {
+            "valor": "obrigatório"
+          },
+          "--stdin": {}
+        }
+      },
+      "botozap channel-accounts connection disconnect": {
+        "argumentos": [
+          "<channel_account_id>"
+        ],
+        "opcoes": {
+          "--yes": {}
+        }
+      },
+      "botozap channel-accounts connection get": {
+        "argumentos": [
+          "<channel_account_id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap channel-accounts connection resubscribe": {
+        "argumentos": [
+          "<channel_account_id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap channel-accounts get": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap channel-accounts list": {
+        "argumentos": [],
+        "opcoes": {
+          "--channel": {
+            "valor": "obrigatório"
+          },
+          "--customer-id": {
+            "valor": "obrigatório"
+          },
+          "--page": {
+            "valor": "obrigatório"
+          },
+          "--per-page": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap channel-accounts message-rules create": {
+        "argumentos": [
+          "<channel_account_id>"
+        ],
+        "opcoes": {
+          "--clear-non-follower-text": {},
+          "--input": {
+            "valor": "obrigatório"
+          },
+          "--input-file": {
+            "valor": "obrigatório"
+          },
+          "--json": {
+            "valor": "obrigatório"
+          },
+          "--non-follower-text": {
+            "valor": "obrigatório"
+          },
+          "--require-follow": {
+            "valor": "obrigatório"
+          },
+          "--stdin": {}
+        }
+      },
+      "botozap channel-accounts message-rules delete": {
+        "argumentos": [
+          "<channel_account_id>",
+          "<rule_id>"
+        ],
+        "opcoes": {
+          "--yes": {}
+        }
+      },
+      "botozap channel-accounts message-rules get": {
+        "argumentos": [
+          "<channel_account_id>",
+          "<rule_id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap channel-accounts message-rules list": {
+        "argumentos": [
+          "<channel_account_id>"
+        ],
+        "opcoes": {
+          "--page": {
+            "valor": "obrigatório"
+          },
+          "--per-page": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap channel-accounts message-rules qr": {
+        "argumentos": [
+          "<channel_account_id>",
+          "<rule_id>"
+        ],
+        "opcoes": {
+          "--format": {
+            "valor": "obrigatório",
+            "padrao": "png",
+            "valores": [
+              "png",
+              "svg"
+            ]
+          },
+          "--out": {
+            "valor": "obrigatório",
+            "exigida": true
+          }
+        }
+      },
+      "botozap channel-accounts message-rules update": {
+        "argumentos": [
+          "<channel_account_id>",
+          "<rule_id>"
+        ],
+        "opcoes": {
+          "--clear-non-follower-text": {},
+          "--input": {
+            "valor": "obrigatório"
+          },
+          "--input-file": {
+            "valor": "obrigatório"
+          },
+          "--json": {
+            "valor": "obrigatório"
+          },
+          "--non-follower-text": {
+            "valor": "obrigatório"
+          },
+          "--require-follow": {
+            "valor": "obrigatório"
+          },
+          "--stdin": {}
+        }
+      },
+      "botozap channel-accounts messenger-profile delete": {
+        "argumentos": [],
+        "opcoes": {
+          "--channel-account-id": {
+            "valor": "obrigatório",
+            "exigida": true
+          },
+          "--yes": {}
+        }
+      },
+      "botozap channel-accounts messenger-profile get": {
+        "argumentos": [],
+        "opcoes": {
+          "--channel-account-id": {
+            "valor": "obrigatório",
+            "exigida": true
+          }
+        }
+      },
+      "botozap channel-accounts messenger-profile sync": {
+        "argumentos": [],
+        "opcoes": {
+          "--channel-account-id": {
+            "valor": "obrigatório",
+            "exigida": true
+          }
+        }
+      },
+      "botozap channel-accounts messenger-profile update": {
+        "argumentos": [],
+        "opcoes": {
+          "--channel-account-id": {
+            "valor": "obrigatório",
+            "exigida": true
+          },
+          "--input": {
+            "valor": "obrigatório"
+          },
+          "--input-file": {
+            "valor": "obrigatório"
+          },
+          "--json": {
+            "valor": "obrigatório"
+          },
+          "--stdin": {}
+        }
+      },
+      "botozap config get": {
+        "argumentos": [],
+        "opcoes": {}
+      },
+      "botozap config path": {
+        "argumentos": [],
+        "opcoes": {}
+      },
+      "botozap config set": {
+        "argumentos": [
+          "<chave>",
+          "<valor>"
+        ],
+        "opcoes": {}
+      },
+      "botozap contact-fields create": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap contact-fields delete": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          },
+          "--yes": {}
+        }
+      },
+      "botozap contact-fields list": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap contact-fields update": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap contact-stages create": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap contact-stages delete": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          },
+          "--yes": {}
+        }
+      },
+      "botozap contact-stages list": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap contact-stages reorder": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap contact-stages update": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap contacts consents": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap contacts create": {
+        "argumentos": [],
+        "opcoes": {
+          "--customer-id": {
+            "valor": "obrigatório"
+          },
+          "--display-name": {
+            "valor": "obrigatório"
+          },
+          "--phone": {
+            "valor": "obrigatório"
+          },
+          "--phone-number-id": {
+            "valor": "obrigatório"
+          },
+          "--profile-name": {
+            "valor": "obrigatório"
+          },
+          "--tag": {
+            "valor": "obrigatório"
+          },
+          "--user-id": {
+            "valor": "obrigatório"
+          },
+          "--username": {
+            "valor": "obrigatório"
+          },
+          "--wa-id": {
+            "valor": "obrigatório",
+            "exigida": true
+          }
+        }
+      },
+      "botozap contacts delete": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--yes": {}
+        }
+      },
+      "botozap contacts get": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap contacts list": {
+        "argumentos": [],
+        "opcoes": {
+          "--after": {
+            "valor": "obrigatório"
+          },
+          "--before": {
+            "valor": "obrigatório"
+          },
+          "--created-after": {
+            "valor": "obrigatório"
+          },
+          "--created-before": {
+            "valor": "obrigatório"
+          },
+          "--customer-id": {
+            "valor": "obrigatório"
+          },
+          "--follows-business": {
+            "valor": "obrigatório",
+            "valores": [
+              "true",
+              "false"
+            ]
+          },
+          "--has-customer": {
+            "valor": "obrigatório"
+          },
+          "--limit": {
+            "valor": "obrigatório"
+          },
+          "--profile-name-contains": {
+            "valor": "obrigatório"
+          },
+          "--wa-id-contains": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap contacts record-consent": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--channel": {
+            "valor": "obrigatório",
+            "valores": [
+              "whatsapp",
+              "instagram"
+            ],
+            "exigida": true
+          },
+          "--evidence": {
+            "valor": "obrigatório"
+          },
+          "--purpose": {
+            "valor": "obrigatório",
+            "valores": [
+              "marketing",
+              "utility"
+            ],
+            "exigida": true
+          },
+          "--state": {
+            "valor": "obrigatório",
+            "valores": [
+              "granted",
+              "revoked"
+            ],
+            "exigida": true
+          }
+        }
+      },
+      "botozap contacts update": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--add-tag": {
+            "valor": "obrigatório"
+          },
+          "--clear-display-name": {},
+          "--display-name": {
+            "valor": "obrigatório"
+          },
+          "--profile-name": {
+            "valor": "obrigatório"
+          },
+          "--remove-tag": {
+            "valor": "obrigatório"
+          },
+          "--tag": {
+            "valor": "obrigatório"
+          },
+          "--username": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap conversations delete": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--yes": {}
+        }
+      },
+      "botozap conversations get": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap conversations list": {
+        "argumentos": [],
+        "opcoes": {
+          "--after": {
+            "valor": "obrigatório"
+          },
+          "--before": {
+            "valor": "obrigatório"
+          },
+          "--channel": {
+            "valor": "obrigatório"
+          },
+          "--channel-account-id": {
+            "valor": "obrigatório"
+          },
+          "--follows-business": {
+            "valor": "obrigatório",
+            "valores": [
+              "true",
+              "false"
+            ]
+          },
+          "--limit": {
+            "valor": "obrigatório"
+          },
+          "--phone-number": {
+            "valor": "obrigatório"
+          },
+          "--phone-number-id": {
+            "valor": "obrigatório"
+          },
+          "--status": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap conversations mark-send": {
+        "argumentos": [
+          "<id>",
+          "<sendId>"
+        ],
+        "opcoes": {
+          "--outcome": {
+            "valor": "obrigatório",
+            "exigida": true
+          }
+        }
+      },
+      "botozap conversations pending-sends": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap conversations read": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap conversations request-consent": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--body": {
+            "valor": "obrigatório"
+          },
+          "--purpose": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap conversations typing": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap conversations update": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--status": {
+            "valor": "obrigatório",
+            "exigida": true
+          }
+        }
+      },
+      "botozap customers create": {
+        "argumentos": [],
+        "opcoes": {
+          "--external-customer-id": {
+            "valor": "obrigatório"
+          },
+          "--name": {
+            "valor": "obrigatório",
+            "exigida": true
+          }
+        }
+      },
+      "botozap customers delete": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--yes": {}
+        }
+      },
+      "botozap customers get": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap customers list": {
+        "argumentos": [],
+        "opcoes": {
+          "--page": {
+            "valor": "obrigatório"
+          },
+          "--per-page": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap customers update": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--clear-opt-in-keywords": {},
+          "--clear-opt-out-keywords": {},
+          "--external-customer-id": {
+            "valor": "obrigatório"
+          },
+          "--name": {
+            "valor": "obrigatório"
+          },
+          "--opt-in-confirmation": {
+            "valor": "obrigatório"
+          },
+          "--opt-in-keyword": {
+            "valor": "obrigatório"
+          },
+          "--opt-out-confirmation": {
+            "valor": "obrigatório"
+          },
+          "--opt-out-keyword": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap deliveries list": {
+        "argumentos": [],
+        "opcoes": {
+          "--after": {
+            "valor": "obrigatório"
+          },
+          "--before": {
+            "valor": "obrigatório"
+          },
+          "--channel-account-id": {
+            "valor": "obrigatório"
+          },
+          "--endpoint-id": {
+            "valor": "obrigatório"
+          },
+          "--event-type": {
+            "valor": "obrigatório"
+          },
+          "--limit": {
+            "valor": "obrigatório"
+          },
+          "--status": {
+            "valor": "obrigatório"
+          },
+          "--webhook-id": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap deliveries replay": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap demands activities": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap demands conversations": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap demands create": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap demands get": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap demands link-conversation": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap demands list": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap demands unlink-conversation": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap demands update": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap exports create": {
+        "argumentos": [],
+        "opcoes": {
+          "--customer-id": {
+            "valor": "obrigatório"
+          },
+          "--format": {
+            "valor": "obrigatório",
+            "padrao": "json",
+            "valores": [
+              "json",
+              "csv"
+            ]
+          }
+        }
+      },
+      "botozap exports get": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap exports list": {
+        "argumentos": [],
+        "opcoes": {}
+      },
+      "botozap inbox-tools get": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap inbox-tools mutate": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap journeys catalog": {
+        "argumentos": [],
+        "opcoes": {}
+      },
+      "botozap journeys control": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap journeys control-run": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap journeys create": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap journeys delete": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          },
+          "--yes": {}
+        }
+      },
+      "botozap journeys enable-model": {
+        "argumentos": [
+          "<key>"
+        ],
+        "opcoes": {
+          "--customer-id": {
+            "valor": "obrigatório",
+            "exigida": true
+          },
+          "--phone-number-id": {
+            "valor": "obrigatório"
+          },
+          "--waba-connection-id": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap journeys enroll": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap journeys get": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap journeys get-run": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap journeys list": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap journeys runs": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap journeys update": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap login": {
+        "argumentos": [],
+        "opcoes": {
+          "--api-key": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap logs list": {
+        "argumentos": [],
+        "opcoes": {
+          "--after": {
+            "valor": "obrigatório"
+          },
+          "--before": {
+            "valor": "obrigatório"
+          },
+          "--limit": {
+            "valor": "obrigatório"
+          },
+          "--method": {
+            "valor": "obrigatório"
+          },
+          "--source": {
+            "valor": "obrigatório"
+          },
+          "--status-code": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap logs meta": {
+        "argumentos": [],
+        "opcoes": {
+          "--after": {
+            "valor": "obrigatório"
+          },
+          "--before": {
+            "valor": "obrigatório"
+          },
+          "--channel-account-id": {
+            "valor": "obrigatório"
+          },
+          "--limit": {
+            "valor": "obrigatório"
+          },
+          "--since": {
+            "valor": "obrigatório"
+          },
+          "--until": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap media ingest": {
+        "argumentos": [],
+        "opcoes": {
+          "--delivery": {
+            "valor": "obrigatório"
+          },
+          "--filename": {
+            "valor": "obrigatório"
+          },
+          "--mime-type": {
+            "valor": "obrigatório"
+          },
+          "--phone-number-id": {
+            "valor": "obrigatório",
+            "exigida": true
+          },
+          "--source": {
+            "valor": "obrigatório",
+            "exigida": true
+          }
+        }
+      },
+      "botozap messages get": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap messages list": {
+        "argumentos": [],
+        "opcoes": {
+          "--after": {
+            "valor": "obrigatório"
+          },
+          "--before": {
+            "valor": "obrigatório"
+          },
+          "--conversation-id": {
+            "valor": "obrigatório"
+          },
+          "--direction": {
+            "valor": "obrigatório"
+          },
+          "--has-media": {},
+          "--limit": {
+            "valor": "obrigatório"
+          },
+          "--message-type": {
+            "valor": "obrigatório"
+          },
+          "--phone-number-id": {
+            "valor": "obrigatório"
+          },
+          "--sort": {
+            "valor": "obrigatório"
+          },
+          "--status": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap messages react": {
+        "argumentos": [],
+        "opcoes": {
+          "--emoji": {
+            "valor": "obrigatório"
+          },
+          "--from": {
+            "valor": "obrigatório"
+          },
+          "--idempotency-key": {
+            "valor": "obrigatório"
+          },
+          "--message-id": {
+            "valor": "obrigatório",
+            "exigida": true
+          },
+          "--remove": {},
+          "--to": {
+            "valor": "obrigatório",
+            "exigida": true
+          }
+        }
+      },
+      "botozap messages send": {
+        "argumentos": [],
+        "opcoes": {
+          "--from": {
+            "valor": "obrigatório"
+          },
+          "--idempotency-key": {
+            "valor": "obrigatório"
+          },
+          "--input": {
+            "valor": "obrigatório"
+          },
+          "--input-file": {
+            "valor": "obrigatório"
+          },
+          "--quick-replies-json": {
+            "valor": "obrigatório"
+          },
+          "--quick-reply": {
+            "valor": "obrigatório"
+          },
+          "--reply-to": {
+            "valor": "obrigatório"
+          },
+          "--stdin": {},
+          "--text": {
+            "valor": "obrigatório"
+          },
+          "--to": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap messages send-interactive": {
+        "argumentos": [],
+        "opcoes": {
+          "--from": {
+            "valor": "obrigatório"
+          },
+          "--idempotency-key": {
+            "valor": "obrigatório"
+          },
+          "--input": {
+            "valor": "obrigatório"
+          },
+          "--input-file": {
+            "valor": "obrigatório"
+          },
+          "--json": {
+            "valor": "obrigatório"
+          },
+          "--reply-to": {
+            "valor": "obrigatório"
+          },
+          "--stdin": {},
+          "--tag": {
+            "valor": "obrigatório"
+          },
+          "--to": {
+            "valor": "obrigatório",
+            "exigida": true
+          }
+        }
+      },
+      "botozap messages send-location": {
+        "argumentos": [],
+        "opcoes": {
+          "--address": {
+            "valor": "obrigatório"
+          },
+          "--from": {
+            "valor": "obrigatório"
+          },
+          "--idempotency-key": {
+            "valor": "obrigatório"
+          },
+          "--latitude": {
+            "valor": "obrigatório",
+            "exigida": true
+          },
+          "--longitude": {
+            "valor": "obrigatório",
+            "exigida": true
+          },
+          "--name": {
+            "valor": "obrigatório"
+          },
+          "--reply-to": {
+            "valor": "obrigatório"
+          },
+          "--to": {
+            "valor": "obrigatório",
+            "exigida": true
+          }
+        }
+      },
+      "botozap messages send-media": {
+        "argumentos": [],
+        "opcoes": {
+          "--caption": {
+            "valor": "obrigatório"
+          },
+          "--file-id": {
+            "valor": "obrigatório"
+          },
+          "--filename": {
+            "valor": "obrigatório"
+          },
+          "--from": {
+            "valor": "obrigatório"
+          },
+          "--idempotency-key": {
+            "valor": "obrigatório"
+          },
+          "--link": {
+            "valor": "obrigatório"
+          },
+          "--reply-to": {
+            "valor": "obrigatório"
+          },
+          "--to": {
+            "valor": "obrigatório",
+            "exigida": true
+          },
+          "--type": {
+            "valor": "obrigatório",
+            "exigida": true
+          },
+          "--voice": {}
+        }
+      },
+      "botozap numbers blocked block": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--contact-id": {
+            "valor": "obrigatório"
+          },
+          "--user": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap numbers blocked list": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--after": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap numbers blocked unblock": {
+        "argumentos": [
+          "<id>",
+          "<user>"
+        ],
+        "opcoes": {}
+      },
+      "botozap numbers get": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap numbers health": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap numbers history-import get": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap numbers history-import set": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--days": {
+            "valor": "obrigatório",
+            "exigida": true
+          }
+        }
+      },
+      "botozap numbers list": {
+        "argumentos": [],
+        "opcoes": {
+          "--customer-id": {
+            "valor": "obrigatório"
+          },
+          "--page": {
+            "valor": "obrigatório"
+          },
+          "--per-page": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap numbers profile get": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap numbers profile photo": {
+        "argumentos": [
+          "<id>",
+          "<arquivo>"
+        ],
+        "opcoes": {}
+      },
+      "botozap numbers profile update": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--about": {
+            "valor": "obrigatório"
+          },
+          "--address": {
+            "valor": "obrigatório"
+          },
+          "--clear-websites": {},
+          "--description": {
+            "valor": "obrigatório"
+          },
+          "--email": {
+            "valor": "obrigatório"
+          },
+          "--vertical": {
+            "valor": "obrigatório"
+          },
+          "--website": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap numbers prompts clear": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--yes": {}
+        }
+      },
+      "botozap numbers prompts get": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap numbers prompts update": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--clear-commands": {},
+          "--clear-prompts": {},
+          "--command": {
+            "valor": "obrigatório"
+          },
+          "--prompt": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap numbers qr create": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--format": {
+            "valor": "obrigatório"
+          },
+          "--message": {
+            "valor": "obrigatório",
+            "exigida": true
+          }
+        }
+      },
+      "botozap numbers qr delete": {
+        "argumentos": [
+          "<id>",
+          "<code>"
+        ],
+        "opcoes": {
+          "--yes": {}
+        }
+      },
+      "botozap numbers qr get": {
+        "argumentos": [
+          "<id>",
+          "<code>"
+        ],
+        "opcoes": {
+          "--format": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap numbers qr list": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap numbers qr update": {
+        "argumentos": [
+          "<id>",
+          "<code>"
+        ],
+        "opcoes": {
+          "--message": {
+            "valor": "obrigatório",
+            "exigida": true
+          }
+        }
+      },
+      "botozap numbers resubscribe-webhooks": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap numbers sync": {
+        "argumentos": [],
+        "opcoes": {
+          "--customer-id": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap numbers update": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--clear-label": {},
+          "--label": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap opportunities activities": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap opportunities conversations": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap opportunities create": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap opportunities get": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap opportunities link-conversation": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap opportunities list": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap opportunities unlink-conversation": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap opportunities update": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap radar list": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap radar stage-rule": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap radar stage-rules": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap saved-replies create": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap saved-replies delete": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          },
+          "--yes": {}
+        }
+      },
+      "botozap saved-replies get": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap saved-replies list": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap saved-replies update": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap setup-links create": {
+        "argumentos": [],
+        "opcoes": {
+          "--channel": {
+            "valor": "obrigatório",
+            "valores": [
+              "whatsapp",
+              "instagram"
+            ]
+          },
+          "--connection-types": {
+            "valor": "obrigatório"
+          },
+          "--customer": {
+            "valor": "obrigatório",
+            "exigida": true
+          },
+          "--failure-redirect-url": {
+            "valor": "obrigatório"
+          },
+          "--language": {
+            "valor": "obrigatório"
+          },
+          "--primary-color": {
+            "valor": "obrigatório"
+          },
+          "--success-redirect-url": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap setup-links list": {
+        "argumentos": [],
+        "opcoes": {
+          "--customer": {
+            "valor": "obrigatório",
+            "exigida": true
+          },
+          "--page": {
+            "valor": "obrigatório"
+          },
+          "--per-page": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap setup-links update": {
+        "argumentos": [
+          "<linkId>"
+        ],
+        "opcoes": {
+          "--clear-color": {},
+          "--customer": {
+            "valor": "obrigatório",
+            "exigida": true
+          },
+          "--expires-at": {
+            "valor": "obrigatório"
+          },
+          "--primary-color": {
+            "valor": "obrigatório"
+          },
+          "--status": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap status": {
+        "argumentos": [],
+        "opcoes": {}
+      },
+      "botozap team-events list": {
+        "argumentos": [],
+        "opcoes": {
+          "--action": {
+            "valor": "obrigatório"
+          },
+          "--actor-id": {
+            "valor": "obrigatório"
+          },
+          "--after": {
+            "valor": "obrigatório"
+          },
+          "--before": {
+            "valor": "obrigatório"
+          },
+          "--limit": {
+            "valor": "obrigatório"
+          },
+          "--since": {
+            "valor": "obrigatório"
+          },
+          "--target-id": {
+            "valor": "obrigatório"
+          },
+          "--target-type": {
+            "valor": "obrigatório"
+          },
+          "--until": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap templates create": {
+        "argumentos": [],
+        "opcoes": {
+          "--category": {
+            "valor": "obrigatório",
+            "exigida": true
+          },
+          "--components": {
+            "valor": "obrigatório",
+            "exigida": true
+          },
+          "--language": {
+            "valor": "obrigatório",
+            "exigida": true
+          },
+          "--name": {
+            "valor": "obrigatório",
+            "exigida": true
+          },
+          "--opt-out-button": {
+            "valor": "obrigatório"
+          },
+          "--phone-number-id": {
+            "valor": "obrigatório"
+          },
+          "--waba-connection-id": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap templates delete": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--yes": {}
+        }
+      },
+      "botozap templates get": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap templates list": {
+        "argumentos": [],
+        "opcoes": {
+          "--category": {
+            "valor": "obrigatório"
+          },
+          "--page": {
+            "valor": "obrigatório"
+          },
+          "--per-page": {
+            "valor": "obrigatório"
+          },
+          "--phone-number-id": {
+            "valor": "obrigatório"
+          },
+          "--status": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap templates sync": {
+        "argumentos": [],
+        "opcoes": {
+          "--customer-id": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap templates update": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--category": {
+            "valor": "obrigatório"
+          },
+          "--clear-opt-out-buttons": {},
+          "--components": {
+            "valor": "obrigatório"
+          },
+          "--opt-out-button": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap usage meta-costs": {
+        "argumentos": [],
+        "opcoes": {
+          "--customer-id": {
+            "valor": "obrigatório"
+          },
+          "--from": {
+            "valor": "obrigatório"
+          },
+          "--to": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap users list": {
+        "argumentos": [],
+        "opcoes": {
+          "--page": {
+            "valor": "obrigatório"
+          },
+          "--per-page": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap webhooks create": {
+        "argumentos": [],
+        "opcoes": {
+          "--active": {
+            "valor": "obrigatório"
+          },
+          "--channel-account-id": {
+            "valor": "obrigatório"
+          },
+          "--customer-id": {
+            "valor": "obrigatório"
+          },
+          "--events": {
+            "valor": "obrigatório",
+            "exigida": true
+          },
+          "--secret": {
+            "valor": "obrigatório"
+          },
+          "--url": {
+            "valor": "obrigatório",
+            "exigida": true
+          }
+        }
+      },
+      "botozap webhooks delete": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--yes": {}
+        }
+      },
+      "botozap webhooks get": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap webhooks list": {
+        "argumentos": [],
+        "opcoes": {
+          "--after": {
+            "valor": "obrigatório"
+          },
+          "--before": {
+            "valor": "obrigatório"
+          },
+          "--limit": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap webhooks test": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap webhooks update": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--active": {
+            "valor": "obrigatório"
+          },
+          "--all-channels": {},
+          "--channel-account-id": {
+            "valor": "obrigatório"
+          },
+          "--clear-customer": {},
+          "--customer-id": {
+            "valor": "obrigatório"
+          },
+          "--events": {
+            "valor": "obrigatório"
+          },
+          "--secret": {
+            "valor": "obrigatório"
+          },
+          "--url": {
+            "valor": "obrigatório"
+          }
+        }
+      }
+    }
+  },
+  "mcp": {
+    "binarios": [
+      "botozap-mcp"
+    ],
+    "ferramentas": [
+      "ai_agents_archive",
+      "ai_agents_capability_usage",
+      "ai_agents_create",
+      "ai_agents_diagnostic",
+      "ai_agents_duplicate",
+      "ai_agents_get",
+      "ai_agents_list",
+      "ai_agents_operation",
+      "ai_agents_preview",
+      "ai_agents_publish",
+      "ai_agents_restore",
+      "ai_agents_save_draft",
+      "ai_alerts_list",
+      "ai_alerts_resolve_bulk",
+      "ai_alerts_update",
+      "ai_cases_chat_history",
+      "ai_cases_consult",
+      "ai_cases_events",
+      "ai_cases_get",
+      "ai_cases_list",
+      "ai_cases_messages",
+      "ai_cases_reply",
+      "ai_cases_update",
+      "ai_commercial_proposals_decide",
+      "ai_commercial_proposals_jobs",
+      "ai_commercial_proposals_list",
+      "ai_commercial_proposals_request",
+      "ai_commercial_proposals_save_settings",
+      "ai_commercial_proposals_settings",
+      "ai_credentials_create",
+      "ai_credentials_get",
+      "ai_credentials_list",
+      "ai_credentials_remove",
+      "ai_credentials_revalidate",
+      "ai_credentials_update",
+      "ai_eligibility_authorizations",
+      "ai_eligibility_channel",
+      "ai_eligibility_get",
+      "ai_eligibility_revoke_authorization",
+      "ai_eligibility_save_channel",
+      "ai_eligibility_save_settings",
+      "ai_evolution_get",
+      "ai_executions_decide",
+      "ai_executions_get",
+      "ai_executions_list",
+      "ai_files_get",
+      "ai_files_list",
+      "ai_files_remove",
+      "ai_files_update",
+      "ai_files_upload",
+      "ai_followup_flows_control",
+      "ai_followup_flows_create",
+      "ai_followup_flows_get",
+      "ai_followup_flows_install_model",
+      "ai_followup_flows_list",
+      "ai_followup_flows_models",
+      "ai_followup_flows_publish",
+      "ai_followup_flows_rollback",
+      "ai_followup_flows_update",
+      "ai_followup_flows_versions",
+      "ai_followups_cancel_promise",
+      "ai_followups_control",
+      "ai_followups_decide_effect",
+      "ai_followups_enroll",
+      "ai_followups_get",
+      "ai_followups_get_promise",
+      "ai_followups_list",
+      "ai_followups_promises",
+      "ai_followups_queue",
+      "ai_followups_resolve_effect",
+      "ai_followups_resolve_promise",
+      "ai_followups_schedule_promise",
+      "ai_inferences_list",
+      "ai_knowledge_catalog_items",
+      "ai_knowledge_chunks",
+      "ai_knowledge_citations",
+      "ai_knowledge_conversation_permission",
+      "ai_knowledge_conversation_preview",
+      "ai_knowledge_conversations",
+      "ai_knowledge_coverage",
+      "ai_knowledge_create",
+      "ai_knowledge_get",
+      "ai_knowledge_import_source",
+      "ai_knowledge_list",
+      "ai_knowledge_reindex",
+      "ai_knowledge_remove",
+      "ai_knowledge_search",
+      "ai_knowledge_search_diagnostics",
+      "ai_knowledge_sync_catalog",
+      "ai_knowledge_update",
+      "ai_knowledge_upload",
+      "ai_memory_approve_entry",
+      "ai_memory_archive_entry",
+      "ai_memory_checkpoints",
+      "ai_memory_create_entry",
+      "ai_memory_entries",
+      "ai_memory_entry_events",
+      "ai_memory_get",
+      "ai_memory_publish",
+      "ai_memory_reactivate_entry",
+      "ai_memory_set_enabled",
+      "ai_memory_update_entry",
+      "ai_memory_versions",
+      "ai_notices_diagnostics",
+      "ai_notices_effect",
+      "ai_notices_get",
+      "ai_notices_jobs",
+      "ai_notices_options",
+      "ai_notices_retry",
+      "ai_notices_test",
+      "ai_notices_update",
+      "ai_operator_metrics",
+      "ai_operator_promises",
+      "ai_proposals_analyze",
+      "ai_proposals_decide",
+      "ai_proposals_list",
+      "ai_proposals_save_settings",
+      "ai_proposals_settings",
+      "ai_providers_catalog",
+      "ai_providers_get",
+      "ai_providers_models",
+      "ai_providers_remove_binding",
+      "ai_providers_save_binding",
+      "ai_providers_sync_catalog",
+      "ai_routers_activate_member",
+      "ai_routers_archive",
+      "ai_routers_create",
+      "ai_routers_get",
+      "ai_routers_list",
+      "ai_routers_operation",
+      "ai_routers_test",
+      "ai_routers_update",
+      "ai_skills_catalog",
+      "ai_skills_composition",
+      "ai_skills_create",
+      "ai_skills_decide_near_miss",
+      "ai_skills_get",
+      "ai_skills_import_zip",
+      "ai_skills_install",
+      "ai_skills_list",
+      "ai_skills_near_misses",
+      "ai_skills_reference",
+      "ai_skills_remove",
+      "ai_skills_update",
+      "ai_skills_versions",
+      "ai_style_adjustments_list",
+      "ai_style_adjustments_save",
+      "ai_uploads_complete",
+      "ai_uploads_prepare",
+      "ai_usage_budget",
+      "ai_usage_get",
+      "ai_usage_rates",
+      "ai_usage_reprice",
+      "ai_usage_save_budget",
+      "ai_usage_save_rate",
+      "archive_journey",
+      "block_contact",
+      "cancel_business_slot",
+      "clear_conversational_automation",
+      "configure_radar_stage_rule",
+      "control_conversation_agent",
+      "control_journey",
+      "control_journey_run",
+      "conversation_typing",
+      "create_appointment",
+      "create_appointment_exception",
+      "create_appointment_schedule",
+      "create_appointment_service",
+      "create_business_slot",
+      "create_comment_rule",
+      "create_contact",
+      "create_contact_field",
+      "create_contact_stage",
+      "create_conversation_assignment",
+      "create_customer",
+      "create_demand",
+      "create_export",
+      "create_journey",
+      "create_message_rule",
+      "create_opportunity",
+      "create_qr_code",
+      "create_saved_reply",
+      "create_setup_link",
+      "create_template",
+      "create_webhook",
+      "delete_appointment",
+      "delete_appointment_exception",
+      "delete_comment_rule",
+      "delete_contact",
+      "delete_contact_field",
+      "delete_contact_stage",
+      "delete_conversation",
+      "delete_customer",
+      "delete_instagram_messenger_profile",
+      "delete_message_rule",
+      "delete_qr_code",
+      "delete_saved_reply",
+      "delete_template",
+      "delete_webhook",
+      "disconnect_calendar",
+      "disconnect_instagram_connection",
+      "enable_journey_model",
+      "enroll_journey",
+      "get_appointment",
+      "get_appointment_availability",
+      "get_billing",
+      "get_channel_account",
+      "get_comment_rule",
+      "get_comment_rule_metrics",
+      "get_contact",
+      "get_conversation",
+      "get_conversation_assignment",
+      "get_conversational_automation",
+      "get_customer",
+      "get_demand",
+      "get_export",
+      "get_inbox_tools",
+      "get_instagram_comment_ai",
+      "get_instagram_connection",
+      "get_instagram_messenger_profile",
+      "get_journey",
+      "get_journey_run",
+      "get_message",
+      "get_message_rule",
+      "get_message_rule_qr",
+      "get_meta_costs",
+      "get_opportunity",
+      "get_phone_number",
+      "get_phone_number_history_import",
+      "get_phone_number_profile",
+      "get_profile",
+      "get_qr_code",
+      "get_saved_reply",
+      "get_template",
+      "get_webhook",
+      "ingest_media",
+      "link_demand_conversation",
+      "link_opportunity_conversation",
+      "list_api_logs",
+      "list_appointment_exceptions",
+      "list_appointment_history",
+      "list_appointment_schedules",
+      "list_appointment_services",
+      "list_appointments",
+      "list_blocked_users",
+      "list_calendar_connections",
+      "list_calendar_jobs",
+      "list_channel_accounts",
+      "list_comment_rules",
+      "list_connection_calendars",
+      "list_contact_consents",
+      "list_contact_fields",
+      "list_contact_stages",
+      "list_contacts",
+      "list_conversation_assignments",
+      "list_conversations",
+      "list_customers",
+      "list_demand_activities",
+      "list_demand_conversations",
+      "list_demands",
+      "list_exports",
+      "list_instagram_comment_ai_runs",
+      "list_journey_models",
+      "list_journey_runs",
+      "list_journeys",
+      "list_message_rules",
+      "list_messages",
+      "list_meta_webhook_hourly",
+      "list_opportunities",
+      "list_opportunity_activities",
+      "list_opportunity_conversations",
+      "list_pending_sends",
+      "list_phone_numbers",
+      "list_qr_codes",
+      "list_radar",
+      "list_radar_stage_rules",
+      "list_saved_replies",
+      "list_setup_links",
+      "list_team_events",
+      "list_templates",
+      "list_users",
+      "list_webhook_deliveries",
+      "list_webhooks",
+      "mark_conversation_read",
+      "mark_pending_send",
+      "mutate_inbox_tools",
+      "phone_number_health",
+      "prepare_send_intent",
+      "record_contact_consent",
+      "refresh_connection_calendars",
+      "reorder_contact_stages",
+      "replay_webhook_delivery",
+      "reply_to_conversation",
+      "request_consent",
+      "resolve_calendar_conflict",
+      "resubscribe_instagram_connection",
+      "resubscribe_phone_number_webhooks",
+      "retry_calendar_job",
+      "select_calendar",
+      "send_media_message",
+      "send_message",
+      "set_phone_number_history_import",
+      "sync_instagram_messenger_profile",
+      "sync_phone_numbers",
+      "sync_templates",
+      "test_webhook",
+      "unblock_contact",
+      "unlink_demand_conversation",
+      "unlink_opportunity_conversation",
+      "update_appointment",
+      "update_appointment_exception",
+      "update_appointment_schedule",
+      "update_appointment_service",
+      "update_comment_rule",
+      "update_contact",
+      "update_contact_field",
+      "update_contact_stage",
+      "update_conversation",
+      "update_conversation_assignment",
+      "update_conversational_automation",
+      "update_customer",
+      "update_demand",
+      "update_instagram_comment_ai",
+      "update_instagram_messenger_profile",
+      "update_journey",
+      "update_message_rule",
+      "update_opportunity",
+      "update_phone_number",
+      "update_phone_number_profile",
+      "update_qr_code",
+      "update_saved_reply",
+      "update_setup_link",
+      "update_template",
+      "update_webhook"
+    ],
+    "ferramentasComUi": [
+      "open_agent_cases",
+      "open_botozap",
+      "open_live_conversation",
+      "open_review_panel",
+      "review_template_variables",
+      "stage_appointment_booking",
+      "stage_review_reply",
+      "stage_review_template"
+    ],
+    "templates": [
+      "botozap://events{?after,limit}"
+    ],
+    "variaveis": [
+      "BOTOZAP_API_KEY",
+      "BOTOZAP_API_URL",
+      "BOTOZAP_EVENT_BUS_DATABASE_URL",
+      "BOTOZAP_MCP_ALLOWED_HOSTS",
+      "BOTOZAP_MCP_ALLOWED_ORIGINS",
+      "BOTOZAP_MCP_HOST",
+      "BOTOZAP_MCP_PORT",
+      "BOTOZAP_MCP_RATE_LIMIT_GLOBAL",
+      "BOTOZAP_MCP_RATE_LIMIT_PER_CLIENT",
+      "BOTOZAP_MCP_TRANSPORT",
+      "BOTOZAP_MCP_TRUSTED_PROXY_CIDRS",
+      "BOTOZAP_MCP_UI_ENABLED"
+    ]
+  }
+}
