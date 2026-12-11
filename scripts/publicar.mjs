@@ -20,8 +20,8 @@
 // O publicar recusa, antes da confirmação e de qualquer `npm publish`:
 //   - um commit diferente do preparado, ou a árvore suja;
 //   - uma pasta que já publicou em outro registro;
-//   - um tarball cujo sha512 não é o gravado no preparar, ou cujo manifesto tem
-//     dependência local ou `publishConfig` além de `access` (`verify-package.mjs`);
+//   - um tarball cujo sha512 não é o gravado no preparar, ou que o
+//     `verify-package.mjs` recusa (manifesto e caminhos dele no tarball);
 //   - fora da `main`, um registro que não seja da própria máquina;
 //   - de qualquer um dos três pacotes, pelo que o registro tem agora:
 //     - a versão que já existe com outros bytes (o pacote mudou sem versão nova);
@@ -43,8 +43,9 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { verifyManifest } from "./verify-package.mjs";
+import { fileURLToPath } from "node:url";
+import { ehPrincipal } from "./principal.mjs";
+import { canalDa, VERSAO, verifyTarball } from "./verify-package.mjs";
 
 const RAIZ = fileURLToPath(new URL("..", import.meta.url));
 
@@ -61,22 +62,10 @@ export const REGISTRO = "publicacao.json";
 /** Espera pela janela de processamento do npm: 15 s entre consultas, 20 min no máximo. */
 export const ESPERA = { intervaloMs: 15_000, limiteMs: 20 * 60_000 };
 
-const VERSAO = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?$/;
-const RC = /^rc\.(0|[1-9]\d*)$/;
-
 /** A versão é estável: `X.Y.Z`, sem pré-versão. */
 function estavel(versao) {
   const partes = VERSAO.exec(versao);
   return partes !== null && partes[4] === undefined;
-}
-
-/** A dist-tag de uma versão: `latest` para a estável, `next` para `-rc.N`. Recusa o resto. */
-export function canalDa(versao) {
-  const partes = VERSAO.exec(versao);
-  if (!partes) throw new Error(`versão fora do formato X.Y.Z ou X.Y.Z-rc.N: ${versao}`);
-  if (partes[4] === undefined) return "latest";
-  if (RC.test(partes[4])) return "next";
-  throw new Error(`pré-versão fora do canal: ${versao}. A candidata é X.Y.Z-rc.N, na dist-tag next`);
 }
 
 /** Compara duas versões pelo SemVer: negativo se `a` vem antes de `b`. */
@@ -172,8 +161,8 @@ export function changesetsPendentes(raiz) {
 }
 
 /**
- * O tarball é o que o preparar validou: mesmo sha512, mesmo nome e versão, e o
- * manifesto sem dependência local, com a versão de cada pacote daqui que ele fixa.
+ * O tarball é o que o preparar validou: mesmo sha512, mesmo nome e versão, a versão
+ * de cada pacote daqui que ele fixa, e o que mais o verify-package confere.
  */
 export function conferirArquivo(pasta, pacote) {
   const arquivo = path.join(pasta, pacote.arquivo);
@@ -181,7 +170,7 @@ export function conferirArquivo(pasta, pacote) {
   if (integrity !== pacote.integrity) {
     throw new Error(`${pacote.arquivo} mudou depois de validado (${pacote.nome}@${pacote.versao}): rode o preparar de novo`);
   }
-  verifyManifest(manifestoDo(arquivo), {
+  verifyTarball(arquivo, {
     name: pacote.nome,
     version: pacote.versao,
     internalDependencies: pacote.dependencias_internas,
@@ -582,13 +571,17 @@ async function main(passo, args) {
     return console.log(`\nVerificado no registro. O registro desta publicação está em ${path.join(path.resolve(args[0]), REGISTRO)}`);
   }
   if (passo === "conferir-instalacao" && args.length === 2) {
-    return conferirInstalacao(path.resolve(args[0]), lerRegistro(path.resolve(args[1])));
+    const registro = lerRegistro(path.resolve(args[1]));
+    conferirInstalacao(path.resolve(args[0]), registro);
+    // Sem esta linha, o passo que passou e o que não rodou deixavam o mesmo log.
+    const pacotes = registro.pacotes.map((p) => `${p.nome}@${p.versao}`).join(", ");
+    return console.log(`O consumidor do registro instalou os bytes validados (${pacotes}), e a CLI e o MCP resolvem o SDK publicado junto`);
   }
   console.error("uso: node scripts/publicar.mjs preparar [--saida <pasta>] | publicar <pasta> | verificar <pasta>");
   process.exitCode = 2;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+if (ehPrincipal(import.meta.url)) {
   try {
     await main(process.argv[2], process.argv.slice(3));
   } catch (erro) {

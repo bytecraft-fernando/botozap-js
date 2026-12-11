@@ -48,8 +48,17 @@ nada sai. Ele recusa:
 - uma pasta que já publicou em outro registro;
 - fora da `main`, um registro que não seja da própria máquina (o ensaio roda em qualquer branch);
 - um tarball que mudou depois do preparar (o sha512 não bate);
-- um manifesto com dependência local (`workspace:`, `file:`, `link:`, `catalog:` ou caminho) ou com
-  `publishConfig` além do `access`;
+- um tarball que o `verify-package.mjs` recusa, o mesmo que o `gate:tarballs` roda no CI:
+  - dependência local (`workspace:`, `file:`, `git+file:`, `link:`, `portal:`, `catalog:` ou caminho)
+    em qualquer campo de dependência, inclusive `devDependencies`;
+  - `bundleDependencies` ou `bundledDependencies` não vazio, que levaria o `node_modules` desta máquina
+    no lugar da versão do registro;
+  - `private`, ou versão fora de `X.Y.Z` e `X.Y.Z-rc.N`;
+  - `engines.node` diferente do que o COMPATIBILITY.md exige (a frase da seção "Runtimes");
+  - `publishConfig` além do `access`;
+  - um caminho do manifesto que não está no tarball: `main`, `module`, `types`, `typings`, cada `bin`
+    (como objeto ou texto) e cada alvo do `exports`, em qualquer profundidade. O alvo do `exports`
+    precisa começar com `./`, e um alvo com `*` precisa casar com pelo menos um arquivo;
 - uma versão que já está no registro com outros bytes;
 - uma versão que puxaria para trás a `latest` ou, num rc, a `next`;
 - uma versão que já está no registro igual, mas com a dist-tag do canal apontando para outra versão;
