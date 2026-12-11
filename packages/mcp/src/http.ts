@@ -13,8 +13,8 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { repeatEventHints, type EventSignalSource } from "./resources/events.js";
 import { requestAuthContext, sameOAuthBinding, type RequestAuthContext } from "./auth-context.js";
 import { bearerChallenge, protectedResourceConfig, writeProtectedResourceMetadata, type ProtectedResourceConfig } from "./oauth-metadata.js";
-import { buildServer, getApiIdentity, IntrospectionError, refreshServerIdentity, type ApiIdentity } from "./server.js";
-import { DEFAULT_API_URL } from "./client.js";
+import { acceptEventCredential, buildServer, getApiIdentity, IntrospectionError, refreshServerIdentity, type ApiIdentity } from "./server.js";
+import { BotoZapError, DEFAULT_API_URL } from "./client.js";
 
 export type { EventSignalSource } from "./resources/events.js";
 
@@ -79,6 +79,12 @@ type Session = {
   accountKey: string;
   reservationKey: string;
   backgroundCredential: string;
+  /**
+   * A API recusou a credencial da leitura de Eventos desta sessão OAuth: as
+   * assinaturas param até um pedido com a credencial aceita, e a sessão sai na
+   * varredura sem `POST` nem `DELETE` no prazo, mesmo com o GET/SSE aberto.
+   */
+  eventCredentialRejected: boolean;
   closing?: Promise<void>;
   lastActivityAt: number;
   /**
@@ -171,8 +177,8 @@ export interface StreamableHttpServerOptions {
   port?: number;
   /**
    * Tempo sem request ativo antes de recolher uma sessão abandonada. Acima do
-   * percentual do heap, conta o tempo sem `POST` nem `DELETE`, mesmo com o
-   * GET/SSE aberto.
+   * percentual do heap, e na sessão OAuth com os Eventos parados pela credencial
+   * recusada, conta o tempo sem `POST` nem `DELETE`, mesmo com o GET/SSE aberto.
    */
   sessionIdleTimeoutMs?: number;
   /** Frequência da varredura de sessões abandonadas. */
@@ -373,14 +379,15 @@ export async function startStreamableHttpServer(
     const now = Date.now();
     // Sem memória, o GET/SSE aberto não segura a sessão sem POST nem DELETE no
     // prazo: hosts que deixam o GET aberto prenderiam a memória até o processo
-    // reiniciar. Os Eventos se recuperam pelo cursor.
+    // reiniciar. Os Eventos se recuperam pelo cursor. A sessão OAuth com a
+    // credencial dos Eventos recusada também não: ela só espera o POST do host.
     const underPressure = heapIsFull(options);
     for (const [sessionId, session] of sessions) {
       const idle = session.activeRequests === 0 && session.activeForegroundRequests === 0 &&
         now - session.lastActivityAt >= idleTimeoutMs;
-      const idleUnderPressure = underPressure && session.activeForegroundRequests === 0 &&
-        now - session.lastForegroundAt >= idleTimeoutMs;
-      if (idle || idleUnderPressure) void closeSession(sessions, sessionId, session, "idle");
+      const unused = (underPressure || session.eventCredentialRejected) &&
+        session.activeForegroundRequests === 0 && now - session.lastForegroundAt >= idleTimeoutMs;
+      if (idle || unused) void closeSession(sessions, sessionId, session, "idle");
     }
   }, Math.max(1, options.sessionSweepIntervalMs ?? 30_000));
   sweep.unref?.();
@@ -535,7 +542,9 @@ async function handleRequest(
         return;
       }
       session.backgroundCredential = apiKey;
+      session.eventCredentialRejected = false;
       refreshServerIdentity(session.server, identity);
+      acceptEventCredential(session.server, identity);
       const body = request.method === "POST" ? await readJsonBody(request) : undefined;
       await requestAuthContext.run({ credential: apiKey, identity }, () => handleSessionRequest(session, request, response, body));
     });
@@ -611,6 +620,9 @@ async function handleRequest(
         eventPollIntervalMs: options.eventPollIntervalMs ?? 15_000,
         eventSignal: options.eventSignal,
         maxEventSubscriptions: options.maxEventSubscriptions,
+        onEventCredentialRejected: () => {
+          if (session && initializedSessionId) rejectEventCredential(sessions, initializedSessionId, session);
+        },
         resolveRequestAuth: async (): Promise<RequestAuthContext> => {
           const foreground = requestAuthContext.getStore();
           if (foreground) {
@@ -623,7 +635,7 @@ async function handleRequest(
           // Polls share the session cache and use the latest accepted token.
           const credential = session?.backgroundCredential ?? apiKey;
           const current = session
-            ? await resolveSessionIdentity(session, credential, options, identityCache)
+            ? await resolveSessionIdentity(session, credential, options, identityCache).catch(throwWithStatus)
             : identity;
           return { credential, identity: current };
         },
@@ -653,6 +665,7 @@ async function handleRequest(
       accountKey: owner.account,
       reservationKey: apiKeyReservationKey,
       backgroundCredential: apiKey,
+      eventCredentialRejected: false,
       lastActivityAt: Date.now(),
       lastForegroundAt: Date.now(),
       server,
@@ -942,6 +955,28 @@ async function handleOrphanSessionRequest(
   }
 }
 
+/**
+ * A falha da validação numa leitura de fundo, como `BotoZapError` com o status:
+ * o SDK trataria o erro lançado pelo `fetch` como falha de rede, e o tail de
+ * Eventos decide pelo status se para ou recua. A credencial que não serve mais a
+ * esta sessão conta como recusada.
+ */
+function throwWithStatus(error: unknown): never {
+  if (!(error instanceof IntrospectionError)) throw error;
+  const status = error.code === "invalid_session_binding" ? 401 : error.httpStatus;
+  throw new BotoZapError(error.code, error.message, status);
+}
+
+/**
+ * A API recusou a credencial da leitura de Eventos. A sessão de chave fecha: ela
+ * está presa à chave, e a chave recusada não volta. A sessão OAuth espera o
+ * próximo pedido do host com o token renovado.
+ */
+function rejectEventCredential(sessions: Map<string, Session>, sessionId: string, session: Session): void {
+  if (session.identity.auth_type === "oauth") session.eventCredentialRejected = true;
+  else void closeSession(sessions, sessionId, session, "credential_rejected");
+}
+
 /** Só o `POST` e o `DELETE` contam como uso da sessão; o GET/SSE, não. */
 function countsAsUse(request: IncomingMessage): boolean {
   return request.method === "POST" || request.method === "DELETE";
@@ -1013,7 +1048,7 @@ async function closeAllSessions(sessions: Map<string, Session>): Promise<void> {
   );
 }
 
-type SessionCloseReason = "idle" | "reclaimed" | "deleted" | "init_failed" | "shutdown";
+type SessionCloseReason = "idle" | "reclaimed" | "deleted" | "init_failed" | "shutdown" | "credential_rejected";
 
 /**
  * Motivo dos fechamentos recentes, só para o log do 404: distingue sessão
