@@ -17,6 +17,7 @@ import {
   integridadeNoLockfile,
   lerRegistro,
   manifestoDo,
+  naFaixa,
   PACOTES,
   pacotesDaPasta,
   preparar,
@@ -24,6 +25,7 @@ import {
 } from "./publicar.mjs";
 import { nodeDaPolitica } from "./verify-package.mjs";
 
+const RAIZ = fileURLToPath(new URL("..", import.meta.url));
 const COMMIT = "a".repeat(40);
 const LOCAL = "http://127.0.0.1:4873/";
 const NPMJS = "https://registry.npmjs.org/";
@@ -45,16 +47,20 @@ function tarball(destino, manifesto) {
   execFileSync("tar", ["-czf", destino, "-C", fonte, "package"]);
 }
 
-/** A pasta que o preparar deixa: os três tarballs e o publicacao.json. */
-function preparada({ sdk = "0.32.0", cli = "0.27.0", mcp = "0.29.0", dependenciaDaCli, extraDoMcp = {} } = {}) {
+/**
+ * A pasta que o preparar deixa: os três tarballs e o publicacao.json. A CLI e o MCP
+ * pedem o SDK pela faixa `^`, como o `pnpm pack` grava; `dependenciaDaCli: null` tira
+ * o SDK das dependências da CLI.
+ */
+function preparada({ sdk = "0.32.0", cli = "0.27.0", mcp = "0.29.0", dependenciaDaCli = `^${sdk}`, extraDoMcp = {} } = {}) {
   const pasta = novaPasta("botozap-publicar-");
   tarball(path.join(pasta, "sdk.tgz"), { name: "@botozap/sdk", version: sdk });
   tarball(path.join(pasta, "cli.tgz"), {
     name: "@botozap/cli",
     version: cli,
-    dependencies: { "@botozap/sdk": dependenciaDaCli ?? sdk, commander: "^12.1.0" },
+    dependencies: { "@botozap/sdk": dependenciaDaCli ?? undefined, commander: "^12.1.0" },
   });
-  tarball(path.join(pasta, "mcp.tgz"), { name: "@botozap/mcp", version: mcp, dependencies: { "@botozap/sdk": sdk }, ...extraDoMcp });
+  tarball(path.join(pasta, "mcp.tgz"), { name: "@botozap/mcp", version: mcp, dependencies: { "@botozap/sdk": `^${sdk}` }, ...extraDoMcp });
   gravarRegistro(pasta, { commit: COMMIT, branch: "main", pacotes: pacotesDaPasta(pasta) });
   return pasta;
 }
@@ -180,9 +186,22 @@ test("recusa, antes de qualquer npm publish, um tarball que mudou depois de vali
 });
 
 test("recusa um tarball com dependência de workspace, mesmo com o hash gravado batendo", async () => {
-  const pasta = preparada({ dependenciaDaCli: "workspace:*" });
+  const pasta = preparada({ dependenciaDaCli: "workspace:^" });
   const falso = registroFalso();
   await assert.rejects(publicar(pasta, dependencias(falso.npm).deps), /referência local no pacote publicado/);
+  assert.deepEqual(falso.publicados, []);
+});
+
+test("o SDK esperado é o tarball do SDK desta pasta, e não o que a CLI pede: outra faixa, a versão exata, * ou nada são recusados", async () => {
+  const pasta = preparada({ sdk: "0.33.0", dependenciaDaCli: "^0.32.0" });
+  const cli = lerRegistro(pasta).pacotes.find((p) => p.nome === "@botozap/cli");
+  assert.deepEqual(cli.dependencias_internas, { "@botozap/sdk": "0.33.0" });
+  const falso = registroFalso();
+  await assert.rejects(publicar(pasta, dependencias(falso.npm).deps), /dependencies\.@botozap\/sdk: "\^0\.32\.0", e a CLI e o MCP pedem o SDK pela faixa "\^0\.33\.0"/);
+  for (const [dependenciaDaCli, pedido] of [["0.33.0", '"0\\.33\\.0"'], ["*", '"\\*"'], [">=0.33.0", '">=0\\.33\\.0"'], [null, "undefined"]]) {
+    const outra = preparada({ sdk: "0.33.0", dependenciaDaCli });
+    await assert.rejects(publicar(outra, dependencias(falso.npm).deps), new RegExp(`dependencies\\.@botozap/sdk: ${pedido}, e a CLI`), String(dependenciaDaCli));
+  }
   assert.deepEqual(falso.publicados, []);
 });
 
@@ -383,7 +402,7 @@ function checkoutComOrfao() {
   const versoes = { sdk: "0.32.0", cli: "0.27.0", mcp: "0.29.0" };
   for (const { chave, nome } of PACOTES) {
     mkdirSync(path.join(raiz, "packages", chave, "dist"), { recursive: true });
-    const dependencies = chave === "sdk" ? {} : { "@botozap/sdk": versoes.sdk };
+    const dependencies = chave === "sdk" ? {} : { "@botozap/sdk": `^${versoes.sdk}` };
     const manifesto = { name: nome, version: versoes[chave], engines: { node: nodeDaPolitica() }, dependencies };
     writeFileSync(path.join(raiz, "packages", chave, "package.json"), JSON.stringify(manifesto));
   }
@@ -421,8 +440,12 @@ test("o preparar apaga o dist antes do build: um arquivo que sobrou de outro bui
   assert.deepEqual(lerRegistro(saida).pacotes.map((p) => p.versao), ["0.32.0", "0.27.0", "0.29.0"]);
 });
 
-/** Um consumidor como o do `pnpm add` do registro: lockfile e node_modules no formato do pnpm. */
-function consumidor(registro, { integridadeDoMcp, sdkDaCli = "0.32.0", override = false } = {}) {
+/**
+ * Um consumidor como o do `pnpm add` do registro: lockfile e node_modules no formato
+ * do pnpm. `sdkDaCli` é o SDK que a CLI resolve; um que não é o validado entra no
+ * lockfile como vindo do registro, a menos de `sdkForaDoLockfile`.
+ */
+function consumidor(registro, { integridadeDoMcp, sdkDaCli = "0.32.0", sdkForaDoLockfile = false, override = false } = {}) {
   const pasta = novaPasta("botozap-publicar-consumidor-");
   writeFileSync(path.join(pasta, "package.json"), JSON.stringify({ private: true, ...(override ? { pnpm: { overrides: {} } } : {}) }));
   writeFileSync(path.join(pasta, "pnpm-workspace.yaml"), 'minimumReleaseAgeExclude:\n  - "@botozap/*"\n');
@@ -441,16 +464,69 @@ function consumidor(registro, { integridadeDoMcp, sdkDaCli = "0.32.0", override 
     mkdirSync(path.join(pasta, "node_modules/@botozap"), { recursive: true });
     symlinkSync(path.join(loja, p.nome), path.join(pasta, "node_modules", p.nome));
   }
+  if (sdkDaCli !== registro.pacotes[0].versao && !sdkForaDoLockfile) {
+    linhas.push(`  '@botozap/sdk@${sdkDaCli}':`, "    resolution: {integrity: sha512-mais-novo}", "", "");
+  }
   writeFileSync(path.join(pasta, "pnpm-lock.yaml"), linhas.join("\n"));
   return pasta;
 }
 
-test("o consumidor do registro instalou os bytes validados, e a CLI e o MCP resolvem o SDK publicado", () => {
+test("o consumidor do registro instalou os bytes validados, e a CLI e o MCP resolvem do registro um SDK da faixa que pedem", () => {
   const registro = lerRegistro(preparada());
-  conferirInstalacao(consumidor(registro), registro);
+  const resolvidos = ["@botozap/cli resolveu @botozap/sdk@0.32.0", "@botozap/mcp resolveu @botozap/sdk@0.32.0"];
+  assert.deepEqual(conferirInstalacao(consumidor(registro), registro), resolvidos);
+  // Um SDK mais novo da mesma faixa, que já está no registro, vale.
+  assert.equal(conferirInstalacao(consumidor(registro, { sdkDaCli: "0.32.1" }), registro)[0], "@botozap/cli resolveu @botozap/sdk@0.32.1");
   assert.throws(() => conferirInstalacao(consumidor(registro, { integridadeDoMcp: "sha512-outro" }), registro), /@botozap\/mcp@0.29.0: instalou sha512-outro/);
-  assert.throws(() => conferirInstalacao(consumidor(registro, { sdkDaCli: "0.31.0" }), registro), /@botozap\/cli resolveu @botozap\/sdk@0.31.0, e não 0.32.0/);
+  for (const fora of ["0.31.0", "0.33.0", "0.32.1-rc.0"]) {
+    const recusa = new RegExp(`@botozap/cli resolveu @botozap/sdk@${fora.replaceAll(".", "\\.")}, fora da faixa \\^0\\.32\\.0 que ele pede`);
+    assert.throws(() => conferirInstalacao(consumidor(registro, { sdkDaCli: fora }), registro), recusa, fora);
+  }
+  assert.throws(() => conferirInstalacao(consumidor(registro, { sdkDaCli: "0.32.1", sdkForaDoLockfile: true }), registro), /@botozap\/cli resolveu @botozap\/sdk@0\.32\.1, que não veio do registro/);
   assert.throws(() => conferirInstalacao(consumidor(registro, { override: true }), registro), /tem override/);
+});
+
+test("a faixa ^ do npm: o primeiro número do piso diferente de zero não muda, e o rc só entra com piso rc do mesmo X.Y.Z", () => {
+  const casos = {
+    "0.32.0": { dentro: ["0.32.0", "0.32.1", "0.32.15"], fora: ["0.31.9", "0.33.0", "1.0.0", "0.32.1-rc.0"] },
+    "1.2.3": { dentro: ["1.2.3", "1.2.4", "1.9.0"], fora: ["1.2.2", "2.0.0", "2.0.0-rc.0", "1.3.0-rc.0"] },
+    "0.0.3": { dentro: ["0.0.3"], fora: ["0.0.2", "0.0.4", "0.1.0"] },
+    "1.0.0-rc.0": { dentro: ["1.0.0-rc.0", "1.0.0-rc.3", "1.0.0", "1.4.0"], fora: ["0.33.0", "1.0.1-rc.0", "2.0.0"] },
+  };
+  for (const [piso, { dentro, fora }] of Object.entries(casos)) {
+    for (const versao of dentro) assert.equal(naFaixa(versao, piso), true, `${versao} em ^${piso}`);
+    for (const versao of fora) assert.equal(naFaixa(versao, piso), false, `${versao} fora de ^${piso}`);
+  }
+  assert.throws(() => naFaixa("1.0", "1.0.0"), /versão fora do formato: 1\.0/);
+});
+
+test("uma versão nova só do SDK sobe a CLI e o MCP junto, ou o tarball deles mudaria sem versão nova", () => {
+  // Com o workspace:^, o pnpm pack grava ^<versão do SDK> na CLI e no MCP. Numa patch só do SDK, o padrão do
+  // Changesets não sobe os dois (a versão nova cabe na faixa antiga), e a CLI sairia na mesma versão com outra
+  // faixa no tarball: o publicar recusa a versão que já está no registro com outros bytes. O .changeset/config.json
+  // liga o updateInternalDependents "always", e este teste roda o Changesets instalado com ele.
+  const raiz = novaPasta("botozap-publicar-changesets-");
+  const escrever = (arquivo, texto) => {
+    mkdirSync(path.dirname(path.join(raiz, arquivo)), { recursive: true });
+    writeFileSync(path.join(raiz, arquivo), texto);
+  };
+  escrever("package.json", JSON.stringify({ name: "raiz", private: true }));
+  escrever("pnpm-workspace.yaml", "packages:\n  - packages/*\n");
+  escrever("packages/sdk/package.json", JSON.stringify({ name: "@botozap/sdk", version: "0.33.0" }));
+  for (const chave of ["cli", "mcp"]) {
+    const pedido = JSON.parse(readFileSync(path.join(RAIZ, "packages", chave, "package.json"), "utf8")).dependencies["@botozap/sdk"];
+    escrever(`packages/${chave}/package.json`, JSON.stringify({ name: `@botozap/${chave}`, version: "0.28.0", dependencies: { "@botozap/sdk": pedido } }));
+  }
+  escrever(".changeset/config.json", readFileSync(path.join(RAIZ, ".changeset/config.json"), "utf8"));
+  escrever(".changeset/sdk.md", '---\n"@botozap/sdk": patch\n---\n\nCorreção.\n');
+  const git = (...args) =>
+    execFileSync("git", ["-c", "user.name=ensaio", "-c", "user.email=ensaio@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd: raiz, stdio: "pipe" });
+  git("init", "--quiet", "--initial-branch=main");
+  git("add", "--all");
+  git("commit", "--quiet", "--message", "base");
+  execFileSync(process.execPath, [path.join(RAIZ, "node_modules/@changesets/cli/bin.js"), "status", "--output", "plano.json"], { cwd: raiz, stdio: "pipe" });
+  const { releases } = JSON.parse(readFileSync(path.join(raiz, "plano.json"), "utf8"));
+  assert.deepEqual(releases.map((r) => `${r.name}@${r.newVersion}`).sort(), ["@botozap/cli@0.28.1", "@botozap/mcp@0.28.1", "@botozap/sdk@0.33.1"]);
 });
 
 test("o conferir-instalacao do gate diz no log que passou, e não sai calado", () => {
@@ -459,7 +535,7 @@ test("o conferir-instalacao do gate diz no log que passou, e não sai calado", (
   const rodar = (dir) => spawnSync(process.execPath, [fileURLToPath(new URL("publicar.mjs", import.meta.url)), "conferir-instalacao", dir, pasta], { encoding: "utf8" });
   const bom = rodar(consumidor(registro));
   assert.equal(bom.status, 0, bom.stderr);
-  assert.match(bom.stdout, /O consumidor do registro instalou os bytes validados \(@botozap\/sdk@0\.32\.0, @botozap\/cli@0\.27\.0, @botozap\/mcp@0\.29\.0\)/);
+  assert.match(bom.stdout, /O consumidor do registro instalou os bytes validados \(@botozap\/sdk@0\.32\.0, @botozap\/cli@0\.27\.0, @botozap\/mcp@0\.29\.0\), e a CLI e o MCP resolvem do registro um SDK da faixa que pedem \(@botozap\/cli resolveu @botozap\/sdk@0\.32\.0; @botozap\/mcp resolveu @botozap\/sdk@0\.32\.0\)/);
   const ruim = rodar(consumidor(registro, { integridadeDoMcp: "sha512-outro" }));
   assert.equal(ruim.status, 1);
   assert.match(ruim.stderr, /@botozap\/mcp@0\.29\.0: instalou sha512-outro/);

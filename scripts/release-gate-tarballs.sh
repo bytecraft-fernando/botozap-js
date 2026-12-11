@@ -82,7 +82,7 @@ if [[ "$GATE_MODO" == registro ]]; then
     console.log(r.pacotes.map((p) => `${p.nome}@${p.versao}`).join(" "));
   ' "$GATE_ORIGEM/publicacao.json")
   pnpm add "${GATE_VERSOES[@]}"
-  # Os bytes instalados são os validados, e a CLI e o MCP resolvem o SDK publicado junto.
+  # Os bytes instalados são os validados, e a CLI e o MCP resolvem do registro um SDK da faixa que pedem.
   node "$GATE_ROOT/scripts/publicar.mjs" conferir-instalacao "$GATE_CONSUMER_DIR" "$GATE_ORIGEM"
 else
   printf 'overrides:\n  "@botozap/sdk": "file:%s/sdk.tgz"\n' "$GATE_TARBALL_DIR" \

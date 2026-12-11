@@ -51,9 +51,9 @@ const RAIZ = fileURLToPath(new URL("..", import.meta.url));
 
 /** Os três pacotes, na ordem de publicação: o SDK antes de quem depende dele. */
 export const PACOTES = [
-  { chave: "sdk", nome: "@botozap/sdk" },
-  { chave: "cli", nome: "@botozap/cli" },
-  { chave: "mcp", nome: "@botozap/mcp" },
+  { chave: "sdk", nome: "@botozap/sdk", dependeDe: [] },
+  { chave: "cli", nome: "@botozap/cli", dependeDe: ["@botozap/sdk"] },
+  { chave: "mcp", nome: "@botozap/mcp", dependeDe: ["@botozap/sdk"] },
 ];
 
 /** O arquivo da pasta da publicação com o que o preparar validou e o que saiu depois. */
@@ -115,24 +115,27 @@ export function registroLocal(url) {
 
 /**
  * O que o preparar grava para cada tarball da pasta: nome, versão, canal, hashes
- * e as dependências de outros pacotes daqui (a CLI e o MCP dependem do SDK).
+ * e, em `dependencias_internas`, a versão de cada pacote daqui de que ele depende
+ * (a CLI e o MCP dependem do SDK). Essa versão é a do tarball do SDK desta pasta, e
+ * não o que a CLI e o MCP pedem: o `conferirArquivo` exige que eles peçam a faixa
+ * `^` dela.
  */
 export function pacotesDaPasta(pasta) {
-  const nomes = new Set(PACOTES.map((p) => p.nome));
-  return PACOTES.map(({ chave, nome }) => {
+  const lidos = PACOTES.map(({ chave, nome, dependeDe }) => {
     const arquivo = `${chave}.tgz`;
     const manifesto = manifestoDo(path.join(pasta, arquivo));
     if (manifesto.name !== nome) throw new Error(`${arquivo} é ${manifesto.name}, e não ${nome}`);
-    const internas = Object.fromEntries(Object.entries(manifesto.dependencies ?? {}).filter(([dep]) => nomes.has(dep)));
-    return {
-      nome,
-      versao: manifesto.version,
-      canal: canalDa(manifesto.version),
-      arquivo,
-      ...hashes(readFileSync(path.join(pasta, arquivo))),
-      dependencias_internas: internas,
-    };
+    return { nome, versao: manifesto.version, arquivo, dependeDe };
   });
+  const versaoNaPasta = Object.fromEntries(lidos.map((p) => [p.nome, p.versao]));
+  return lidos.map(({ nome, versao, arquivo, dependeDe }) => ({
+    nome,
+    versao,
+    canal: canalDa(versao),
+    arquivo,
+    ...hashes(readFileSync(path.join(pasta, arquivo))),
+    dependencias_internas: Object.fromEntries(dependeDe.map((dep) => [dep, versaoNaPasta[dep]])),
+  }));
 }
 
 export function lerRegistro(pasta) {
@@ -161,8 +164,9 @@ export function changesetsPendentes(raiz) {
 }
 
 /**
- * O tarball é o que o preparar validou: mesmo sha512, mesmo nome e versão, a versão
- * de cada pacote daqui que ele fixa, e o que mais o verify-package confere.
+ * O tarball é o que o preparar validou: mesmo sha512, mesmo nome e versão, a faixa
+ * `^` da versão de cada pacote daqui de que ele depende, e o que mais o
+ * verify-package confere.
  */
 export function conferirArquivo(pasta, pacote) {
   const arquivo = path.join(pasta, pacote.arquivo);
@@ -514,9 +518,25 @@ export function integridadeNoLockfile(lockfile, nome, versao) {
 }
 
 /**
+ * `versao` está na faixa `^piso` do npm. O primeiro número do piso diferente de
+ * zero não muda: `^1.2.3` vai até antes da 2.0.0, e `^0.32.0` até antes da 0.33.0.
+ * Uma pré-versão só entra se o piso for pré-versão do mesmo X.Y.Z.
+ */
+export function naFaixa(versao, piso) {
+  const [v, p] = [VERSAO.exec(versao), VERSAO.exec(piso)];
+  if (!v || !p) throw new Error(`versão fora do formato: ${v ? piso : versao}`);
+  if (compararVersoes(versao, piso) < 0) return false;
+  const mesmoXYZ = [1, 2, 3].every((i) => v[i] === p[i]);
+  if (v[4] !== undefined && (p[4] === undefined || !mesmoXYZ)) return false;
+  const fixos = [1, 2, 3].find((i) => p[i] !== "0") ?? 3;
+  return [1, 2, 3].slice(0, fixos).every((i) => v[i] === p[i]);
+}
+
+/**
  * Chamado pelo gate:tarballs em modo registro, depois do `pnpm add`: o
- * consumidor não tem override, instalou os bytes validados de cada pacote, e a
- * CLI e o MCP resolvem o SDK publicado junto.
+ * consumidor não tem override e instalou os bytes validados de cada pacote. A
+ * CLI e o MCP resolvem, do registro, um SDK da faixa que pedem: o publicado
+ * junto ou um mais novo da mesma faixa. Devolve o SDK que cada um resolveu.
  */
 export function conferirInstalacao(consumidor, registro) {
   const manifesto = readFileSync(path.join(consumidor, "package.json"), "utf8");
@@ -526,16 +546,25 @@ export function conferirInstalacao(consumidor, registro) {
   if (/overrides|resolutions/.test(manifesto + workspace)) throw new Error("o consumidor do registro tem override");
   const lockfile = readFileSync(path.join(consumidor, "pnpm-lock.yaml"), "utf8");
   const falhas = [];
+  const resolvidos = [];
   for (const pacote of registro.pacotes) {
     const instalado = integridadeNoLockfile(lockfile, pacote.nome, pacote.versao);
     if (instalado !== pacote.integrity) falhas.push(`${pacote.nome}@${pacote.versao}: instalou ${instalado ?? "nada"}, e não o validado`);
-    const pasta = realpathSync(path.join(consumidor, "node_modules", pacote.nome));
-    for (const [nome, versao] of Object.entries(pacote.dependencias_internas)) {
-      const resolvido = JSON.parse(readFileSync(resolverDe(pasta, nome), "utf8"));
-      if (resolvido.version !== versao) falhas.push(`${pacote.nome} resolveu ${nome}@${resolvido.version}, e não ${versao}`);
-    }
+    resolvidos.push(...conferirInternas(pacote, realpathSync(path.join(consumidor, "node_modules", pacote.nome)), lockfile, falhas));
   }
   if (falhas.length > 0) throw new Error(`o consumidor do registro não instalou o que foi validado:\n  - ${falhas.join("\n  - ")}`);
+  return resolvidos;
+}
+
+/** Cada pacote daqui que `pacote`, instalado em `pasta`, resolve: na faixa que ele pede e vindo do registro. */
+function conferirInternas(pacote, pasta, lockfile, falhas) {
+  return Object.entries(pacote.dependencias_internas).map(([nome, versao]) => {
+    const resolvida = JSON.parse(readFileSync(resolverDe(pasta, nome), "utf8")).version;
+    const rotulo = `${pacote.nome} resolveu ${nome}@${resolvida}`;
+    if (!naFaixa(resolvida, versao)) falhas.push(`${rotulo}, fora da faixa ^${versao} que ele pede`);
+    else if (!integridadeNoLockfile(lockfile, nome, resolvida)) falhas.push(`${rotulo}, que não veio do registro`);
+    return rotulo;
+  });
 }
 
 /** O `package.json` de `nome` como o pacote em `pasta` o resolve (as dependências dele, no pnpm). */
@@ -572,10 +601,13 @@ async function main(passo, args) {
   }
   if (passo === "conferir-instalacao" && args.length === 2) {
     const registro = lerRegistro(path.resolve(args[1]));
-    conferirInstalacao(path.resolve(args[0]), registro);
+    const resolvidos = conferirInstalacao(path.resolve(args[0]), registro);
     // Sem esta linha, o passo que passou e o que não rodou deixavam o mesmo log.
     const pacotes = registro.pacotes.map((p) => `${p.nome}@${p.versao}`).join(", ");
-    return console.log(`O consumidor do registro instalou os bytes validados (${pacotes}), e a CLI e o MCP resolvem o SDK publicado junto`);
+    return console.log(
+      `O consumidor do registro instalou os bytes validados (${pacotes}), e a CLI e o MCP resolvem do registro um SDK ` +
+        `da faixa que pedem (${resolvidos.join("; ")})`,
+    );
   }
   console.error("uso: node scripts/publicar.mjs preparar [--saida <pasta>] | publicar <pasta> | verificar <pasta>");
   process.exitCode = 2;

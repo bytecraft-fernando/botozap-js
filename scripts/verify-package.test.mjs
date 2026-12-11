@@ -10,7 +10,7 @@ import { canalDa, lerPolitica, nodeDaPolitica, verifyManifest, verifyPaths, veri
 const RAIZ = fileURLToPath(new URL("..", import.meta.url));
 const NODE = ">=22.12";
 const expected = { name: "@botozap/mcp", version: "0.2.6", node: NODE, internalDependencies: { "@botozap/sdk": "0.3.2" } };
-const valid = { name: expected.name, version: expected.version, engines: { node: NODE }, dependencies: { "@botozap/sdk": "0.3.2" } };
+const valid = { name: expected.name, version: expected.version, engines: { node: NODE }, dependencies: { "@botozap/sdk": "^0.3.2" } };
 
 const pastas = [];
 after(() => pastas.forEach((pasta) => rmSync(pasta, { recursive: true, force: true })));
@@ -18,9 +18,19 @@ after(() => pastas.forEach((pasta) => rmSync(pasta, { recursive: true, force: tr
 test("recusa a regressão 0.2.5 antes que overrides escondam workspace:*", () => {
   assert.throws(() => verifyManifest({ ...valid, dependencies: { "@botozap/sdk": "workspace:*" } }, expected), /referência local/);
 });
-test("aceita dependência publicada e recusa versão interna divergente", () => {
+test("a CLI e o MCP pedem o SDK pela faixa ^ da versão dele, e por nada mais", () => {
   verifyManifest(valid, expected);
-  assert.throws(() => verifyManifest({ ...valid, dependencies: { "@botozap/sdk": "0.3.1" } }, expected), /fixar a versão/);
+  // A versão exata, `*`, faixas mais largas (piso mais velho, sem teto, outra forma) e um piso que não é o do SDK.
+  const escapar = (texto) => texto.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  for (const pedido of ["0.3.2", "*", "^0.3.1", "^0", ">=0.3.2", "~0.3.2", "0.3.x", "^0.3.3", "latest", undefined]) {
+    const dependencies = pedido === undefined ? {} : { "@botozap/sdk": pedido };
+    const recusa = `dependencies.@botozap/sdk: ${JSON.stringify(pedido)}, e a CLI e o MCP pedem o SDK pela faixa "^0.3.2"`;
+    assert.throws(() => verifyManifest({ ...valid, dependencies }, expected), new RegExp(`${escapar(recusa)}.*Declare "workspace:\\^"`), String(pedido));
+  }
+  assert.throws(() => verifyManifest({ ...valid, dependencies: { "@botozap/sdk": "workspace:^" } }, expected), /referência local/);
+  const rc = { ...expected, internalDependencies: { "@botozap/sdk": "1.0.0-rc.0" } };
+  verifyManifest({ ...valid, dependencies: { "@botozap/sdk": "^1.0.0-rc.0" } }, rc);
+  assert.throws(() => verifyManifest(valid, rc), /faixa "\^1\.0\.0-rc\.0"/);
 });
 test("recusa tarball de outra versão ou outro pacote", () => {
   assert.throws(() => verifyManifest({ ...valid, version: "0.2.5" }, expected), /versão/);

@@ -9,7 +9,7 @@
 //   - `publishConfig` além de `access`;
 //   - dependência local em qualquer campo de dependência, e `bundleDependencies`;
 //   - caminho do manifesto (main, module, types, typings, exports, bin) que não está no tarball;
-//   - a CLI e o MCP sem a versão do SDK do checkout.
+//   - a CLI e o MCP sem a faixa `^` da versão do SDK do checkout.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -141,12 +141,19 @@ export function verifyPaths(manifest, files) {
 }
 
 /**
- * A CLI e o MCP fixam a versão do SDK do checkout. É a regra da versão do SDK, separada
- * das outras para mudar sozinha quando a dependência passar a faixa.
+ * A CLI e o MCP pedem o SDK pela faixa `^` da versão dele (`internalDependencies`
+ * traz essa versão): o `workspace:^` do package.json, que o `pnpm pack` troca por
+ * `^<versão>`. Com a versão exata, uma patch do SDK não chega a quem já usa a CLI e
+ * o MCP (COMPATIBILITY.md, "Versões entre os pacotes"); com `*` ou uma faixa mais
+ * larga, eles aceitam um SDK mais velho que o empacotado com eles.
  */
 function verifyInternalDependencies(manifest, internalDependencies) {
   for (const [name, version] of Object.entries(internalDependencies)) {
-    assert.equal(manifest.dependencies?.[name], version, `${name}: o tarball precisa fixar a versão do workspace`);
+    const pedido = manifest.dependencies?.[name];
+    assert.equal(pedido, `^${version}`,
+      `dependencies.${name}: ${JSON.stringify(pedido)}, e a CLI e o MCP pedem o SDK pela faixa "^${version}", da versão ` +
+        'dele empacotada junto (COMPATIBILITY.md, "Versões entre os pacotes"). Declare "workspace:^" no package.json e ' +
+        "empacote com o pnpm");
   }
 }
 
@@ -182,7 +189,7 @@ export function verifyTarball(archive, expected) {
   return manifest;
 }
 
-/** O que o tarball de um pacote do checkout precisa ter: nome, versão e a versão do SDK, se depende dele. */
+/** O que o tarball de um pacote do checkout precisa ter: nome, versão e, se depende do SDK, a versão dele. */
 function expectedFromCheckout(sourceManifest, sdkManifest) {
   const source = JSON.parse(readFileSync(sourceManifest, "utf8"));
   const sdk = JSON.parse(readFileSync(sdkManifest, "utf8"));
