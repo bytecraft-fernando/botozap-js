@@ -76,6 +76,8 @@ pnpm exec tsc -p tsconfig.json
 
 ./node_modules/.bin/botozap --version
 ./node_modules/.bin/botozap --help > /dev/null
+# Cliente de referência: o bin instalado em script, com -o json, contra uma API falsa local.
+node "$GATE_ROOT/scripts/cliente-cli.mjs" "$GATE_CONSUMER_DIR"
 
 cp "$GATE_ROOT/scripts/packed-tools-only.mjs" ./packed-tools-only.mjs
 cp "$GATE_ROOT/packages/mcp/tests/fixtures/release-0.6.0-tools.json" ./release-0.6.0-tools.json

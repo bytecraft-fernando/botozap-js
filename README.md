@@ -54,8 +54,12 @@ pnpm gate:tipos-sdk
 ```
 
 `gate:tarballs` empacota SDK, CLI e MCP, instala os três em um projeto temporário
-limpo e prova imports ESM/CJS, tipos, bins e um cliente MCP tools-only real. O
-diretório temporário é removido ao final e nenhuma credencial live é usada.
+limpo e prova imports ESM/CJS, tipos, bins e um cliente MCP tools-only real. Também
+roda o cliente de referência da CLI (`scripts/cliente-cli.mjs`): o `botozap`
+instalado, em script, contra uma API falsa local, com todo comando em `-o json`,
+os erros de API, de rede, de configuração e de uso, o `config.json` com 0600 e a
+chave fora de toda saída. O diretório temporário é removido ao final e nenhuma
+credencial live é usada.
 
 `gate:tipos-sdk` instala o SDK empacotado em três projetos consumidores (ESM
 `nodenext`, CJS `node16` e `bundler`) e compila os usos típicos de
