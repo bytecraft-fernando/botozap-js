@@ -1,9 +1,19 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import { canalDa, verifyManifest } from "./verify-package.mjs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { after, test } from "node:test";
+import { canalDa, nodeDaPolitica, verifyManifest, verifyPaths, verifyTarball } from "./verify-package.mjs";
 
-const expected = { name: "@botozap/mcp", version: "0.2.6", internalDependencies: { "@botozap/sdk": "0.3.2" } };
-const valid = { name: expected.name, version: expected.version, dependencies: { "@botozap/sdk": "0.3.2" } };
+const RAIZ = fileURLToPath(new URL("..", import.meta.url));
+const NODE = ">=22.12";
+const expected = { name: "@botozap/mcp", version: "0.2.6", node: NODE, internalDependencies: { "@botozap/sdk": "0.3.2" } };
+const valid = { name: expected.name, version: expected.version, engines: { node: NODE }, dependencies: { "@botozap/sdk": "0.3.2" } };
+
+const pastas = [];
+after(() => pastas.forEach((pasta) => rmSync(pasta, { recursive: true, force: true })));
 
 test("recusa a regressão 0.2.5 antes que overrides escondam workspace:*", () => {
   assert.throws(() => verifyManifest({ ...valid, dependencies: { "@botozap/sdk": "workspace:*" } }, expected), /referência local/);
@@ -11,13 +21,6 @@ test("recusa a regressão 0.2.5 antes que overrides escondam workspace:*", () =>
 test("aceita dependência publicada e recusa versão interna divergente", () => {
   verifyManifest(valid, expected);
   assert.throws(() => verifyManifest({ ...valid, dependencies: { "@botozap/sdk": "0.3.1" } }, expected), /fixar a versão/);
-});
-test("recusa dependências locais também em optional e peer dependencies", () => {
-  for (const field of ["optionalDependencies", "peerDependencies"]) {
-    for (const spec of ["workspace:^", "file:../sdk", "link:../sdk", "catalog:", "../sdk", "/tmp/sdk"]) {
-      assert.throws(() => verifyManifest({ ...valid, [field]: { other: spec } }, expected), /referência local/);
-    }
-  }
 });
 test("recusa tarball de outra versão ou outro pacote", () => {
   assert.throws(() => verifyManifest({ ...valid, version: "0.2.5" }, expected), /versão/);
@@ -29,6 +32,34 @@ test("recusa publishConfig além do access: o registro e a dist-tag saem do rote
     assert.throws(() => verifyManifest({ ...valid, publishConfig: { access: "public", ...extra } }, expected), /publishConfig\.\w+: só o access/);
   }
 });
+
+test("recusa referência local em todo campo de dependência, inclusive devDependencies", () => {
+  const locais = ["workspace:*", "workspace:^", "file:../sdk", "link:../sdk", "portal:../sdk", "catalog:", "./sdk", "../sdk", ".", "..", "/tmp/sdk", "~/sdk"];
+  for (const field of ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]) {
+    for (const spec of locais) {
+      const manifest = { ...valid, [field]: { ...valid[field], outro: spec } };
+      assert.throws(() => verifyManifest(manifest, expected), new RegExp(`${field}\\.outro: .* referência local no pacote publicado.*Declare uma versão do registro`), `${field} ${spec}`);
+    }
+    for (const spec of ["^1.2.3", "1.2.3", ">=1 <2", "npm:outro@^1.0.0", "latest"]) {
+      verifyManifest({ ...valid, [field]: { ...valid[field], outro: spec } }, expected);
+    }
+  }
+  assert.throws(() => verifyManifest({ ...valid, devDependencies: { outro: null } }, expected), /devDependencies\.outro: versão ausente/);
+});
+
+test("recusa bundleDependencies, que levaria o node_modules desta máquina no tarball", () => {
+  for (const field of ["bundleDependencies", "bundledDependencies"]) {
+    for (const vazio of [undefined, false, []]) verifyManifest({ ...valid, [field]: vazio }, expected);
+    assert.throws(() => verifyManifest({ ...valid, [field]: ["@botozap/sdk"] }, expected), new RegExp(`${field}: o tarball levaria \\["@botozap/sdk"\\] do node_modules`));
+    assert.throws(() => verifyManifest({ ...valid, [field]: true }, expected), new RegExp(`${field}: o tarball levaria as dependências`));
+  }
+});
+
+test("recusa private, que o npm não publica", () => {
+  verifyManifest({ ...valid, private: false }, expected);
+  assert.throws(() => verifyManifest({ ...valid, private: true }, expected), /private: o npm não publica pacote private\. Tire o campo/);
+});
+
 test("o canal sai da versão: estável na latest, -rc.N na next, o resto recusado", () => {
   assert.equal(canalDa("0.32.0"), "latest");
   assert.equal(canalDa("1.0.0"), "latest");
@@ -37,4 +68,106 @@ test("o canal sai da versão: estável na latest, -rc.N na next, o resto recusad
   for (const versao of ["1.0.0-beta.1", "1.0.0-rc", "1.0.0-rc.01", "1.0.0-rc.1.2", "1.0", "v1.0.0", "1.0.0+build.1"]) {
     assert.throws(() => canalDa(versao), /versão fora|pré-versão fora/, versao);
   }
+});
+test("recusa no tarball a versão que o publicar não aceita: só X.Y.Z e X.Y.Z-rc.N", () => {
+  for (const version of ["1.0.0", "1.0.0-rc.3"]) verifyManifest({ ...valid, version }, { ...expected, version });
+  assert.throws(() => verifyManifest({ ...valid, version: "1.0.0-beta.1" }, { ...expected, version: "1.0.0-beta.1" }), /pré-versão fora do canal: 1\.0\.0-beta\.1\. A candidata é X\.Y\.Z-rc\.N/);
+  assert.throws(() => verifyManifest({ ...valid, version: "1.0" }, { ...expected, version: "1.0" }), /fora do formato X\.Y\.Z ou X\.Y\.Z-rc\.N: 1\.0/);
+});
+
+test("recusa engines.node diferente do que a política exige", () => {
+  for (const engines of [{ node: ">=20" }, { node: ">= 22.12" }, {}, undefined]) {
+    assert.throws(() => verifyManifest({ ...valid, engines }, expected), /engines\.node: .*a COMPATIBILITY\.md exige ">=22\.12" nos três pacotes.*Acerte o package\.json/, JSON.stringify(engines));
+  }
+  verifyManifest({ ...valid, engines: { node: ">=24" } }, { ...expected, node: ">=24" });
+});
+test("o engines.node exigido sai da frase da COMPATIBILITY.md, e os três pacotes a seguem", () => {
+  assert.equal(nodeDaPolitica("# Política\n\n- O campo `engines` dos três pacotes declara o mínimo: `>=24` na 1.1. O CI testa\n"), ">=24");
+  assert.throws(() => nodeDaPolitica("# Política\n\nO Node mínimo é o 24.\n"), /devolva a frase ou acerte o FRASE_DO_NODE/);
+  const politica = nodeDaPolitica();
+  for (const pacote of ["sdk", "cli", "mcp"]) {
+    const manifest = JSON.parse(readFileSync(path.join(RAIZ, "packages", pacote, "package.json"), "utf8"));
+    assert.equal(manifest.engines?.node, politica, pacote);
+  }
+});
+
+const SDK = {
+  name: "@botozap/sdk",
+  main: "./dist/index.cjs",
+  module: "./dist/index.js",
+  types: "./dist/index.d.ts",
+  exports: {
+    ".": {
+      import: { types: "./dist/index.d.ts", default: "./dist/index.js" },
+      require: { types: "./dist/index.d.cts", default: "./dist/index.cjs" },
+    },
+  },
+};
+const DIST_DO_SDK = ["dist/index.cjs", "dist/index.js", "dist/index.d.ts", "dist/index.d.cts"];
+const ARQUIVOS_DO_SDK = ["package.json", "README.md", ...DIST_DO_SDK];
+
+test("aceita os caminhos do manifesto que estão no tarball", () => {
+  verifyPaths(SDK, ARQUIVOS_DO_SDK);
+  verifyPaths({ name: "@botozap/cli", bin: { botozap: "dist/index.js" } }, ["package.json", "dist/index.js"]);
+  verifyPaths({ name: "@botozap/cli", bin: "./dist/index.js" }, ["package.json", "dist/index.js"]);
+  verifyPaths({ name: "@botozap/x", exports: { ".": "./dist/index.js", "./interno": null, "./package.json": "./package.json" } }, ["package.json", "dist/index.js"]);
+  verifyPaths({ name: "@botozap/x", exports: { "./recursos/*": "./dist/recursos/*.js" } }, ["package.json", "dist/recursos/a.js"]);
+  verifyPaths({ name: "@botozap/x" }, ["package.json"]);
+});
+test("recusa main, module, types e cada condição do exports, inclusive aninhada, que não estão no tarball", () => {
+  const campos = {
+    "dist/index.cjs": /main: "\.\/dist\/index\.cjs" não está no tarball\. Confira se o build gera o arquivo e se o "files"/,
+    "dist/index.js": /module: "\.\/dist\/index\.js" não está no tarball/,
+    "dist/index.d.ts": /types: "\.\/dist\/index\.d\.ts" não está no tarball/,
+    "dist/index.d.cts": /exports\["\."\]\["require"\]\["types"\]: "\.\/dist\/index\.d\.cts" não está no tarball/,
+  };
+  for (const [falta, erro] of Object.entries(campos)) {
+    assert.throws(() => verifyPaths(SDK, ARQUIVOS_DO_SDK.filter((arquivo) => arquivo !== falta)), erro, falta);
+  }
+  assert.throws(() => verifyPaths({ ...SDK, typings: "./dist/tipos.d.ts" }, ARQUIVOS_DO_SDK), /typings: "\.\/dist\/tipos\.d\.ts" não está/);
+  assert.throws(() => verifyPaths({ name: "@botozap/x", exports: ["./dist/a.js", "./dist/b.js"] }, ["dist/a.js"]), /exports\["1"\]: "\.\/dist\/b\.js" não está/);
+  assert.throws(() => verifyPaths({ name: "@botozap/x", exports: { "./recursos/*": "./dist/recursos/*.js" } }, ["dist/recursos/"]), /exports\["\.\/recursos\/\*"\]: .* não está/);
+});
+test("recusa bin que não está no tarball, como objeto ou como texto", () => {
+  assert.throws(() => verifyPaths({ name: "@botozap/cli", bin: { botozap: "dist/cli.js" } }, ["dist/index.js"]), /bin\.botozap: "dist\/cli\.js" não está no tarball/);
+  assert.throws(() => verifyPaths({ name: "@botozap/cli", bin: "dist/cli.js" }, ["dist/index.js"]), /bin\.cli: "dist\/cli\.js" não está no tarball/);
+});
+test("recusa caminho fora do pacote, alvo do exports sem ./ e caminho que não é texto", () => {
+  assert.throws(() => verifyPaths({ name: "@botozap/x", main: "../fora.js" }, ["fora.js"]), /main: "\.\.\/fora\.js" não está no tarball/);
+  assert.throws(() => verifyPaths({ name: "@botozap/x", exports: { ".": "dist/index.js" } }, ["dist/index.js"]), /exports\["\."\]: "dist\/index\.js" precisa começar com \.\//);
+  assert.throws(() => verifyPaths({ name: "@botozap/x", main: 1 }, []), /main: o caminho precisa ser texto/);
+});
+
+/** Um tarball no formato do `pnpm pack`, com o `package.json` e os arquivos dados. */
+function tarball(manifest, files) {
+  const fonte = mkdtempSync(path.join(tmpdir(), "botozap-verify-package-"));
+  pastas.push(fonte);
+  mkdirSync(path.join(fonte, "package"));
+  for (const file of files) {
+    mkdirSync(path.dirname(path.join(fonte, "package", file)), { recursive: true });
+    writeFileSync(path.join(fonte, "package", file), "");
+  }
+  writeFileSync(path.join(fonte, "package/package.json"), JSON.stringify(manifest));
+  execFileSync("tar", ["-czf", path.join(fonte, "pacote.tgz"), "-C", fonte, "package"]);
+  return path.join(fonte, "pacote.tgz");
+}
+
+test("o tarball passa pelo manifesto e pelos caminhos contra a lista de arquivos dele", () => {
+  const manifest = { ...SDK, version: "0.32.0", engines: { node: NODE } };
+  assert.deepEqual(verifyTarball(tarball(manifest, DIST_DO_SDK), { name: SDK.name, version: "0.32.0", node: NODE }), manifest);
+  assert.throws(() => verifyTarball(tarball(manifest, DIST_DO_SDK.slice(0, -1)), { name: SDK.name, version: "0.32.0", node: NODE }), /index\.d\.cts" não está no tarball/);
+  assert.throws(() => verifyTarball(tarball({ ...manifest, private: true }, DIST_DO_SDK), { name: SDK.name, version: "0.32.0", node: NODE }), /private/);
+});
+test("na linha de comando, o que recusa sai com código 1 e a mensagem, sem pilha", () => {
+  const manifest = { ...SDK, version: "0.32.0", engines: { node: nodeDaPolitica() } };
+  const fonte = path.join(path.dirname(tarball(manifest, [])), "package.json");
+  writeFileSync(fonte, JSON.stringify(manifest));
+  const rodar = (arquivo) => spawnSync(process.execPath, [fileURLToPath(new URL("verify-package.mjs", import.meta.url)), arquivo, fonte, fonte], { encoding: "utf8" });
+  const bom = rodar(tarball(manifest, DIST_DO_SDK));
+  assert.equal(bom.status, 0, bom.stderr);
+  assert.match(bom.stdout, /tarball validado: @botozap\/sdk@0\.32\.0/);
+  const ruim = rodar(tarball(manifest, DIST_DO_SDK.slice(1)));
+  assert.equal(ruim.status, 1);
+  assert.match(ruim.stderr, /tarball recusado: .*pacote\.tgz\n {2}main: "\.\/dist\/index\.cjs" não está no tarball/);
+  assert.doesNotMatch(ruim.stderr, /at verifyPaths/);
 });

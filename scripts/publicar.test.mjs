@@ -21,6 +21,7 @@ import {
   preparar,
   publicar,
 } from "./publicar.mjs";
+import { nodeDaPolitica } from "./verify-package.mjs";
 
 const COMMIT = "a".repeat(40);
 const LOCAL = "http://127.0.0.1:4873/";
@@ -34,11 +35,11 @@ function novaPasta(prefixo) {
   return pasta;
 }
 
-/** Um tarball com o `package.json` dado, no formato do `pnpm pack`. */
+/** Um tarball com o `package.json` dado, no formato do `pnpm pack`, com o `engines.node` da política. */
 function tarball(destino, manifesto) {
   const fonte = novaPasta("botozap-publicar-fonte-");
   mkdirSync(path.join(fonte, "package/dist"), { recursive: true });
-  writeFileSync(path.join(fonte, "package/package.json"), JSON.stringify(manifesto));
+  writeFileSync(path.join(fonte, "package/package.json"), JSON.stringify({ engines: { node: nodeDaPolitica() }, ...manifesto }));
   writeFileSync(path.join(fonte, "package/dist/index.js"), `export const versao = "${manifesto.version}";\n`);
   execFileSync("tar", ["-czf", destino, "-C", fonte, "package"]);
 }
@@ -181,6 +182,13 @@ test("recusa um tarball com dependência de workspace, mesmo com o hash gravado 
   const pasta = preparada({ dependenciaDaCli: "workspace:*" });
   const falso = registroFalso();
   await assert.rejects(publicar(pasta, dependencias(falso.npm).deps), /referência local no pacote publicado/);
+  assert.deepEqual(falso.publicados, []);
+});
+
+test("recusa um tarball com caminho do manifesto que não está nele, mesmo com o hash gravado batendo", async () => {
+  const pasta = preparada({ extraDoMcp: { bin: { "botozap-mcp": "dist/cli.js" } } });
+  const falso = registroFalso();
+  await assert.rejects(publicar(pasta, dependencias(falso.npm).deps), /bin\.botozap-mcp: "dist\/cli\.js" não está no tarball/);
   assert.deepEqual(falso.publicados, []);
 });
 
@@ -375,7 +383,8 @@ function checkoutComOrfao() {
   for (const { chave, nome } of PACOTES) {
     mkdirSync(path.join(raiz, "packages", chave, "dist"), { recursive: true });
     const dependencies = chave === "sdk" ? {} : { "@botozap/sdk": versoes.sdk };
-    writeFileSync(path.join(raiz, "packages", chave, "package.json"), JSON.stringify({ name: nome, version: versoes[chave], dependencies }));
+    const manifesto = { name: nome, version: versoes[chave], engines: { node: nodeDaPolitica() }, dependencies };
+    writeFileSync(path.join(raiz, "packages", chave, "package.json"), JSON.stringify(manifesto));
   }
   writeFileSync(path.join(raiz, "packages/cli/dist/orfao.js"), "// compilado de outra branch\n");
   return raiz;

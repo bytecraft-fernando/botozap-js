@@ -1,7 +1,19 @@
+// Confere o tarball de um pacote antes de ele sair (botozap#423). Roda no
+// gate:tarballs, antes do override que liga a CLI e o MCP ao SDK local, e no
+// publicar.mjs, antes de cada `npm publish`. No manifesto de dentro do tarball,
+// recusa:
+//   - outro nome ou outra versão que não a do checkout;
+//   - versão fora de X.Y.Z ou X.Y.Z-rc.N, que não tem canal (COMPATIBILITY.md, "Manutenção");
+//   - `private`;
+//   - `engines.node` diferente do que a COMPATIBILITY.md exige ("Runtimes");
+//   - `publishConfig` além de `access`;
+//   - dependência local em qualquer campo de dependência, e `bundleDependencies`;
+//   - caminho do manifesto (main, module, types, typings, exports, bin) que não está no tarball;
+//   - a CLI e o MCP sem a versão do SDK do checkout.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 /** X.Y.Z, com pré-versão opcional. O canal sai da pré-versão: veja `canalDa`. */
@@ -17,41 +29,143 @@ export function canalDa(versao) {
   throw new Error(`pré-versão fora do canal: ${versao}. A candidata é X.Y.Z-rc.N, na dist-tag next`);
 }
 
-export function verifyManifest(manifest, expected) {
-  assert.equal(manifest.name, expected.name, "nome do pacote incorreto");
-  assert.equal(manifest.version, expected.version, "versão do pacote incorreta");
-  for (const field of ["dependencies", "optionalDependencies", "peerDependencies"]) {
+const POLITICA = new URL("../COMPATIBILITY.md", import.meta.url);
+const FRASE_DO_NODE = /^- O campo `engines` dos três pacotes declara o mínimo: `([^`]+)`/m;
+
+/**
+ * O `engines.node` que a COMPATIBILITY.md exige dos três pacotes, lido da frase
+ * da seção "Runtimes". A política é a fonte: o package.json de cada pacote a segue,
+ * e mudar o mínimo do Node pede mudar a política junto.
+ */
+export function nodeDaPolitica(texto = readFileSync(POLITICA, "utf8")) {
+  const achado = FRASE_DO_NODE.exec(texto);
+  if (!achado) {
+    throw new Error(
+      "a COMPATIBILITY.md não traz mais, na seção Runtimes, a frase \"O campo `engines` dos três pacotes declara o " +
+        "mínimo: `...`\", de onde sai o engines.node exigido: devolva a frase ou acerte o FRASE_DO_NODE do verify-package.mjs",
+    );
+  }
+  return achado[1];
+}
+
+const CAMPOS_DE_DEPENDENCIA = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"];
+const REFERENCIA_LOCAL = /^(workspace:|file:|link:|portal:|catalog:|~\/|\.\.?(\/|$)|\/)/;
+
+/** Nenhum campo de dependência aponta para este repositório nem embute o node_modules desta máquina. */
+function verifyDependencies(manifest) {
+  for (const field of CAMPOS_DE_DEPENDENCIA) {
     for (const [name, spec] of Object.entries(manifest[field] ?? {})) {
       assert.equal(typeof spec, "string", `${field}.${name}: versão ausente`);
-      assert(!/^(workspace:|file:|link:|catalog:|\.\.?\/|\/)/.test(spec),
-        `${field}.${name}: referência local no pacote publicado`);
+      assert(!REFERENCIA_LOCAL.test(spec),
+        `${field}.${name}: "${spec}" é referência local no pacote publicado e não resolve fora deste repositório. ` +
+          "Declare uma versão do registro no package.json e empacote com o pnpm, que troca workspace: e catalog: pela versão");
     }
   }
+  for (const field of ["bundleDependencies", "bundledDependencies"]) {
+    const bundled = manifest[field];
+    assert(!bundled || (Array.isArray(bundled) && bundled.length === 0),
+      `${field}: o tarball levaria ${bundled === true ? "as dependências" : JSON.stringify(bundled)} do node_modules ` +
+        "desta máquina, e não a versão do registro. Tire o campo do package.json e deixe a dependência em dependencies");
+  }
+}
+
+/** Os alvos do `exports` em qualquer profundidade: subcaminhos, condições e listas de alternativas. */
+function exportTargets(value, where, targets) {
+  if (value === null || value === undefined) return; // null fecha o subcaminho
+  if (typeof value !== "object") {
+    targets.push([where, value]);
+    return;
+  }
+  for (const [key, inner] of Object.entries(value)) exportTargets(inner, `${where}[${JSON.stringify(key)}]`, targets);
+}
+
+/** Cada caminho que o manifesto anuncia, com o campo de onde veio. */
+function manifestPaths(manifest) {
+  const paths = ["main", "module", "types", "typings"].filter((field) => manifest[field] !== undefined).map((field) => [field, manifest[field]]);
+  exportTargets(manifest.exports, "exports", paths);
+  const bin = typeof manifest.bin === "string" ? { [String(manifest.name).split("/").pop()]: manifest.bin } : (manifest.bin ?? {});
+  for (const [name, target] of Object.entries(bin)) paths.push([`bin.${name}`, target]);
+  return paths;
+}
+
+const escaparRegex = (texto) => texto.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
+/** O alvo com `*` (padrão de subcaminho do exports) casa com qualquer texto não vazio no lugar dele. */
+const comoPadrao = (target) => new RegExp(`^${target.split("*").map(escaparRegex).join(".+")}$`);
+
+/** Todo caminho do manifesto existe na lista de arquivos do tarball (sem o prefixo `package/`). */
+export function verifyPaths(manifest, files) {
+  const inside = new Set(files);
+  for (const [field, target] of manifestPaths(manifest)) {
+    assert.equal(typeof target, "string", `${field}: o caminho precisa ser texto`);
+    if (field.startsWith("exports")) assert(target.startsWith("./"), `${field}: "${target}" precisa começar com ./, ou o Node recusa o alvo`);
+    const file = path.posix.normalize(target);
+    const padrao = file.includes("*") ? comoPadrao(file) : null;
+    const found = padrao ? files.some((name) => padrao.test(name)) : inside.has(file);
+    assert(found, `${field}: "${target}" não está no tarball. Confira se o build gera o arquivo e se o "files" do package.json o inclui`);
+  }
+}
+
+/**
+ * A CLI e o MCP fixam a versão do SDK do checkout. É a regra da versão do SDK, separada
+ * das outras para mudar sozinha quando a dependência passar a faixa.
+ */
+function verifyInternalDependencies(manifest, internalDependencies) {
+  for (const [name, version] of Object.entries(internalDependencies)) {
+    assert.equal(manifest.dependencies?.[name], version, `${name}: o tarball precisa fixar a versão do workspace`);
+  }
+}
+
+/** O manifesto de dentro do tarball, sem a lista de arquivos: tudo menos os caminhos. */
+export function verifyManifest(manifest, { name, version, node = nodeDaPolitica(), internalDependencies = {} }) {
+  assert.equal(manifest.name, name, "nome do pacote incorreto");
+  assert.equal(manifest.version, version, "versão do pacote incorreta");
+  canalDa(manifest.version);
+  assert(!manifest.private, `private: o npm não publica pacote private. Tire o campo do package.json de ${manifest.name}`);
+  assert.equal(manifest.engines?.node, node,
+    `engines.node: ${JSON.stringify(manifest.engines?.node)}, e a COMPATIBILITY.md exige "${node}" nos três pacotes ` +
+      "(seção Runtimes). Acerte o package.json; se o mínimo do Node mudou, mude a política junto");
   // O registro e a dist-tag saem do roteiro (docs/publicacao.md): um `publishConfig.registry` no
   // tarball levaria o `npm publish` para outro registro que não o que o publicar conferiu.
   const publishConfig = Object.keys(manifest.publishConfig ?? {}).filter((key) => key !== "access");
   assert.deepEqual(publishConfig, [], `publishConfig.${publishConfig.join(", publishConfig.")}: só o access sai no pacote`);
-  for (const [name, version] of Object.entries(expected.internalDependencies ?? {})) {
-    assert.equal(manifest.dependencies?.[name], version,
-      `${name}: o tarball precisa fixar a versão do workspace`);
-  }
+  verifyDependencies(manifest);
+  verifyInternalDependencies(manifest, internalDependencies);
 }
 
-export function verifyTarball(archive, sourceManifest, sdkManifest) {
+/** O `package.json` e a lista de arquivos de um tarball do `pnpm pack`, sem o prefixo `package/`. */
+export function readTarball(archive) {
   const manifest = JSON.parse(execFileSync("tar", ["-xOf", archive, "package/package.json"], { encoding: "utf8" }));
-  const source = JSON.parse(readFileSync(sourceManifest, "utf8"));
-  const sdk = JSON.parse(readFileSync(sdkManifest, "utf8"));
-  verifyManifest(manifest, {
-    name: source.name,
-    version: source.version,
-    internalDependencies: source.dependencies?.[sdk.name] ? { [sdk.name]: sdk.version } : {},
-  });
+  const files = execFileSync("tar", ["-tf", archive], { encoding: "utf8" }).split("\n").filter(Boolean).map((name) => name.replace(/^package\//, ""));
+  return { manifest, files };
+}
+
+/** O tarball inteiro: o manifesto e os caminhos dele contra a lista de arquivos. Devolve o manifesto. */
+export function verifyTarball(archive, expected) {
+  const { manifest, files } = readTarball(archive);
+  verifyManifest(manifest, expected);
+  verifyPaths(manifest, files);
   return manifest;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+/** O que o tarball de um pacote do checkout precisa ter: nome, versão e a versão do SDK, se depende dele. */
+function expectedFromCheckout(sourceManifest, sdkManifest) {
+  const source = JSON.parse(readFileSync(sourceManifest, "utf8"));
+  const sdk = JSON.parse(readFileSync(sdkManifest, "utf8"));
+  return {
+    name: source.name,
+    version: source.version,
+    internalDependencies: source.dependencies?.[sdk.name] ? { [sdk.name]: sdk.version } : {},
+  };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const [archive, source, sdk] = process.argv.slice(2);
   if (!archive || !source || !sdk) throw new Error("Uso: verify-package.mjs tarball package.json sdk/package.json");
-  const manifest = verifyTarball(archive, source, sdk);
-  console.log(`tarball validado: ${manifest.name}@${manifest.version}`);
+  try {
+    const manifest = verifyTarball(archive, expectedFromCheckout(source, sdk));
+    console.log(`tarball validado: ${manifest.name}@${manifest.version}`);
+  } catch (erro) {
+    console.error(`tarball recusado: ${archive}\n  ${erro.message}`);
+    process.exitCode = 1;
+  }
 }

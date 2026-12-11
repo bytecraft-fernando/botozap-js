@@ -20,8 +20,8 @@
 // O publicar recusa, antes da confirmação e de qualquer `npm publish`:
 //   - um commit diferente do preparado, ou a árvore suja;
 //   - uma pasta que já publicou em outro registro;
-//   - um tarball cujo sha512 não é o gravado no preparar, ou cujo manifesto tem
-//     dependência local ou `publishConfig` além de `access` (`verify-package.mjs`);
+//   - um tarball cujo sha512 não é o gravado no preparar, ou que o
+//     `verify-package.mjs` recusa (manifesto e caminhos dele no tarball);
 //   - fora da `main`, um registro que não seja da própria máquina;
 //   - de qualquer um dos três pacotes, pelo que o registro tem agora:
 //     - a versão que já existe com outros bytes (o pacote mudou sem versão nova);
@@ -44,7 +44,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { canalDa, VERSAO, verifyManifest } from "./verify-package.mjs";
+import { canalDa, VERSAO, verifyTarball } from "./verify-package.mjs";
 
 const RAIZ = fileURLToPath(new URL("..", import.meta.url));
 
@@ -160,8 +160,8 @@ export function changesetsPendentes(raiz) {
 }
 
 /**
- * O tarball é o que o preparar validou: mesmo sha512, mesmo nome e versão, e o
- * manifesto sem dependência local, com a versão de cada pacote daqui que ele fixa.
+ * O tarball é o que o preparar validou: mesmo sha512, mesmo nome e versão, a versão
+ * de cada pacote daqui que ele fixa, e o que mais o verify-package confere.
  */
 export function conferirArquivo(pasta, pacote) {
   const arquivo = path.join(pasta, pacote.arquivo);
@@ -169,7 +169,7 @@ export function conferirArquivo(pasta, pacote) {
   if (integrity !== pacote.integrity) {
     throw new Error(`${pacote.arquivo} mudou depois de validado (${pacote.nome}@${pacote.versao}): rode o preparar de novo`);
   }
-  verifyManifest(manifestoDo(arquivo), {
+  verifyTarball(arquivo, {
     name: pacote.nome,
     version: pacote.versao,
     internalDependencies: pacote.dependencias_internas,
