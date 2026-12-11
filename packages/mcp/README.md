@@ -136,7 +136,7 @@ pnpm --filter @botozap/mcp test
 | `BOTOZAP_MCP_RATE_LIMIT_GLOBAL` | Remoto | `1200` | Teto global de requisições por minuto por processo. Conta só o pedido com credencial válida, depois da autenticação. |
 | `BOTOZAP_MCP_AUTH_FAILURE_LIMIT_PER_CLIENT` | Remoto | `60` | Validações de credencial que a API recusa (`401`) por minuto por cliente/IP (IPv6 por /64). No teto, a credencial que o processo ainda não validou recebe `429` até a janela virar; a validada há menos de 60 s segue. |
 | `BOTOZAP_MCP_MAX_SESSIONS_PER_ACCOUNT` | Remoto | `8` | Sessões simultâneas de uma Conta, somadas todas as credenciais dela. |
-| `BOTOZAP_MCP_MAX_HEAP_PERCENT` | Remoto | `70` | Percentual (de 1 a 100) do limite do heap do processo acima do qual a sessão nova é recusada. As abertas seguem. |
+| `BOTOZAP_MCP_MAX_HEAP_PERCENT` | Remoto | `70` | Percentual (de 1 a 100) do limite do heap do processo acima do qual a sessão nova é recusada. As abertas seguem, menos as ociosas; veja [Streamable HTTP](#streamable-http-operador-da-plataforma). |
 | `BOTOZAP_MCP_TRUSTED_PROXY_CIDRS` | Remoto | vazio | CSV de CIDRs autorizados a alcançar `/mcp`; com Cloudflare, use somente as faixas oficiais e o rate limit passa a usar `CF-Connecting-IP`. |
 | `BOTOZAP_EVENT_BUS_DATABASE_URL` | Obrigatória no remoto | — | Conexão PostgreSQL de sessão que suporta `LISTEN/NOTIFY`. |
 | `BOTOZAP_MCP_UI_ENABLED` | Opcional | desligada | `true` liga as telas de MCP Apps (painel de revisão e afins), em stdio ou HTTP. Só aparecem para o cliente que negocia MCP Apps; veja [Intenção de envio e painel de revisão](#intenção-de-envio-e-painel-de-revisão). |
@@ -212,22 +212,33 @@ padrões, o teto da Conta age antes) e 8 resources de Eventos por sessão. Com o
 padrões, uma chave sozinha tem no máximo 8 sessões (antes, 16); para uma chave
 sozinha voltar a 16, `BOTOZAP_MCP_MAX_SESSIONS_PER_ACCOUNT=16`. Acima de 70% do
 limite do heap do processo (`BOTOZAP_MCP_MAX_HEAP_PERCENT`), a sessão nova é
-recusada, e as abertas seguem; o mesmo vale para a requisição atendida sem sessão
-quando o id da sessão é desconhecido.
+recusada, e as abertas seguem, menos as ociosas (veja abaixo); o mesmo vale para a
+requisição atendida sem sessão quando o id da sessão é desconhecido.
 
-No teto de sessões, a sessão há mais tempo sem uso, sem `POST` ou `DELETE` em
+Só o `POST` e o `DELETE` contam como uso de uma sessão; o GET/SSE, aberto ou
+reaberto, não conta. O `POST` ou `DELETE` conta como em andamento desde que chega,
+inclusive enquanto a credencial é validada na API.
+
+No teto de sessões, a sessão há mais tempo sem `POST` ou `DELETE`, sem nenhum em
 andamento, cede a vaga: primeiro uma da mesma credencial e, no teto da Conta, depois
 uma de outra credencial da mesma Conta. Sessão de outra Conta nunca cede. Quando nada
 pode ceder, ou pela memória, o `initialize` recebe `429` JSON-RPC (`-32000`, "Limite
 de sessões MCP atingido."). No teto, a vaga volta quando uma sessão fecha ou é
 recolhida; pela memória, a sessão nova volta a abrir quando o heap fica abaixo do
-percentual.
+percentual. Na recusa pela memória, a sessão da mesma credencial há mais tempo sem
+`POST` ou `DELETE` cede antes, se estiver sem nenhum há pelo menos 1 minuto: quem
+troca de sessão abre a nova quando o heap baixa, e a sessão usada há pouco segue,
+mesmo que o `initialize` se repita. Sessão de outra credencial ou de outra Conta não
+cede por esse caminho. No teto de sessões, a sessão que cede a vaga só fecha quando a
+sessão nova vai ser montada, nunca para um pedido que a memória recusa.
 
 `resources/unsubscribe` interrompe o consumo daquele resource; `DELETE /mcp`
 encerra a sessão e libera listeners/timers. Uma sessão que perde o transporte sem
 enviar `DELETE` é recolhida após 15 minutos sem request ativo (varredura a cada
-30 s). Esses limites podem subir em qualquer versão; descer, só numa major ou por
-segurança.
+30 s). Acima do percentual do heap, a varredura recolhe também a sessão sem `POST`
+ou `DELETE` há 15 minutos, mesmo com o GET/SSE aberto; os Eventos se recuperam pelo
+cursor. Abaixo do percentual, o GET aberto segura a sessão. Esses limites podem
+subir em qualquer versão; descer, só numa major ou por segurança.
 
 ## Usar com Claude Code
 
