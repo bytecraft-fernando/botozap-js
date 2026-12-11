@@ -6,7 +6,8 @@
  *   saída pode crescer (campo novo, valor novo num enum, formato novo numa união).
  *
  * As duas comparações são conservadoras: o que elas não sabem provar compatível
- * vira quebra, para alguém olhar.
+ * vira quebra, para alguém olhar. As palavras-chave de JSON Schema que elas não
+ * entendem (`allOf`, `not`, `patternProperties` e afins) só passam iguais.
  */
 type Schema = Record<string, any>;
 
@@ -76,6 +77,11 @@ function entrada(antes: Schema, depois: Schema, contexto: Contexto, caminho: str
         );
         if (!aceito) quebra(`o ramo ${indice} da união deixou de ser aceito`);
       }
+      // Restrição ao lado da união vale para todos os ramos: só passa se já valia.
+      if (b.anyOf && temIrmaos(b)) {
+        if (a.anyOf) quebras.push(...entrada(irmaos(a), irmaos(b), contexto, caminho, profundidade + 1));
+        else quebra("restrição nova ao lado da união");
+      }
       return quebras;
     }
     const tiposAntes = tipos(a);
@@ -109,6 +115,12 @@ function entrada(antes: Schema, depois: Schema, contexto: Contexto, caminho: str
       if (!b.properties?.[campo]) quebra(`o campo ${campo} saiu`);
       else quebras.push(...abaixo(schema as Schema, b.properties[campo], `.${campo}`));
     }
+    if (typeof a.additionalProperties === "object") {
+      // Campo com nome novo: antes, o valor dele cabia nos campos livres tipados.
+      for (const [campo, schema] of Object.entries(b.properties ?? {})) {
+        if (!a.properties?.[campo]) quebras.push(...abaixo(a.additionalProperties, schema as Schema, `.${campo}`));
+      }
+    }
     if (b.additionalProperties === false && a.additionalProperties !== false) quebra("campo extra passou a ser recusado");
     if (typeof b.additionalProperties === "object") {
       if (typeof a.additionalProperties !== "object") quebra("campo extra passou a ter restrição");
@@ -119,13 +131,40 @@ function entrada(antes: Schema, depois: Schema, contexto: Contexto, caminho: str
       if (!a[chave]) quebra(`restrição nova em ${chave}`);
       else quebras.push(...abaixo(a[chave], b[chave], `.${chave}`));
     }
-    for (const chave of ["allOf", "oneOf", "not", "if", "then", "else", "dependentRequired", "contains"]) {
+    for (const chave of ["oneOf", ...SEM_PROVA]) {
       if (b[chave] && JSON.stringify(a[chave]) !== JSON.stringify(b[chave])) {
         quebra(`${chave} mudou sem prova de compatibilidade`);
       }
     }
     return quebras;
   });
+}
+
+/** Palavras-chave que as comparações não sabem provar compatíveis. */
+const SEM_PROVA = [
+  "allOf",
+  "not",
+  "if",
+  "then",
+  "else",
+  "dependentRequired",
+  "dependentSchemas",
+  "contains",
+  "patternProperties",
+  "prefixItems",
+  "unevaluatedProperties",
+  "unevaluatedItems",
+];
+
+/** Restrições que valem para todos os ramos quando ficam ao lado de uma união. */
+const IRMAOS_DA_UNIAO = ["type", "enum", "const", "properties", "required", "additionalProperties", "items"];
+
+function irmaos(schema: Schema): Schema {
+  return Object.fromEntries(IRMAOS_DA_UNIAO.filter((chave) => schema[chave] !== undefined).map((chave) => [chave, schema[chave]]));
+}
+
+function temIrmaos(schema: Schema): boolean {
+  return Object.keys(irmaos(schema)).length > 0;
 }
 
 /** Os ramos de uma união (`anyOf`/`oneOf`, achatados), ou o próprio schema. */
@@ -189,52 +228,154 @@ function quebrasDeDominio(antes: Dominio | undefined, depois: Dominio | undefine
 const ehObjeto = (ramo: Schema) => tipos(ramo).includes("object") || Boolean(ramo.properties);
 const ehLista = (ramo: Schema) => tipos(ramo).includes("array") || Boolean(ramo.items);
 
+/** O índice do candidato com menos quebras; sem candidato, -1. */
+function indiceDoMelhor(candidatos: string[][]): number {
+  return candidatos.reduce(
+    (escolhido, quebras, indice) => (escolhido < 0 || quebras.length < candidatos[escolhido]!.length ? indice : escolhido),
+    -1,
+  );
+}
+
 /** O candidato com menos quebras; sem candidato, nada a comparar. */
 function melhor(candidatos: string[][]): string[] {
-  return candidatos.reduce<string[] | undefined>(
-    (escolhido, quebras) => (!escolhido || quebras.length < escolhido.length ? quebras : escolhido),
-    undefined,
-  ) ?? [];
+  return candidatos[indiceDoMelhor(candidatos)] ?? [];
+}
+
+/**
+ * Os campos que escolhem o formato do objeto numa união publicada (como `type`):
+ * obrigatórios em todo ramo de objeto, com os valores fechados (`const` ou
+ * `enum`). Para cada campo, os valores publicados.
+ */
+function camposDoFormato(objetos: Schema[], raiz: Schema): Map<string, Set<string>> {
+  const campos = new Map<string, Set<string>>();
+  for (const campo of objetos[0]?.required ?? []) {
+    const valores = new Set<string>();
+    const fechado = objetos.every((objeto) => {
+      const schema = objeto.properties?.[campo];
+      if (!schema || !(objeto.required ?? []).includes(campo)) return false;
+      const deCampo = dominio(schema, raiz);
+      if (!deCampo?.size) return false;
+      for (const lista of deCampo.values()) {
+        if (lista === "aberto") return false;
+        for (const valor of lista) valores.add(valor);
+      }
+      return true;
+    });
+    if (fechado) campos.set(campo, valores);
+  }
+  return campos;
+}
+
+/**
+ * Um ramo de objeto de hoje é formato novo quando declara, obrigatório, o campo
+ * que escolhe o formato, com um valor que a versão publicada não tinha. Campo
+ * aberto (`string`) é o ramo do tipo novo da fase 2 (`openTypeUnion`), que só
+ * aceita o valor desconhecido: o JSON Schema não diz isso, e a política pede ao
+ * cliente que trate o formato desconhecido.
+ */
+function ehFormatoNovo(ramo: Schema, campos: Map<string, Set<string>>, raiz: Schema): boolean {
+  return [...campos].some(([campo, publicados]) => {
+    const schema = ramo.properties?.[campo];
+    if (!schema || !(ramo.required ?? []).includes(campo)) return false;
+    const deHoje = dominio(schema, raiz);
+    if (!deHoje?.size) return false;
+    return [...deHoje.values()].every((lista) => lista === "aberto" || [...lista].every((valor) => !publicados.has(valor)));
+  });
+}
+
+/** Resumo das quebras de um ramo de hoje contra o ramo publicado mais parecido. */
+function resumo(quebras: string[]): string {
+  const mostradas = quebras.slice(0, 3).join("; ");
+  return quebras.length > 3 ? `${mostradas}; e mais ${quebras.length - 3}` : mostradas;
 }
 
 /**
  * Saída: o que a versão publicada anunciava continua anunciado.
  * - o tipo JSON não cresce (nada de `null` ou `number` novo onde era `string`);
- * - todo valor de enum ou `const` continua, e valor novo pode entrar;
+ * - todo valor de enum fechado ou `const` continua, e valor novo pode entrar. No
+ *   enum aberto da fase 2 (a lista e `string`), a saída continua aceitando o
+ *   valor conhecido que sai da lista, e isso passa;
  * - todo campo de objeto continua, e o obrigatório continua obrigatório;
- * - campo novo e formato novo numa união (com um tipo que já existia) podem entrar.
- * Cada ramo de objeto (ou de lista) publicado se compara com o ramo de hoje mais parecido.
+ * - campo novo pode entrar.
+ * Nas uniões, nos dois sentidos:
+ * - cada ramo de objeto (ou de lista) publicado se compara com o ramo de hoje mais parecido;
+ * - cada ramo de objeto (ou de lista) de hoje mantém os campos e tipos de algum ramo
+ *   publicado, ou é formato novo, identificado pelo campo que escolhe o formato
+ *   (veja {@link ehFormatoNovo}). Um objeto que vira união com um ramo mais pobre quebra.
  */
 export function quebrasDeSaida(antes: Schema, depois: Schema): string[] {
   return saida(antes, depois, { raizAntes: antes, raizDepois: depois, emCurso: new Set() }, "$", 0);
+}
+
+/** As palavras-chave sem prova no nó e nos ramos dele, por palavra. */
+function semProva(no: Schema, ramosDoNo: Schema[]): Map<string, string> {
+  const nos = ramosDoNo.includes(no) ? ramosDoNo : [no, ...ramosDoNo];
+  const resultado = new Map<string, string>();
+  for (const chave of SEM_PROVA) {
+    const valores = nos.filter((ramo) => ramo[chave] !== undefined).map((ramo) => ramo[chave]);
+    if (valores.length) resultado.set(chave, JSON.stringify(valores));
+  }
+  return resultado;
 }
 
 function saida(antes: Schema, depois: Schema, contexto: Contexto, caminho: string, profundidade: number): string[] {
   conferirProfundidade(profundidade, caminho);
   return compararPar(antes, depois, contexto, (a, b) => {
     const { raizAntes, raizDepois } = contexto;
-    const quebras = quebrasDeDominio(dominio(a, raizAntes), dominio(b, raizDepois)).map(
-      (mensagem) => `${caminho}: ${mensagem}`,
-    );
+    const dominioAntes = dominio(a, raizAntes);
+    const quebras = quebrasDeDominio(dominioAntes, dominio(b, raizDepois)).map((mensagem) => `${caminho}: ${mensagem}`);
     const abaixo = (x: Schema, y: Schema, sufixo: string) =>
       saida(x, y, contexto, `${caminho}${sufixo}`, profundidade + 1);
     const ramosAntes = ramos(a, raizAntes);
     const ramosDepois = ramos(b, raizDepois);
 
+    const desconhecidasAntes = semProva(a, ramosAntes);
+    const desconhecidasDepois = semProva(b, ramosDepois);
+    for (const chave of new Set([...desconhecidasAntes.keys(), ...desconhecidasDepois.keys()])) {
+      if (desconhecidasAntes.get(chave) !== desconhecidasDepois.get(chave)) {
+        quebras.push(`${caminho}: ${chave} mudou sem prova de compatibilidade`);
+      }
+    }
+    if ((a.anyOf || a.oneOf) && temIrmaos(a) && JSON.stringify(irmaos(a)) !== JSON.stringify(irmaos(b))) {
+      quebras.push(`${caminho}: restrição ao lado da união mudou sem prova de compatibilidade`);
+    }
+
+    // Publicado → hoje, e hoje → publicado; a versão publicada que aceitava qualquer valor não garantia nada.
+    const objetosAntes = ramosAntes.filter(ehObjeto);
     const objetosDepois = ramosDepois.filter(ehObjeto);
-    for (const objeto of ramosAntes.filter(ehObjeto)) {
-      quebras.push(...melhor(objetosDepois.map((candidato) => quebrasDeObjeto(objeto, candidato, caminho, abaixo))));
-    }
+    const objetos = objetosAntes.map((objeto) =>
+      objetosDepois.map((candidato) => quebrasDeObjeto(objeto, candidato, caminho, abaixo)),
+    );
+    for (const linha of objetos) quebras.push(...melhor(linha));
+    const listasAntes = ramosAntes.filter(ehLista);
     const listasDepois = ramosDepois.filter(ehLista);
-    for (const lista of ramosAntes.filter((ramo) => ehLista(ramo) && ramo.items)) {
-      quebras.push(
-        ...melhor(
-          listasDepois.map((candidato) =>
-            candidato.items ? abaixo(lista.items, candidato.items, "[]") : [`${caminho}[]: os itens perderam o tipo`],
-          ),
-        ),
-      );
-    }
+    const listas = listasAntes.map((lista) =>
+      listasDepois.map((candidato) => {
+        if (!lista.items) return [];
+        return candidato.items ? abaixo(lista.items, candidato.items, "[]") : [`${caminho}[]: os itens perderam o tipo`];
+      }),
+    );
+    for (const linha of listas) quebras.push(...melhor(linha));
+    if (!dominioAntes) return quebras;
+
+    // O ramo de hoje que já é o par de um ramo publicado teve as quebras contadas acima.
+    const semPar = (matriz: string[][][], indice: number) => {
+      const coluna = matriz.map((linha) => linha[indice]!);
+      const coberto = coluna.some((quebrasDoPar) => quebrasDoPar.length === 0);
+      const jaContado = matriz.some((linha) => indiceDoMelhor(linha) === indice);
+      return coluna.length && !coberto && !jaContado ? resumo(melhor(coluna)) : undefined;
+    };
+    const formatos = camposDoFormato(objetosAntes, raizAntes);
+    objetosDepois.forEach((ramo, indice) => {
+      const perdas = semPar(objetos, indice);
+      if (perdas && !ehFormatoNovo(ramo, formatos, raizDepois)) {
+        quebras.push(`${caminho}: um ramo de hoje perde o que o objeto publicado garantia (${perdas})`);
+      }
+    });
+    listasDepois.forEach((_, indice) => {
+      const perdas = semPar(listas, indice);
+      if (perdas) quebras.push(`${caminho}: um ramo de hoje perde o que a lista publicada garantia (${perdas})`);
+    });
     return quebras;
   });
 }

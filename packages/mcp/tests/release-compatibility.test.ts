@@ -188,6 +188,22 @@ describe("as regras da comparação", () => {
     ]) expect(quebrasDeEntrada(antes!, depois!)).not.toEqual([]);
   });
 
+  it("entrada: recusa restrição ao lado da união, campo novo fora dos campos livres e palavra-chave sem prova", () => {
+    const ramo = objeto({ a: texto });
+    expect(quebrasDeEntrada({ anyOf: [ramo] }, { anyOf: [ramo], required: ["b"], properties: { b: texto } })).toEqual([
+      "$: campo obrigatório novo: b",
+    ]);
+    expect(
+      quebrasDeEntrada(
+        { type: "object", additionalProperties: texto },
+        { type: "object", properties: { x: { type: "number" } }, additionalProperties: texto },
+      ),
+    ).toEqual(["$.x: o tipo encolheu"]);
+    expect(quebrasDeEntrada(objeto({}), { ...objeto({}), patternProperties: { "^x": texto } })).toEqual([
+      "$: patternProperties mudou sem prova de compatibilidade",
+    ]);
+  });
+
   it("saída: recusa campo que sai, tipo trocado, null novo, valor de enum que sai e obrigatório que vira opcional", () => {
     const status = { type: "string", enum: ["active", "ended"] };
     expect(quebrasDeSaida(objeto({ id: texto, nome: texto }), objeto({ id: texto }))).toEqual(["$.nome: o campo saiu"]);
@@ -199,6 +215,38 @@ describe("as regras da comparação", () => {
     expect(quebrasDeSaida(objeto({ id: texto }, ["id"]), objeto({ id: texto }))).toEqual(["$.id: deixou de ser obrigatório"]);
   });
 
+  it("saída: recusa objeto que vira união com um ramo mais pobre, e lista que ganha item de outro tipo", () => {
+    const completo = objeto({ id: texto, nome: texto }, ["id", "nome"]);
+    expect(quebrasDeSaida(objeto({ data: completo }), objeto({ data: { anyOf: [completo, objeto({ id: texto }, ["id"])] } }))).toEqual([
+      "$.data: um ramo de hoje perde o que o objeto publicado garantia ($.data.nome: o campo saiu)",
+    ]);
+    expect(quebrasDeSaida(objeto({ id: texto }, ["id"]), { anyOf: [objeto({ id: texto }, ["id"]), { type: "object" }] })).toEqual([
+      "$: um ramo de hoje perde o que o objeto publicado garantia ($.id: o campo saiu)",
+    ]);
+    // O caso da revisão: o resultado do teste de webhook vira união com um ramo sem `success`.
+    const resultado = objeto({ success: { type: "boolean" }, status_code: { type: "integer" } }, ["success", "status_code"]);
+    const pobre = objeto({ health_status: texto });
+    expect(quebrasDeSaida(objeto({ data: resultado }), objeto({ data: { anyOf: [resultado, pobre] } }))).toEqual([
+      "$.data: um ramo de hoje perde o que o objeto publicado garantia ($.data.success: o campo saiu; $.data.status_code: o campo saiu)",
+    ]);
+    // Um ramo com um formato que já existia, sem os campos dele, não é formato novo.
+    const a = objeto({ type: { const: "a" }, x: texto }, ["type", "x"]);
+    expect(quebrasDeSaida({ anyOf: [a] }, { anyOf: [a, objeto({ type: { const: "a" } }, ["type"])] })).toEqual([
+      "$: um ramo de hoje perde o que o objeto publicado garantia ($.x: o campo saiu)",
+    ]);
+    const lista = (items: Schema) => ({ type: "array", items });
+    expect(quebrasDeSaida(lista(texto), { anyOf: [lista(texto), lista({ type: "number" })] })).toEqual([
+      "$: um ramo de hoje perde o que a lista publicada garantia ($[]: tipo novo: number)",
+    ]);
+  });
+
+  it("saída: palavra-chave sem prova só passa igual", () => {
+    const a = objeto({ a: texto }, ["a"]);
+    const b = objeto({ b: texto }, ["b"]);
+    expect(quebrasDeSaida({ allOf: [a, b] }, { allOf: [a, {}] })).toEqual(["$: allOf mudou sem prova de compatibilidade"]);
+    expect(quebrasDeSaida({ allOf: [a, b] }, { allOf: [a, b] })).toEqual([]);
+  });
+
   it("saída: aceita campo novo, valor novo, enum aberto da fase 2, formato novo numa união e schema recursivo", () => {
     const status = { type: "string", enum: ["active", "ended"] };
     const json = { anyOf: [texto, { type: "null" }, { type: "array", items: { $ref: "#/properties/meta" } }] };
@@ -207,10 +255,25 @@ describe("as regras da comparação", () => {
       [objeto({ status }), objeto({ status: { type: "string", enum: ["active", "ended", "paused"] } })],
       [objeto({ status }), objeto({ status: { anyOf: [status, texto] } })],
       [
-        { type: "array", items: { anyOf: [objeto({ type: { const: "a" }, x: texto })] } },
-        { type: "array", items: { anyOf: [objeto({ type: { const: "a" }, x: texto }), objeto({ type: texto })] } },
+        { type: "array", items: { anyOf: [objeto({ type: { const: "a" }, x: texto }, ["type"])] } },
+        {
+          type: "array",
+          items: { anyOf: [objeto({ type: { const: "a" }, x: texto }, ["type"]), objeto({ type: texto }, ["type"])] },
+        },
       ],
       [objeto({ meta: json }), objeto({ meta: json })],
+      // Formato novo com o valor novo no campo que escolhe o formato.
+      [
+        { anyOf: [objeto({ type: { const: "a" }, x: texto }, ["type", "x"])] },
+        {
+          anyOf: [
+            objeto({ type: { const: "a" }, x: texto }, ["type", "x"]),
+            objeto({ type: { const: "b" }, y: texto }, ["type", "y"]),
+          ],
+        },
+      ],
+      // Um ramo que mantém os campos de um publicado e acrescenta outro.
+      [objeto({ id: texto }, ["id"]), { anyOf: [objeto({ id: texto }, ["id"]), objeto({ id: texto, extra: texto }, ["id"])] }],
     ]) expect(quebrasDeSaida(antes!, depois!)).toEqual([]);
   });
 
