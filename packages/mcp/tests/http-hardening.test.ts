@@ -370,21 +370,271 @@ describe("rate limit HTTP antes da autenticação", () => {
     expect(jsonRpcMessage(limited.json)).toBe("Limite de requisições MCP atingido.");
   });
 
-  it("aplica teto global mesmo com clientes distintos", async () => {
-    const remote = await startRemote({
-      rateLimitPerClientPerMinute: 100,
-      rateLimitGlobalPerMinute: 2,
-    });
-    const request = (ip: string) =>
-      rawHttp(remote.url, {
-        method: "POST",
-        headers: { host: remote.url.host, "fly-client-ip": ip },
-        body: GARBAGE_BODY,
-      });
+});
 
-    expect((await request("203.0.113.1")).status).toBe(401);
-    expect((await request("203.0.113.2")).status).toBe(401);
-    expect((await request("203.0.113.3")).status).toBe(429);
+describe("limite global e teto de validações que falham", () => {
+  const ACCOUNT = "00000000-0000-4000-8000-0000000000c1";
+  const valid = (count: number) => Array.from({ length: count }, (_, i) => `bz_live_valida_${i}`);
+  const principals = (keys: readonly string[]) =>
+    new Map(keys.map((key): [string, ApiIdentity] => [key, { ...fullAccessIdentity, account_id: ACCOUNT }]));
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it("o limite global conta só o pedido com credencial válida, de clientes distintos", async () => {
+    const keys = valid(3);
+    const api = capApi(principals(keys));
+    const { remote } = await startCapped(api, { rateLimitGlobalPerMinute: 2, rateLimitPerClientPerMinute: 100 });
+
+    for (let i = 1; i <= 5; i += 1) {
+      expect(await statusFrom(remote.url, `203.0.113.${i}`)).toBe(401);
+      expect(await statusFrom(remote.url, `203.0.113.${i}`, `bz_live_recusada_${i}`)).toBe(401);
+    }
+    expect(await statusFrom(remote.url, "203.0.113.10", keys[0])).toBe(200);
+    expect(await statusFrom(remote.url, "203.0.113.11", keys[1])).toBe(200);
+    await expectRequestLimit(await postFrom(remote.url, "203.0.113.12", keys[2]));
+  });
+
+  it("o teto de falhas recusa acima do número por cliente, sem ir à API, e a credencial já validada segue", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2026, 11, 11, 12) });
+    const [known, fresh] = valid(2);
+    const api = capApi(principals([known!, fresh!]));
+    const { remote } = await startCapped(api, { authFailureLimitPerClientPerMinute: 3 });
+
+    expect(await statusFrom(remote.url, "203.0.113.20", known)).toBe(200);
+    for (let i = 1; i <= 3; i += 1) {
+      expect(await statusFrom(remote.url, "203.0.113.20", `bz_live_recusada_${i}`)).toBe(401);
+    }
+    expect(meCalls(api)).toBe(4);
+
+    await expectIntrospectionLimit(await postFrom(remote.url, "203.0.113.20", "bz_live_recusada_4"));
+    // A credencial que o processo ainda não validou espera a janela; a validada segue.
+    await expectIntrospectionLimit(await postFrom(remote.url, "203.0.113.20", fresh));
+    expect(await statusFrom(remote.url, "203.0.113.20", known)).toBe(200);
+    expect(meCalls(api)).toBe(4);
+
+    // Outro cliente tem o próprio teto.
+    expect(await statusFrom(remote.url, "203.0.113.21", "bz_live_recusada_5")).toBe(401);
+    expect(await statusFrom(remote.url, "203.0.113.21", fresh)).toBe(200);
+
+    // Na janela seguinte, o primeiro cliente volta a validar.
+    vi.setSystemTime(Date.now() + 60_000);
+    expect(await statusFrom(remote.url, "203.0.113.20", "bz_live_recusada_6")).toBe(401);
+  });
+
+  it("no IPv6, os endereços do mesmo /64 contam juntos, no teto de falhas e no limite por cliente", async () => {
+    const api = capApi(principals([]));
+    const { remote } = await startCapped(api, { authFailureLimitPerClientPerMinute: 2, rateLimitPerClientPerMinute: 4 });
+
+    expect(await statusFrom(remote.url, "2001:db8:1:2::a", "bz_live_recusada_1")).toBe(401);
+    expect(await statusFrom(remote.url, "2001:db8:1:2:ffff::1", "bz_live_recusada_2")).toBe(401);
+    await expectIntrospectionLimit(await postFrom(remote.url, "2001:0db8:0001:0002:0000:0000:0000:000b", "bz_live_recusada_3"));
+    expect(await statusFrom(remote.url, "2001:db8:1:3::a", "bz_live_recusada_4")).toBe(401);
+
+    // O /64 do primeiro cliente já fez 3 pedidos; o 4º passa e o 5º, não.
+    expect(await statusFrom(remote.url, "2001:db8:1:2::c")).toBe(401);
+    await expectRequestLimit(await postFrom(remote.url, "2001:db8:1:2:1:2:3:4"));
+    // O IPv4 escrito como IPv6 conta como o IPv4.
+    for (let i = 0; i < 2; i += 1) expect(await statusFrom(remote.url, "203.0.113.30")).toBe(401);
+    for (let i = 0; i < 2; i += 1) expect(await statusFrom(remote.url, "::ffff:203.0.113.30")).toBe(401);
+    await expectRequestLimit(await postFrom(remote.url, "203.0.113.30"));
+  });
+
+  it("com proxy confiável, o mesmo /64 conta junto pelo CF-Connecting-IP", async () => {
+    const api = capApi(principals([]));
+    const { remote } = await startCapped(api, {
+      trustedProxyCidrs: ["173.245.48.0/20"],
+      authFailureLimitPerClientPerMinute: 2,
+      rateLimitPerClientPerMinute: 4,
+    });
+
+    expect(await statusFrom(remote.url, "2001:db8:9:9::a", "bz_live_recusada_1", true)).toBe(401);
+    expect(await statusFrom(remote.url, "2001:db8:9:9:ffff::1", "bz_live_recusada_2", true)).toBe(401);
+    await expectIntrospectionLimit(await postFrom(remote.url, "2001:db8:9:9::b", "bz_live_recusada_3", true));
+    expect(await statusFrom(remote.url, "2001:db8:9:a::1", "bz_live_recusada_4", true)).toBe(401);
+
+    // O /64 do primeiro cliente já fez 3 pedidos; o 4º passa e o 5º, não.
+    expect(await statusFrom(remote.url, "2001:db8:9:9::c", undefined, true)).toBe(401);
+    await expectRequestLimit(await postFrom(remote.url, "2001:db8:9:9:1::1", undefined, true));
+    // O IPv4 escrito como IPv6 conta como o IPv4.
+    for (let i = 0; i < 2; i += 1) expect(await statusFrom(remote.url, "203.0.113.70", undefined, true)).toBe(401);
+    for (let i = 0; i < 2; i += 1) expect(await statusFrom(remote.url, "::ffff:203.0.113.70", undefined, true)).toBe(401);
+    await expectRequestLimit(await postFrom(remote.url, "203.0.113.70", undefined, true));
+  });
+
+  it("na sessão OAuth aberta, a credencial recusada conta no teto do cliente", async () => {
+    const oauthIdentity: ApiIdentity = {
+      auth_type: "oauth", account_id: ACCOUNT, environment: "live",
+      scopes: ["contacts:read"],
+      user_id: "user-a", client_id: "client-a", grant_id: "grant-a",
+      allowed_routes: ["GET /v1/me", "GET /v1/contacts"],
+    };
+    const api = capApi(new Map([["oauth-sessao", oauthIdentity]]));
+    const { remote } = await startCapped(api, {
+      authFailureLimitPerClientPerMinute: 2,
+      oauthResourceUrl: "https://mcp.example.test/mcp",
+      oauthIssuerUrl: "https://app.example.test",
+    });
+    const [open] = await openSessions(remote.url, 1, () => "oauth-sessao");
+
+    for (const token of ["bz_live_recusada_1", "bz_live_recusada_2"]) {
+      const response = await mcpPost(remote.url, token, LIST_TOOLS, open!.session);
+      await response.text();
+      expect(response.status).toBe(401);
+    }
+    await expectIntrospectionLimit(await mcpPost(remote.url, "bz_live_recusada_3", LIST_TOOLS, open!.session));
+    expect(meCalls(api)).toBe(3);
+    // A credencial da sessão segue atendida.
+    expect(await isLive(remote.url, open!)).toBe(true);
+  });
+
+  it("a validação que falha por outro motivo que não o 401 devolve a vaga", async () => {
+    const outcomes = new Map<string, ApiOutcome>([
+      ["bz_live_indisponivel", 503],
+      ["bz_live_limitada", 429],
+      ["bz_live_proibida", 403],
+      ["bz_live_sem_rede", "network"],
+    ]);
+    const api = capApi(principals([]), undefined, outcomes);
+    const { remote } = await startCapped(api, { authFailureLimitPerClientPerMinute: 2 });
+
+    // Nenhuma dessas falhas fica guardada nem ocupa vaga: cada repetição vai de novo à API.
+    for (let i = 0; i < 3; i += 1) {
+      expect(await statusFrom(remote.url, "203.0.113.80", "bz_live_indisponivel")).toBe(503);
+      expect(await statusFrom(remote.url, "203.0.113.80", "bz_live_limitada")).toBe(429);
+      expect(await statusFrom(remote.url, "203.0.113.80", "bz_live_proibida")).toBe(403);
+      expect(await statusFrom(remote.url, "203.0.113.80", "bz_live_sem_rede")).toBe(503);
+    }
+    expect(meCalls(api)).toBe(12);
+    // O teto segue inteiro para os 401.
+    expect(await statusFrom(remote.url, "203.0.113.80", "bz_live_recusada_1")).toBe(401);
+    expect(await statusFrom(remote.url, "203.0.113.80", "bz_live_recusada_2")).toBe(401);
+    await expectIntrospectionLimit(await postFrom(remote.url, "203.0.113.80", "bz_live_recusada_3"));
+  });
+
+  it("o pedido parado no teto de falhas não gasta a cota global", async () => {
+    const keys = valid(2);
+    const api = capApi(principals(keys));
+    const { remote } = await startCapped(api, { authFailureLimitPerClientPerMinute: 1, rateLimitGlobalPerMinute: 1 });
+
+    expect(await statusFrom(remote.url, "203.0.113.90", "bz_live_recusada_1")).toBe(401);
+    for (let i = 2; i <= 5; i += 1) {
+      await expectIntrospectionLimit(await postFrom(remote.url, "203.0.113.90", `bz_live_recusada_${i}`));
+    }
+    expect(await statusFrom(remote.url, "203.0.113.91", keys[0])).toBe(200);
+    await expectRequestLimit(await postFrom(remote.url, "203.0.113.92", keys[1]));
+  });
+
+  it("o cache do 401 guarda no máximo 2.000 credenciais, e a mais antiga volta à API", async () => {
+    const api = capApi(principals([]));
+    const { remote } = await startCapped(api, {
+      authFailureLimitPerClientPerMinute: 10_000,
+      rateLimitPerClientPerMinute: 10_000,
+    });
+    const rejected = (i: number) => `bz_live_recusada_${i}`;
+
+    // A primeira sozinha, para ser a mais antiga; as outras 2.000 em lotes.
+    expect(await statusFrom(remote.url, "203.0.113.100", rejected(0))).toBe(401);
+    for (let start = 1; start <= 2_000; start += 100) {
+      const batch = Array.from({ length: 100 }, (_, i) => statusFrom(remote.url, "203.0.113.100", rejected(start + i)));
+      expect((await Promise.all(batch)).every((status) => status === 401)).toBe(true);
+    }
+    expect(meCalls(api)).toBe(2_001);
+
+    // A mais recente segue guardada; a mais antiga saiu e vai de novo à API.
+    expect(await statusFrom(remote.url, "203.0.113.100", rejected(2_000))).toBe(401);
+    expect(meCalls(api)).toBe(2_001);
+    expect(await statusFrom(remote.url, "203.0.113.100", rejected(0))).toBe(401);
+    expect(meCalls(api)).toBe(2_002);
+  }, 60_000);
+
+  it("cada limite que recusa deixa um registro só com o motivo, uma vez por janela", async () => {
+    const logs = vi.spyOn(console, "error").mockImplementation(() => {});
+    const keys = valid(2);
+    const api = capApi(principals(keys));
+    const { remote } = await startCapped(api, {
+      authFailureLimitPerClientPerMinute: 1,
+      rateLimitGlobalPerMinute: 1,
+      rateLimitPerClientPerMinute: 3,
+    });
+
+    // Teto de falhas, duas recusas.
+    expect(await statusFrom(remote.url, "203.0.113.110", "bz_live_recusada_1")).toBe(401);
+    await expectIntrospectionLimit(await postFrom(remote.url, "203.0.113.110", "bz_live_recusada_2"));
+    await expectIntrospectionLimit(await postFrom(remote.url, "203.0.113.110", "bz_live_recusada_3"));
+    // Limite por cliente (o cliente já fez 3 pedidos), duas recusas.
+    await expectRequestLimit(await postFrom(remote.url, "203.0.113.110"));
+    await expectRequestLimit(await postFrom(remote.url, "203.0.113.110"));
+    // Limite global, duas recusas.
+    expect(await statusFrom(remote.url, "203.0.113.111", keys[0])).toBe(200);
+    await expectRequestLimit(await postFrom(remote.url, "203.0.113.112", keys[1]));
+    await expectRequestLimit(await postFrom(remote.url, "203.0.113.113", keys[1]));
+
+    const lines = logs.mock.calls.map(([line]) => String(line));
+    expect(lines.filter((line) => line.includes("mcp_request_refused")).map((line) => JSON.parse(line))).toEqual([
+      { event: "mcp_request_refused", reason: "auth_failures" },
+      { event: "mcp_request_refused", reason: "client" },
+      { event: "mcp_request_refused", reason: "global" },
+    ]);
+    expect(lines.join("\n")).not.toContain("203.0.113");
+    expect(lines.join("\n")).not.toContain("bz_live_");
+  });
+
+  it("o 401 em cache não chama a API de novo nem conta de novo no teto", async () => {
+    const api = capApi(principals([]));
+    const { remote } = await startCapped(api, { authFailureLimitPerClientPerMinute: 2 });
+
+    for (let i = 0; i < 5; i += 1) {
+      expect(await statusFrom(remote.url, "203.0.113.40", "bz_live_repetida")).toBe(401);
+    }
+    expect(meCalls(api)).toBe(1);
+    expect(await statusFrom(remote.url, "203.0.113.40", "bz_live_outra")).toBe(401);
+    await expectIntrospectionLimit(await postFrom(remote.url, "203.0.113.40", "bz_live_terceira"));
+    expect(meCalls(api)).toBe(2);
+  });
+
+  it("o token válido de outro usuário no mesmo IP continua atendido enquanto o teto de falhas não estoura", async () => {
+    const keys = valid(4);
+    const api = capApi(principals(keys));
+    const { remote } = await startCapped(api, { authFailureLimitPerClientPerMinute: 3 });
+
+    expect(await statusFrom(remote.url, "203.0.113.50", "bz_live_recusada_1")).toBe(401);
+    expect(await statusFrom(remote.url, "203.0.113.50", "bz_live_recusada_2")).toBe(401);
+    // A validação que dá certo não fica contada no teto.
+    for (const key of keys.slice(0, 3)) expect(await statusFrom(remote.url, "203.0.113.50", key)).toBe(200);
+    expect(await statusFrom(remote.url, "203.0.113.50", "bz_live_recusada_3")).toBe(401);
+    await expectIntrospectionLimit(await postFrom(remote.url, "203.0.113.50", keys[3]));
+  });
+
+  it("validações simultâneas do mesmo cliente não passam do teto", async () => {
+    let arrived = 0;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const api = capApi(principals([]), async () => {
+      arrived += 1;
+      await held;
+    });
+    const { remote } = await startCapped(api, { authFailureLimitPerClientPerMinute: 3 });
+
+    let refused = 0;
+    const statuses = Array.from({ length: 6 }, (_, i) =>
+      postFrom(remote.url, "203.0.113.60", `bz_live_simultanea_${i}`).then(async (response) => {
+        await response.text();
+        if (response.status === 429) refused += 1;
+        return response.status;
+      }));
+    try {
+      // As que passam do teto voltam logo; as outras esperam a API.
+      await waitUntil(() => refused === 3 && arrived === 3, 2_000);
+    } finally {
+      release();
+    }
+    expect((await Promise.all(statuses)).sort()).toEqual([401, 401, 401, 429, 429, 429]);
+    expect(meCalls(api)).toBe(3);
   });
 });
 
@@ -688,21 +938,36 @@ class CountingEventSignal implements EventSignalSource {
 type CapApi = ReturnType<typeof capApi>;
 type OpenedSession = { token: string; session: string };
 
-/** API dublê: `/me` devolve a identidade do token; `/contacts` espera enquanto o token está segurado. */
-function capApi(principals: ReadonlyMap<string, ApiIdentity>, beforeMe?: () => Promise<void>) {
+/** Desfecho forçado do `/v1/me` para um token: status de erro da API ou falha de rede. */
+type ApiOutcome = number | "network";
+
+/**
+ * API dublê: `/me` devolve a identidade do token (ou o desfecho forçado em
+ * `outcomes`); `/contacts` espera enquanto o token está segurado.
+ */
+function capApi(
+  principals: ReadonlyMap<string, ApiIdentity>,
+  beforeMe?: () => Promise<void>,
+  outcomes?: ReadonlyMap<string, ApiOutcome>,
+) {
   const held = new Map<string, { promise: Promise<void>; release: () => void }>();
   let contactsInFlight = 0;
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const token = new Headers(init?.headers).get("Authorization")?.replace(/^Bearer /, "") ?? "";
     const path = new URL(String(input)).pathname;
+    if (path === "/v1/me") {
+      await beforeMe?.();
+      const outcome = outcomes?.get(token);
+      if (outcome === "network") throw new TypeError("fetch failed");
+      if (outcome !== undefined) {
+        return Response.json({ error: { code: "falha", message: "Falha da API." } }, { status: outcome });
+      }
+    }
     const principal = principals.get(token);
     if (!principal) {
       return Response.json({ error: { code: "unauthorized", message: "Chave inválida." } }, { status: 401 });
     }
-    if (path === "/v1/me") {
-      await beforeMe?.();
-      return Response.json({ data: principal });
-    }
+    if (path === "/v1/me") return Response.json({ data: principal });
     if (path === "/v1/contacts") {
       contactsInFlight += 1;
       try {
@@ -776,6 +1041,50 @@ function arriveTogether(count: number): () => Promise<void> {
     if (arrived === count) releaseAll();
     await barrier;
   };
+}
+
+const CLOUDFLARE_PROXY = "173.245.48.10";
+
+/**
+ * `initialize` vindo do cliente `ip`. Sem proxy confiável, o `Fly-Client-IP`
+ * identifica o cliente; `viaProxy` manda o pedido pelo proxy confiável, com o
+ * cliente no `CF-Connecting-IP`.
+ */
+function postFrom(url: URL, ip: string, token?: string, viaProxy = false): Promise<Response> {
+  return fetch(url, {
+    method: "POST",
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+      ...(viaProxy ? { "fly-client-ip": CLOUDFLARE_PROXY, "cf-connecting-ip": ip } : { "fly-client-ip": ip }),
+    },
+    body: JSON.stringify(INITIALIZE),
+  });
+}
+
+async function statusFrom(url: URL, ip: string, token?: string, viaProxy = false): Promise<number> {
+  const response = await postFrom(url, ip, token, viaProxy);
+  await response.text();
+  return response.status;
+}
+
+function meCalls(api: CapApi): number {
+  return api.fetch.mock.calls.filter(([input]) => new URL(String(input)).pathname === "/v1/me").length;
+}
+
+async function expectRequestLimit(response: Response): Promise<void> {
+  const payload = await response.json();
+  expect(response.status).toBe(429);
+  expect(response.headers.get("retry-after")).toBe("60");
+  expect(jsonRpcMessage(payload)).toBe("Limite de requisições MCP atingido.");
+}
+
+async function expectIntrospectionLimit(response: Response): Promise<void> {
+  const payload = await response.json();
+  expect(response.status).toBe(429);
+  expect(response.headers.get("retry-after")).toBe("60");
+  expect(jsonRpcMessage(payload)).toBe("Limite de introspecção atingido.");
 }
 
 async function postInitialize(url: URL, token: string) {
