@@ -1001,6 +1001,66 @@ describe("teto de sessões por Conta e pela memória do processo", () => {
     }
   });
 
+  it("o POST com corpo inválido não deixa a sessão contada como em andamento", async () => {
+    const api = capApi(keyPrincipals);
+    const { remote, eventSignal } = await startCapped(api, { maxSessionsPerAccount: 1 });
+    const [open] = await openSessions(remote.url, 1, () => KEYS_A[0]!);
+    const invalid = await fetch(remote.url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${open!.token}`,
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+        "Mcp-Session-Id": open!.session,
+      },
+      body: "isto-nao-e-json",
+    });
+    await invalid.text();
+    expect(invalid.status).toBe(500);
+
+    // O pedido terminou com erro: a sessão volta a poder ceder a vaga da Conta.
+    expect((await openSession(remote.url, KEYS_A[1]!)).status).toBe(200);
+    expect(eventSignal.count).toBe(1);
+    expect(await isLive(remote.url, open!)).toBe(false);
+  });
+
+  it("a credencial recusada na sessão OAuth não renova o prazo dela", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const start = Date.now();
+    const oauthIdentity: ApiIdentity = {
+      auth_type: "oauth", account_id: ACCOUNT_A, environment: "live",
+      scopes: ["contacts:read"],
+      user_id: "user-a", client_id: "client-a", grant_id: "grant-a",
+      allowed_routes: ["GET /v1/me", "GET /v1/contacts"],
+    };
+    const api = capApi(new Map([["oauth-sessao", oauthIdentity]]));
+    const { remote } = await startCapped(api, {
+      oauthResourceUrl: "https://mcp.example.test/mcp",
+      oauthIssuerUrl: "https://app.example.test",
+    });
+    const [open] = await openSessions(remote.url, 1, () => "oauth-sessao");
+    const heap = v8.getHeapStatistics();
+    const spy = vi.spyOn(v8, "getHeapStatistics")
+      .mockReturnValue({ ...heap, heap_size_limit: 1_000, used_heap_size: 701 });
+
+    // O POST aceito 1 s antes mantém a sessão: ela não cede.
+    vi.setSystemTime(start + 60_000);
+    expect(await isLive(remote.url, open!)).toBe(true);
+    vi.setSystemTime(start + 61_000);
+    expectSessionLimit(await openSession(remote.url, "oauth-sessao"));
+    // Este POST aceito também renova o prazo, agora.
+    expect(await isLive(remote.url, open!)).toBe(true);
+
+    // 61 s depois do último uso, um POST com uma credencial que a API recusa não renova o prazo.
+    vi.setSystemTime(start + 122_000);
+    const refused = await mcpPost(remote.url, "bz_live_recusada", LIST_TOOLS, open!.session);
+    await refused.text();
+    expect(refused.status).toBe(401);
+    expectSessionLimit(await openSession(remote.url, "oauth-sessao"));
+    spy.mockRestore();
+    expect(await isLive(remote.url, open!)).toBe(false);
+  });
+
   it("sem memória para montar a sessão nova, nenhuma sessão fecha para dar vaga a ela", async () => {
     const keys = ["bz_live_vaga_1", "bz_live_vaga_2", "bz_live_vaga_3", "bz_live_vaga_4"];
     let together: (() => Promise<void>) | undefined;
