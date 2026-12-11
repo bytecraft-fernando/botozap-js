@@ -31,7 +31,10 @@
 //
 // Sem argumento, o candidato é o commit da versão. Num commit com changeset pendente não
 // há o que preparar: o smoke avisa e pula, com código 0, sem chamar a API. No GitHub
-// Actions, o aviso sai também como aviso da rodada e no resumo do job.
+// Actions, o aviso sai também como aviso da rodada.
+//
+// No GitHub Actions, o resumo do job registra o desfecho, qualquer que seja: pulado,
+// aprovado ou reprovado (com o candidato e as versões instaladas) ou não concluído.
 //
 // Garantias:
 //   - Só roda com chave sandbox (`bz_sandbox_`, em BOTOZAP_API_KEY) e com a URL da API
@@ -49,8 +52,9 @@
 //   - O `GET /v1/me` tem prazo de 30 s, e as conferências, de 5 min. A pasta temporária
 //     é apagada no fim, inclusive quando esse prazo estoura.
 //
-// SMOKE_PRAZO_EVENTOS_MS muda o prazo de cada espera por Eventos (60 s por padrão); o
-// teste usa um prazo curto para reprovar sem esperar um minuto.
+// SMOKE_PRAZO_EVENTOS_MS muda o prazo de cada espera por Eventos (60 s por padrão), e
+// SMOKE_PRAZO_CONFERENCIAS_MS, o das conferências (5 min); o teste usa prazos curtos para
+// reprovar sem esperar minutos.
 import { spawn, spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -133,10 +137,20 @@ export function semCredencial(env) {
   return copia;
 }
 
-/** O prazo de cada espera por Eventos: SMOKE_PRAZO_EVENTOS_MS, se for um inteiro positivo. Pura. */
+/** O prazo em ms da variável `nome`, se for um inteiro positivo; senão, `padrao`. Pura. */
+function prazoDoAmbiente(env, nome, padrao) {
+  const ms = Number(env[nome]);
+  return Number.isInteger(ms) && ms > 0 ? ms : padrao;
+}
+
+/** O prazo de cada espera por Eventos: SMOKE_PRAZO_EVENTOS_MS, ou 60 s. Pura. */
 export function prazoDosEventos(env) {
-  const ms = Number(env.SMOKE_PRAZO_EVENTOS_MS);
-  return Number.isInteger(ms) && ms > 0 ? ms : PRAZO_EVENTOS_MS;
+  return prazoDoAmbiente(env, "SMOKE_PRAZO_EVENTOS_MS", PRAZO_EVENTOS_MS);
+}
+
+/** O prazo das conferências, do vigia: SMOKE_PRAZO_CONFERENCIAS_MS, ou 5 min. Pura. */
+export function prazoDasConferencias(env) {
+  return prazoDoAmbiente(env, "SMOKE_PRAZO_CONFERENCIAS_MS", PRAZO_CONFERENCIAS_MS);
 }
 
 /**
@@ -349,29 +363,35 @@ function rodar(comando, args, cwd) {
   if (rodada.status !== 0) throw new Error(`${path.basename(comando)} ${args.join(" ")} saiu com ${rodada.status ?? rodada.signal}`);
 }
 
-/** Confere os tarballs contra o publicacao.json do preparar e diz de que commit eles são. */
+/** Confere os tarballs contra o publicacao.json do preparar e devolve de que commit eles são. */
 function conferirTarballs(pasta, log) {
   const registro = lerRegistro(pasta);
   for (const pacote of registro.pacotes) conferirArquivo(pasta, pacote);
-  log(`Candidato: os tarballs do release:preparar no commit ${registro.commit}`);
+  const candidato = `os tarballs do release:preparar no commit ${registro.commit}`;
+  log(`Candidato: ${candidato}`);
   for (const pacote of registro.pacotes) log(`  ${pacote.nome}@${pacote.versao} ${pacote.integrity}`);
+  return candidato;
 }
 
-/** O consumidor com os três pacotes do candidato instalados. Sem `--consumidor`, ele nasce em `pasta`. */
+/**
+ * O consumidor com os três pacotes do candidato instalados e de onde eles vêm. Sem
+ * `--consumidor`, ele nasce em `pasta`.
+ */
 function montarConsumidor(origem, pasta, log) {
-  if (origem.tipo === "consumidor") return origem.pasta;
+  if (origem.tipo === "consumidor") return { consumidor: origem.pasta, candidato: "o consumidor já instalado (--consumidor)" };
   // O preparar roda aqui dentro, e não pelo `release:preparar`: o smoke não publica, e o
   // "próximo passo" do comando apontaria para uma pasta que some no fim.
   const fonte = origem.tipo === "preparar" ? { tipo: "tarballs", pasta: preparar(path.join(pasta, "preparar")).pasta } : origem;
-  if (fonte.tipo === "tarballs") conferirTarballs(fonte.pasta, log);
-  else log(`Candidato: @botozap/sdk, @botozap/cli e @botozap/mcp ${fonte.versao}, do registro do npm`);
+  const candidato =
+    fonte.tipo === "tarballs" ? conferirTarballs(fonte.pasta, log) : `@botozap/sdk, @botozap/cli e @botozap/mcp ${fonte.versao}, do registro do npm`;
+  if (fonte.tipo !== "tarballs") log(`Candidato: ${candidato}`);
   const consumidor = path.join(pasta, "consumidor");
   mkdirSync(consumidor);
   const { workspace, pacotes } = instalacao(fonte);
   writeFileSync(path.join(consumidor, "package.json"), '{ "name": "botozap-smoke-candidato", "private": true }\n');
   writeFileSync(path.join(consumidor, "pnpm-workspace.yaml"), workspace);
   rodar("pnpm", ["add", ...pacotes], consumidor);
-  return consumidor;
+  return { consumidor, candidato };
 }
 
 /** A versão instalada de cada pacote; do npm, tem de ser a pedida. */
@@ -761,43 +781,54 @@ async function conferir(r, log) {
   return falharam;
 }
 
+/** No GitHub Actions, acrescenta ao resumo do job o desfecho e um parágrafo por linha. */
+function resumirNoJob(env, desfecho, linhas) {
+  if (env.GITHUB_ACTIONS !== "true" || !env.GITHUB_STEP_SUMMARY) return;
+  appendFileSync(env.GITHUB_STEP_SUMMARY, `### Smoke do candidato no sandbox: ${desfecho}\n\n${linhas.join("\n\n")}\n`);
+}
+
 /** Avisa o pulo no log e, no GitHub Actions, como aviso da rodada e no resumo do job. */
 function avisarPulo(motivo, env) {
   console.log(`Smoke do candidato no sandbox: pulado. ${motivo}`);
-  if (env.GITHUB_ACTIONS !== "true") return;
-  console.log(`::warning title=Smoke do candidato pulado::${motivo}`);
-  if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `### Smoke do candidato no sandbox: pulado\n\n${motivo}\n`);
+  if (env.GITHUB_ACTIONS === "true") console.log(`::warning title=Smoke do candidato pulado::${motivo}`);
+  resumirNoJob(env, "pulado", [motivo]);
 }
 
 /**
- * Confere a chave, instala o candidato e roda as conferências. Toda linha sai sem a chave
- * e sem identificadores, e a pasta temporária some no fim, até no estouro do prazo.
+ * Confere a chave, instala o candidato e roda as conferências. Toda linha, no log e no
+ * resumo do job, sai sem a chave e sem identificadores, e a pasta temporária some no
+ * fim, até no estouro do prazo.
  */
 async function verificarCandidato(origem, lida, env) {
   const limpo = (texto) => semIdentificadores(mascarar(texto, lida.chave));
   const log = (texto) => process.stdout.write(`${limpo(texto)}\n`);
+  const resumir = (desfecho, linhas) => resumirNoJob(env, desfecho, linhas.map(limpo));
+  const naoConcluiu = (motivo) => {
+    process.stderr.write(`${limpo(`Smoke do candidato no sandbox: ${motivo}`)}\n`);
+    resumir("não concluído", [motivo]);
+  };
   const pasta = mkdtempSync(path.join(tmpdir(), "botozap-smoke-candidato-"));
   const apagar = () => rmSync(pasta, { recursive: true, force: true });
   try {
     log(`Smoke do candidato no sandbox: chave ${PREFIXO}*** em ${lida.url}`);
     await conferirIdentidade(lida);
-    const consumidor = montarConsumidor(origem, pasta, log);
-    log(`Instalados: ${versoesInstaladas(consumidor, origem).join(", ")}\n`);
+    const { consumidor, candidato } = montarConsumidor(origem, pasta, log);
+    const instalados = `Instalados: ${versoesInstaladas(consumidor, origem).join(", ")}`;
+    log(`${instalados}\n`);
+    const prazo = prazoDasConferencias(env);
     const vigia = setTimeout(() => {
-      process.stderr.write(`Smoke do candidato no sandbox: as conferências passaram de ${PRAZO_CONFERENCIAS_MS / 60_000} min\n`);
+      naoConcluiu(`as conferências passaram de ${prazo / 1000} s`);
       apagar();
       process.exit(1);
-    }, PRAZO_CONFERENCIAS_MS);
+    }, prazo);
     const rodada = novaRodada(consumidor, lida, { pasta, prazoEventosMs: prazoDosEventos(env) });
     const falharam = await conferir(rodada, log).finally(() => clearTimeout(vigia));
-    if (falharam.length > 0) {
-      log(`\nSmoke do candidato no sandbox: reprovado em ${falharam.join(", ")}.`);
-      return 1;
-    }
-    log("\nSmoke do candidato no sandbox: aprovado.");
-    return 0;
+    const desfecho = falharam.length > 0 ? `reprovado em ${falharam.join(", ")}` : "aprovado";
+    log(`\nSmoke do candidato no sandbox: ${desfecho}.`);
+    resumir(desfecho, [`Candidato: ${candidato}`, instalados]);
+    return falharam.length > 0 ? 1 : 0;
   } catch (erro) {
-    process.stderr.write(`${limpo(`Smoke do candidato no sandbox: ${descrever(erro)}`)}\n`);
+    naoConcluiu(descrever(erro));
     return 1;
   } finally {
     apagar();

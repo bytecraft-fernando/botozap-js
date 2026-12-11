@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -24,6 +24,7 @@ import {
   lerArgumentos,
   mascarar,
   motivoDoPulo,
+  prazoDasConferencias,
   prazoDosEventos,
   PREFIXO,
   problemasDaReconexao,
@@ -204,10 +205,12 @@ async function servirApi(chave, rotear, eventos) {
  *   - `codigoDaFalha`: o erro do failed do 002 (131026 por padrão);
  *   - `recusaDoTemplate`: o template ao 002 volta 400 com essa mensagem;
  *   - `mcpErrado`: o MCP lê o stream repetindo e perdendo Evento, e o recibo do
- *     send_message volta sem `sandbox`.
+ *     send_message volta sem `sandbox`;
+ *   - `mcpSemVolta`: o MCP aberto de novo (o do segundo GET /v1/me) não recupera nada pelo
+ *     cursor: toda página de Eventos que ele pede volta vazia, com o cursor que ele mandou.
  */
 async function apiDoSandbox(chave, opcoes = {}) {
-  const { eventosIniciais = [], me, passoMs = 40, codigoDaFalha = 131026, recusaDoTemplate, mcpErrado = false } = opcoes;
+  const { eventosIniciais = [], me, passoMs = 40, codigoDaFalha = 131026, recusaDoTemplate, mcpErrado = false, mcpSemVolta = false } = opcoes;
   const mensagens = [];
   const eventos = [];
   const { acrescentar, ciclo } = cicloDoSandbox({ eventos, mensagens, passoMs, codigoDaFalha });
@@ -231,8 +234,10 @@ async function apiDoSandbox(chave, opcoes = {}) {
     if (mcpErrado && programa === "mcp") delete recibo.sandbox;
     return [201, recibo];
   };
+  let aberturasDoMcp = 0;
   const eventosDepois = (params, programa) => {
     const after = Number(params.get("after") ?? "0");
+    if (mcpSemVolta && programa === "mcp" && aberturasDoMcp > 1) return [200, { data: [], paging: { cursor: String(after), next: null, has_more: false } }];
     const limit = Number(params.get("limit") ?? "100");
     const depois = eventos.filter((evento) => Number(evento.cursor) > after);
     const pagina = depois.slice(0, limit);
@@ -243,6 +248,7 @@ async function apiDoSandbox(chave, opcoes = {}) {
   };
   const rotear = ({ metodo, caminho, params, corpo, programa }) => {
     if (metodo === "GET" && caminho === "/me") {
+      if (programa === "mcp") aberturasDoMcp += 1;
       return me ?? [200, { data: { account_id: CONTA, account_name: "Conta do teste", environment: "sandbox", scopes: ESCOPOS_DA_CHAVE, auth_type: "api_key" } }];
     }
     if (metodo === "POST" && caminho === "/messages") return enviar(corpo, programa);
@@ -256,8 +262,11 @@ async function apiDoSandbox(chave, opcoes = {}) {
   return servirApi(chave, rotear, eventos);
 }
 
-/** Roda o script como o CI roda, com a guarda de rede em todo processo; nunca com o ambiente do BotoZap de quem testa. */
-function rodarSmoke(argv, extra) {
+/**
+ * Roda o script (ou uma cópia dele) como o CI roda, com a guarda de rede em todo processo;
+ * nunca com o ambiente do BotoZap de quem testa.
+ */
+function rodarSmoke(argv, extra, script = SCRIPT) {
   const pasta = pastaTemporaria("botozap-smoke-candidato-rede-");
   const rede = path.join(pasta, "rede.log");
   const env = {
@@ -266,11 +275,11 @@ function rodarSmoke(argv, extra) {
     CLIENTE_CLI_REDE: rede,
     ...extra,
   };
-  for (const nome of ["FORCE_COLOR", "GITHUB_ACTIONS", "GITHUB_STEP_SUMMARY", "SMOKE_PRAZO_EVENTOS_MS"]) {
+  for (const nome of ["FORCE_COLOR", "GITHUB_ACTIONS", "GITHUB_STEP_SUMMARY", "SMOKE_PRAZO_EVENTOS_MS", "SMOKE_PRAZO_CONFERENCIAS_MS"]) {
     if (!(nome in (extra ?? {}))) delete env[nome];
   }
   return new Promise((resolve, reject) => {
-    const filho = spawn(process.execPath, [SCRIPT, ...argv], { env, stdio: ["ignore", "pipe", "pipe"] });
+    const filho = spawn(process.execPath, [script, ...argv], { env, stdio: ["ignore", "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";
     filho.stdout.on("data", (parte) => (stdout += parte));
@@ -378,10 +387,13 @@ test("antes de o MCP voltar, o stream já tem o read do primeiro envio e o deliv
   assert.equal(eventosComOMcpForaDoAr(undefined, semNinguem).length, 2);
 });
 
-test("o prazo das esperas por Eventos e o pulo sem versão num commit com changeset pendente", () => {
+test("o prazo das esperas por Eventos, o das conferências e o pulo sem versão num commit com changeset pendente", () => {
   assert.equal(prazoDosEventos({}), 60_000);
   assert.equal(prazoDosEventos({ SMOKE_PRAZO_EVENTOS_MS: "5000" }), 5_000);
   for (const invalido of ["0", "-1", "1.5", "x"]) assert.equal(prazoDosEventos({ SMOKE_PRAZO_EVENTOS_MS: invalido }), 60_000, invalido);
+  assert.equal(prazoDasConferencias({}), 300_000);
+  assert.equal(prazoDasConferencias({ SMOKE_PRAZO_CONFERENCIAS_MS: "1500" }), 1_500);
+  assert.equal(prazoDasConferencias({ SMOKE_PRAZO_EVENTOS_MS: "1500" }), 300_000, "cada prazo tem a sua variável");
   assert.equal(motivoDoPulo({ tipo: "preparar" }, []), null);
   assert.equal(motivoDoPulo({ tipo: "npm", versao: "1.0.0-rc.0" }, ["a.md"]), null);
   assert.equal(motivoDoPulo({ tipo: "tarballs", pasta: "/p" }, ["a.md"]), null);
@@ -485,16 +497,24 @@ test("aprova o candidato contra a API local, sem rede e sem mostrar a chave", as
   const chave = novaChave();
   // Passos de 500 ms, como o sandbox de verdade (1,2 s): os Eventos nascem depois do envio.
   const api = await apiDoSandbox(chave, { passoMs: 500 });
+  const resumo = path.join(pastaTemporaria("botozap-smoke-candidato-resumo-"), "resumo.md");
   try {
-    const rodada = await rodarSmoke(["--consumidor", consumidor], { BOTOZAP_API_KEY: chave, BOTOZAP_API_URL: api.url });
+    const extra = { BOTOZAP_API_KEY: chave, BOTOZAP_API_URL: api.url, GITHUB_ACTIONS: "true", GITHUB_STEP_SUMMARY: resumo };
+    const rodada = await rodarSmoke(["--consumidor", consumidor], extra);
     assert.equal(rodada.status, 0, `${rodada.stdout}\n${rodada.stderr}`);
     for (const conferencia of ["SDK", "erros", "CLI em script", "MCP stdio", "isolamento"]) {
       assert.match(rodada.stdout, new RegExp(`^ok {6}${conferencia}: `, "m"), conferencia);
     }
     assert.match(rodada.stdout, /^Smoke do candidato no sandbox: chave bz_sandbox_\*\*\* em http:\/\/127\.0\.0\.1:\d+\/api\/v1$/m);
-    assert.match(rodada.stdout, /^Instalados: @botozap\/sdk@[^,]+, @botozap\/cli@[^,]+, @botozap\/mcp@\S+$/m);
+    const instalados = rodada.stdout.match(/^Instalados: @botozap\/sdk@[^,]+, @botozap\/cli@[^,]+, @botozap\/mcp@\S+$/m)?.[0];
+    assert.ok(instalados, rodada.stdout);
     assert.match(rodada.stdout, /cliente MCP: @modelcontextprotocol\/sdk@\d+\.\d+\.\d+ do @botozap\/mcp instalado/);
     assert.match(rodada.stdout, /Smoke do candidato no sandbox: aprovado\.$/m);
+    // O aprovado fica no resumo do job, com o candidato e as versões instaladas.
+    assert.equal(
+      readFileSync(resumo, "utf8"),
+      `### Smoke do candidato no sandbox: aprovado\n\nCandidato: o consumidor já instalado (--consumidor)\n\n${instalados}\n`,
+    );
     assert.equal(rodada.stderr, "");
     assert.equal(rodada.barradas, "", "conexão para fora da máquina");
     semVazamento(rodada, chave);
@@ -570,14 +590,18 @@ test("a chave de outro ambiente no GET /v1/me para o smoke antes de qualquer env
   }
 });
 
-test("a máscara vale no erro: a resposta da API que repete a chave sai mascarada", async () => {
+test("a máscara vale no erro: a resposta da API que repete a chave sai mascarada, no log e no resumo do job", async () => {
   const chave = novaChave();
   const me = [401, { error: { code: "unauthorized", message: `A chave ${chave} expirou.` } }];
   const api = await apiDoSandbox(chave, { me });
+  const resumo = path.join(pastaTemporaria("botozap-smoke-candidato-resumo-"), "resumo.md");
   try {
-    const rodada = await rodarSmoke(["--consumidor", consumidor], { BOTOZAP_API_KEY: chave, BOTOZAP_API_URL: api.url });
+    const extra = { BOTOZAP_API_KEY: chave, BOTOZAP_API_URL: api.url, GITHUB_ACTIONS: "true", GITHUB_STEP_SUMMARY: resumo };
+    const rodada = await rodarSmoke(["--consumidor", consumidor], extra);
     assert.equal(rodada.status, 1);
-    assert.match(rodada.stderr, /a API recusou a chave no GET \/v1\/me \(401 unauthorized: A chave bz_sandbox_\*\*\* expirou\.\)/);
+    const motivo = "a API recusou a chave no GET /v1/me (401 unauthorized: A chave bz_sandbox_*** expirou.)";
+    assert.equal(rodada.stderr, `Smoke do candidato no sandbox: ${motivo}\n`);
+    assert.equal(readFileSync(resumo, "utf8"), `### Smoke do candidato no sandbox: não concluído\n\n${motivo}\n`);
     semVazamento(rodada, chave);
   } finally {
     await api.fechar();
@@ -610,14 +634,17 @@ test("reprova o isolamento com um Evento de outro ambiente no stream, sem imprim
   }
 });
 
-test("uma conferência que falha com a chave e um id da Conta na mensagem sai sem os dois", async () => {
+test("uma conferência que falha com a chave e um id da Conta na mensagem sai sem os dois, e o reprovado fica no resumo", async () => {
   const chave = novaChave();
   const api = await apiDoSandbox(chave, { recusaDoTemplate: `Template recusado para a chave ${chave} na Conta ${CONTA}.` });
+  const resumo = path.join(pastaTemporaria("botozap-smoke-candidato-resumo-"), "resumo.md");
   try {
-    const rodada = await rodarSmoke(["--consumidor", consumidor], { BOTOZAP_API_KEY: chave, BOTOZAP_API_URL: api.url });
+    const extra = { BOTOZAP_API_KEY: chave, BOTOZAP_API_URL: api.url, GITHUB_ACTIONS: "true", GITHUB_STEP_SUMMARY: resumo };
+    const rodada = await rodarSmoke(["--consumidor", consumidor], extra);
     assert.equal(rodada.status, 1, rodada.stdout);
     assert.match(rodada.stdout, /^FALHOU {2}SDK:\n {2}- invalid_template \(400\): Template recusado para a chave bz_sandbox_\*\*\* na Conta <uuid>\.$/m);
     assert.match(rodada.stdout, /Smoke do candidato no sandbox: reprovado em SDK\.$/m);
+    assert.match(readFileSync(resumo, "utf8"), /^### Smoke do candidato no sandbox: reprovado em SDK\n\nCandidato: .+\n\nInstalados: @botozap\/sdk@/);
     semVazamento(rodada, chave);
     assert.ok(!`${rodada.stdout}${rodada.stderr}`.includes(CONTA), "o id da Conta saiu no log");
   } finally {
@@ -650,6 +677,92 @@ test("reprova o MCP que repete e perde Evento na reconexão, e o recibo do send_
     assert.match(falhas, /^ {2}- o MCP repetiu Evento \(cursores [\d, ]+\)$/m);
     assert.match(falhas, /^ {2}- o MCP perdeu Evento \(cursores [\d, ]+\)$/m);
     assert.match(rodada.stdout, /Smoke do candidato no sandbox: reprovado em MCP stdio\.$/m);
+  } finally {
+    await api.fechar();
+  }
+});
+
+test("reprova o MCP aberto de novo que não lê pelo cursor até onde o stream já ia com ele fora do ar", async () => {
+  // O segundo processo não recebe nada pelo cursor: só a exigência de ler até o fim do
+  // stream, medido pelo SDK antes de ele abrir, reprova. A comparação entre o MCP e o
+  // SDK sozinha não vê nada, porque se limita ao que o MCP leu.
+  const chave = novaChave();
+  const api = await apiDoSandbox(chave, { mcpSemVolta: true });
+  try {
+    const extra = { BOTOZAP_API_KEY: chave, BOTOZAP_API_URL: api.url, SMOKE_PRAZO_EVENTOS_MS: "5000" };
+    const rodada = await rodarSmoke(["--consumidor", consumidor], extra);
+    assert.equal(rodada.status, 1, rodada.stdout);
+    const falhas = rodada.stdout.match(/^FALHOU {2}MCP stdio:\n((?: {2}- .*\n)+)/m)?.[1] ?? "";
+    const [, leu, ia] =
+      /^ {2}- o processo aberto de novo não recuperou pelo cursor os Eventos que entraram com o MCP fora do ar \(leu até o cursor (\d+), e o stream já ia até o (\d+)\)\n$/.exec(falhas) ??
+      assert.fail(rodada.stdout);
+    assert.ok(Number(leu) < Number(ia), `${leu} < ${ia}`);
+    assert.match(rodada.stdout, /Smoke do candidato no sandbox: reprovado em MCP stdio\.$/m);
+  } finally {
+    await api.fechar();
+  }
+});
+
+test("sem argumento, o preparar e o que ele roda nascem sem as variáveis do BotoZap", async () => {
+  // Uma cópia dos scripts fora do repositório: sem .changeset, o smoke não pula e chega ao
+  // preparar, que começa pelo git. O git falso anota os nomes das variáveis do BotoZap
+  // que recebeu, nunca o valor, e falha, e o preparar para ali.
+  const raiz = pastaTemporaria("botozap-smoke-candidato-raiz-");
+  cpSync(path.join(ROOT, "scripts"), path.join(raiz, "scripts"), { recursive: true });
+  mkdirSync(path.join(raiz, "bin"));
+  const anotado = path.join(raiz, "git.log");
+  const gitFalso = path.join(raiz, "git-falso.cjs");
+  writeFileSync(
+    gitFalso,
+    `const nomes = Object.keys(process.env).filter((nome) => nome.startsWith("BOTOZAP_")).sort();
+require("node:fs").appendFileSync(${JSON.stringify(anotado)}, "git " + process.argv.slice(2).join(" ") + ": [" + nomes.join(", ") + "]\\n");
+process.exit(1);
+`,
+  );
+  writeFileSync(path.join(raiz, "bin/git"), `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(gitFalso)} "$@"\n`);
+  chmodSync(path.join(raiz, "bin/git"), 0o755);
+  const chave = novaChave();
+  const api = await apiDoSandbox(chave);
+  try {
+    const extra = {
+      BOTOZAP_API_KEY: chave,
+      BOTOZAP_API_URL: api.url,
+      BOTOZAP_CONFIG_DIR: path.join(raiz, "config"),
+      PATH: `${path.join(raiz, "bin")}${path.delimiter}${process.env.PATH}`,
+    };
+    const rodada = await rodarSmoke([], extra, path.join(raiz, "scripts/smoke-sandbox-candidato.mjs"));
+    assert.equal(rodada.status, 1, rodada.stdout);
+    assert.match(rodada.stderr, /^Smoke do candidato no sandbox: Command failed: git status --porcelain/);
+    assert.deepEqual(api.pedidos.map((pedido) => pedido.caminho), ["/me"], "a chave foi conferida antes do preparar");
+    assert.equal(readFileSync(anotado, "utf8"), "git status --porcelain: []\n");
+    semVazamento(rodada, chave);
+  } finally {
+    await api.fechar();
+  }
+});
+
+test("no estouro do prazo das conferências, o vigia apaga a pasta temporária e registra no resumo", async () => {
+  // O 002 falha com outro código, e o SDK espera o 131026 até o prazo dos Eventos, que
+  // passa do prazo das conferências: quem encerra é o vigia.
+  const chave = novaChave();
+  const api = await apiDoSandbox(chave, { codigoDaFalha: 131047 });
+  const temporarios = pastaTemporaria("botozap-smoke-candidato-tmp-");
+  const resumo = path.join(pastaTemporaria("botozap-smoke-candidato-resumo-"), "resumo.md");
+  try {
+    const extra = {
+      BOTOZAP_API_KEY: chave,
+      BOTOZAP_API_URL: api.url,
+      SMOKE_PRAZO_EVENTOS_MS: "30000",
+      SMOKE_PRAZO_CONFERENCIAS_MS: "1500",
+      TMPDIR: temporarios,
+      GITHUB_ACTIONS: "true",
+      GITHUB_STEP_SUMMARY: resumo,
+    };
+    const rodada = await rodarSmoke(["--consumidor", consumidor], extra);
+    assert.equal(rodada.status, 1, rodada.stdout);
+    assert.equal(rodada.stderr, "Smoke do candidato no sandbox: as conferências passaram de 1.5 s\n");
+    assert.equal(readFileSync(resumo, "utf8"), "### Smoke do candidato no sandbox: não concluído\n\nas conferências passaram de 1.5 s\n");
+    assert.deepEqual(readdirSync(temporarios), [], "a pasta do smoke ficou para trás");
   } finally {
     await api.fechar();
   }
