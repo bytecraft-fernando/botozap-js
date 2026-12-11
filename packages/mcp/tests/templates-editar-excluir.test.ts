@@ -50,38 +50,48 @@ describe("templates: editar e excluir", () => {
   });
 
   it.each([
-    ["update_template", "com acesso ou sem resposta, 404 not_found"],
-    ["delete_template", "sem acesso ou sem resposta, 409 reconnect_required"],
-  ])("a descrição de %s diz o que fazer com as recusas da Meta (botozap#2075)", async (name, semResposta) => {
+    [
+      "update_template",
+      "com acesso ou sem resposta, 404 not_found",
+      "no 404 not_found que diz que a Meta não encontra mais o template, rode sync_templates, que tira o template daqui se ele saiu da Meta ou responde 409 reconnect_required se o número perdeu o acesso",
+    ],
+    [
+      "delete_template",
+      "sem acesso ou sem resposta, 409 reconnect_required",
+      "no 404 not_found que diz que a Meta não encontra mais o template, rode sync_templates para tirá-lo daqui também",
+    ],
+  ])("a descrição de %s diz o que fazer com as recusas da Meta, pelo code (botozap#2075)", async (name, semResposta, no404) => {
     const { client } = await connectWithFakeApi(() => Response.json({ data: TEMPLATE }));
     const description = (await client.listTools()).tools.find((t) => t.name === name)?.description ?? "";
     for (const trecho of [
       "erro 190",
       "100/33 ou 404",
       semResposta,
-      "Configurações › Canais",
-      "rode sync_templates",
-      "502 meta_error, com o código do erro da Meta na mensagem",
+      "A ferramenta tem outros 409 e 404: decida pelo code e pela mensagem.",
+      "No 409 reconnect_required, peça para, em Configurações › Canais, clicar em Reconectar (ou Conectar de novo) na linha do número",
+      no404,
+      "502 meta_error; quando a Meta informa o código do erro, ele vem no texto da mensagem, só para leitura.",
     ]) {
       expect(description).toContain(trecho);
     }
+    expect(description).not.toContain("metaCode");
   });
 
   it("o excluir diz que nada é apagado aqui quando a Meta recusa", async () => {
     const { client } = await connectWithFakeApi(() => Response.json({ data: TEMPLATE }));
     const description = (await client.listTools()).tools.find((t) => t.name === "delete_template")?.description ?? "";
     expect(description).toContain("Quando a Meta recusa, nada é apagado aqui");
-    expect(description).toContain("com acesso, 404 not_found, porque o template já saiu da Meta");
+    expect(description).toContain("com acesso, 404 not_found, com a mensagem de que a Meta não encontra mais o template, porque ele já saiu de lá");
   });
 
   it.each([
-    ["update_template", { id: ID, components: BODY }, 409, "reconnect_required"],
-    ["update_template", { id: ID, components: BODY }, 404, "not_found"],
-    ["update_template", { id: ID, components: BODY }, 502, "meta_error"],
-    ["delete_template", { id: ID }, 409, "reconnect_required"],
-    ["delete_template", { id: ID }, 404, "not_found"],
-    ["delete_template", { id: ID }, 502, "meta_error"],
-  ])("%s: o %i %s da API vira erro estruturado", async (name, args, status, code) => {
+    ["update_template", 409, "reconnect_required", { id: ID, components: BODY }],
+    ["update_template", 404, "not_found", { id: ID, components: BODY }],
+    ["update_template", 502, "meta_error", { id: ID, components: BODY }],
+    ["delete_template", 409, "reconnect_required", { id: ID }],
+    ["delete_template", 404, "not_found", { id: ID }],
+    ["delete_template", 502, "meta_error", { id: ID }],
+  ])("%s: o %i %s da API vira erro estruturado", async (name, status, code, args) => {
     const { client } = await connectWithFakeApi(() => Response.json({ error: { code, message: "recusa" } }, { status }));
     const result = await client.callTool({ name, arguments: args });
     expect(result.isError).toBe(true);
