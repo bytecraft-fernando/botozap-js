@@ -67,6 +67,9 @@ class EventSubscriptions {
       }
       this.subscriptions.set(uri, { cursor: after, hinted: false });
     }
+    // A leitura em voo não vê a assinatura nova: o probe dela vem logo depois,
+    // sem esperar o heartbeat.
+    if (this.polling) this.signalPending = true;
     this.schedule(0);
   }
 
