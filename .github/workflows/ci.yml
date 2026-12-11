@@ -66,7 +66,7 @@ jobs:
           usada="${usada#v}"
           echo "Node ${usada} na perna ${LINHA}" | tee -a "$GITHUB_STEP_SUMMARY"
           mais_nova="$(
-            curl -fsSL --retry 3 https://raw.githubusercontent.com/actions/node-versions/main/versions-manifest.json |
+            curl -fsSL --retry 3 --max-time 30 https://raw.githubusercontent.com/actions/node-versions/main/versions-manifest.json |
               jq -r --arg linha "${LINHA}." '[.[] | select(.stable and (.version | startswith($linha))) | .version] | first // empty'
           )" || true
           if [[ -z "$mais_nova" ]]; then
