@@ -14,7 +14,8 @@
 //   nenhum sai nem muda de lugar. Os tipos que derivam dela ganham o valor junto,
 //   também onde a base os marca como resposta: o `code` que o `isPlanError`
 //   estreita, e o `AiEnabledProvider` do `AI_CREDENTIAL_PROVIDERS` nas entradas de
-//   IA que uma leitura reaproveita num `Omit` (veja `sentidos`);
+//   IA que uma leitura reaproveita num `Omit` (veja `sentidos`). E não perdem
+//   nenhum: o `code` que o `isPlanError` estreita continua cobrindo a tupla inteira;
 // - método do cliente, função e construtor: a assinatura nova aceita a chamada
 //   antiga e devolve o que cabia no retorno antigo, com parâmetros comparados no
 //   sentido certo (sem a bivariância que o TypeScript dá aos métodos).
@@ -36,9 +37,11 @@
 // é erro da trava: ela não passa calada.
 //
 // Atribuição não pega campo opcional que some, nem campo de entrada que some,
-// nem valor que sai de uma união aberta (`"a" | (string & {})`). Para isso a
-// conferência também compara a presença: todo campo e todo valor literal da base,
-// nos tipos exportados e nas assinaturas dos métodos, continua no atual.
+// nem valor que sai de uma união aberta (`"a" | (string & {})`), nem a função que
+// passa a estreitar para menos (`isPlanError` só para `"plan_restricted"`). Para
+// isso a conferência também compara a presença: todo campo e todo valor literal da
+// base, nos tipos exportados, nas assinaturas dos métodos e no tipo que uma função
+// exportada estreita, continua no atual.
 
 const PASTA = "/__superficie__";
 const ARQUIVO = {
@@ -258,10 +261,12 @@ function sentidos(ts, arquivo) {
 
 /**
  * Caminhos de campo, valores literais e ramos nomeados de união de cada tipo
- * exportado e de cada assinatura de método: `Conversation.fep_expires_at`,
- * `Message.status="read"`, `InteractivePayload|ButtonPayload`,
- * `client.ai.agents.list(0).status`. Tipo exportado dentro de outro para no nome:
- * ele tem os próprios caminhos. Devolve caminho → dono (o tipo ou o método).
+ * exportado, de cada assinatura de método e do tipo que cada função exportada
+ * estreita: `Conversation.fep_expires_at`, `Message.status="read"`,
+ * `InteractivePayload|ButtonPayload`, `client.ai.agents.list(0).status`,
+ * `isPlanError() is.code="free_cap"`. Tipo exportado dentro de outro para no nome:
+ * ele tem os próprios caminhos. Devolve caminho → dono (o tipo, o método ou a
+ * função).
  */
 function presenca(ts, program, checker, simbolos, metodos) {
   const nomes = new Map([...simbolos].map(([nome, simbolo]) => [simbolo, nome]));
@@ -324,6 +329,18 @@ function presenca(ts, program, checker, simbolos, metodos) {
       assinatura.getParameters().forEach((parametro, indice) =>
         andar(checker.getTypeOfSymbol(parametro), `${dono}(${indice})`, dono, 1));
       andar(assinatura.getReturnType(), `${dono}()`, dono, 1);
+    }
+  }
+  // O tipo que uma função exportada estreita (`isPlanError`): perder um valor quebra
+  // o `case "free_cap"` depois dela, e a atribuição não pega, porque estreitar para
+  // menos cabe no tipo antigo. A classe da interseção (`BotoZapError & { … }`) para
+  // no nome, como em todo lugar.
+  for (const [nome, simbolo] of simbolos) {
+    if (!(simbolo.flags & ts.SymbolFlags.Function)) continue;
+    for (const assinatura of checker.getTypeOfSymbol(simbolo).getCallSignatures()) {
+      const estreitado = checker.getTypePredicateOfSignature(assinatura)?.type;
+      const partes = estreitado?.isIntersection() ? estreitado.types : estreitado ? [estreitado] : [];
+      for (const parte of partes) andar(parte, `${nome}() is`, nome, 1);
     }
   }
   return caminhos;

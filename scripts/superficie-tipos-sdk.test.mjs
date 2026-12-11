@@ -245,10 +245,41 @@ test("tupla de valores que ganha valor no meio, muda a ordem, perde valor ou dei
   assert.deepEqual(cabecalhos(meio), [tupla, funcao]);
   assert.equal(meio[0], `${tupla}\n    base: ["default", "router"]\n    atual: ["default", "guard", "router"]`);
   assert.deepEqual(cabecalhos(conferir(['readonly ["default", "router"]', 'readonly ["router", "default"]'])), [tupla]);
-  assert.deepEqual(cabecalhos(conferir(['readonly ["default", "router"]', 'readonly ["default"]'])), [tupla]);
+  // O valor que sai da tupla sai também do tipo que a função estreita.
+  assert.deepEqual(cabecalhos(conferir(['readonly ["default", "router"]', 'readonly ["default"]'])), [
+    'isPurpose() is: o valor "router" saiu',
+    tupla,
+  ]);
   const lista = conferir(['readonly ["default", "router"]', "readonly string[]"]);
-  assert.deepEqual(cabecalhos(lista), [tupla, funcao]);
-  assert.match(lista[0], /atual: readonly string\[\]$/);
+  assert.deepEqual(cabecalhos(lista), [
+    'isPurpose() is: o valor "default" saiu',
+    'isPurpose() is: o valor "router" saiu',
+    tupla,
+    funcao,
+  ]);
+  assert.match(lista[2], /atual: readonly string\[\]$/);
+});
+
+test("a função que passa a estreitar para menos valores da tupla cai, mesmo com a tupla intacta", () => {
+  // Estreitar para menos cabe no tipo antigo, e a atribuição não pega; um `case "router"`
+  // depois de `isPurpose` deixaria de compilar. Quem pega é a presença do tipo estreitado.
+  assert.deepEqual(conferir(["valor is (typeof AI_PURPOSES)[number]", 'valor is "default"']), [
+    'isPurpose() is: o valor "router" saiu',
+  ]);
+  // Como o `isPlanError`: a interseção com um tipo exportado, e o valor num campo dela.
+  const comPessoa = (base, ...trocas) =>
+    conferirTiposSdk(ts, { base: normalizarDts(ts, base), atual: normalizarDts(ts, trocas.reduce((texto, [de, para]) => texto.replace(de, para), base)) });
+  const base = BASE.replace("valor is (typeof AI_PURPOSES)[number]", "valor is Pessoa & { readonly papel: (typeof AI_PURPOSES)[number] }");
+  assert.deepEqual(comPessoa(base, ["readonly papel: (typeof AI_PURPOSES)[number]", 'readonly papel: "default"']), [
+    'isPurpose() is.papel: o valor "router" saiu',
+  ]);
+  // O valor novo no fim da tupla, com o tipo acompanhando, passa.
+  assert.deepEqual(comPessoa(base, ['readonly ["default", "router"]', 'readonly ["default", "router", "guard"]']), []);
+  // O tipo exportado da interseção para no nome: o campo que sai dele cai em `Pessoa`, sem se
+  // repetir na função.
+  const semNome = cabecalhos(comPessoa(base, ["interface Pessoa { id: string; nome: string }", "interface Pessoa { id: string }"]));
+  assert.ok(semNome.includes("Pessoa.nome: o campo saiu"), semNome.join("\n"));
+  assert.ok(!semNome.some((falha) => falha.startsWith("isPurpose() is.")), semNome.join("\n"));
 });
 
 test("tupla de números segue a mesma regra: fora de ordem cai", () => {
