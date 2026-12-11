@@ -41,12 +41,18 @@ export function toInt(value: string | undefined): number | undefined {
   return Number.isNaN(n) ? undefined : n;
 }
 
-/** Booleano a partir de string "true"/"false" (ou undefined). */
-export function toBool(value: string | undefined): boolean | undefined {
+/** Os valores das flags booleanas (`<bool>`), declarados com `comValores`. */
+export const BOOLEANOS = ["true", "false"] as const;
+
+/**
+ * Booleano a partir de "true"/"false" (ou undefined, sem a flag). Outro valor é
+ * recusa local, no formato pedido, sem chamar a API: antes, `--active ture` virava
+ * `undefined` e sumia do pedido sem aviso.
+ */
+export function toBool(value: string | undefined, flag: string): boolean | undefined {
   if (value === undefined) return undefined;
-  if (value === "true") return true;
-  if (value === "false") return false;
-  return undefined;
+  if (!(BOOLEANOS as readonly string[]).includes(value)) throw new Error(`--${flag} deve ser true ou false.`);
+  return value === "true";
 }
 
 /** Acumula uma opção repetível (`--tag a --tag b`). */

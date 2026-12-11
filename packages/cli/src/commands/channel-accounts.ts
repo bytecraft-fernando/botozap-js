@@ -1,7 +1,7 @@
 import { Command, Option } from "commander";
 import { readFileSync, writeFileSync } from "node:fs";
 import type { UpdateCommentAiParams, CreateCommentRuleParams, UpdateCommentRuleParams, UpdateMessengerProfileParams, CreateMessageRuleParams, UpdateMessageRuleParams } from "@botozap/sdk";
-import { YES_FLAG, YES_HELP, confirmDestructive, context, inputFileOptions, inputFilePath, toInt } from "./shared.js";
+import { BOOLEANOS, YES_FLAG, YES_HELP, confirmDestructive, context, inputFileOptions, inputFilePath, toBool, toInt } from "./shared.js";
 import { comValores } from "../valores.js";
 import {
   type OutputFormat,
@@ -27,14 +27,6 @@ function nullable(value: string | undefined, clear: boolean | undefined, flag: s
   return value;
 }
 
-const BOOLEANOS = ["true", "false"] as const;
-
-function parseActive(raw: string | undefined, flag = "active"): boolean | undefined {
-  if (raw === undefined) return undefined;
-  if (!(BOOLEANOS as readonly string[]).includes(raw)) throw new Error(`--${flag} deve ser true ou false.`);
-  return raw === "true";
-}
-
 function stringList(raw: string | undefined, flag: string): string[] | undefined {
   if (raw === undefined) return undefined;
   let value: unknown;
@@ -47,12 +39,12 @@ function stringList(raw: string | undefined, flag: string): string[] | undefined
 }
 
 function ruleExtensions(opts: { live?: string; requireFollow?: string; nonFollowerText?: string; clearNonFollowerText?: boolean; keywords?: string; excludedKeywords?: string; replyVariations?: string; nextPost?: string; dmButtonTitle?: string; deliveryText?: string; deliveryMedia?: string; clearDmButtonTitle?: boolean; clearDeliveryText?: boolean; clearDeliveryMedia?: boolean }): UpdateCommentRuleParams {
-  const live = parseActive(opts.live, "live");
+  const live = toBool(opts.live, "live");
   const follow = followFields(opts);
   const keywords = stringList(opts.keywords, "keywords");
   const excludedKeywords = stringList(opts.excludedKeywords, "excluded-keywords");
   const replyVariations = stringList(opts.replyVariations, "reply-variations");
-  const nextPost = parseActive(opts.nextPost, "next-post");
+  const nextPost = toBool(opts.nextPost, "next-post");
   const dmButtonTitle = nullable(opts.dmButtonTitle, opts.clearDmButtonTitle, "dm-button-title");
   const deliveryText = nullable(opts.deliveryText, opts.clearDeliveryText, "delivery-text");
   const deliveryMedia = nullable(opts.deliveryMedia, opts.clearDeliveryMedia, "delivery-media");
@@ -70,7 +62,7 @@ function ruleExtensions(opts: { live?: string; requireFollow?: string; nonFollow
 }
 
 function followFields(opts: { requireFollow?: string; nonFollowerText?: string; clearNonFollowerText?: boolean }) {
-  const requireFollow = parseActive(opts.requireFollow, "require-follow");
+  const requireFollow = toBool(opts.requireFollow, "require-follow");
   const nonFollowerText = nullable(opts.nonFollowerText, opts.clearNonFollowerText, "non-follower-text");
   return {
     ...(requireFollow !== undefined ? { require_follow: requireFollow } : {}),
@@ -206,7 +198,7 @@ export function registerChannelAccounts(program: Command): void {
     .option("--agent <id>", "UUID do agente publicado; null limpa a seleção")
     .option("--daily-limit <n>", "limite diário de 1 a 200 (America/Sao_Paulo)")
     .action(async (id: string, opts, cmd: Command) => {
-      const enabled = parseActive(opts.enabled, "enabled");
+      const enabled = toBool(opts.enabled, "enabled");
       const patch: UpdateCommentAiParams = {
         ...(enabled !== undefined ? { enabled } : {}),
         ...(opts.agent !== undefined ? { agent_id: opts.agent === "null" ? null : opts.agent } : {}),
@@ -341,7 +333,7 @@ export function registerChannelAccounts(program: Command): void {
       const keyword = nullable(opts.keyword, opts.clearKeyword, "keyword");
       const replyText = nullable(opts.replyText, opts.clearReplyText, "reply-text");
       const mediaId = nullable(opts.mediaId, opts.clearMediaId, "media-id");
-      const active = parseActive(opts.active);
+      const active = toBool(opts.active, "active");
       const params = commentPayload(jsonSource(opts, format), {
         ...ruleExtensions(opts),
         ...(opts.dmText !== undefined ? { dm_text: opts.dmText } : {}),

@@ -30,3 +30,13 @@ Saiu ou mudou:
 - botozap numbers history-import set --days: aceitava qualquer valor e passou a aceitar só 0, 30, 180
 - botozap numbers qr create --format: aceitava qualquer valor e passou a aceitar só PNG, SVG
 - botozap numbers qr get --format: aceitava qualquer valor e passou a aceitar só PNG, SVG
+
+## 2026-12-11
+
+O --active de webhooks create e update e o --has-customer de contacts list só tinham efeito com true ou false: a CLI descartava outro valor, como --active ture, sem avisar (botozap#423). O webhooks update com --active ture sozinho mandava a atualização sem campo e voltava 422 no_fields da API; com outra flag, saía com 0 sem mudar o active. O webhooks create saía com 0 e criava com o padrão da API, e o contacts list saía com 0 e listava sem o filtro. Agora o valor fora da lista é recusa local no formato pedido, como nas outras flags booleanas da CLI, e o gate congela a lista. Nenhum valor que tinha efeito deixou de ser aceito.
+
+Saiu ou mudou:
+
+- botozap contacts list --has-customer: aceitava qualquer valor e passou a aceitar só true, false
+- botozap webhooks create --active: aceitava qualquer valor e passou a aceitar só true, false
+- botozap webhooks update --active: aceitava qualquer valor e passou a aceitar só true, false

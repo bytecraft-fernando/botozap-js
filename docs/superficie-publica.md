@@ -811,7 +811,7 @@ Opções globais: `-v, --version`, `--api-key <chave>`, `--api-url <url>`, `-o, 
 | `botozap contacts create` | — | `--wa-id <wa_id> (obrigatória)`, `--profile-name <nome>`, `--display-name <nome>`, `--phone <telefone>`, `--user-id <id>`, `--username <username>`, `--customer-id <id>`, `--phone-number-id <id>`, `--tag <tag>` |
 | `botozap contacts delete` | `<id>` | `--yes` |
 | `botozap contacts get` | `<id>` | — |
-| `botozap contacts list` | — | `--follows-business <bool> (valores: true, false)`, `--customer-id <id>`, `--profile-name-contains <texto>`, `--wa-id-contains <texto>`, `--has-customer <bool>`, `--created-after <data>`, `--created-before <data>`, `--limit <n>`, `--after <cursor>`, `--before <cursor>` |
+| `botozap contacts list` | — | `--follows-business <bool> (valores: true, false)`, `--customer-id <id>`, `--profile-name-contains <texto>`, `--wa-id-contains <texto>`, `--has-customer <bool> (valores: true, false)`, `--created-after <data>`, `--created-before <data>`, `--limit <n>`, `--after <cursor>`, `--before <cursor>` |
 | `botozap contacts record-consent` | `<id>` | `--channel <canal> (valores: whatsapp, instagram) (obrigatória)`, `--purpose <finalidade> (valores: marketing, utility) (obrigatória)`, `--state <estado> (valores: granted, revoked) (obrigatória)`, `--evidence <texto>` |
 | `botozap contacts update` | `<id>` | `--profile-name <nome>`, `--display-name <nome>`, `--clear-display-name`, `--username <username>`, `--tag <tag>`, `--add-tag <tag>`, `--remove-tag <tag>` |
 | `botozap conversations delete` | `<id>` | `--yes` |
@@ -917,12 +917,12 @@ Opções globais: `-v, --version`, `--api-key <chave>`, `--api-url <url>`, `-o, 
 | `botozap templates update` | `<id>` | `--components <arquivo>`, `--category <categoria>`, `--opt-out-button <texto>`, `--clear-opt-out-buttons` |
 | `botozap usage meta-costs` | — | `--customer-id <id>`, `--from <YYYY-MM-DD>`, `--to <YYYY-MM-DD>` |
 | `botozap users list` | — | `--page <n>`, `--per-page <n>` |
-| `botozap webhooks create` | — | `--url <url> (obrigatória)`, `--events <lista> (obrigatória)`, `--secret <segredo>`, `--active <bool>`, `--customer-id <id>`, `--channel-account-id <id>` |
+| `botozap webhooks create` | — | `--url <url> (obrigatória)`, `--events <lista> (obrigatória)`, `--secret <segredo>`, `--active <bool> (valores: true, false)`, `--customer-id <id>`, `--channel-account-id <id>` |
 | `botozap webhooks delete` | `<id>` | `--yes` |
 | `botozap webhooks get` | `<id>` | — |
 | `botozap webhooks list` | — | `--limit <n>`, `--after <cursor>`, `--before <cursor>` |
 | `botozap webhooks test` | `<id>` | — |
-| `botozap webhooks update` | `<id>` | `--url <url>`, `--events <lista>`, `--secret <segredo>`, `--active <bool>`, `--customer-id <id>`, `--clear-customer`, `--channel-account-id <id>`, `--all-channels` |
+| `botozap webhooks update` | `<id>` | `--url <url>`, `--events <lista>`, `--secret <segredo>`, `--active <bool> (valores: true, false)`, `--customer-id <id>`, `--clear-customer`, `--channel-account-id <id>`, `--all-channels` |
 
 ## MCP
 

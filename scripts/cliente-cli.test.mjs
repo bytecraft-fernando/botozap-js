@@ -9,12 +9,18 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import {
-  argumentos,
+  ARQUIVO,
   comandos,
+  conferirEntradas,
+  falhasDasEntradas,
+  lerEntradas,
+  linhaAutomatica,
   problemasDaVarredura,
   problemasDoJson,
   problemasDoRecibo,
+  problemasDoUpload,
   RECIBO,
+  textoDasEntradas,
   tipo,
   vazamentos,
 } from "./cliente-cli.mjs";
@@ -66,15 +72,24 @@ test("leitura e escrita saem com 0, e só os comandos locais ficam sem chamar a 
   assert.deepEqual(problemasDaVarredura("login", certa, [GET]), ["está em LOCAIS e chamou a API"]);
 });
 
-test("a escrita de ESCRITAS_COM_ERRO sai com o erro esperado, e só com ele", () => {
-  const erro = (code) => ({ status: 1, stdout: "", stderr: JSON.stringify({ error: { code, message: "x", status: 0 } }) });
-  assert.deepEqual(problemasDaVarredura("ai files upload", erro("upload_transport_error"), [POST]), []);
-  assert.deepEqual(problemasDaVarredura("ai files upload", erro("error"), [POST]), [
-    "está em ESCRITAS_COM_ERRO com upload_transport_error, e saiu com 1 e error",
+test("o upload que sai com 0 mandou o arquivo e imprime o que o complete devolveu", () => {
+  const upload = [
+    { metodo: "POST", caminho: "/api/v1/ai/uploads" },
+    { metodo: "POST", caminho: "/api/v1/ai/uploads/ref-upload/complete" },
+  ];
+  const saida = (stdout) => ({ status: 0, stdout, stderr: "" });
+  const nome = "ai files upload";
+  assert.deepEqual(problemasDoUpload(nome, saida(JSON.stringify(ARQUIVO, null, 2)), upload, 1), []);
+  assert.deepEqual(problemasDoUpload(nome, saida(`Arquivo enviado.\n${JSON.stringify(ARQUIVO)}`), upload, 1), [
+    "o stdout não é o arquivo que o complete devolveu",
   ]);
-  assert.deepEqual(problemasDaVarredura("ai files upload", { status: 0, stdout: "{}", stderr: "" }, [POST]), [
-    "está em ESCRITAS_COM_ERRO com upload_transport_error, e saiu com 0",
+  assert.deepEqual(problemasDoUpload(nome, saida(JSON.stringify(ARQUIVO)), upload.slice(0, 1), 0), [
+    "o arquivo não chegou ao armazenamento",
+    "o upload não foi completado",
   ]);
+  // O upload que sai com 1 já reprova na varredura, e o preparo sozinho não é upload.
+  assert.deepEqual(problemasDoUpload(nome, { status: 1, stdout: "", stderr: ERRO }, upload, 0), []);
+  assert.deepEqual(problemasDoUpload("ai uploads prepare", saida("{}"), upload.slice(0, 1), 0), []);
 });
 
 test("o envio que sai com 0 imprime o recibo da API", () => {
@@ -85,7 +100,7 @@ test("o envio que sai com 0 imprime o recibo da API", () => {
   assert.deepEqual(problemasDoRecibo(saida("{}"), [{ metodo: "POST", caminho: "/api/v1/contacts" }]), []);
 });
 
-test("os campos do JSON de entrada vão com o tipo fixado, sem correção", () => {
+test("a linha automática leva o tipo pelo nome do campo, e a congelada não muda com ela", () => {
   const programa = new Command("botozap");
   programa
     .command("ai")
@@ -94,14 +109,15 @@ test("os campos do JSON de entrada vão com o tipo fixado, sem correção", () =
     .option("--input-file <path>")
     .addHelpText("after", "\nCampos obrigatórios no JSON: customer_id, expected_revision, input_usd_per_million.")
     .action(() => {});
-  assert.deepEqual(argumentos(comandos(programa)[0]).json, {
-    customer_id: "ref-customer_id",
-    expected_revision: 1,
-    input_usd_per_million: 1,
-    output_usd_per_million: 1,
-    cache_read_usd_per_million: 1,
-    cache_write_usd_per_million: 1,
+  const [item] = comandos(programa);
+  assert.deepEqual(linhaAutomatica(item), {
+    argv: [],
+    json: { customer_id: "ref-customer_id", expected_revision: "1", input_usd_per_million: "ref-input_usd_per_million" },
   });
+  // A linha congelada no repositório tem os números que a CLI aceita, e é ela que roda.
+  const congelada = lerEntradas(readFileSync(path.join(ROOT, "scripts/cliente-cli-entradas.json"), "utf8")).entradas;
+  assert.equal(congelada["ai usage save-rate"].json.expected_revision, 1);
+  assert.equal(congelada["ai usage save-rate"].json.input_usd_per_million, 1);
 });
 
 test("a chave vaza inteira ou sem o prefixo; a máscara da CLI não conta", () => {
@@ -114,7 +130,7 @@ test("a chave vaza inteira ou sem o prefixo; a máscara da CLI não conta", () =
   assert.deepEqual(vazamentos(execucoes, segredo), [execucoes[1], execucoes[2]]);
 });
 
-test("a varredura lê os comandos e os argumentos obrigatórios da árvore da CLI", () => {
+test("a varredura lê os comandos da árvore da CLI, e a linha automática os obrigatórios", () => {
   const programa = new Command("botozap");
   const grupo = programa.command("grupo");
   grupo.command("ler <id>").action(() => {});
@@ -129,25 +145,40 @@ test("a varredura lê os comandos e os argumentos obrigatórios da árvore da CL
 
   const lista = comandos(programa);
   assert.deepEqual(lista.map((item) => item.nome), ["grupo ler", "grupo apagar"]);
-  assert.deepEqual(argumentos(lista[0]), { argv: ["grupo", "ler", "ref-id"], json: null });
-  assert.deepEqual(argumentos(lista[1]), {
-    argv: ["grupo", "apagar", "ref-id", "--canal", "whatsapp", "--cliente", "ref-cliente", "--yes"],
+  assert.deepEqual(linhaAutomatica(lista[0]), { argv: ["ref-id"] });
+  assert.deepEqual(linhaAutomatica(lista[1]), {
+    argv: ["ref-id", "--canal", "whatsapp", "--cliente", "ref-cliente", "--yes"],
     json: { customer_id: "ref-customer_id", expected_version: 1, stage_ids: ["ref-1"] },
   });
 });
 
-test("os exemplos completam os comandos que não chegam à API só com o automático", () => {
-  const programa = new Command("botozap");
-  programa.command("messages").command("send").option("--to <destino>").option("--text <texto>").action(() => {});
-  const media = programa.commands[0].command("send-media").requiredOption("--to <destino>").requiredOption("--type <tipo>");
-  media.option("--link <url>").action(() => {});
-  programa.command("config").command("set <chave> <valor>").action(() => {});
-  const [send, sendMedia, configSet] = comandos(programa).map((item) => argumentos(item).argv);
-  assert.deepEqual(send, ["messages", "send", "--to", "+5500000000001", "--text", "Olá"]);
-  assert.deepEqual(sendMedia, [
-    "messages", "send-media", "--to", "+5500000000001", "--type", "image", "--link", "https://exemplo.invalid/foto.jpg",
-  ]);
-  assert.deepEqual(configSet, ["config", "set", "baseUrl", "https://exemplo.invalid/api/v1"]);
+test("o arquivo das linhas congeladas tem uma linha por comando, em ordem, e volta igual", () => {
+  const entradas = { "grupo ler": { argv: ["ref-id"] }, "grupo apagar": { argv: ["--yes"], json: { versao: 1 } } };
+  const texto = textoDasEntradas(entradas);
+  assert.equal(texto, '{\n  "grupo apagar": {"argv":["--yes"],"json":{"versao":1}},\n  "grupo ler": {"argv":["ref-id"]}\n}\n');
+  assert.deepEqual(lerEntradas(texto), { entradas, repetidas: [], foraDoFormato: false });
+  // O do repositório também: uma linha nova de um comando que já existia apareceria aqui.
+  const doRepositorio = readFileSync(path.join(ROOT, "scripts/cliente-cli-entradas.json"), "utf8");
+  const lido = lerEntradas(doRepositorio);
+  assert.deepEqual(lido.repetidas, []);
+  assert.equal(lido.foraDoFormato, false);
+});
+
+test("comando novo pede o --acrescentar, e a linha que saiu ou se repete reprova", () => {
+  const lista = [{ nome: "grupo ler" }, { nome: "grupo novo" }];
+  // A segunda linha do mesmo comando: o JSON.parse fica só com a última, e o diff a mostra como acréscimo.
+  // Com outra indentação, a repetição também aparece, e o texto sai do formato.
+  const texto = '{\n  "grupo ler": {"argv":["ref-id"]},\n  "grupo saiu": {"argv":[]},\n"grupo ler" : {"argv":["1"]}\n}\n';
+  const lido = lerEntradas(texto);
+  assert.deepEqual(lido.entradas["grupo ler"], { argv: ["1"] });
+  const conferido = conferirEntradas(lido, lista);
+  assert.deepEqual(conferido, { novos: ["grupo novo"], sairam: ["grupo saiu"], repetidas: ["grupo ler"], foraDoFormato: true });
+  const falhas = falhasDasEntradas(conferido);
+  assert.equal(falhas.length, 4);
+  assert.match(falhas[0], /^grupo novo: comando sem linha em scripts\/cliente-cli-entradas\.json; .*--acrescentar/);
+  assert.match(falhas[1], /congela "grupo saiu", que não é mais comando da CLI: tirar comando é quebra$/);
+  assert.match(falhas[2], /mais de uma linha de "grupo ler": a linha de um comando que já existia muda no lugar/);
+  assert.match(falhas[3], /saiu do formato do --acrescentar/);
 });
 
 test("a guarda de rede barra a conexão para fora da máquina e deixa a local", async () => {
@@ -156,7 +187,7 @@ test("a guarda de rede barra a conexão para fora da máquina e deixa a local", 
   const servidor = createServer((_, res) => res.end("local"));
   await new Promise((resolve) => servidor.listen(0, "127.0.0.1", resolve));
   try {
-    // `.invalid` nunca resolve: mesmo sem a guarda, nada sairia da máquina.
+    // `.invalid` nunca resolve: mesmo sem a guarda, nenhum pedido HTTP sairia (a consulta de DNS, sim).
     const script = path.join(pasta, "cli.mjs");
     writeFileSync(
       script,

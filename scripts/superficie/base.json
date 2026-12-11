@@ -3142,7 +3142,11 @@
             ]
           },
           "--has-customer": {
-            "valor": "obrigatório"
+            "valor": "obrigatório",
+            "valores": [
+              "true",
+              "false"
+            ]
           },
           "--limit": {
             "valor": "obrigatório"
@@ -4549,7 +4553,11 @@
         "argumentos": [],
         "opcoes": {
           "--active": {
-            "valor": "obrigatório"
+            "valor": "obrigatório",
+            "valores": [
+              "true",
+              "false"
+            ]
           },
           "--channel-account-id": {
             "valor": "obrigatório"
@@ -4610,7 +4618,11 @@
         ],
         "opcoes": {
           "--active": {
-            "valor": "obrigatório"
+            "valor": "obrigatório",
+            "valores": [
+              "true",
+              "false"
+            ]
           },
           "--all-channels": {},
           "--channel-account-id": {

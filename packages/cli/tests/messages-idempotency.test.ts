@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { registerMessages } from "../src/commands/messages.js";
@@ -48,11 +48,16 @@ describe("messages --idempotency-key", () => {
   }
 
   it("send com --input repassa a chave no payload cru", async () => {
-    const file = join(mkdtempSync(join(tmpdir(), "botozap-cli-")), "msg.json");
-    writeFileSync(file, JSON.stringify({ to: "5511999999999", type: "text", text: { body: "Olá" } }));
-    const result = await run(registerMessages, ["messages", "send", "--input", file, "--idempotency-key", key, ...json]);
-    expect(result.error).toBeUndefined();
-    expect(request()).toMatchObject({ idempotencyKey: key, body: { type: "text" } });
+    const pasta = mkdtempSync(join(tmpdir(), "botozap-cli-"));
+    try {
+      const file = join(pasta, "msg.json");
+      writeFileSync(file, JSON.stringify({ to: "5511999999999", type: "text", text: { body: "Olá" } }));
+      const result = await run(registerMessages, ["messages", "send", "--input", file, "--idempotency-key", key, ...json]);
+      expect(result.error).toBeUndefined();
+      expect(request()).toMatchObject({ idempotencyKey: key, body: { type: "text" } });
+    } finally {
+      rmSync(pasta, { recursive: true, force: true });
+    }
   });
 
   it("sem a opção não manda o header", async () => {

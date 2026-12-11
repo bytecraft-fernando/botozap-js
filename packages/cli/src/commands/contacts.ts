@@ -1,5 +1,6 @@
 import { Command, Option } from "commander";
-import { YES_FLAG, YES_HELP, collect, confirmDestructive, context, toInt, toBool } from "./shared.js";
+import { BOOLEANOS, YES_FLAG, YES_HELP, collect, confirmDestructive, context, toInt, toBool } from "./shared.js";
+import { comValores } from "../valores.js";
 import {
   printJson,
   printTable,
@@ -21,7 +22,7 @@ export function registerContacts(program: Command): void {
     .option("--customer-id <id>", "filtra por cliente")
     .option("--profile-name-contains <texto>", "filtra por nome do perfil")
     .option("--wa-id-contains <texto>", "filtra por wa_id")
-    .option("--has-customer <bool>", "true | false")
+    .addOption(comValores(new Option("--has-customer <bool>", "true | false"), BOOLEANOS))
     .option("--created-after <data>", "ISO 8601")
     .option("--created-before <data>", "ISO 8601")
     .option("--limit <n>", "quantidade por página")
@@ -34,7 +35,7 @@ export function registerContacts(program: Command): void {
         customer_id: opts.customerId,
         profile_name_contains: opts.profileNameContains,
         wa_id_contains: opts.waIdContains,
-        has_customer: toBool(opts.hasCustomer),
+        has_customer: toBool(opts.hasCustomer, "has-customer"),
         created_after: opts.createdAfter,
         created_before: opts.createdBefore,
         limit: toInt(opts.limit),

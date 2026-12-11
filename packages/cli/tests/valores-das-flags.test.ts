@@ -32,6 +32,7 @@ const CASOS: [string, string[], string][] = [
   ["channel-accounts comment-rules update --require-follow", ["channel-accounts", "comment-rules", "update", "ca1", "r1", "--require-follow", "xyz"], "--require-follow deve ser true ou false."],
   ["channel-accounts message-rules create --require-follow", ["channel-accounts", "message-rules", "create", "ca1", "--require-follow", "xyz"], "--require-follow deve ser true ou false."],
   ["channel-accounts message-rules update --require-follow", ["channel-accounts", "message-rules", "update", "ca1", "r1", "--require-follow", "xyz"], "--require-follow deve ser true ou false."],
+  ["contacts list --has-customer", ["contacts", "list", "--has-customer", "ture"], "--has-customer deve ser true ou false."],
   ["conversations mark-send --outcome", ["conversations", "mark-send", "c1", "s1", "--outcome", "xyz"], "--outcome deve ser sent ou not_sent."],
   ["conversations request-consent --purpose", ["conversations", "request-consent", "c1", "--purpose", "xyz"], "--purpose deve ser marketing ou utility."],
   ["messages list --sort", ["messages", "list", "--sort", "xyz"], "--sort deve ser created_at ou event_at."],
@@ -40,6 +41,8 @@ const CASOS: [string, string[], string][] = [
   ["numbers history-import set --days", ["numbers", "history-import", "set", "n1", "--days", "xyz"], "--days deve ser 0, 30 ou 180."],
   ["numbers qr create --format", ["numbers", "qr", "create", "n1", "--message", "oi", "--format", "xyz"], "--format deve ser PNG ou SVG."],
   ["numbers qr get --format", ["numbers", "qr", "get", "n1", "q1", "--format", "xyz"], "--format deve ser PNG ou SVG."],
+  ["webhooks create --active", ["webhooks", "create", "--url", "https://exemplo.invalid/gancho", "--events", "messages", "--active", "ture"], "--active deve ser true ou false."],
+  ["webhooks update --active", ["webhooks", "update", "w1", "--active", "ture"], "--active deve ser true ou false."],
 ];
 
 /** A opção global, que confere o valor na leitura da linha (`parseFormat`), em texto. */
@@ -121,7 +124,7 @@ describe("valor fora da lista de uma flag com comValores", () => {
 });
 
 describe("toda flag com lista está num dos dois grupos", () => {
-  it("as 19 de comValores têm caso aqui, e as outras usam .choices()", () => {
+  it("as 22 de comValores têm caso aqui, e as outras usam .choices()", () => {
     const comLista: string[] = [];
     const walk = (command: Command, path: string[]) => {
       for (const option of command.options) {
@@ -132,6 +135,6 @@ describe("toda flag com lista está num dos dois grupos", () => {
     walk(createProgram(), []);
     const esperado = [...CASOS.map(([flag]) => flag), SAIDA, ...COM_CHOICES];
     expect(comLista.sort()).toEqual(esperado.sort());
-    expect(CASOS.length + 1).toBe(19);
+    expect(CASOS.length + 1).toBe(22);
   });
 });

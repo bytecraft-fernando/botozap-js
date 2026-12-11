@@ -59,8 +59,12 @@ roda o cliente de referência da CLI (`scripts/cliente-cli.mjs`): o `botozap`
 instalado, em script, contra uma API falsa local e sem sair da máquina (uma
 guarda barra qualquer outra conexão), com todo comando em `-o json`,
 os erros de API, de rede, de configuração e de uso, o `config.json` com 0600 e a
-chave fora de toda saída. O diretório temporário é removido ao final e nenhuma
-credencial live é usada.
+chave fora de toda saída. Os uploads da IA mandam o arquivo a um armazenamento
+falso por https, com um certificado gerado na rodada pelo `openssl`. Cada comando roda com a linha dele congelada em
+`scripts/cliente-cli-entradas.json` (os argumentos e o JSON de entrada), que só
+acrescenta: comando novo entra com `node scripts/cliente-cli.mjs --acrescentar`,
+depois do `pnpm build`, e a linha de um comando que já existia não muda. O
+diretório temporário é removido ao final e nenhuma credencial live é usada.
 
 `gate:tipos-sdk` instala o SDK empacotado em três projetos consumidores (ESM
 `nodenext`, CJS `node16` e `bundler`) e compila os usos típicos de
