@@ -1,0 +1,5 @@
+---
+"@botozap/mcp": patch
+---
+
+MCP por HTTP: com o heap acima de `BOTOZAP_MCP_MAX_HEAP_PERCENT`, o processo volta a abrir sessão sem reiniciar (botozap#423), por segurança, para proteger a memória do processo, compartilhada entre as Contas. Antes, com hosts que deixam o GET/SSE de cada sessão aberto, a recusa durava enquanto eles o seguravam. Agora, nessa situação, a varredura recolhe também a sessão sem `POST` ou `DELETE` há 15 minutos (o prazo de ociosidade), mesmo com o GET aberto; os Eventos se recuperam pelo cursor. E o `initialize` de uma credencial faz a sessão dela há mais tempo sem uso, sem `POST` ou `DELETE` em andamento, ceder antes da recusa, que segue a mesma: `429` JSON-RPC `-32000`, "Limite de sessões MCP atingido.". A nova tentativa abre quando o heap baixa. Sessão de outra credencial ou de outra Conta não cede por esse caminho. Abaixo do percentual, nada muda. No teto de sessões, a sessão que cede a vaga só fecha quando a sessão nova vai ser montada, e não mais para um pedido que a memória recusa logo depois.
