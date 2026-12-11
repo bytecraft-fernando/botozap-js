@@ -18,9 +18,8 @@
 //     política promete a entrada pelo `import` e pelo `require`, não o caminho;
 //   - a URL base exata e o pedido HTTP (caminho, método e corpo): é o protocolo
 //     entre o SDK e a API, que a matriz do core confere contra os handlers;
-//   - `erro.name`, o `status: 0` do `malformed_response`, o `network_error` sem
-//     `headers` e a recusa local como promessa rejeitada, que o JSDoc do SDK
-//     descreve e a política não.
+//   - `erro.name`, o `status: 0` do `malformed_response` e a recusa local como
+//     promessa rejeitada, que o JSDoc do SDK descreve e a política não.
 import { deepStrictEqual, ok, strictEqual } from "node:assert";
 import { BotoZap, BotoZapError } from "@botozap/sdk";
 
@@ -303,6 +302,10 @@ async function conferirTudo(): Promise<void> {
   if (falhas.length > 0) {
     console.error(`Contratos de runtime que falharam no dist/${DIST}:`);
     for (const falhou of falhas) console.error(`  - ${falhou.replace(/\n/g, "\n    ")}`);
+    // O contrato que venceu o prazo pode ter deixado um timer ou um socket
+    // segurando o processo. Sem nada pendente, ele sai sozinho; se não, sai em
+    // 1 s, com o stderr já escrito e o `exitCode` 1.
+    setTimeout(() => process.exit(), 1_000).unref();
     return;
   }
   console.log(`Runtime: ${contratos.length} contratos passaram no dist/${DIST}.`);
