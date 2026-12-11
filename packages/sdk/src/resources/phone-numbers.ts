@@ -400,7 +400,9 @@ export class PhoneNumbers {
    * Atualiza o nome local (`label`) do Número. É o único campo editável:
    * identidade e dados sincronizados da Meta (`display_phone_number`,
    * `verified_name`, `quality_rating`) não mudam por aqui. `{id}` aceita o
-   * UUID interno ou o `phone_number_id` da Meta.
+   * UUID interno ou o `phone_number_id` da Meta. Com a chave de produção, o
+   * número do sandbox responde 404 `not_found`; a chave sandbox recebe 403
+   * `sandbox_forbidden`.
    */
   update(id: string, params: UpdatePhoneNumberParams): Promise<PhoneNumber> {
     return this.client.requestItem<PhoneNumber>(
@@ -410,7 +412,11 @@ export class PhoneNumbers {
     );
   }
 
-  /** Remove um número. Responde 204 (sem corpo). */
+  /**
+   * Remove um número. Responde 204 (sem corpo). Com a chave de produção, o
+   * número do sandbox responde 404 `not_found`; a chave sandbox recebe 403
+   * `sandbox_forbidden`.
+   */
   delete(id: string): Promise<void> {
     return this.client.request<void>("DELETE", `/phone_numbers/${enc(id)}`);
   }
@@ -527,6 +533,8 @@ export class PhoneNumbers {
    * motivo venha antes em `readiness`), confere também se a Meta já liberou e,
    * se liberou, tira o bloqueio na hora (`checks.meta_payment_method`:
    * `cleared`, `blocked` ou `unknown`, quando não deu para conferir agora).
+   * Com a chave de produção, o número do sandbox responde 404 `not_found`; a
+   * chave sandbox recebe 403 `sandbox_forbidden`. Scope `numbers:read`.
    */
   health(id: string): Promise<Record<string, unknown>> {
     return this.client.requestItem<Record<string, unknown>>(
