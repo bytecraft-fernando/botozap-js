@@ -58,6 +58,14 @@ describe("renderErrorText", () => {
     expect(renderErrorText(new Error("boom"))).toBe("Erro: boom");
   });
 
+  it("o controle na mensagem e no code sai visível, numa linha só; o json fica como veio", () => {
+    const message = "falhou\u001b]0;x\u0007\nlinha 2\u009b2J";
+    const err = new BotoZapError("conflict\u001b[8m", message, 409);
+    expect(renderErrorText(err)).toBe("Erro [conflict␛[8m]: falhou␛]0;x␇␊linha 2�2J");
+    expect(renderErrorText(new Error("a\rb"))).toBe("Erro: a␍b");
+    expect(renderErrorJson(err).error.message).toBe(message);
+  });
+
   it("valor não-Error → `Erro: <string>`", () => {
     expect(renderErrorText("x")).toBe("Erro: x");
   });
