@@ -6,7 +6,8 @@ vale a [política de compatibilidade](../COMPATIBILITY.md).
 
 ## SDK (`@botozap/sdk`)
 
-Tudo abaixo sai na `0.33.0`. Quem segue o contrato da política (ramifica pelo `code`, usa os
+Tudo abaixo sai junto, na `0.33.0`: quem vem da `0.31.0` (a última publicada antes) ou da
+`0.32.0` encontra as mesmas mudanças. Quem segue o contrato da política (ramifica pelo `code`, usa os
 recursos que o `BotoZap` monta e trata valor desconhecido nos campos de enum) muda pouco ou
 nada.
 
@@ -34,6 +35,10 @@ if (err instanceof BotoZapError && (err.code === "timeout" || err.code === "netw
 | Validação local (`sendMedia` sem `link` nem `file_id`, campo de caminho vazio na IA, arquivo vazio ou grande demais na IA, `audio_pricing` inválido, `ai.invoke` de operação desconhecida) | `Error` | `invalid_request`, status 0 |
 | Corpo que não vira JSON (`BigInt`, referência circular) | `TypeError` | `invalid_request`, status 0 |
 | `putArtifact` com URL malformada | `TypeError: Invalid URL` | `invalid_upload_url` |
+| Arquivo que não se deixa ler no upload da IA (mudou ou sumiu do disco) | o erro da leitura | `invalid_request`, status 0 |
+
+O erro que o seu callback `onUploadPrepared` lançar continua chegando como foi lançado: é
+código do app, não falha da chamada.
 
 Se você tratava essas falhas pela classe (`instanceof TypeError`) ou pela mensagem, trate
 pelo `code`.

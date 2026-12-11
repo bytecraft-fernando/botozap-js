@@ -945,7 +945,7 @@ não se enxergam, e as duas mensagens saem.
 `conversations.reply` aceitam a mesma opção como último argumento.
 
 - Mesma chave e mesmo corpo: a API devolve a resposta original, sem enviar de
-  novo, por 24 horas depois do envio. Passado esse prazo, a mesma chave envia de
+  novo, por 24 horas depois que o primeiro pedido terminou. Passado esse prazo, a mesma chave envia de
   novo: confira o histórico antes de repetir.
 - Mesma chave com outro corpo: 409 `idempotency_conflict`, e nada é enviado.
 - Primeiro pedido ainda em andamento, ou sem resultado conhecido: 409

@@ -1051,6 +1051,11 @@ export interface AiConversationCheckpoint {
   created_at: string;
 }
 
+/**
+ * Chamado com o `upload_id` antes do envio dos bytes, para o app guardar o recibo.
+ * Erro lançado aqui é do app: interrompe o upload e chega ao chamador como foi
+ * lançado, sem virar `BotoZapError`.
+ */
 export type AiUploadReceiptCallback = (receipt: {
   upload_id: string;
 }) => void | Promise<void>;

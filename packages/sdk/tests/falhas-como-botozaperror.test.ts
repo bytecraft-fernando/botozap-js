@@ -234,6 +234,30 @@ describe("validação local", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it("arquivo que não se deixa ler no upload da IA é invalid_request, sem chamar a API", async () => {
+    class UnreadableBlob extends Blob {
+      override arrayBuffer(): Promise<ArrayBuffer> {
+        return Promise.reject(new DOMException("o arquivo mudou no disco", "NotReadableError"));
+      }
+    }
+    const fetch = okFetch();
+    const boto = new BotoZap({ apiKey: API_KEY, fetch });
+
+    const error = await failure(
+      boto.ai.files.upload({
+        customer_id: "c1",
+        file: new UnreadableBlob(["conteúdo"]),
+        file_name: "foto.png",
+        name: "Foto",
+        description: "Foto do produto",
+      }),
+    );
+
+    expect(error).toMatchObject({ code: "invalid_request", status: 0 });
+    expect(error.message).toContain("o arquivo mudou no disco");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("putArtifact com URL que não é URL é invalid_upload_url", async () => {
     const boto = new BotoZap({ apiKey: API_KEY, fetch: okFetch() });
 
