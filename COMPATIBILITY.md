@@ -202,6 +202,8 @@ Fica fora do contrato:
 
 - O texto das descrições das ferramentas e dos argumentos. Ele muda para o modelo usar melhor a
   ferramenta.
+- O texto das `instructions` que o servidor manda no `initialize`. Como o das descrições, ele
+  muda para orientar melhor o modelo.
 - As telas de MCP Apps: o conteúdo e o endereço (`ui://botozap/<tela>/<hash>.html`, que muda a
   cada versão da tela) são saída para leitura humana. O app chega à tela pelo `_meta` da
   ferramenta; as ferramentas que abrem telas seguem o contrato das demais.
