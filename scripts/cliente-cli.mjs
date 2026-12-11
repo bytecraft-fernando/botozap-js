@@ -668,6 +668,8 @@ async function main(consumidor) {
       return;
     }
     const { contagem, erros } = resultado;
+    // Marca do ensaio: o scripts/ensaio-publicacao.sh conta as linhas com "Cliente de referência da CLI:"
+    // para saber que este passo conferiu. Quem mudar a frase muda também a linha dela no MARCAS de lá.
     console.log(
       `Cliente de referência da CLI: ${lista.length} comandos com -o json (${contagem.leitura} leituras, ` +
         `${contagem.escrita} escritas e ${contagem.local} locais), ${erros} erros, config.json com 0600, a chave ` +
