@@ -1650,7 +1650,8 @@ type AiSearchEvolution = {
 export type AiEvolution = {
   from: string;
   to: string;
-  days: 7 | 30 | 90;
+  /** O período pedido em `days` ou, sem ele, o padrão da API (hoje, 30). */
+  days: 7 | 30 | 90 | (number & {});
   agent_id: string | null;
   sources: {
     learning: AiEvolutionSource<{

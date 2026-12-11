@@ -190,7 +190,11 @@ export interface WebhookSubscription {
   webhook_subscription: WebhookSubscriptionState | (string & {});
 }
 
-/** Janela de conversas antigas a importar, em dias (0 = não importar). */
+/**
+ * Janela de conversas antigas a importar, em dias (0 = não importar). É a lista
+ * conhecida, a que `setHistoryImport` aceita; na resposta, a janela também
+ * aceita um número novo que a API passe a oferecer.
+ */
 export type HistoryImportWindowDays = 0 | 30 | 180;
 
 /** Importação das conversas antigas do número (`GET|PUT …/history-import`). */
@@ -199,14 +203,14 @@ export interface HistoryImport {
   phone_id: string;
   status: HistoryImportStatus | (string & {});
   /** Janela fixada; `null` enquanto ninguém escolheu. */
-  window_days: HistoryImportWindowDays | null;
+  window_days: HistoryImportWindowDays | (number & {}) | null;
   /** `customer` (escolhida por alguém) ou `default` (aplicada sozinha); `null` sem janela. */
   window_source: "customer" | "default" | null | (string & {});
   window_set_at: string | null;
   /** A escolha ainda é aceita (`status` = `awaiting_choice` e dentro do prazo). */
   can_choose: boolean;
   /** Janela aplicada se ninguém escolher (hoje, 30). */
-  default_window_days: HistoryImportWindowDays;
+  default_window_days: HistoryImportWindowDays | (number & {});
   /** Quando a janela padrão é aplicada sem escolha (20 h depois da conexão). */
   default_at: string;
   /** Fim do prazo da Meta para pedir o histórico (24 h depois da conexão). */

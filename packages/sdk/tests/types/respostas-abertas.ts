@@ -7,6 +7,7 @@ import type {
   AiCase,
   AiCatalogModel,
   AiCredential,
+  AiEvolution,
   AiFlow,
   AiFlowInput,
   AiStyleAdjustment,
@@ -21,6 +22,7 @@ import type {
   CreateOpportunity,
   Demand,
   HistoryImport,
+  HistoryImportWindowDays,
   InstagramCommentAiRepliedEvent,
   Journey,
   JourneyCatalogTrigger,
@@ -28,6 +30,7 @@ import type {
   MessageStatus,
   Opportunity,
   RecordConsentParams,
+  SetHistoryImportParams,
   SetupLink,
   UpdateBroadcastParams,
   WebhookDeliveryReplay,
@@ -61,6 +64,17 @@ export const valoresNovos: [
   "valor_novo", "valor_novo", "valor_novo", "valor_novo", "valor_novo",
   "valor_novo", "valor_novo", "valor_novo", "valor_novo",
 ];
+
+// Enum de números: a janela das conversas antigas aceita um número novo na
+// resposta, e a entrada continua com os conhecidos (0, 30 ou 180).
+export const janelaNova: [HistoryImport["window_days"], HistoryImport["default_window_days"], AiEvolution["days"]] = [90, 90, 14];
+// @ts-expect-error a resposta pode trazer uma janela que HistoryImportWindowDays não lista.
+export const janelaConhecida = (historico: HistoryImport): HistoryImportWindowDays => historico.default_window_days;
+// @ts-expect-error a escolha só aceita 0, 30 ou 180.
+export const janelaEscolhida: SetHistoryImportParams = { window_days: 90 };
+export const periodoDaEvolucao = (boto: BotoZap) =>
+  // @ts-expect-error o período pedido só aceita 7, 30 ou 90.
+  boto.ai.evolution.get({ customer_id: "c", days: 14 });
 
 // O tipo com nome é a lista conhecida, a mesma da entrada. Guardar nele o campo da
 // resposta pede tratar o valor novo; o tipo do próprio campo aceita tudo.

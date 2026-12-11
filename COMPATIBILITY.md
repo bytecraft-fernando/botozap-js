@@ -223,8 +223,10 @@ erro e afins) podem ganhar valores numa minor, ou direto pela API, sem versão n
 Trate o valor desconhecido: um `default` no `switch`, um texto genérico na tela.
 
 - No SDK, todo campo de enum de uma resposta, mesmo o que hoje tem um valor só, aceita qualquer
-  `string` além dos valores conhecidos, para o compilador não prometer uma lista fechada. O
-  padrão é `ConsentState | (string & {})`, que mantém o autocompletar dos valores conhecidos.
+  `string` além dos valores conhecidos (no enum de números, qualquer `number`), para o
+  compilador não prometer uma lista fechada. O padrão é `ConsentState | (string & {})`, que
+  mantém o autocompletar dos valores conhecidos; no enum de números,
+  `HistoryImportWindowDays | (number & {})`.
   Em regra, o tipo com nome (`ConsentState`) é a
   lista conhecida, e é ela que a entrada aceita: abrir uma entrada numa minor não quebra
   ninguém, fechá-la quebraria. Há entradas abertas de propósito. Os tipos com nome publicados
