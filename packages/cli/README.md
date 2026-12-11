@@ -216,10 +216,10 @@ botozap ai files                list | get | update | remove | upload
 
 Pedem confirmação os comandos que apagam, removem, cancelam, revogam, desconectam ou
 limpam algo, e o `ai routers archive`. Num terminal, a CLI pergunta e só segue com
-"sim"; outra resposta ou Ctrl+D recusam. Fora de um terminal (script, CI, pipe),
-recusa sem chamar a API: passe `--yes` para confirmar. A recusa sai com o código
-`confirmation_required`. "Terminal" quer dizer stdin interativo: um agente que roda
-a CLI num pseudo-terminal também recebe a pergunta, então passe `--yes`.
+"sim" (ou "s"); outra resposta ou Ctrl+D recusam. Fora de um terminal (script, CI,
+pipe), recusa sem chamar a API: passe `--yes` para confirmar. A recusa sai com o
+código `confirmation_required`. "Terminal" quer dizer stdin interativo: um agente que
+roda a CLI num pseudo-terminal também recebe a pergunta, então passe `--yes`.
 
 ```
 appointments delete             appointments exceptions delete   saved-replies delete

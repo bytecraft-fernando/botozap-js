@@ -172,9 +172,10 @@ só acrescenta; as descontinuadas, no fim, continuam funcionando até a 2.0.
 
 Antes, só `conversations delete`, `numbers qr delete` e `templates delete` pediam confirmação.
 Agora pedem todos os comandos que apagam, removem, cancelam, revogam, desconectam ou limpam algo,
-e o `ai routers archive`. Num terminal, a CLI pergunta e só segue com "sim"; outra resposta ou
-Ctrl+D recusam. Fora de um terminal (script, CI, pipe), recusa sem chamar a API. "Terminal" quer
-dizer stdin interativo: um agente que roda a CLI num pseudo-terminal também recebe a pergunta.
+e o `ai routers archive`. Num terminal, a CLI pergunta e só segue com "sim" (ou "s"); outra
+resposta ou Ctrl+D recusam. Fora de um terminal (script, CI, pipe), recusa sem chamar a API.
+"Terminal" quer dizer stdin interativo: um agente que roda a CLI num pseudo-terminal também recebe
+a pergunta.
 
 Passaram a pedir:
 

@@ -153,7 +153,8 @@ Faz parte do contrato:
 - A chave de API nunca aparece na saída; `botozap config get` mostra a chave mascarada.
 - A confirmação de comandos que apagam: o que hoje pede confirmação continua pedindo, `--yes`
   confirma sem perguntar e, fora de um terminal, a falta de `--yes` recusa a operação. No
-  terminal, `sim` confirma; outra resposta, ou o fim da entrada (Ctrl+D), recusa, com código `1`.
+  terminal, `sim` (ou `s`) confirma; outra resposta, ou o fim da entrada (Ctrl+D), recusa, com
+  código `1`.
 
 Fica fora do contrato a **saída para leitura humana**, que é o padrão (`-o human`): tabelas,
 colunas, cores, textos, rodapés de paginação, ajuda (`--help`) e mensagens de progresso. Ela
