@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
@@ -9,6 +9,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import {
+  ambienteDaCli,
   ARQUIVO,
   comandos,
   conferirEntradas,
@@ -208,6 +209,21 @@ test("a guarda de rede barra a conexão para fora da máquina e deixa a local", 
     assert.equal(readFileSync(path.join(pasta, "rede.log"), "utf8"), "botozap.invalid:443 (botozap contacts list)\n");
   } finally {
     servidor.close();
+    rmSync(pasta, { recursive: true, force: true });
+  }
+});
+
+test("a CLI roda sem cor e com o stderr vazio, mesmo com FORCE_COLOR e a chave de quem roda no ambiente", () => {
+  const pasta = mkdtempSync(path.join(tmpdir(), "botozap-cliente-cli-ambiente-"));
+  try {
+    const quemRoda = { ...process.env, FORCE_COLOR: "3", BOTOZAP_API_KEY: "bz_live_de_quem_roda", BOTOZAP_API_URL: "https://botozap.invalid" };
+    const env = ambienteDaCli(quemRoda, { CLIENTE_CLI_REDE: path.join(pasta, "rede.log") });
+    assert.equal(env.NO_COLOR, "1");
+    for (const nome of ["FORCE_COLOR", "BOTOZAP_API_KEY", "BOTOZAP_API_URL"]) assert.equal(env[nome], undefined, nome);
+    assert.match(env.NODE_OPTIONS, /--require ".*cliente-cli-rede\.cjs"/);
+    const execucao = spawnSync(process.execPath, ["-e", "process.stdout.write('ok')"], { encoding: "utf8", env });
+    assert.deepEqual({ status: execucao.status, stdout: execucao.stdout, stderr: execucao.stderr }, { status: 0, stdout: "ok", stderr: "" });
+  } finally {
     rmSync(pasta, { recursive: true, force: true });
   }
 });

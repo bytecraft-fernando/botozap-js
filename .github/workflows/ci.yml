@@ -142,6 +142,37 @@ jobs:
       - name: Tipos e runtime do SDK em consumidores (tarball, ESM e CJS, TypeScript mínimo e atual)
         run: pnpm gate:tipos-sdk
 
+  # Ensaio da publicação (botozap#423, fase 4): o `pnpm release:ensaio` publica
+  # os três pacotes num Verdaccio da rodada, em 127.0.0.1 e sem uplink, pelo
+  # caminho latest (as versões da main) e pelo next (um rc sintético pelo modo
+  # pre do Changesets, só numa cópia). Uma regressão do fluxo de publicação cai
+  # no PR que a causa, e não no dia de publicar.
+  #
+  # Sem segredo nenhum: nada de token do npm, `secrets.*` nem `id-token`, e o
+  # checkout não guarda credencial. Roda só no Node 24, em todo PR, na main e no
+  # workflow_dispatch, em paralelo com o verify.
+  ensaio-publicacao:
+    name: Ensaio da publicação (Node 24, Verdaccio local)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # O histórico inteiro: o `changeset version` procura o commit de cada
+          # changeset (num clone raso, ele busca mais histórico no GitHub).
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          check-latest: true
+          cache: pnpm
+      - name: Ensaio da publicação, caminhos latest e next
+        run: pnpm release:ensaio
+
   # A matriz contratual REAL (SDK dist → handlers reais, Postgres local) vive no
   # repositório privado do core (botozap/tests/api-contract/sdk-*). O workflow
   # sdk-contracts.yml do core faz checkout dos dois repos lado a lado e sobe o
