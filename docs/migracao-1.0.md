@@ -91,6 +91,12 @@ numa variável do tipo com nome deixa de compilar: use o tipo do próprio campo
 const estado: Consent["state"] = consentimento.state;
 ```
 
+Os enums de número seguem a mesma regra: `HistoryImport.window_days` e `default_window_days`
+passam a `HistoryImportWindowDays | (number & {})`, e `AiEvolution.days` a
+`7 | 30 | 90 | (number & {})`. Guardar a janela num `HistoryImportWindowDays`, ou devolvê-la ao
+`setHistoryImport`, deixa de compilar: use o tipo do campo (`HistoryImport["default_window_days"]`)
+ou confira o valor antes, como no exemplo da entrada mais abaixo.
+
 Comparar com `===` não estreita para a literal: depois de `if (c.status === "open")`, o tipo
 de `c.status` ainda inclui o valor novo, e atribuí-lo a um tipo literal (`const s: "open" =
 c.status`) não compila. Para chegar à lista conhecida, devolva a literal num `switch`, como no
