@@ -389,8 +389,8 @@ function conferir(surface) {
   const dtsBase = readFileSync(CAMINHO.baseSdk, "utf8");
   const novidades = [
     ...acrescimos(base, atual),
-    ...(dtsBase === dtsAtual ? [] : ["sdk: a forma dos tipos mudou sem quebrar (scripts/superficie/sdk.d.ts)"]),
-    ...(readFileSync(CAMINHO.doc, "utf8") === doc ? [] : ["docs/superficie-publica.md está velho"]),
+    ...(dtsBase === dtsAtual ? [] : ["sdk: a forma dos tipos, que mudou sem quebrar (scripts/superficie/sdk.d.ts)"]),
+    ...(readFileSync(CAMINHO.doc, "utf8") === doc ? [] : ["docs/superficie-publica.md, o inventário legível"]),
   ];
   return {
     incoerencias,
@@ -429,7 +429,7 @@ function trava(modo, surface) {
   }
   if (novidades.length) {
     return {
-      texto: `${lista("Entrou na superfície e ainda não está na base:", novidades)}\nRode \`node scripts/superficie-publica.mjs --acrescentar\` e versione o resultado.\n`,
+      texto: `${lista("Falta acrescentar à base:", novidades)}\nRode \`node scripts/superficie-publica.mjs --acrescentar\` e versione o resultado.\n`,
       codigo: 1,
     };
   }
