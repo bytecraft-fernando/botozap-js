@@ -10,6 +10,7 @@ import { ResourceUpdatedNotificationSchema } from "@modelcontextprotocol/sdk/typ
 import type { BotoZapEvent } from "@botozap/sdk";
 import { waitUntil, withTimeout } from "./helpers/async.js";
 import { fullAccessIdentity } from "./helpers/identity.js";
+import { validadorSobDemanda } from "./helpers/validador-sob-demanda.js";
 
 const API_KEY = "bz_live_event_resource_test";
 const EVENTS_URI = "botozap://events?after=0&limit=100";
@@ -105,7 +106,10 @@ async function connect(baseUrl: string): Promise<Client> {
     },
     stderr: "pipe",
   });
-  const client = new Client({ name: "event-resource-test", version: "0.0.0" });
+  const client = new Client(
+    { name: "event-resource-test", version: "0.0.0" },
+    { jsonSchemaValidator: validadorSobDemanda() },
+  );
   await client.connect(transport);
   openClients.push(client);
   return client;
