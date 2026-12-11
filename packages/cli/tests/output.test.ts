@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createColors } from "picocolors";
+import ts from "typescript";
 import {
   afterEach,
   beforeEach,
@@ -296,16 +297,49 @@ describe("printLine: uma chamada, uma linha", () => {
     expect(saida.match(/\u001b/g)).toHaveLength(2);
   });
 
-  it("o código da CLI não passa ao printLine um texto já colorido", () => {
+  it("nenhum printLine de src/ recebe no texto uma cor, em qualquer ponto do argumento", () => {
     const src = join(dirname(fileURLToPath(import.meta.url)), "../src");
     const arquivos = readdirSync(src, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".ts"));
     expect(arquivos.length).toBeGreaterThan(10);
-    for (const arquivo of arquivos) {
-      const codigo = readFileSync(join(src, arquivo), "utf8");
-      expect(codigo, arquivo).not.toMatch(/printLine\(\s*(?:dim|pc\.)/);
-    }
+    const achados = arquivos.flatMap((arquivo) => textoColorido(arquivo, readFileSync(join(src, arquivo), "utf8")));
+    expect(achados).toEqual([]);
+  });
+
+  it("a conferência pega a cor no template, no ternário e na concatenação, e deixa a cor no estilo", () => {
+    const formas = [
+      'printLine(dim("x"));',
+      'printLine(`baseUrl  ${stored.baseUrl ?? dim("(padrão)")}`);',
+      'printLine(ok ? pc.green("a") : "b");',
+      'printLine("a" + pc.bold("b"));',
+    ];
+    for (const forma of formas) expect(textoColorido("forma.ts", forma), forma).toHaveLength(1);
+    const comEstilo = 'printLine("a", dim); printLine("b", pc.green); printLine("c", (t) => t + dim("d"));';
+    expect(textoColorido("estilo.ts", comEstilo)).toEqual([]);
   });
 });
+
+/**
+ * As chamadas de `printLine` cujo texto (o 1º argumento) usa `dim(…)` ou `pc.*`
+ * em qualquer ponto, como `arquivo:linha`. Uma variável já colorida não aparece
+ * aqui; o `cor-ligada.test.ts` roda os comandos com a cor ligada.
+ */
+function textoColorido(arquivo: string, codigo: string): string[] {
+  const fonte = ts.createSourceFile(arquivo, codigo, ts.ScriptTarget.Latest, true);
+  const temCor = (no: ts.Node): boolean =>
+    (ts.isCallExpression(no) && ts.isIdentifier(no.expression) && no.expression.text === "dim") ||
+    (ts.isPropertyAccessExpression(no) && ts.isIdentifier(no.expression) && no.expression.text === "pc") ||
+    ts.forEachChild(no, temCor) === true;
+  const achados: string[] = [];
+  const visitar = (no: ts.Node): void => {
+    const texto = ts.isCallExpression(no) && ts.isIdentifier(no.expression) && no.expression.text === "printLine"
+      ? no.arguments[0]
+      : undefined;
+    if (texto && temCor(texto)) achados.push(`${arquivo}:${fonte.getLineAndCharacterOfPosition(no.getStart()).line + 1}`);
+    ts.forEachChild(no, visitar);
+  };
+  visitar(fonte);
+  return achados;
+}
 
 describe("saída de texto com controle vindo da API", () => {
   it("tabela: quebra de linha vira espaço, escape fica visível, uma linha por registro", async () => {
