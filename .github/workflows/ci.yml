@@ -9,6 +9,15 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      versao:
+        description: >-
+          Versão publicada no npm para o smoke do candidato (por exemplo,
+          1.0.0-rc.0), a mesma nos três pacotes. Vazio: os tarballs do
+          release:preparar deste commit.
+        required: false
+        default: ""
+        type: string
 
 jobs:
   verify:
@@ -183,7 +192,9 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     needs: verify
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # O smoke do candidato roda o release:preparar inteiro (build, tarballs e os
+    # gates dele) antes das conferências.
+    timeout-minutes: 30
     permissions:
       contents: read
     env:
@@ -191,6 +202,8 @@ jobs:
       BOTOZAP_API_URL: ${{ vars.BOTOZAP_SANDBOX_API_URL }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -218,3 +231,21 @@ jobs:
           fi
       - name: Enviar mensagem pelo MCP ao sandbox real
         run: pnpm --filter @botozap/mcp smoke:sandbox
+      # Smoke do candidato (botozap#423, fase 5): instala o SDK, a CLI e o MCP
+      # numa pasta temporária e confere SDK, erros, CLI em script, MCP stdio com
+      # reconexão pelo cursor e isolamento do sandbox. Sem `versao`, o candidato
+      # são os tarballs do `release:preparar` deste commit, que recusa commit com
+      # changeset pendente: o disparo sem `versao` vale no commit da versão. Com
+      # `versao`, os três vêm do npm. A chave precisa dos escopos messages:send,
+      # messages:read e events:read; o script confere isso no GET /v1/me antes de
+      # instalar e mascara a chave em toda saída.
+      - name: Smoke do candidato no sandbox real
+        shell: bash
+        env:
+          VERSAO: ${{ inputs.versao }}
+        run: |
+          if [[ -n "$VERSAO" ]]; then
+            pnpm smoke:candidato --versao "$VERSAO"
+          else
+            pnpm smoke:candidato
+          fi
