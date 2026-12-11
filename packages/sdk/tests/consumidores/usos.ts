@@ -162,12 +162,18 @@ function explicar(err: BotoZapError): string {
       return "a primeira tentativa pode ter saído: confira o histórico antes de repetir";
     case "aborted":
       return "cancelado";
-    case "meta_error":
-      return `a Meta recusou (${err.metaCode ?? "sem código"})`;
   }
   if (err.status === 429) return `aguarde ${err.headers?.["retry-after"] ?? "um pouco"}`;
-  if (err.outcome === "rejected" && err.retry === "after_correction") return "corrija e repita";
-  if (err.outcome === "unknown" || err.outcome === "accepted") return "confira se a mensagem saiu antes de repetir";
+  // O `outcome` decide se repetir é seguro, também no `meta_error`: só
+  // `rejected` é recusa. Com `unknown` (o 502 em que a Meta falhou ou não
+  // respondeu) ou `accepted`, a mensagem pode ter saído. Um `meta_error` sem
+  // `outcome`, o valor que o SDK não conhece, vale como `unknown`.
+  if (err.outcome === "rejected") {
+    if (err.code === "meta_error") return `a Meta recusou (${err.metaCode ?? "sem código"})`;
+    if (err.retry === "after_correction") return "corrija e repita";
+  } else if (err.outcome !== undefined || err.code === "meta_error") {
+    return "confira se a mensagem saiu antes de repetir";
+  }
   return `${err.status} ${err.code}: ${err.message}`;
 }
 export const codigosDePlano: readonly string[] = PLAN_ERROR_CODES;
