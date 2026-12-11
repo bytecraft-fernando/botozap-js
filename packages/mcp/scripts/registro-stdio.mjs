@@ -79,7 +79,7 @@ export function leitorDeLinhas(aCadaMensagem) {
   };
 }
 
-export function lerArgumentos(argv) {
+function lerArgumentos(argv) {
   const separador = argv.indexOf("--");
   const opcoes = separador === -1 ? argv : argv.slice(0, separador);
   const comando = separador === -1 ? [process.execPath, BIN] : argv.slice(separador + 1);

@@ -25,21 +25,21 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { ehPrincipal } from "../../../scripts/principal.mjs";
 import { escoposERotas } from "./catalogo-por-perfil.mjs";
 
-export const PORTA_PADRAO = 4319;
+const PORTA_PADRAO = 4319;
 /** As chaves que a API aceita e o ambiente de cada uma. */
-export const CHAVES = new Map([["bz_live_api_local", "live"], ["bz_sandbox_api_local", "sandbox"]]);
+const CHAVES = new Map([["bz_live_api_local", "live"], ["bz_sandbox_api_local", "sandbox"]]);
 const CONTA = "00000000-0000-4000-8000-000000000001";
 const MCP = fileURLToPath(new URL("..", import.meta.url));
 const REGISTRO = join(MCP, "scripts/registro-stdio.mjs");
 const POLITICAS = join(MCP, "dist/permissions.js");
 
 /** A identidade de `/v1/me` para o ambiente da chave, com todos os escopos que o pacote pede. */
-export function identidade(ambiente, escopos) {
+function identidade(ambiente, escopos) {
   return { account_id: CONTA, environment: ambiente, scopes: escopos, auth_type: "api_key" };
 }
 
 /** Um Evento fictício de mensagem recebida, sem telefone nem nome. */
-export function eventoFicticio(cursor) {
+function eventoFicticio(cursor) {
   return {
     id: `00000000-0000-4000-8000-${String(cursor).padStart(12, "0")}`,
     cursor: String(cursor),
@@ -77,7 +77,7 @@ function erro(status, code, message) {
  * A resposta de um pedido, sem I/O: o status e o corpo JSON. `eventos` é a lista
  * que o `POST /local/eventos` aumenta; quem chama guarda o Evento novo.
  */
-export function responder({ metodo, url, autorizacao }, { eventos, escopos }) {
+function responder({ metodo, url, autorizacao }, { eventos, escopos }) {
   const rota = `${metodo} ${url.pathname}`;
   if (rota === "POST /local/eventos") return { status: 201, corpo: { data: eventoFicticio(eventos.length + 1) }, novo: true };
   if (!url.pathname.startsWith("/v1/")) return erro(404, "not_found", "Rota fora da API local.");
@@ -90,7 +90,7 @@ export function responder({ metodo, url, autorizacao }, { eventos, escopos }) {
 }
 
 /** Sobe a API em 127.0.0.1. `fechar` encerra o servidor e as conexões abertas. */
-export async function iniciarApiLocal({ porta = PORTA_PADRAO, escopos }) {
+async function iniciarApiLocal({ porta = PORTA_PADRAO, escopos }) {
   const eventos = [];
   const servidor = createServer((pedido, resposta) => {
     const url = new URL(pedido.url ?? "/", "http://127.0.0.1");
