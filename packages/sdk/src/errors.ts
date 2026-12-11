@@ -1,9 +1,7 @@
 /**
- * Erro lançado quando a API responde fora da faixa 2xx. Carrega o envelope
- * de erro da BotoZap: { error: { code, message } }, mais o status HTTP e, quando
- * houve resposta HTTP (status > 0), os headers dela — úteis num 429 para ler
- * `Retry-After` / `X-RateLimit-*`. Os headers são só os da RESPOSTA; nenhum
- * header de request (que carrega a apiKey) entra aqui.
+ * Detalhes da recusa de um envio. `outcome` e `retry` decidem se repetir é
+ * seguro, então o SDK só repassa os valores desta lista: um valor que ele não
+ * conhece chega como `undefined`, e se trata como `unknown`.
  */
 export type SendFailureDetails = {
   outcome?: "rejected" | "accepted" | "unknown";
@@ -16,6 +14,13 @@ export type SendFailureDetails = {
   metaCode?: number;
 };
 
+/**
+ * Toda falha de uma chamada do SDK. Da API, carrega o envelope de erro
+ * `{ error: { code, message } }`, o status HTTP e os headers da resposta (úteis
+ * num 429 para ler `Retry-After` / `X-RateLimit-*`; nenhum header do request,
+ * que carrega a chave, entra aqui). Sem resposta HTTP (rede, cancelamento,
+ * validação local), `status` é 0 e não há headers. Ramifique pelo `code`.
+ */
 export class BotoZapError extends Error {
   readonly code: string;
   readonly status: number;
@@ -41,6 +46,16 @@ export class BotoZapError extends Error {
     this.retry = details?.retry;
     this.metaCode = details?.metaCode;
   }
+}
+
+/**
+ * Falha local, antes de qualquer requisição: parâmetro que o SDK recusa (por
+ * exemplo `sendMedia` sem `link` nem `file_id`). Mesmo `code` da recusa da API
+ * para pedido inválido, com `status` 0 porque não houve resposta HTTP.
+ * @internal
+ */
+export function invalidRequest(message: string): BotoZapError {
+  return new BotoZapError("invalid_request", message, 0);
 }
 
 /**
@@ -98,8 +113,29 @@ export class BotoZapError extends Error {
  * entrega não está `exhausted` nem `limited`), `forward_limit_reached` (409,
  * entrega `limited` e o limite de repasse do mês acabou),
  * `replay_rate_limited` (429, muitos reenvios seguidos).
+ *
+ * Do próprio SDK, sempre com `status` 0 (não houve resposta HTTP), exceto
+ * `http_error` e `invalid_credential`: `network_error` (falha de rede, também
+ * no meio da leitura da resposta), `timeout` (o `signal` do chamador venceu o
+ * prazo, como `AbortSignal.timeout`; pode repetir), `aborted` (o `signal` do
+ * chamador cancelou por outro motivo; não repita),
+ * `malformed_response` (resposta fora do formato que o método espera),
+ * `http_error` (resposta de erro sem o envelope `{ error }`, com o status
+ * HTTP), `invalid_request` (parâmetro recusado antes de chamar a API; da API,
+ * vem com o status HTTP), `invalid_credential` (status 401, a chave ou o token
+ * vazio ou com espaço), `access_token_error` (o provider de `accessToken`
+ * falhou), `invalid_upload_url` e `upload_transport_error` (upload direto da IA).
  */
 export type BotoZapErrorCode =
+  | "network_error"
+  | "timeout"
+  | "aborted"
+  | "malformed_response"
+  | "http_error"
+  | "invalid_credential"
+  | "access_token_error"
+  | "invalid_upload_url"
+  | "upload_transport_error"
   | "invalid_request"
   | "unsupported_type"
   | "invalid_reaction"
@@ -164,8 +200,15 @@ export const PLAN_ERROR_CODES = [
   "free_cap",
 ] as const;
 
-/** True quando o erro é recusa por plano (upgrade resolve; retry não). */
-export function isPlanError(error: unknown): error is BotoZapError {
+/**
+ * True quando o erro é recusa por plano (upgrade resolve; retry não).
+ *
+ * Esta e as outras funções `is*` estreitam para `BotoZapError` com aquele `code`:
+ * depois de um `instanceof BotoZapError`, o ramo falso continua `BotoZapError`.
+ */
+export function isPlanError(
+  error: unknown,
+): error is BotoZapError & { readonly code: (typeof PLAN_ERROR_CODES)[number] } {
   return (
     error instanceof BotoZapError &&
     (PLAN_ERROR_CODES as readonly string[]).includes(error.code)
@@ -177,7 +220,9 @@ export function isPlanError(error: unknown): error is BotoZapError {
  * slot venceu há mais de 7 dias. Pagar a fatura libera na hora; repetir antes
  * disso não adianta. Não é recusa de plano ({@link isPlanError} é `false`).
  */
-export function isBusinessPaymentRequired(error: unknown): error is BotoZapError {
+export function isBusinessPaymentRequired(
+  error: unknown,
+): error is BotoZapError & { readonly code: "business_payment_required" } {
   return error instanceof BotoZapError && error.code === "business_payment_required";
 }
 
@@ -190,7 +235,7 @@ export function isBusinessPaymentRequired(error: unknown): error is BotoZapError
  * libera a vaga. Repetir antes disso não adianta. É recusa de plano
  * ({@link isPlanError} é `true`).
  */
-export function isFreeCap(error: unknown): error is BotoZapError {
+export function isFreeCap(error: unknown): error is BotoZapError & { readonly code: "free_cap" } {
   return error instanceof BotoZapError && error.code === "free_cap";
 }
 
@@ -202,7 +247,9 @@ export function isFreeCap(error: unknown): error is BotoZapError {
  * repetir antes disso não adianta. É recusa de plano ({@link isPlanError} é
  * `true`).
  */
-export function isFreeNumberCap(error: unknown): error is BotoZapError {
+export function isFreeNumberCap(
+  error: unknown,
+): error is BotoZapError & { readonly code: "free_number_cap" } {
   return error instanceof BotoZapError && error.code === "free_number_cap";
 }
 
@@ -212,7 +259,9 @@ export function isFreeNumberCap(error: unknown): error is BotoZapError {
  * gravado e repetir não adianta: só o próprio contato volta a aceitar (botão do
  * pedido de consentimento ou Palavra de volta cadastrada pelo Cliente).
  */
-export function isConsentOptedOut(error: unknown): error is BotoZapError {
+export function isConsentOptedOut(
+  error: unknown,
+): error is BotoZapError & { readonly code: "consent_opted_out" } {
   return error instanceof BotoZapError && error.code === "consent_opted_out";
 }
 
@@ -222,7 +271,9 @@ export function isConsentOptedOut(error: unknown): error is BotoZapError {
  * para quem recusou por outro número da mesma Conta. `consent_basis` não desfaz
  * a recusa; só o contato volta a aceitar.
  */
-export function isConsentRevoked(error: unknown): error is BotoZapError {
+export function isConsentRevoked(
+  error: unknown,
+): error is BotoZapError & { readonly code: "consent_revoked" } {
   return error instanceof BotoZapError && error.code === "consent_revoked";
 }
 
@@ -231,6 +282,8 @@ export function isConsentRevoked(error: unknown): error is BotoZapError {
  * acesso (409 `not_connected`): envio, mídia, pedido de consentimento, transmissão ou template.
  * Reconecte o número em Canais; repetir antes disso não adianta.
  */
-export function isNotConnected(error: unknown): error is BotoZapError {
+export function isNotConnected(
+  error: unknown,
+): error is BotoZapError & { readonly code: "not_connected" } {
   return error instanceof BotoZapError && error.code === "not_connected";
 }

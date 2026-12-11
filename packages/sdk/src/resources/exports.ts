@@ -33,7 +33,7 @@ export interface ExportDownload {
 export interface AccountExport {
   id: string;
   status: ExportStatus;
-  format: ExportFormat;
+  format: ExportFormat | (string & {});
   scope: ExportScope;
   /** Quem pediu (nome da pessoa, "Aplicativo conectado" ou "API (chave …)"). */
   requested_by: string;
@@ -67,6 +67,7 @@ export interface CreateExportParams {
  * é gerado em fila, fica 7 dias e vem num zip com um arquivo por tipo de dado.
  */
 export class Exports {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
 
   /**

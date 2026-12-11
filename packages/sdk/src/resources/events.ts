@@ -13,6 +13,7 @@ export interface ListEventsParams {
 
 /** Stream durável de Eventos da Conta e ambiente derivados da chave. */
 export class Events {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
 
   list(params: ListEventsParams = {}): Promise<EventList> {

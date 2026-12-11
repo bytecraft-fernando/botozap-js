@@ -1,4 +1,5 @@
 /** Public /api/v1/ai contracts. Revisions are opaque strings unless the endpoint explicitly uses a number. */
+import type { Known } from "../../types.js";
 /**
  * Provedores do catálogo de IA hoje: só `openai` e `anthropic`. É o que as
  * entradas aceitam (credencial, vínculo, modelos, tarifa, agente); qualquer outro
@@ -21,7 +22,7 @@ export type AiProvider =
 /** Item de `ai.providers.get().providers`. */
 export type AiProviderInfo = {
   /** `GET /ai/providers` lista só os provedores do catálogo (`openai` e `anthropic`). */
-  id: AiProvider;
+  id: AiProvider | (string & {});
   label: string;
   key_url: string | null;
   description: string | null;
@@ -74,21 +75,21 @@ export type AiBindingTarget = {
 };
 /** Destino de um vínculo como a leitura devolve: pode ser de um provedor descontinuado. */
 export type AiBindingTargetRead = Omit<AiBindingTarget, "provider"> & {
-  provider: AiProvider;
+  provider: AiProvider | (string & {});
 };
 export type AiBinding = AiBindingTargetRead & {
-  purpose: AiPurpose;
+  purpose: AiPurpose | (string & {});
   fallback: AiBindingTargetRead | null;
 };
 export type AiCredential = {
   id: string;
   customer_id: string;
-  provider: AiProvider;
+  provider: AiProvider | (string & {});
   label: string;
   last4: string;
   revision: string;
   active: boolean;
-  validation_status: "pending" | "valid" | "invalid";
+  validation_status: "pending" | "valid" | "invalid" | (string & {});
   validated_at: string | null;
   last_error: string | null;
   models: string[];
@@ -159,9 +160,9 @@ export type AiToolId =
 /**
  * Configuração do agente na ENTRADA (`ai.agents.create` e `saveDraft`): o
  * provedor só pode ser `openai` ou `anthropic`. A leitura devolve
- * {@link AiAgentConfigRead}.
+ * {@link AiAgentConfigRead}. `V` abre os campos de enum: `never` (o padrão) na entrada, que aceita só os valores conhecidos, e `string & {}` na resposta.
  */
-export interface AiAgentConfig {
+export interface AiAgentConfig<V extends string = never> {
   system_prompt?: string;
   provider?: AiEnabledProvider;
   model?: string;
@@ -176,23 +177,23 @@ export interface AiAgentConfig {
    * sem repetir. Com dois ou mais, `channel_account_id` é o primeiro; com um, a lista não é gravada.
    */
   channel_account_ids?: string[];
-  tool_ids?: AiToolId[];
+  tool_ids?: (AiToolId | V)[];
   operator?: {
     enabled?: boolean;
     provider?: AiEnabledProvider | null;
     model?: string | null;
     credential_id?: string | null;
-    tool_ids?: AiToolId[];
+    tool_ids?: (AiToolId | V)[];
   };
   trigger?: {
     keywords?: string[];
-    match?: "any" | "all";
+    match?: "any" | "all" | V;
     ignore_groups?: true;
     ignore_self?: true;
   };
   time_zone?: string;
   business_hours?: AiWindow | null;
-  outside_hours?: "respond" | "wait" | "handoff";
+  outside_hours?: "respond" | "wait" | "handoff" | V;
   max_steps?: number;
   token_budget?: number;
   estimated_cost_limit_usd?: number | null;
@@ -203,14 +204,14 @@ export interface AiAgentConfig {
   cases_enabled?: boolean;
   split_messages?: boolean;
   split_max_chars?: number;
-  crm_scopes?: ("contacts" | "opportunities" | "demands")[];
+  crm_scopes?: ("contacts" | "opportunities" | "demands" | V)[];
   allowed_stage_ids?: string[];
   knowledge_source_ids?: string[];
   skill_ids?: string[];
   /** Arquivos da biblioteca (`ai.files`) que o agente pode mandar, até 40; com `conversations.attach_files` em `tool_ids` (#1447). */
   file_ids?: string[];
   /** Opt-in platform skills composed at runtime; Customer copies override them. */
-  platform_skills?: "none" | "all";
+  platform_skills?: "none" | "all" | V;
   memory_enabled?: boolean;
   /** Reading OTHER contacts/conversations is an explicit opt-in (contacts.search, radar.read, crm.search require it to publish). */
   data_access?: { other_contacts?: boolean };
@@ -240,21 +241,21 @@ export interface AiAgentConfig {
       max_discount_percent?: number | null;
       max_installments?: number | null;
     };
-    guard_sensitivity?: "standard" | "strict";
+    guard_sensitivity?: "standard" | "strict" | V;
     semantic_evaluator?: boolean;
   };
   style?: {
-    tone?: "professional" | "friendly" | "direct";
-    verbosity?: "concise" | "balanced" | "detailed";
+    tone?: "professional" | "friendly" | "direct" | V;
+    verbosity?: "concise" | "balanced" | "detailed" | V;
     use_emojis?: boolean;
     instructions?: string;
   };
 }
 /** Configuração do agente como a leitura devolve: versões antigas podem ter um provedor descontinuado. */
-export type AiAgentConfigRead = Omit<AiAgentConfig, "provider" | "operator"> & {
-  provider?: AiProvider;
-  operator?: Omit<NonNullable<AiAgentConfig["operator"]>, "provider"> & {
-    provider?: AiProvider | null;
+export type AiAgentConfigRead = Omit<AiAgentConfig<string & {}>, "provider" | "operator"> & {
+  provider?: AiProvider | (string & {});
+  operator?: Omit<NonNullable<AiAgentConfig<string & {}>["operator"]>, "provider"> & {
+    provider?: AiProvider | null | (string & {});
   };
 };
 export type AiAgentInput = AiScope & {
@@ -267,18 +268,18 @@ export type AiAgent = {
   customer_id: string;
   name: string;
   description: string;
-  operation_mode: "automatic" | "assisted";
+  operation_mode: "automatic" | "assisted" | (string & {});
   operation_revision: string;
   paused: boolean;
   archived: boolean;
   published_version_id: string | null;
   updated_at: string;
   /** Estado do ciclo de vida. Presente em `ai.agents.list` e `ai.agents.get`. */
-  lifecycle?: "draft" | "published" | "active" | "paused" | "archived";
+  lifecycle?: "draft" | "published" | "active" | "paused" | "archived" | (string & {});
   /** `true` quando o agente está de fato respondendo em pelo menos um canal da versão publicada. Presente em list/get. */
   serving?: boolean;
   /** Como o agente atende no primeiro canal em que responde: vínculo direto ou membro de roteador ativo; `null` quando não atende. */
-  serving_via?: "direct" | "router" | null;
+  serving_via?: "direct" | "router" | null | (string & {});
   /** Primeira conta de canal da versão publicada; `null` sem versão publicada. */
   channel_account_id?: string | null;
   /**
@@ -291,12 +292,12 @@ export type AiAgent = {
 export type AiAgentChannelServing = {
   channel_account_id: string;
   serving: boolean;
-  serving_via: "direct" | "router" | null;
+  serving_via: "direct" | "router" | null | (string & {});
 };
 /** Canal que ficou de fora ao ativar (`ai.agents.operation`): com outro agente, com roteador ativo ou que não é mais do Cliente. */
 export type AiAgentSkippedChannel = {
   channel_account_id: string;
-  reason: "agent" | "router" | "missing";
+  reason: "agent" | "router" | "missing" | (string & {});
 };
 /**
  * O que a publicação fez com os canais do agente em operação: nada a mudar, religou (com os canais
@@ -311,7 +312,7 @@ export type AiAgentVersion = {
   agent_id: string;
   number: number;
   revision: string;
-  status: "draft" | "published";
+  status: "draft" | "published" | (string & {});
   config: AiAgentConfigRead;
   created_at: string;
   published_at: string | null;
@@ -331,13 +332,13 @@ export type AiUsageTokens = {
 };
 export type AiExecution = {
   id: string;
-  source: "preview" | "live" | "operator" | "assisted";
+  source: "preview" | "live" | "operator" | "assisted" | (string & {});
   provider: string;
   model: string;
   latency_ms: number | null;
   agent_id: string;
   version_id: string;
-  mode: "preview" | "automatic" | "assisted";
+  mode: "preview" | "automatic" | "assisted" | (string & {});
   status:
     | "running"
     | "waiting"
@@ -346,11 +347,12 @@ export type AiExecution = {
     | "failed"
     | "unknown"
     | "superseded"
-    | "rejected";
+    | "rejected"
+    | (string & {});
   reply: string | null;
   tool_trace: { call_id: string; name: string; [key: string]: unknown }[];
   usage?: AiUsageTokens | null;
-  measurement_status: "measured" | "partial" | "unavailable";
+  measurement_status: "measured" | "partial" | "unavailable" | (string & {});
   /** Comentários do Instagram usam comment_ai_*; source continua live. */
   finish_reason: string | null;
   /** Apenas em execuções de comentários; null quando falta preço ou medição. */
@@ -368,13 +370,13 @@ export type AiExecutionSecurity = {
   summary: {
     hold: string | null;
     guard: {
-      verdict: "pass" | "flagged" | "blocked" | "unavailable";
-      level: "none" | "low" | "high";
-      layer: "heuristic" | "model";
+      verdict: "pass" | "flagged" | "blocked" | "unavailable" | (string & {});
+      level: "none" | "low" | "high" | (string & {});
+      layer: "heuristic" | "model" | (string & {});
       codes: string[];
     } | null;
     evaluation: {
-      verdict: "pass" | "vetoed" | "unavailable";
+      verdict: "pass" | "vetoed" | "unavailable" | (string & {});
       attempts: number;
       codes: string[];
     } | null;
@@ -406,10 +408,10 @@ export type AiSourceKind =
 export type AiKnowledgeSource = {
   id: string;
   name: string;
-  kind: AiSourceKind;
+  kind: AiSourceKind | (string & {});
   active: boolean;
   revision: string;
-  status: "queued" | "indexing" | "ready" | "failed";
+  status: "queued" | "indexing" | "ready" | "failed" | (string & {});
   last_error: string | null;
   active_version_id: string | null;
   pending_version_id: string | null;
@@ -435,10 +437,10 @@ export type AiMemoryEntry = {
   title: string;
   body: string;
   contact_id: string | null;
-  source: "manual" | "proposal";
+  source: "manual" | "proposal" | (string & {});
   proposal_id: string | null;
   provenance: AiRecord;
-  status: "active" | "pending" | "archived";
+  status: "active" | "pending" | "archived" | (string & {});
   revision: string;
 };
 export type AiSkillInput = {
@@ -480,7 +482,7 @@ export type AiRouter = Omit<AiRouterConfig, "classifier"> & {
   revision: string;
   active: boolean;
   archived: boolean;
-  channel_owner: { kind: "agent" | "router"; id: string } | null;
+  channel_owner: { kind: "agent" | "router" | (string & {}); id: string } | null;
   created_at: string;
   updated_at: string;
 };
@@ -501,7 +503,8 @@ export type AiFlowGraph = {
     [key: string]: unknown;
   }[];
 };
-export type AiFlowSettings = {
+/** Configuração do fluxo. `V` abre os campos de enum: `never` (o padrão) na entrada, que aceita só os valores conhecidos, e `string & {}` na resposta ({@link AiFlow}). O `kind` do gatilho escolhe o formato e fica fechado. */
+export type AiFlowSettings<V extends string = never> = {
   trigger: (
     | { kind: "manual" | "webhook" }
     | { kind: "stage_change"; params: { stage_id: string } }
@@ -512,19 +515,19 @@ export type AiFlowSettings = {
     | { kind: "case_opened"; params?: Record<string, never> }
     | { kind: "appointment_no_show"; params?: { event_type_ids?: string[] } }
   ) & { cancel_on_reply?: boolean };
-  handoff_policy: "pause" | "cancel" | "allow";
+  handoff_policy: "pause" | "cancel" | "allow" | V;
   send_start_hour: number;
   send_end_hour: number;
   send_days: number[];
   timezone: string;
-  purpose: "utility" | "marketing";
+  purpose: "utility" | "marketing" | V;
   /**
    * Só em `marketing`. `declared`: quem publica (pessoa ou chave) declara que os contatos do
    * fluxo autorizaram marketing; no envio, contato sem registro ganha `granted` com origem
    * `owner_declaration`. `revoked` sempre bloqueia. Omitido ou `required`: só quem autorizou.
    */
-  marketing_consent?: "required" | "declared";
-  environment: "live" | "sandbox";
+  marketing_consent?: "required" | "declared" | V;
+  environment: "live" | "sandbox" | V;
   /** Agent responsible for automatic triggers when several enable the flow; omitted = the only eligible one. */
   trigger_agent_id?: string | null;
 };
@@ -537,9 +540,9 @@ export type AiFlow = AiRecord & {
   id: string;
   name: string;
   revision: string;
-  status: "active" | "paused" | "archived";
+  status: "active" | "paused" | "archived" | (string & {});
   graph: AiFlowGraph;
-  settings: AiFlowSettings;
+  settings: AiFlowSettings<string & {}>;
 };
 export type AiEnrollment = AiRecord & {
   id: string;
@@ -556,23 +559,23 @@ export type AiCase = {
   contact_id: string;
   title: string;
   summary: string;
-  status: "open" | "waiting" | "resolved" | "closed";
+  status: "open" | "waiting" | "resolved" | "closed" | (string & {});
   assigned_user_id: string | null;
   revision: number;
   created_at: string;
   updated_at: string;
   resolved_at: string | null;
   opened_operator_version: number | null;
-  last_human_action: "resolved" | "need_lead_info" | "escalate" | null;
+  last_human_action: "resolved" | "need_lead_info" | "escalate" | null | (string & {});
   last_human_body: string | null;
   last_human_at: string | null;
   last_human_revision: number | null;
   reply_operator_version: number | null;
   /** #498: subject, explicit blocker, origin and closing outcome (older rows: outro/null/agent). */
-  kind?: AiCaseKind;
+  kind?: AiCaseKind | (string & {});
   blocker?: string | null;
-  source?: AiCaseSource;
-  outcome?: "resolved" | "no_action_needed" | "escalated" | "cancelled" | null;
+  source?: AiCaseSource | (string & {});
+  outcome?: "resolved" | "no_action_needed" | "escalated" | "cancelled" | (string & {}) | null;
   last_action_at?: string;
   stale_reminders?: number;
   contact_name?: string | null;
@@ -584,7 +587,7 @@ export type AiCaseEvent = {
   id: string;
   case_id: string;
   kind: string;
-  actor_kind: "agent" | "human" | "api_key" | "system" | "contact";
+  actor_kind: "agent" | "human" | "api_key" | "system" | "contact" | (string & {});
   actor_user_id: string | null;
   actor_api_key_id: string | null;
   actor_agent_id: string | null;
@@ -601,8 +604,8 @@ export type AiAlert = {
   case_id: string | null;
   title: string;
   detail: string;
-  severity: "info" | "warning" | "critical";
-  status: "open" | "acknowledged" | "resolved";
+  severity: "info" | "warning" | "critical" | (string & {});
+  status: "open" | "acknowledged" | "resolved" | (string & {});
   revision: number;
   created_at: string;
   resolved_at: string | null;
@@ -622,7 +625,7 @@ export type AiAlertListItem = AiAlert & {
 };
 export type AiAlertBulkFilters = {
   kind?: string;
-  severity?: AiAlert["severity"];
+  severity?: Known<AiAlert["severity"]>;
   status?: "open" | "acknowledged";
 };
 export type AiNoticeField =
@@ -645,8 +648,8 @@ export type AiNoticeSettings = {
 export type AiNoticeJob = {
   id: string;
   case_id: string | null;
-  kind: "case" | "test";
-  status: "pending" | "claimed" | "sent" | "failed" | "unknown" | "cancelled";
+  kind: "case" | "test" | (string & {});
+  status: "pending" | "claimed" | "sent" | "failed" | "unknown" | "cancelled" | (string & {});
   /** `pending` com motivo: adiado por recusa passageira (`account_locked`, `capacity_unavailable`). `meta_failed`: a Meta aceitou e recusou depois, pelo status da mensagem. */
   last_error: string | null;
   /** O código da Meta quando ela recusou o aviso: na hora (`meta_rejected`) ou depois (`meta_failed`); nos outros casos, `null`. */
@@ -663,11 +666,11 @@ export type AiProposal = {
   agent_id: string;
   execution_id: string;
   base_version_id: string;
-  type: "playbook_bullet" | "memory_entry";
+  type: "playbook_bullet" | "memory_entry" | (string & {});
   content: string;
   reason: string;
   evidence: string[];
-  status: "pending" | "applied" | "rejected";
+  status: "pending" | "applied" | "rejected" | (string & {});
   revision: number;
   created_at: string;
   decided_at: string | null;
@@ -697,9 +700,10 @@ export type AiRateInput = AiScope & {
   audio_pricing?: AiAudioPricing | null;
   expected_revision: number;
 };
-export type AiBudgetInput = AiScope & {
+/** Orçamento de IA. `V` abre os campos de enum: `never` (o padrão) na entrada, que aceita só os valores conhecidos, e `string & {}` na resposta ({@link AiBudget}). */
+export type AiBudgetInput<V extends string = never> = AiScope & {
   monthly_limit_usd: number | null;
-  mode: "off" | "warn" | "block";
+  mode: "off" | "warn" | "block" | V;
   alarm_threshold_pct: number;
   expected_revision: number;
 };
@@ -709,13 +713,13 @@ export type AiFlowVersion = {
   flow_id: string;
   version: number;
   graph: AiFlowGraph;
-  settings: AiFlowSettings;
+  settings: AiFlowSettings<string & {}>;
   created_at: string;
 };
 export type AiFollowupEffect = {
   id: string;
   node_id: string;
-  purpose: "send_message" | "classify" | "plan_timing";
+  purpose: "send_message" | "classify" | "plan_timing" | (string & {});
   status: string;
   reply: string | null;
   template_id: string | null;
@@ -753,7 +757,7 @@ export type AiSkillVersion = {
     path: string;
     size: number;
     sha256: string;
-    kind: "reference" | "asset";
+    kind: "reference" | "asset" | (string & {});
   }[];
   created_at: string;
 };
@@ -761,7 +765,7 @@ export type AiRouterTest = {
   id: string;
   router_id: string;
   revision: string;
-  status: "completed" | "failed" | "unknown" | "superseded";
+  status: "completed" | "failed" | "unknown" | "superseded" | (string & {});
   agent_id: string | null;
   intent_name: string | null;
   confidence: number | null;
@@ -772,16 +776,17 @@ export type AiRouterTest = {
     | "fallback"
     | "session"
     | "no_match"
-    | "classifier_failed";
+    | "classifier_failed"
+    | (string & {});
   error_code: string | null;
   usage?: AiUsageTokens;
-  measurement_status: "measured" | "partial" | "unavailable";
+  measurement_status: "measured" | "partial" | "unavailable" | (string & {});
   created_at: string;
 };
 export type AiProviderModel = {
   id: string;
-  provider: AiProvider;
-  capabilities: ("text" | "embedding" | "transcription")[];
+  provider: AiProvider | (string & {});
+  capabilities: ("text" | "embedding" | "transcription" | (string & {}))[];
 };
 export type AiUsageSummary = {
   from: string;
@@ -845,7 +850,7 @@ export type AiUsageSummary = {
   };
 };
 export type AiBudget = Omit<
-  AiBudgetInput,
+  AiBudgetInput<string & {}>,
   "customer_id" | "expected_revision"
 > & { revision: number; updated_at: string | null };
 export type AiRate = Omit<
@@ -853,7 +858,7 @@ export type AiRate = Omit<
   "customer_id" | "expected_revision" | "audio_pricing" | "provider"
 > & {
   /** Tarifas antigas podem ser de um provedor descontinuado. */
-  provider: AiProvider;
+  provider: AiProvider | (string & {});
   audio_pricing: AiAudioPricing | null;
   revision: number;
   updated_at: string;
@@ -880,16 +885,16 @@ export type AiCaseChat = {
   operation_key: string;
   question: string;
   reply: string | null;
-  status: "running" | "completed" | "failed" | "unknown";
+  status: "running" | "completed" | "failed" | "unknown" | (string & {});
   actor_user_id: string | null;
   actor_api_key_id: string | null;
   persona: {
-    source: "case_agent" | "customer_default";
+    source: "case_agent" | "customer_default" | (string & {});
     name: string | null;
-    reason: "no_agent" | "paused" | "archived" | "unpublished" | null;
+    reason: "no_agent" | "paused" | "archived" | "unpublished" | null | (string & {});
     agent_id: string | null;
     version_id: string | null;
-    binding?: "purpose" | "customer_default" | null;
+    binding?: "purpose" | "customer_default" | null | (string & {});
   } | null;
   usage: {
     input_tokens: number | null;
@@ -898,7 +903,7 @@ export type AiCaseChat = {
     cache_write_tokens: number | null;
     reasoning_tokens: number | null;
   } | null;
-  measurement_status: "measured" | "partial" | "unavailable" | null;
+  measurement_status: "measured" | "partial" | "unavailable" | (string & {}) | null;
   provider: string | null;
   model: string | null;
   error_code: string | null;
@@ -960,7 +965,7 @@ export type AiPlatformSkill = {
     path: string;
     size: number;
     sha256: string;
-    kind: "reference" | "asset";
+    kind: "reference" | "asset" | (string & {});
   }[];
   source: string;
   installed_skill_id: string | null;
@@ -989,12 +994,12 @@ export interface AiAgentFile {
   /** Quando o agente deve mandar (o agente lê). */
   description: string;
   caption: string | null;
-  media_type: "image" | "video" | "document";
+  media_type: "image" | "video" | "document" | (string & {});
   mime_type: string;
   file_name: string;
   byte_size: number;
   /** processing enquanto converte; failed com o motivo em last_error. */
-  status: "processing" | "ready" | "failed";
+  status: "processing" | "ready" | "failed" | (string & {});
   last_error: string | null;
   active: boolean;
   revision: string;
@@ -1026,7 +1031,8 @@ export interface AiConversationCheckpoint {
     | "summary_started"
     | "completed"
     | "failed"
-    | "unknown";
+    | "unknown"
+    | (string & {});
   input_hash: string;
   summary: null | {
     rolling_summary: string;
@@ -1045,6 +1051,11 @@ export interface AiConversationCheckpoint {
   created_at: string;
 }
 
+/**
+ * Chamado com o `upload_id` antes do envio dos bytes, para o app guardar o recibo.
+ * Erro lançado aqui é do app: interrompe o upload e chega ao chamador como foi
+ * lançado, sem virar `BotoZapError`.
+ */
 export type AiUploadReceiptCallback = (receipt: {
   upload_id: string;
 }) => void | Promise<void>;
@@ -1067,7 +1078,7 @@ export type AiCommercialProposal = {
   contact_name: string | null;
   /** Optimistic lock echoed in `commercialProposals.decide`. */
   seq: number;
-  status: "pending" | "approved" | "dismissed" | "superseded";
+  status: "pending" | "approved" | "dismissed" | "superseded" | (string & {});
   next_action: string;
   rationale: string;
   evidence: string[];
@@ -1089,7 +1100,7 @@ export type AiCommercialJob = {
   id: string;
   opportunity_id: string;
   opportunity_title: string | null;
-  reason: "manual" | "automatic";
+  reason: "manual" | "automatic" | (string & {});
   status: string;
   last_error: string | null;
   proposal_id: string | null;
@@ -1104,7 +1115,7 @@ export type AiCommercialRequest = {
 };
 export type AiCommercialDecision = {
   id: string;
-  status: "approved" | "dismissed";
+  status: "approved" | "dismissed" | (string & {});
   seq: number;
   effect_applied: boolean | null;
   effect_result: AiRecord | null;
@@ -1121,15 +1132,15 @@ export type AiChannelGate = {
   channel_account_id: string;
   channel_name: string;
   channel: string;
-  mode: AiGateMode;
+  mode: AiGateMode | (string & {});
   /** "default" = not configured: closed channel (test numbers only, empty list). */
-  origin: "default" | "legacy" | "user" | "api";
+  origin: "default" | "legacy" | "user" | "api" | (string & {});
   test_phone_numbers: string[];
   revision: string;
   opened_at: string | null;
   updated_at: string | null;
   ai_owner: {
-    kind: "agent" | "router";
+    kind: "agent" | "router" | (string & {});
     id: string;
     name: string;
     automatic: boolean;
@@ -1154,12 +1165,12 @@ export type AiContactAuthorization = {
   contact_name: string | null;
   /** Full phone with contacts:read; otherwise masked as "••••1234" (or null). */
   contact_phone: string | null;
-  kind: "broadcast_reply" | "journey_reply" | "followup_reply" | "manual_resume";
+  kind: "broadcast_reply" | "journey_reply" | "followup_reply" | "manual_resume" | (string & {});
   reason: string;
   source_id: string | null;
   authorized_at: string;
   expires_at: string;
-  status: "active" | "expired" | "revoked";
+  status: "active" | "expired" | "revoked" | (string & {});
   revoked_at: string | null;
   revoked_reason: string | null;
 };
@@ -1189,12 +1200,12 @@ export type AiInference = AiInferenceExplanation & {
   point: string;
   provider: string;
   model: string;
-  status: "started" | "completed" | "failed" | "unknown";
-  outcome: AiInferenceOutcome;
+  status: "started" | "completed" | "failed" | "unknown" | (string & {});
+  outcome: AiInferenceOutcome | (string & {});
   measurement_status: string;
   error_code: string | null;
   http_status: number | null;
-  origin: AiInferenceOrigin;
+  origin: AiInferenceOrigin | (string & {});
   agent_id: string | null;
   execution_id: string | null;
   latency_ms: number | null;
@@ -1207,7 +1218,7 @@ export type AiInferenceSummary = {
   failures: (AiInferenceExplanation & {
     code: string;
     point: string;
-    origin: AiInferenceOrigin;
+    origin: AiInferenceOrigin | (string & {});
     calls: number;
     last_at: string;
   })[];
@@ -1238,7 +1249,7 @@ export type AiKnowledgeHit = AiKnowledgeChunk & {
 export type AiKnowledgeSearchDiagnostics = {
   hits: AiKnowledgeHit[];
   diagnostics: {
-    reason: "ok" | "below_threshold" | "not_indexed" | "inactive" | "no_candidates";
+    reason: "ok" | "below_threshold" | "not_indexed" | "inactive" | "no_candidates" | (string & {});
     explanation: string;
     threshold: number;
     best: {
@@ -1322,13 +1333,13 @@ export type AiAgentCoverage = {
     status: AiKnowledgeSource["status"] | null;
     active: boolean;
     ready: boolean;
-    issue: "missing" | "inactive" | "not_indexed" | "failed" | "reindexing" | null;
+    issue: "missing" | "inactive" | "not_indexed" | "failed" | "reindexing" | null | (string & {});
   }[];
   skills: {
     id: string;
     name: string | null;
     ready: boolean;
-    issue: "missing" | "inactive" | null;
+    issue: "missing" | "inactive" | null | (string & {});
   }[];
   embedding_ready: boolean;
   funnel: {
@@ -1344,7 +1355,7 @@ export type AiAgentCoverage = {
 
 export type AiMemoryEntryEvent = {
   id: string;
-  action: "archived" | "reactivated" | "approved" | "status_changed";
+  action: "archived" | "reactivated" | "approved" | "status_changed" | (string & {});
   from_status: string;
   to_status: string;
   entry_revision: string;
@@ -1355,7 +1366,7 @@ export type AiMemoryEntryEvent = {
 
 export type AiNoticeCheck = {
   id: string;
-  status: "ok" | "warning" | "error";
+  status: "ok" | "warning" | "error" | (string & {});
   message: string;
 };
 export type AiNoticeEffect = {
@@ -1399,7 +1410,7 @@ export type AiTurnPromise = {
   description: string;
   due_at: string | null;
   due_text: string | null;
-  status: "pending" | "owned" | "unowned" | "dismissed";
+  status: "pending" | "owned" | "unowned" | "dismissed" | (string & {});
   owner_kind: string | null;
   owner_source: string | null;
   unowned_reason: string | null;
@@ -1423,7 +1434,7 @@ export type AiCatalogModel = {
     output_usd_per_million: number;
     cache_read_usd_per_million: number | null;
     cache_write_usd_per_million: number | null;
-    notes: ("request_fee" | "long_context" | "image_input" | "variable")[];
+    notes: ("request_fee" | "long_context" | "image_input" | "variable" | (string & {}))[];
     /** Absent: reported by the credential's own provider. `"openrouter"`: the provider's own list
      * price read from OpenRouter's public catalog, for providers whose model list has no prices
      * (OpenAI, Anthropic, Google, DeepSeek). */
@@ -1453,7 +1464,7 @@ export type AiSkillNearMiss = {
   probe: string;
   excerpt: string;
   occurrences: number;
-  status: "pending" | "accepted" | "ignored";
+  status: "pending" | "accepted" | "ignored" | (string & {});
   revision: string;
   agent_id: string | null;
   conversation_id: string | null;
@@ -1467,7 +1478,7 @@ export type AiPlatformSkillComposition = {
   name: string;
   description: string;
   version: number;
-  state: "available" | "overridden_by_copy" | "overridden_by_name";
+  state: "available" | "overridden_by_copy" | "overridden_by_name" | (string & {});
   customer_skill_id: string | null;
   customer_skill_active: boolean | null;
 };
@@ -1489,7 +1500,7 @@ export type AiFollowupPromise = {
   contact_id: string;
   conversation_id: string;
   agent_id: string;
-  source: "agent" | "human" | "api";
+  source: "agent" | "human" | "api" | (string & {});
   reason: string;
   promise: string;
   context_snapshot: string | null;
@@ -1497,9 +1508,9 @@ export type AiFollowupPromise = {
   /** promised_at adjusted to the agent's published service window. */
   due_at: string;
   time_zone: string;
-  outside_window: "alert" | "template";
+  outside_window: "alert" | "template" | (string & {});
   template_id: string | null;
-  status: AiFollowupPromiseStatus;
+  status: AiFollowupPromiseStatus | (string & {});
   revision: string;
   fired_at: string | null;
   fired_run_id: string | null;
@@ -1508,8 +1519,8 @@ export type AiFollowupPromise = {
   last_error: string | null;
   cancelled_at: string | null;
   cancel_reason: string | null;
-  cancelled_by_kind: "user" | "api_key" | "agent" | null;
-  created_by_kind: "user" | "api_key" | "agent";
+  cancelled_by_kind: "user" | "api_key" | "agent" | (string & {}) | null;
+  created_by_kind: "user" | "api_key" | "agent" | (string & {});
   origin_run_id: string | null;
   external_id: string | null;
   completed_at: string | null;
@@ -1529,7 +1540,7 @@ export type AiFollowupPromiseDetail = AiFollowupPromise & {
   alert: { id: string; status: string } | null;
 };
 export type AiFollowupQueueRow = {
-  kind: "enrollment" | "promise";
+  kind: "enrollment" | "promise" | (string & {});
   id: string;
   contact_id: string;
   contact_name: string | null;
@@ -1574,7 +1585,7 @@ export type AiCapabilityUsageList = {
     tool: string;
     label: string;
     enabled: boolean;
-    signal: AiCapabilitySignal;
+    signal: AiCapabilitySignal | (string & {});
     recommendation: string;
     total: number;
     failures: number;
@@ -1587,7 +1598,7 @@ export type AiCapabilityUsage = {
   agent_id: string;
   since: string;
   days: number;
-  source: "published" | "draft";
+  source: "published" | "draft" | (string & {});
   configured_at: string | null;
   agent: AiCapabilityUsageList;
   operator: AiCapabilityUsageList & { enabled: boolean };
@@ -1599,7 +1610,7 @@ export type AiDiagnosticCheck = {
   /** Ex.: `configuration`, `eligibility`, `knowledge_tool`, `knowledge_sources`, `audio`, `vision`, `self_tester`, `operation`, `publication`. */
   id: string;
   title: string;
-  status: AiDiagnosticStatus;
+  status: AiDiagnosticStatus | (string & {});
   detail: string;
   /** Item que impede publicar quando não está `ok`. */
   blocking: boolean;
@@ -1617,7 +1628,7 @@ export type AiAgentDiagnostic = {
   checks: AiDiagnosticCheck[];
   /** Última prova de geração registrada; esta leitura nunca dispara uma prova. */
   generation_proof: {
-    status: "never" | "ok" | "failed" | "unknown" | "running" | "stale";
+    status: "never" | "ok" | "failed" | "unknown" | "running" | "stale" | (string & {});
     at: string | null;
     detail: string;
   };
@@ -1653,7 +1664,7 @@ export type AiEvolution = {
       };
       proposals: { created: number; applied: number; rejected: number; pending: number };
       skills: { updated: number; installed: number };
-      timeline: { at: string; kind: "memory" | "proposal" | "skill"; title: string }[];
+      timeline: { at: string; kind: "memory" | "proposal" | "skill" | (string & {}); title: string }[];
       timeline_total: number;
     }>;
     knowledge: AiEvolutionSource<AiSearchEvolution>;

@@ -93,6 +93,7 @@ export interface UpdateContactParams {
 
 /** Contatos: listar, buscar, criar, atualizar, remover. */
 export class Contacts {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
 
   /** Lista os contatos da conta (paginação por cursor). */

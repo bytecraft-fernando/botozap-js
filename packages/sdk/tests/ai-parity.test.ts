@@ -253,9 +253,9 @@ it("keeps memory, skill curation, notices, operator and provider catalog paths",
 it("allows 20 MiB knowledge uploads and still rejects larger files before HTTP", async () => {
   const { c, fetch } = client();
   const big = new Blob([new Uint8Array(20 * 1024 * 1024 + 1)]);
-  expect(() =>
+  await expect(
     c.ai.knowledge.upload({ customer_id: id, name: "Manual", file: big, file_name: "m.pdf" }),
-  ).toThrow("limite");
+  ).rejects.toMatchObject({ code: "invalid_request", status: 0, message: expect.stringContaining("limite") });
   expect(fetch).not.toHaveBeenCalled();
   const limit = new Blob([new Uint8Array(20 * 1024 * 1024)]);
   await c.ai.knowledge

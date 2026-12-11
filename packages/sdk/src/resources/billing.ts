@@ -40,7 +40,7 @@ export interface BusinessSlot {
  */
 export interface BillingGuarantee {
   /** Ciclo da assinatura: `monthly` ou `annual`. */
-  term: "monthly" | "annual";
+  term: "monthly" | "annual" | (string & {});
   /** Valor devolvido no cancelamento, em centavos. */
   amount_cents: number;
   /** Prazo final da garantia (ISO 8601). */
@@ -84,6 +84,7 @@ function enc(id: string): string {
 
 /** Slots adicionais (`/v1/billing/slots`). */
 export class BillingSlots {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
 
   /**
@@ -114,6 +115,7 @@ export class BillingSlots {
 export class BillingResource {
   readonly slots: BillingSlots;
 
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {
     this.slots = new BillingSlots(client);
   }

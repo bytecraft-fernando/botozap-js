@@ -8,7 +8,8 @@ plataforma é fechado; o que vive aqui é a camada que ajuda quem integra.
 > A [API REST](https://botozap.com.br/docs) continua sendo a interface oficial
 > e estável — tudo aqui é um envelope fino sobre ela. Tudo é `0.x`,
 > **sem promessa de estabilidade de API** até a `1.0`; se algo faltar ou
-> quebrar nos pacotes, o fallback é sempre a API REST direto.
+> quebrar nos pacotes, o fallback é sempre a API REST direto. O que vale a
+> partir da `1.0` está na [política de compatibilidade](./COMPATIBILITY.md).
 
 **Node suportado:** `>=22.12`, validado em CI no 22.12 e no 24
 (typecheck, testes, build, imports ESM/CJS, smokes de CLI/MCP e instalação dos
@@ -57,6 +58,11 @@ diretório temporário é removido ao final e nenhuma credencial live é usada.
 Versionamento com [Changesets](./.changeset) — tudo `0.x`, sem promessa de
 estabilidade prematura. A publicação continua sendo uma ação manual posterior
 aos gates; o CI nunca recebe token npm.
+
+O que é contrato a partir da `1.0`, e o que exige major, está no
+[COMPATIBILITY.md](./COMPATIBILITY.md). A lista do que os pacotes expõem sai de
+`node scripts/superficie-publica.mjs` depois do `pnpm build` e fica em
+[`docs/superficie-publica.md`](./docs/superficie-publica.md).
 
 ## Licença
 

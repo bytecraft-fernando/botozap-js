@@ -19,7 +19,7 @@ export interface ConversationReminder {
   assigned_user_id: string | null;
   body: string;
   due_at: string;
-  status: "pending" | "done" | "cancelled";
+  status: "pending" | "done" | "cancelled" | (string & {});
   completed_at: string | null;
   version: number;
   created_at: string;
@@ -75,6 +75,7 @@ export type InboxMutationResult =
   | ConversationReminder;
 /** Notes, reminders and operator state. Drafts are deliberately session-only. */
 export class Inbox {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
   get(conversationId: string, params: OffsetParams = {}): Promise<InboxTools> {
     return this.client.requestItem(

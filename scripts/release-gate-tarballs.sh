@@ -45,6 +45,8 @@ pnpm add -D typescript@5.6 @modelcontextprotocol/sdk@1.32.2
 
 node -e "import('@botozap/sdk').then(m => { if (typeof m.BotoZap !== 'function') process.exit(1) })"
 node -e "if (typeof require('@botozap/sdk').BotoZap !== 'function') process.exit(1)"
+# Todo valor que o d.ts anuncia precisa existir no JS, em ESM e em CJS.
+node "$GATE_ROOT/scripts/verify-exports.mjs" "$GATE_CONSUMER_DIR" @botozap/sdk
 
 printf '%s\n' \
   'import { BotoZap, type SendResult, type AiAgentConfig, type InstagramInteractivePayload, type UpdateMessengerProfileParams, type CreateMessageRuleParams, type CommentRuleMetrics, type InstagramCommentAi, type InstagramCommentAiRun, type InstagramCommentAiRepliedEvent } from "@botozap/sdk";' \

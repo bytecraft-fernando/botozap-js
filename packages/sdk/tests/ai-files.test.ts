@@ -39,7 +39,7 @@ it("sobe pelo upload direto com kind=file, o tipo pela extensão, o nome, o quan
   const preparados: string[] = [];
   await c.ai.files.upload({ customer_id: customer, file: new Blob([new Uint8Array([1, 2])]), file_name: "foto.png", name: "Foto", description: "Quando pedirem", onUploadPrepared: ({ upload_id }) => { preparados.push(upload_id); } });
   expect(preparados).toEqual([file]);
-  expect(() => c.ai.files.upload({ customer_id: customer, file: new Blob([]), file_name: "a.jpg", name: "A", description: "Quando" })).toThrow("Arquivo vazio");
+  await expect(c.ai.files.upload({ customer_id: customer, file: new Blob([]), file_name: "a.jpg", name: "A", description: "Quando" })).rejects.toMatchObject({ code: "invalid_request", status: 0, message: expect.stringContaining("Arquivo vazio") });
 });
 
 it("manda mídia por file_id no lugar do link; um dos dois, nunca os dois", async () => {

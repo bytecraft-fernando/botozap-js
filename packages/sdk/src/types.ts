@@ -1,9 +1,9 @@
-/** Status de uma mensagem no envio. A API pode evoluir os valores. */
 /**
- * Status da mensagem enviada. Mensagem de voz ouvida continua `read` (o
- * momento fica em `Message.played_at` e no evento `whatsapp.message.played`).
+ * Status da mensagem enviada. Aceita valor novo, que a API pode acrescentar.
+ * Mensagem de voz ouvida continua `read` (o momento fica em
+ * `Message.played_at` e no evento `whatsapp.message.played`).
  */
-export type MessageStatus = "sent" | "delivered" | "read" | "failed" | string;
+export type MessageStatus = "sent" | "delivered" | "read" | "failed" | (string & {});
 
 /**
  * Mensagem citada (resposta citando). `message_id` é o UUID interno da citada,
@@ -19,6 +19,14 @@ export interface MessageReplyTo {
 export interface ReplyToParam {
   message_id: string;
 }
+
+/**
+ * Só os valores conhecidos de um campo de enum: tira o `(string & {})` que deixa
+ * a resposta aceitar valor novo. Usado na entrada que reaproveita o tipo de um
+ * campo da resposta (`Known<AiCase["status"]>`): a lista fechada pega erro de
+ * digitação antes da API.
+ */
+export type Known<T> = T extends string ? (string extends T ? never : T) : T;
 
 /** Canal de uma mensagem/Conta de canal. Valores novos podem surgir. */
 export type MessageChannel = "whatsapp" | "instagram" | (string & {});
@@ -69,7 +77,7 @@ export interface SendReactionResult {
   wamid?: string;
   /** `""` quando a reação foi retirada. */
   emoji: string;
-  action: "react" | "unreact";
+  action: "react" | "unreact" | (string & {});
 }
 
 /**
@@ -314,9 +322,9 @@ export type ConsentOrigin =
 /** Um registro de Consentimento do Contato (por canal e finalidade). */
 export interface Consent {
   id: string;
-  channel: ConsentChannel;
-  purpose: ConsentPurpose;
-  state: ConsentState;
+  channel: ConsentChannel | (string & {});
+  purpose: ConsentPurpose | (string & {});
+  state: ConsentState | (string & {});
   origin: ConsentOrigin;
   /** Quem registrou, quando foi uma pessoa; `null` na API e nas origens automáticas. */
   recorded_by: string | null;
@@ -343,8 +351,8 @@ export interface ContactConsents {
 export interface ContactWarning {
   code: "consent_opted_out" | "consent_unconfirmed" | (string & {});
   message: string;
-  channel: ConsentChannel;
-  purpose: ConsentPurpose;
+  channel: ConsentChannel | (string & {});
+  purpose: ConsentPurpose | (string & {});
 }
 
 /** Resposta de `conversations.requestConsent` (201). */
@@ -356,13 +364,13 @@ export interface ConsentRequestResult {
   conversation_id: string;
   contact_id: string;
   /** Canal do envio. */
-  channel: ConsentChannel;
+  channel: ConsentChannel | (string & {});
   type: "interactive";
-  status: "sent";
+  status: "sent" | (string & {});
   /** Destinatário efetivamente usado. */
   sent_to: string;
   /** Finalidades pedidas. */
-  purposes: ConsentPurpose[];
+  purposes: (ConsentPurpose | (string & {}))[];
   /** Texto enviado. */
   body: string;
   /** `send_unrecorded`: a Meta aceitou e o registro falhou; não reenvie. */
@@ -413,7 +421,7 @@ export interface Conversation {
     [key: string]: unknown;
   };
   /** `"ctwa"` (anúncio), `"organic"` ou `null` quando desconhecida. */
-  entry_point?: ConversationEntryPoint | null;
+  entry_point?: ConversationEntryPoint | null | (string & {});
   /** Último referral de anúncio; `null` se a Conversa nunca veio de anúncio. */
   referral?: ConversationReferral | null;
   /**
@@ -537,7 +545,7 @@ export type WebhookDeliveryStatus =
 
 export interface WebhookDelivery {
   id: string;
-  status?: WebhookDeliveryStatus;
+  status?: WebhookDeliveryStatus | (string & {});
   [key: string]: unknown;
 }
 
@@ -595,7 +603,7 @@ export interface BotoZapEvent {
 
 /** Automação confirmada no evento instagram.comment.replied. */
 export interface InstagramCommentAiAutomation {
-  kind: "instagram_comment_ai";
+  kind: "instagram_comment_ai" | (string & {});
   execution_id: string;
   comment_id: string;
 }
@@ -632,7 +640,7 @@ export interface EventList {
 export interface MediaUploadResult {
   ingest_id: string;
   target: {
-    kind: "meta_media" | "meta_resumable_asset" | string;
+    kind: "meta_media" | "meta_resumable_asset" | (string & {});
     /** Presente em `kind: "meta_media"` — id usável no envio de mensagens. */
     media_id?: string;
     /** Presente em `kind: "meta_resumable_asset"` — handle reutilizável. */
@@ -689,7 +697,7 @@ export interface SetupLinkTheme {
 export interface SetupLink {
   id: string;
   /** Canal que o link conecta (cada link conecta um canal só). */
-  channel: "whatsapp" | "instagram";
+  channel: "whatsapp" | "instagram" | (string & {});
   status: string;
   /**
    * Andamento da conexão. Apesar do nome, vale para os dois canais: num link do

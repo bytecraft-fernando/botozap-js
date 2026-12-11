@@ -50,7 +50,7 @@ export interface WhatsAppBusinessProfile {
   description: string | null;
   email: string | null;
   websites: string[];
-  vertical: WhatsAppBusinessVertical | null;
+  vertical: WhatsAppBusinessVertical | null | (string & {});
   /** URL temporária da foto no CDN da Meta. */
   profile_picture_url: string | null;
   /**
@@ -187,7 +187,7 @@ export type WebhookSubscriptionState = "subscribed" | "missing" | "unknown";
 
 /** Resultado de `resubscribeWebhooks`. */
 export interface WebhookSubscription {
-  webhook_subscription: WebhookSubscriptionState;
+  webhook_subscription: WebhookSubscriptionState | (string & {});
 }
 
 /** Janela de conversas antigas a importar, em dias (0 = não importar). */
@@ -197,11 +197,11 @@ export type HistoryImportWindowDays = 0 | 30 | 180;
 export interface HistoryImport {
   /** UUID interno do número. */
   phone_id: string;
-  status: HistoryImportStatus;
+  status: HistoryImportStatus | (string & {});
   /** Janela fixada; `null` enquanto ninguém escolheu. */
   window_days: HistoryImportWindowDays | null;
   /** `customer` (escolhida por alguém) ou `default` (aplicada sozinha); `null` sem janela. */
-  window_source: "customer" | "default" | null;
+  window_source: "customer" | "default" | null | (string & {});
   window_set_at: string | null;
   /** A escolha ainda é aceita (`status` = `awaiting_choice` e dentro do prazo). */
   can_choose: boolean;
@@ -227,6 +227,7 @@ export interface SetHistoryImportParams {
  * `phone_number_id` da Meta. Lido e gravado direto na Meta.
  */
 export class PhoneNumberQrCodes {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
 
   /** Lista os QR codes do número (sem a imagem; use `get`). Scope `numbers:read`. */
@@ -278,6 +279,7 @@ export class PhoneNumberQrCodes {
 
 /** Contatos bloqueados no número (`/v1/phone_numbers/{id}/blocked-users`), direto na Meta. */
 export class PhoneNumberBlockedUsers {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
 
   /**
@@ -344,6 +346,7 @@ export class PhoneNumbers {
   /** Contatos bloqueados no número. */
   readonly blockedUsers: PhoneNumberBlockedUsers;
 
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {
     this.qrCodes = new PhoneNumberQrCodes(client);
     this.blockedUsers = new PhoneNumberBlockedUsers(client);
