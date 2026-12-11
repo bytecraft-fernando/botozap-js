@@ -24,7 +24,18 @@
 # sem rede. O ESM tem de carregar `dist/index.js`, e o CJS, `dist/index.cjs`.
 #
 # Uso: pnpm build && pnpm gate:tipos-sdk
+#      bash scripts/consumidores-sdk.sh --tarball <sdk.tgz>   (o tarball já empacotado
+#      que o preparar do scripts/publicar.mjs vai publicar)
 set -euo pipefail
+
+SDK_TGZ=""
+if [[ $# -gt 0 ]]; then
+  if [[ $# -ne 2 || "$1" != --tarball || ! -f "$2" ]]; then
+    echo "uso: consumidores-sdk.sh [--tarball <sdk.tgz>]" >&2
+    exit 2
+  fi
+  SDK_TGZ="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
+fi
 
 # Cada perna: a versão do TypeScript e a da @types/node. O mínimo vai com a
 # dist-tag `ts5.0` da @types/node, da linha 22 (o Node mínimo dos pacotes). O
@@ -54,19 +65,22 @@ trap 'rm -rf "$GATE_TMP"' EXIT
 
 # O gate testa o dist: sem build, ou com um src mais novo que ele, testaria
 # outro código que não o do checkout. O tsconfig.json conta porque os `.d.ts`
-# saem dele.
-for artefato in index.js index.cjs index.d.ts index.d.cts; do
-  if [[ ! -f "$SDK/dist/$artefato" ]]; then
-    echo "o SDK não foi construído: rode \`pnpm build\` antes" >&2
-    exit 1
-  fi
-  mais_novo="$(find "$SDK/src" "$SDK/tsup.config.ts" "$SDK/tsconfig.json" -type f -newer "$SDK/dist/$artefato" -print -quit)"
-  if [[ -n "$mais_novo" ]]; then
-    echo "o dist do SDK é mais velho que ${mais_novo#"$GATE_ROOT/"}: rode \`pnpm build\` antes" >&2
-    exit 1
-  fi
-done
-(cd "$SDK" && pnpm pack --out "$GATE_TMP/sdk.tgz" >/dev/null)
+# saem dele. Com --tarball, o que se testa é o arquivo dado.
+if [[ -z "$SDK_TGZ" ]]; then
+  for artefato in index.js index.cjs index.d.ts index.d.cts; do
+    if [[ ! -f "$SDK/dist/$artefato" ]]; then
+      echo "o SDK não foi construído: rode \`pnpm build\` antes" >&2
+      exit 1
+    fi
+    mais_novo="$(find "$SDK/src" "$SDK/tsup.config.ts" "$SDK/tsconfig.json" -type f -newer "$SDK/dist/$artefato" -print -quit)"
+    if [[ -n "$mais_novo" ]]; then
+      echo "o dist do SDK é mais velho que ${mais_novo#"$GATE_ROOT/"}: rode \`pnpm build\` antes" >&2
+      exit 1
+    fi
+  done
+  SDK_TGZ="$GATE_TMP/sdk.tgz"
+  (cd "$SDK" && pnpm pack --out "$SDK_TGZ" >/dev/null)
+fi
 
 falhas=()
 for perna in "${PERNAS[@]}"; do
@@ -75,7 +89,7 @@ for perna in "${PERNAS[@]}"; do
   raiz="$GATE_TMP/typescript-$typescript-node-$types_node"
   mkdir -p "$raiz"
   printf '{ "name": "botozap-consumidores", "private": true }\n' >"$raiz/package.json"
-  (cd "$raiz" && pnpm add "$GATE_TMP/sdk.tgz" "typescript@$typescript" "@types/node@$types_node")
+  (cd "$raiz" && pnpm add "$SDK_TGZ" "typescript@$typescript" "@types/node@$types_node")
   tsc=(node "$raiz/node_modules/typescript/bin/tsc")
 
   for item in "${CONSUMIDORES[@]}"; do

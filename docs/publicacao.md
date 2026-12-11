@@ -1,0 +1,221 @@
+# Publicação dos pacotes
+
+O `@botozap/sdk`, o `@botozap/cli` e o `@botozap/mcp` saem pelo `scripts/publicar.mjs`, num terminal
+interativo de quem mantém os pacotes, com login no npm e 2FA. O CI não publica nem recebe token do npm.
+
+O fluxo tem três passos, sempre nesta ordem:
+
+| Passo | Comando | O que faz |
+| --- | --- | --- |
+| Preparar | `pnpm release:preparar` | Constrói e empacota os três com o pnpm, uma vez. Roda o `gate:tarballs` e o `gate:tipos-sdk` nesses arquivos e grava o `publicacao.json` com o commit, as versões, o canal e os hashes de cada tarball. |
+| Publicar | `pnpm release:publicar <pasta>` | Publica com `npm publish` os arquivos que o preparar validou, na ordem SDK, CLI e MCP, e confere o que chegou ao registro. |
+| Verificar | `pnpm release:verificar <pasta>` | Instala do registro as versões publicadas num projeto vazio, sem override, e roda os passos do `gate:tarballs`. |
+
+`pnpm release:ensaio` roda os três passos contra um registro local (Verdaccio), sem publicar nada no
+npm. Use antes de cada publicação e sempre que mexer no fluxo.
+
+Não use o `pnpm changeset publish` nem o `npm publish` ou o `pnpm publish` na pasta de um pacote. Eles
+empacotam de novo e publicam sem passar pelos gates. O `prepublishOnly` dos três pacotes falha de
+propósito para barrar esses comandos.
+
+## Canais
+
+O canal sai da versão. Não há opção para escolher a dist-tag.
+
+| Versão | Dist-tag | Exemplo |
+| --- | --- | --- |
+| `X.Y.Z` | `latest` | `1.0.0`, `1.2.3` |
+| `X.Y.Z-rc.N` | `next` | `1.0.0-rc.0`, `1.0.0-rc.1` |
+
+Outra pré-versão (`-beta.1`, `-rc`) é recusada no preparar. O publicar também recusa:
+
+- uma versão estável menor que a `latest` do registro, porque o npm puxaria a `latest` para trás;
+- um rc menor que a `latest`, porque é candidata de uma versão que já saiu;
+- um rc menor que a `next`, porque puxaria a `next` para trás.
+
+Depois de um rc, ele confere que a `latest` não mudou.
+
+O COMPATIBILITY.md prevê uma terceira dist-tag: depois de uma 2.0, as correções da 1.x saem na dist-tag
+da série (`v1`). Ela entra no fluxo junto com a 2.0. Sem ela, o publicar recusa a correção da 1.x, porque
+é menor que a `latest`.
+
+## O que o publicar recusa
+
+Antes de pedir a confirmação, o publicar confere os três pacotes de uma vez. Se um deles tiver problema,
+nada sai. Ele recusa:
+
+- o checkout em outro commit que o da preparação, ou com alterações;
+- uma pasta que já publicou em outro registro;
+- fora da `main`, um registro que não seja da própria máquina (o ensaio roda em qualquer branch);
+- um tarball que mudou depois do preparar (o sha512 não bate);
+- um manifesto com dependência local (`workspace:`, `file:`, `link:`, `catalog:` ou caminho) ou com
+  `publishConfig` além do `access`;
+- uma versão que já está no registro com outros bytes;
+- uma versão que puxaria para trás a `latest` ou, num rc, a `next`;
+- uma versão que já está no registro igual, mas com a dist-tag do canal apontando para outra versão;
+- um rc que está na `latest` de um pacote que já tem versão estável. No pacote novo, o registro põe a
+  `latest` na primeira versão, mesmo que ela seja um rc.
+
+A versão com outros bytes aparece quando o pacote mudou sem versão nova: o README, o CHANGELOG, a
+LICENSE, o `package.json` ou o compilado. Por exemplo, uma release só da CLI com o README do MCP
+alterado. O conserto é acrescentar um changeset do pacote que mudou e fazer o PR de versão.
+
+Num registro que não seja da própria máquina, o publicar só segue num terminal e com a confirmação
+digitada. A cada pacote, ele lê o registro de novo e repete as recusas que dependem dele. Antes da CLI e
+do MCP, espera aparecer no registro o SDK de que cada um depende, com o conteúdo validado. Logo antes de
+cada `npm publish`, confere o arquivo outra vez. Depois, lê o `dist.integrity` do registro e o compara
+com o arquivo.
+
+O pnpm empacota e o npm publica. O `pnpm pack` troca o `workspace:*` pela versão do SDK no tarball. Uma
+pasta publicada direto pelo npm levaria o `workspace:*`, como aconteceu na 0.2.5 do MCP. O `npm publish`
+de um `.tgz` sobe os bytes do arquivo e não roda o `prepublishOnly`.
+
+## Roteiro
+
+### 0. A versão na `main`
+
+A versão nova entra por um PR `chore(release)` com o `pnpm changeset version`, que consome os changesets
+e atualiza versões e CHANGELOGs. Publique depois do merge, com o CI verde no commit. O preparar recusa um
+commit com changeset pendente: fora do modo pre, qualquer `.changeset/*.md` além do README; no modo pre,
+o changeset que não está no `.changeset/pre.json`.
+
+A primeira publicação por este roteiro também sai depois desse PR. O SDK 0.32.0, a CLI 0.27.0 e o MCP
+0.29.0 foram versionados em 04/12/2026 e não chegaram ao npm, e a `main` acumulou changesets desde então.
+Pelo `pnpm changeset status` de 11/12/2026, o PR leva o SDK à 0.33.0, a CLI à 0.28.0 e o MCP à 0.30.0. A
+0.32.0, a 0.27.0 e a 0.29.0 não vão ao npm.
+
+O rc da 1.0 segue o modo pre:
+
+1. Num PR, rode `pnpm changeset pre enter rc` e acrescente o changeset da versão (`major` nos três, para
+   a 1.0). O `pnpm changeset version` gera `1.0.0-rc.0`.
+2. Ainda em modo pre, cada `pnpm changeset version` com changesets novos gera o rc seguinte (`rc.1`,
+   `rc.2`).
+3. Para a versão final, rode `pnpm changeset pre exit` e o `pnpm changeset version`, que gera a `1.0.0`.
+
+O `.changeset/pre.json` fica no repositório enquanto o modo pre durar, e os changesets consumidos ficam
+na pasta até o `pre exit`.
+
+### 1. Checkout
+
+```sh
+git switch main
+git pull --ff-only
+git status --short
+pnpm install --frozen-lockfile
+npm whoami
+```
+
+Confira que o `git status` não mostra nada e que o `npm whoami` responde com a conta que publica os
+pacotes. Sem login, rode `npm login` antes.
+
+### 2. Ensaio
+
+```sh
+pnpm release:ensaio
+```
+
+Ele trabalha numa cópia do commit atual, e o seu checkout não muda. Com changeset pendente, a cópia roda
+o `pnpm changeset version`, como o PR de versão vai fazer, e o ensaio publica as versões que vão sair.
+Ele termina com "Ensaio aprovado" e lista os pedidos de publicação que o Verdaccio recebeu, um por
+pacote. Se reprovar, não siga: o defeito é do fluxo ou do pacote, e se corrige num PR.
+
+### 3. Preparar
+
+```sh
+pnpm release:preparar
+```
+
+Confira:
+
+- o commit impresso é o da `main` que você quer publicar;
+- cada pacote saiu com a versão e a dist-tag esperadas;
+- o comando termina com o próximo passo e a pasta. Por padrão, ela é `$TMPDIR/botozap-publicacao-`
+  seguido dos 12 primeiros caracteres do commit.
+
+O preparar apaga o `dist` dos três pacotes antes de construir: um arquivo que sobrou de outro build não
+entra no tarball.
+
+`--saida <pasta>` escolhe outra pasta. Ela precisa estar vazia.
+
+### 4. Publicar
+
+```sh
+pnpm release:publicar <pasta>
+```
+
+Ele mostra o registro e o que vai sair, com o hash de cada pacote, e pede que você digite `publicar`. O
+npm pede o 2FA a cada pacote. Ao fim, o `publicacao.json` da pasta tem, de cada pacote:
+
+- `situacao`: `publicado` por esta pasta, ou `ja_estava` igual ao validado;
+- `integrity_no_registro`;
+- as dist-tags antes e depois;
+- quem publicou e quando.
+
+Ele tem também as `rodadas`: quem rodou o publicar, quando e o que aconteceu com cada pacote. Uma
+retomada acrescenta uma rodada e não apaga o que a anterior registrou.
+
+### 5. Verificar
+
+```sh
+pnpm release:verificar <pasta>
+```
+
+O consumidor instala as três versões exatas do registro, sem override. Ele confere:
+
+- que o lockfile tem o `integrity` validado de cada pacote;
+- que a CLI e o MCP resolvem o SDK publicado junto;
+- os imports ESM e CJS, os exports, os tipos e os bins;
+- a CLI em script e um cliente MCP real.
+
+### 6. Registro
+
+Anexe o `<pasta>/publicacao.json` na issue da release. Ele junta o commit, as versões, os hashes, as
+dist-tags e o resultado da verificação. Confira à mão as dist-tags de cada pacote:
+
+```sh
+npm view @botozap/sdk dist-tags
+npm view @botozap/cli dist-tags
+npm view @botozap/mcp dist-tags
+```
+
+## Recuperação
+
+Versão publicada no npm não muda nem é apagada (COMPATIBILITY.md, "Manutenção"). Nada aqui usa o
+`npm unpublish`.
+
+- **A publicação parou no meio** (o SDK saiu, a CLI não): corrija a causa (login, 2FA, rede) e rode o
+  `pnpm release:publicar <pasta>` de novo, com a mesma pasta. Ele pula o que já está no registro igual
+  ao validado e continua do pacote que faltou.
+- **O npm demorou ou deu 409** ("Cannot publish over previously staged version"): a versão está na
+  janela de processamento do npm. Não publique de novo. Espere `npm view @botozap/<pacote>@<versão>
+  version` responder e rode o publicar de novo: ele pula o que já saiu. O publicar espera até 20 minutos
+  e, se a versão não aparecer, para dizendo isso.
+- **Perdeu a pasta do preparar:** rode o preparar de novo no mesmo commit. Ele constrói do zero, o
+  `pnpm pack` dá o mesmo tarball byte a byte, e o publicar pula o que já saiu.
+- **O publicar recusou uma versão que já está no registro com outros bytes:** nada saiu, porque a recusa
+  vem antes da confirmação. Acrescente um changeset do pacote, faça o PR de versão e prepare de novo.
+- **A versão saiu com defeito:** publique uma versão corretiva pelo roteiro, com um changeset patch (ou o
+  rc seguinte), e marque a versão com defeito:
+
+  ```sh
+  npm deprecate @botozap/<pacote>@<versão> "Use a <versão corretiva>: <o defeito, em uma frase>"
+  ```
+
+- **A `latest` ficou na versão errada** (por exemplo, um rc publicado fora deste fluxo com `--tag
+  latest`): aponte as dist-tags de volta. Enquanto uma versão que já está no registro não tiver a
+  dist-tag do canal, o publicar não segue.
+
+  ```sh
+  npm dist-tag add @botozap/<pacote>@<última estável> latest
+  npm dist-tag add @botozap/<pacote>@<rc> next
+  ```
+
+- **A `next` aponta para uma candidata velha:** o publicar avisa quando a `next` fica atrás da `latest`.
+  Tire a dist-tag até o próximo rc, que a põe de volta:
+
+  ```sh
+  npm dist-tag rm @botozap/<pacote> next
+  ```
+
+Depois de qualquer ajuste de dist-tag, confira com `npm view @botozap/<pacote> dist-tags` e registre na
+issue da release o que mudou e por quê.

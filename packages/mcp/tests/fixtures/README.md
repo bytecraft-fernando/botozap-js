@@ -41,8 +41,8 @@ mesma base (abaixo), se for do catálogo sem telas, e na base da superfície con
 olha todas, inclusive as 8 só de tela. Uma diferença de propósito entra na lista
 `MUDANCAS_DE_PROPOSITO` do teste, uma por linha, com o motivo e onde está escrita.
 
-O gate de tarballs (`scripts/packed-tools-only.mjs`, no `pnpm gate:tarballs` e na prova
-pós-registry do `scripts/publish-mcp.sh`) sobe o pacote empacotado pelo binário, com a
+O gate de tarballs (`scripts/packed-tools-only.mjs`, no `pnpm gate:tarballs` e no
+`verificar` da publicação, em `docs/publicacao.md`) sobe o pacote empacotado pelo binário, com a
 credencial do perfil `completo` da base, e confere os nomes: nenhuma ferramenta do
 `completo` publicado sai, e as novas desde a versão da base são uma lista exata. A
 credencial tem os escopos da versão da base: uma ferramenta nova que exige um escopo que

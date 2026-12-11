@@ -381,37 +381,11 @@ resposta `403` de `Host`/`Origin`.
 
 ## Publicação pelos mantenedores
 
-Use `pnpm release:mcp` a partir de um checkout limpo da `main`, após
-`pnpm build`, `pnpm typecheck`, `pnpm test` e `pnpm gate:tarballs`. O comando
-empacota com pnpm, verifica as dependências no próprio tarball e publica esse
-mesmo arquivo com `npm publish`. Publicação usa npm; instalação, build e pack
-continuam usando pnpm. `pnpm release:mcp --dry-run` valida sem publicar e aceita
-branches de revisão com alterações locais; a publicação real exige `main` limpa.
-Publique primeiro o SDK, depois a CLI e o MCP: os dois tarballs dependem da
-versão do SDK, convertida de `workspace:*`.
-
-Não publique o diretório com outro empacotador: `workspace:*` pertence ao
-monorepo e precisa virar a versão do SDK no artefato. A versão 0.2.5 violou esse
-contrato; a 0.2.6 corrige a instalação. Após publicar, instale a versão exata em
-um projeto vazio **sem overrides** e repita o cliente MCP real. O gate com
-override serve para candidatos cujo SDK ainda não está no registry.
-
-**2FA exige terminal interativo.** `npm publish` pede o código do autenticador
-na hora; rodar `pnpm release:mcp` fora de um terminal interativo (CI, script
-não-interativo, agente sem TTY) não tem como responder esse prompt. Publique a
-partir de um terminal interativo de verdade.
-
-**Depois do `npm publish`, o npm pode levar alguns minutos para listar a versão
-nova** (janela de processamento). `pnpm release:mcp` espera essa janela com um
-poll em `npm view @botozap/mcp@<versão> version` (~20 min de timeout, 15 s de
-intervalo) antes de instalar a versão publicada na prova pós-registry; o
-timeout imprime como conferir manualmente. Se a publicação ficar presa nessa
-janela sem 2FA (terminal não-interativo) ou a versão demorar mais que o
-timeout, **não rode `pnpm release:mcp` de novo**: publicar de novo com a
-versão anterior ainda na janela de processamento falha com `409 "Cannot
-publish over previously staged version"`, e essa versão fica presa até a
-janela passar sozinha. Espere a versão aparecer (`npm view` acima) e, só então,
-rode a prova pós-registry manualmente se quiser confirmar sem esperar o script.
+O SDK, a CLI e o MCP saem pelo roteiro de
+[`docs/publicacao.md`](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/publicacao.md).
+A 1.0.0 sai junta nos três; depois, cada um segue o próprio número. O mesmo tarball
+que passou pelos gates vai para o `npm publish`, na ordem SDK, CLI e MCP, e a versão
+publicada é instalada de novo do registro, sem overrides, com um cliente MCP real.
 
 ## Atendimento, CRM e Agenda
 

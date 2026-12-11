@@ -1,6 +1,34 @@
 #!/usr/bin/env bash
-
+# Gate dos artefatos: instala o SDK, a CLI e o MCP num projeto vazio e prova os
+# imports ESM e CJS, os tipos, os bins, a CLI em script e um cliente MCP real.
+#
+#   release-gate-tarballs.sh                      empacota os três agora (o CI)
+#   release-gate-tarballs.sh --tarballs <pasta>   usa o sdk.tgz, o cli.tgz e o mcp.tgz
+#                                                 da pasta (o preparar do publicar.mjs)
+#   release-gate-tarballs.sh --registro <pasta>   instala do registro configurado as
+#                                                 versões do publicacao.json da pasta,
+#                                                 sem override (o verificar)
+#
+# Com tarballs, o manifesto de cada um é conferido antes do override que liga a
+# CLI e o MCP ao SDK local. No registro não há override: o consumidor instala o
+# que um usuário instalaria, e o publicar.mjs confere os bytes contra o
+# publicacao.json.
 set -euo pipefail
+
+uso() {
+  echo "uso: release-gate-tarballs.sh [--tarballs <pasta> | --registro <pasta da publicação>]" >&2
+  exit 2
+}
+GATE_MODO=pacotes
+case "${1:-}" in
+  "") [[ $# -eq 0 ]] || uso ;;
+  --tarballs | --registro)
+    [[ $# -eq 2 && -d "$2" ]] || uso
+    GATE_MODO="${1#--}"
+    GATE_ORIGEM="$(cd "$2" && pwd)"
+    ;;
+  *) uso ;;
+esac
 
 GATE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GATE_TMP="$(mktemp -d "${TMPDIR:-/tmp}/botozap-release-gate.XXXXXX")"
@@ -14,33 +42,52 @@ trap cleanup_release_gate EXIT
 
 mkdir -p "$GATE_TARBALL_DIR" "$GATE_CONSUMER_DIR"
 
-(cd "$GATE_ROOT/packages/sdk" && pnpm pack --out "$GATE_TARBALL_DIR/sdk.tgz")
-(cd "$GATE_ROOT/packages/cli" && pnpm pack --out "$GATE_TARBALL_DIR/cli.tgz")
-(cd "$GATE_ROOT/packages/mcp" && pnpm pack --out "$GATE_TARBALL_DIR/mcp.tgz")
+if [[ "$GATE_MODO" == pacotes ]]; then
+  (cd "$GATE_ROOT/packages/sdk" && pnpm pack --out "$GATE_TARBALL_DIR/sdk.tgz")
+  (cd "$GATE_ROOT/packages/cli" && pnpm pack --out "$GATE_TARBALL_DIR/cli.tgz")
+  (cd "$GATE_ROOT/packages/mcp" && pnpm pack --out "$GATE_TARBALL_DIR/mcp.tgz")
+elif [[ "$GATE_MODO" == tarballs ]]; then
+  GATE_TARBALL_DIR="$GATE_ORIGEM"
+fi
 
-for package_name in sdk cli mcp; do
-  # Validar ANTES do override usado para testar candidatos ainda não publicados.
-  # Caso contrário, workspace:* pode ser mascarado pelo SDK local (#209).
-  node "$GATE_ROOT/scripts/verify-package.mjs" \
-    "$GATE_TARBALL_DIR/$package_name.tgz" \
-    "$GATE_ROOT/packages/$package_name/package.json" \
-    "$GATE_ROOT/packages/sdk/package.json"
-  if tar -tzf "$GATE_TARBALL_DIR/$package_name.tgz" \
-    | grep -E '/(src|tests?|scripts)/|/\.env|node_modules/'; then
-    echo "tarball $package_name contém arquivos que não devem ser publicados" >&2
-    exit 1
-  fi
-done
+if [[ "$GATE_MODO" != registro ]]; then
+  for package_name in sdk cli mcp; do
+    # Validar ANTES do override usado para testar candidatos ainda não publicados.
+    # Caso contrário, workspace:* pode ser mascarado pelo SDK local (#209).
+    node "$GATE_ROOT/scripts/verify-package.mjs" \
+      "$GATE_TARBALL_DIR/$package_name.tgz" \
+      "$GATE_ROOT/packages/$package_name/package.json" \
+      "$GATE_ROOT/packages/sdk/package.json"
+    if tar -tzf "$GATE_TARBALL_DIR/$package_name.tgz" \
+      | grep -E '/(src|tests?|scripts)/|/\.env|node_modules/'; then
+      echo "tarball $package_name contém arquivos que não devem ser publicados" >&2
+      exit 1
+    fi
+  done
+fi
 
 cd "$GATE_CONSUMER_DIR"
 printf '{ "name": "botozap-release-consumer", "private": true }\n' > package.json
-printf 'overrides:\n  "@botozap/sdk": "file:%s/sdk.tgz"\n' "$GATE_TARBALL_DIR" \
-  > pnpm-workspace.yaml
-
-pnpm add \
-  "$GATE_TARBALL_DIR/sdk.tgz" \
-  "$GATE_TARBALL_DIR/cli.tgz" \
-  "$GATE_TARBALL_DIR/mcp.tgz"
+if [[ "$GATE_MODO" == registro ]]; then
+  # Sem override. A versão acabou de sair: o @botozap/* fica fora do
+  # minimumReleaseAge, que continua valendo para as dependências de terceiros.
+  printf 'minimumReleaseAgeExclude:\n  - "@botozap/*"\n' > pnpm-workspace.yaml
+  # shellcheck disable=SC2016 # o trecho entre aspas simples é JavaScript, não shell
+  read -r -a GATE_VERSOES < <(node -e '
+    const r = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
+    console.log(r.pacotes.map((p) => `${p.nome}@${p.versao}`).join(" "));
+  ' "$GATE_ORIGEM/publicacao.json")
+  pnpm add "${GATE_VERSOES[@]}"
+  # Os bytes instalados são os validados, e a CLI e o MCP resolvem o SDK publicado junto.
+  node "$GATE_ROOT/scripts/publicar.mjs" conferir-instalacao "$GATE_CONSUMER_DIR" "$GATE_ORIGEM"
+else
+  printf 'overrides:\n  "@botozap/sdk": "file:%s/sdk.tgz"\n' "$GATE_TARBALL_DIR" \
+    > pnpm-workspace.yaml
+  pnpm add \
+    "$GATE_TARBALL_DIR/sdk.tgz" \
+    "$GATE_TARBALL_DIR/cli.tgz" \
+    "$GATE_TARBALL_DIR/mcp.tgz"
+fi
 pnpm add -D typescript@5.6 @modelcontextprotocol/sdk@1.32.2
 
 node -e "import('@botozap/sdk').then(m => { if (typeof m.BotoZap !== 'function') process.exit(1) })"
