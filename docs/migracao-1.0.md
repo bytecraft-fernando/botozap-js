@@ -303,8 +303,10 @@ Tudo abaixo sai junto, na `0.30.0`: quem vem da `0.28.0` (a última publicada an
 ferramenta sai do catálogo da chave de produção. Com a chave sandbox, sai uma ferramenta que
 nunca funcionou nela (veja
 [abaixo](#a-chave-sandbox-deixa-de-ver-configure_radar_stage_rule)). Quem usa o catálogo
-completo (chave de API) continua funcionando sem mudar nada; o ajuste, quando existe, é em
-código que gera tipos a partir do `outputSchema`.
+completo (chave de API) não precisa mudar nada, a não ser em dois casos. Quem gera tipos a
+partir do `outputSchema` ajusta esse código. Quem roda automação sem ninguém olhando, num app
+que pede confirmação antes de ferramenta destrutiva, libera `ai_memory_create_entry` na
+configuração do app (veja [abaixo](#criar-entrada-de-memória-passa-a-ser-destrutiva)).
 
 ### Valor novo num campo de enum chega na resposta
 
@@ -367,9 +369,10 @@ mas nenhuma chamada passava. Com a chave de produção, nada muda. **O que fazer
 `ai_memory_publish`. A entrada criada nasce ativa, sem aprovação nem publicação, e vale na
 hora se a memória estiver ligada: sem `contact_id`, entra nas instruções do agente em todos os
 atendimentos do Cliente; com `contact_id`, entra só nas conversas desse contato, como dado do
-contato. A descrição da ferramenta passa a dizer isso. As outras três dicas não mudam. **O que fazer:** nada no código. O app cliente que pede confirmação antes
-de uma ferramenta destrutiva pode passar a pedir nessa também; numa automação sem ninguém
-olhando, libere a ferramenta na configuração do app.
+contato. A descrição da ferramenta passa a dizer isso. As outras três dicas não mudam.
+**O que fazer:** nada no código. O app cliente que pede confirmação antes de uma ferramenta
+destrutiva pode passar a pedir nessa também; numa automação sem ninguém olhando, libere a
+ferramenta na configuração do app.
 
 ### O `initialize` traz `instructions`
 
@@ -413,8 +416,10 @@ dela segue sem credencial, sem cookies e sem redirecionamento, e é recusado com
 `invalid_api_target` se levar `Authorization`. **O que fazer:** nada; o comportamento visto
 pelo cliente MCP é o mesmo.
 
-### Perfil `assistant` sem mudança
+### Perfil `assistant`: ferramentas sem mudança
 
-As sessões OAuth do app do BotoZap no ChatGPT (perfil `assistant`) mantêm os schemas
-revisados no diretório da OpenAI. Esse perfil é do serviço, fora do contrato do pacote
-(veja a [política](../COMPATIBILITY.md#mcp-botozapmcp)).
+As sessões OAuth do app do BotoZap no ChatGPT (perfil `assistant`) mantêm as ferramentas, os
+schemas revisados no diretório da OpenAI e as dicas. Elas também passam a receber o
+`instructions` no `initialize` (veja [acima](#o-initialize-traz-instructions)). Esse perfil
+é do serviço, fora do contrato do pacote (veja a
+[política](../COMPATIBILITY.md#mcp-botozapmcp)).
