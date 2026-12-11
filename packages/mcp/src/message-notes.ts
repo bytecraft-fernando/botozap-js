@@ -10,7 +10,7 @@ export const REPLY_TO_NOTE =
 
 /** Leitura de mensagens com os campos novos. */
 export const MESSAGE_FIELDS_NOTE =
-  "Cada mensagem traz reply_to (a citada: message_id, ou null fora do histórico, e external_id), played_at (mensagem de voz enviada que o contato ouviu; o status continua read) e transcription (áudio recebido já transcrito pela IA; null quando não há).";
+  "Cada mensagem traz reply_to (a citada: message_id, ou null fora do histórico, e external_id), played_at (mensagem de voz enviada que o contato ouviu; o status continua read) e transcription (áudio recebido já transcrito pela IA, ou o texto que o agente falou na resposta em áudio; null quando não há).";
 
 /** Responder uma conversa citando uma mensagem dela. */
 export const REPLY_CONVERSATION_NOTE =
