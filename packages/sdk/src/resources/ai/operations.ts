@@ -3908,7 +3908,7 @@ export const AI_OPERATIONS: readonly AiOperation[] = [
     path: "/ai/voice",
     shape: "item",
     description:
-      "A voz das respostas do Cliente: modelo, final da chave (last4), revisão e a última validação na ElevenLabs (validation_status pending/valid/invalid, last_error e last_error_message). null quando nunca configurada. A chave nunca volta.",
+      "A voz das respostas do Cliente: modelo, final da chave (last4), revisão e a última validação na ElevenLabs (validation_status pending/valid/invalid, last_error e last_error_message). null quando nunca configurada; 404 not_found para Cliente de outra Conta. A chave nunca volta.",
     fields: {
       customer_id: {
         type: "uuid",
@@ -3923,7 +3923,7 @@ export const AI_OPERATIONS: readonly AiOperation[] = [
     path: "/ai/voice",
     shape: "item",
     description:
-      "Grava ou troca a chave da ElevenLabs do Cliente (no Vault) e a valida na hora; a resposta traz o resultado da validação, nunca a chave. pending quando a ElevenLabs não respondeu: valide de novo com revalidate. Pelo OAuth, recusado: só pelo painel ou por chave de API.",
+      "Grava ou troca a chave da ElevenLabs do Cliente (no Vault) e a valida na hora; a resposta traz o resultado da validação, nunca a chave. pending quando a ElevenLabs não respondeu: valide de novo com revalidate. Vale a última gravação (sem expected_revision). Pelo OAuth, recusado: só pelo painel ou por chave de API.",
     fields: {
       customer_id: {
         type: "uuid",
@@ -3961,7 +3961,7 @@ export const AI_OPERATIONS: readonly AiOperation[] = [
     path: "/ai/voice/revalidate",
     shape: "item",
     description:
-      "Valida de novo, na ElevenLabs, a chave guardada (sem mandá-la outra vez) e responde a configuração. Sem chave, 404 not_found.",
+      "Valida de novo, na ElevenLabs, a chave guardada (sem mandá-la outra vez) e responde a configuração. Se a ElevenLabs não responder, validation_status fica como estava e last_error diz o porquê: só valeu com valid e last_error null. Sem chave, 404 not_found.",
     fields: {
       customer_id: {
         type: "uuid",
@@ -3991,7 +3991,7 @@ export const AI_OPERATIONS: readonly AiOperation[] = [
     path: "/ai/voice/voices",
     shape: "item",
     description:
-      "As vozes da conta ElevenLabs do Cliente (voice_id, name, category, preview_url), lidas com a chave dele, até 500. Sem chave, 409 voice_not_configured; a recusa da ElevenLabs volta com o código dela (auth_failed, missing_permissions, quota_exceeded).",
+      "As vozes da conta ElevenLabs do Cliente (voice_id, name, category, preview_url), lidas com a chave dele, até 500. Sem chave, 409 voice_not_configured. Recusa da ElevenLabs: 422 auth_failed, missing_permissions, voice_quota_exceeded, voice_not_found ou voice_request_refused; 429 voice_rate_limited (sem Retry-After).",
     fields: {
       customer_id: {
         type: "uuid",

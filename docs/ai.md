@@ -88,7 +88,13 @@ Cliente: `get` (ou `null`), `saveKey` (grava ou troca a chave e valida na hora),
 `setModel`, `revalidate`, `remove` e `voices` (as vozes da conta, lidas com a chave
 dele). As respostas trazem só `last4`, o estado da validação (`pending`, `valid`,
 `invalid`), `last_error` e `last_error_message`, nunca a chave. `pending` quer dizer
-que a ElevenLabs não respondeu: valide de novo com `revalidate`. Modelos:
+que a ElevenLabs não respondeu: valide de novo com `revalidate`. No `revalidate` sem
+resposta, o estado fica como estava e `last_error` diz o porquê: a validação só valeu
+com `valid` e `last_error` nulo. Vale a última gravação (sem `expected_revision`), e
+Cliente de outra Conta responde 404. Na lista de vozes, a recusa da ElevenLabs chega
+como 422 (`auth_failed`, `missing_permissions`, `voice_quota_exceeded`,
+`voice_not_found`, `voice_request_refused`) ou 429 `voice_rate_limited`, sem
+`Retry-After`. Modelos:
 `eleven_flash_v2_5` (padrão), `eleven_multilingual_v2`, `eleven_v4_turbo` e
 `eleven_v4` (`AI_VOICE_MODELS`). Gravar e remover a chave não passam pelo OAuth: só
 pelo painel ou por chave de API. A chave precisa da fala (Text to Speech) e da
@@ -96,7 +102,7 @@ leitura das vozes (Voices) liberadas na ElevenLabs.
 
 ```ts
 const voz = await boto.ai.voice.saveKey({ customer_id, key: process.env.ELEVENLABS_KEY! });
-if (voz.validation_status !== "valid") console.log(voz.last_error_message);
+if (voz.validation_status !== "valid" || voz.last_error) console.log(voz.last_error_message);
 await boto.ai.voice.setModel({ customer_id, model: "eleven_v4" });
 const vozes = await boto.ai.voice.voices({ customer_id });
 ```
