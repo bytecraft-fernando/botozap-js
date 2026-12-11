@@ -105,7 +105,7 @@ commit com changeset pendente: fora do modo pre, qualquer `.changeset/*.md` alé
 o changeset que não está no `.changeset/pre.json`.
 
 A primeira publicação por este roteiro é a do SDK 0.33.0, da CLI 0.28.0 e do MCP 0.30.0, que o PR de
-versão de 11/12/2026 levou à `main`. O SDK 0.32.0, a CLI 0.27.0 e o MCP 0.29.0, versionados em 04/12/2026,
+versão (#151) levou à `main`. O SDK 0.32.0, a CLI 0.27.0 e o MCP 0.29.0, versionados em 04/12/2026,
 não vão ao npm: o que eles traziam sai na 0.33.0, na 0.28.0 e na 0.30.0, com os changesets que a `main`
 acumulou depois. Os blocos deles continuam nos CHANGELOGs, e quem atualiza da última versão publicada
 (SDK 0.31.0, CLI 0.26.0 e MCP 0.28.0) lê os dois blocos.
