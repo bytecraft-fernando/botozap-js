@@ -43,6 +43,13 @@ const DEFAULT_MAX_SESSIONS_PER_API_KEY = 16;
 export const DEFAULT_MAX_SESSIONS_PER_ACCOUNT = 8;
 /** Percentual do limite do heap acima do qual o processo recusa sessão nova. */
 export const DEFAULT_MAX_HEAP_PERCENT = 70;
+/**
+ * Acima do percentual do heap, a sessão da própria credencial só cede se estiver
+ * sem `POST` nem `DELETE` há pelo menos este tempo: o `initialize` repetido não
+ * derruba a sessão usada há pouco. Fechar uma sessão não baixa o heap medido até
+ * o GC passar, então sem esse mínimo cada tentativa faria ceder mais uma.
+ */
+const MEMORY_YIELD_MIN_IDLE_MS = 60_000;
 const LOCALHOST_ALLOWED_HOSTS = ["127.0.0.1", "localhost", "[::1]", "::1"] as const;
 const LOOPBACK_BINDS = new Set(["127.0.0.1", "::1", "localhost"]);
 
@@ -59,6 +66,7 @@ type RateBucket = {
 };
 
 type Session = {
+  /** `POST` e `DELETE` em andamento, contados desde antes da validação da credencial. */
   activeForegroundRequests: number;
   activeRequests: number;
   apiKeyFingerprint: Buffer;
@@ -73,6 +81,12 @@ type Session = {
   backgroundCredential: string;
   closing?: Promise<void>;
   lastActivityAt: number;
+  /**
+   * Fim do último `POST` ou `DELETE` atendido (ou a abertura da sessão); o
+   * GET/SSE não conta. Durante o pedido, `activeForegroundRequests` protege a
+   * sessão.
+   */
+  lastForegroundAt: number;
   server: McpServer;
   transport: StreamableHTTPServerTransport;
 };
@@ -130,7 +144,10 @@ export interface StreamableHttpServerOptions {
   maxSessionsPerAccount?: number;
   /**
    * Percentual do limite do heap do processo (`heap_size_limit` do V8) acima do
-   * qual a sessão nova é recusada. As sessões abertas seguem.
+   * qual a sessão nova é recusada. As sessões abertas seguem, menos as ociosas:
+   * a credencial que pede sessão nova cede a dela sem `POST` nem `DELETE` há
+   * pelo menos um minuto, e a varredura recolhe a sessão sem `POST` nem
+   * `DELETE` no prazo de ociosidade, mesmo com o GET/SSE aberto.
    */
   maxHeapPercent?: number;
   /**
@@ -152,7 +169,11 @@ export interface StreamableHttpServerOptions {
   /** CIDRs dos proxies autorizados a alcançar `/mcp` (ex.: ranges Cloudflare). */
   trustedProxyCidrs?: readonly string[];
   port?: number;
-  /** Tempo sem request ativo antes de recolher uma sessão abandonada. */
+  /**
+   * Tempo sem request ativo antes de recolher uma sessão abandonada. Acima do
+   * percentual do heap, conta o tempo sem `POST` nem `DELETE`, mesmo com o
+   * GET/SSE aberto.
+   */
   sessionIdleTimeoutMs?: number;
   /** Frequência da varredura de sessões abandonadas. */
   sessionSweepIntervalMs?: number;
@@ -350,13 +371,16 @@ export async function startStreamableHttpServer(
   const idleTimeoutMs = Math.max(1, options.sessionIdleTimeoutMs ?? 15 * 60_000);
   const sweep = setInterval(() => {
     const now = Date.now();
+    // Sem memória, o GET/SSE aberto não segura a sessão sem POST nem DELETE no
+    // prazo: hosts que deixam o GET aberto prenderiam a memória até o processo
+    // reiniciar. Os Eventos se recuperam pelo cursor.
+    const underPressure = heapIsFull(options);
     for (const [sessionId, session] of sessions) {
-      if (
-        session.activeRequests === 0 &&
-        now - session.lastActivityAt >= idleTimeoutMs
-      ) {
-        void closeSession(sessions, sessionId, session, "idle");
-      }
+      const idle = session.activeRequests === 0 && session.activeForegroundRequests === 0 &&
+        now - session.lastActivityAt >= idleTimeoutMs;
+      const idleUnderPressure = underPressure && session.activeForegroundRequests === 0 &&
+        now - session.lastForegroundAt >= idleTimeoutMs;
+      if (idle || idleUnderPressure) void closeSession(sessions, sessionId, session, "idle");
     }
   }, Math.max(1, options.sessionSweepIntervalMs ?? 30_000));
   sweep.unref?.();
@@ -498,19 +522,23 @@ async function handleRequest(
       jsonRpcError(response, 404, -32001, "Sessão MCP inválida.");
       return;
     }
-    const identity = await authenticateCurrentCredential(apiKey, options, response, identityCache, access, oauth, session);
-    if (!identity) return;
-    const compatible = session.identity.auth_type === "oauth"
-      ? sameOAuthBinding(session.identity, identity)
-      : identity.auth_type !== "oauth" && identity.account_id === session.identity.account_id && identity.environment === session.identity.environment;
-    if (!compatible) {
-      jsonRpcError(response, 404, -32001, "Sessão MCP inválida.");
-      return;
-    }
-    session.backgroundCredential = apiKey;
-    refreshServerIdentity(session.server, identity);
-    const body = request.method === "POST" ? await readJsonBody(request) : undefined;
-    await requestAuthContext.run({ credential: apiKey, identity }, () => handleSessionRequest(session, request, response, body));
+    // O POST ou DELETE conta como uso desde antes da validação da credencial: a
+    // sessão não cede nem é recolhida enquanto ele espera a API.
+    await whileInUse(session, request, async () => {
+      const identity = await authenticateCurrentCredential(apiKey, options, response, identityCache, access, oauth, session);
+      if (!identity) return;
+      const compatible = session.identity.auth_type === "oauth"
+        ? sameOAuthBinding(session.identity, identity)
+        : identity.auth_type !== "oauth" && identity.account_id === session.identity.account_id && identity.environment === session.identity.environment;
+      if (!compatible) {
+        jsonRpcError(response, 404, -32001, "Sessão MCP inválida.");
+        return;
+      }
+      session.backgroundCredential = apiKey;
+      refreshServerIdentity(session.server, identity);
+      const body = request.method === "POST" ? await readJsonBody(request) : undefined;
+      await requestAuthContext.run({ credential: apiKey, identity }, () => handleSessionRequest(session, request, response, body));
+    });
     return;
   }
 
@@ -532,11 +560,6 @@ async function handleRequest(
     jsonRpcError(response, 503, -32000, "Servidor MCP em encerramento.");
     return;
   }
-  // Sem memória, nem recicla: recusa antes de fechar uma sessão à toa.
-  if (heapIsFull(options)) {
-    refuseForMemory(response);
-    return;
-  }
   const apiKeyFingerprint = fingerprint(apiKey);
   const apiKeyReservationKey = identity.auth_type === "oauth"
     ? "oauth:" + createHash("sha256").update(JSON.stringify([
@@ -544,18 +567,8 @@ async function handleRequest(
       ])).digest("base64url")
     : apiKeyFingerprint.toString("base64url");
   const owner: SlotOwner = { account: identity.account_id, binding: apiKeyReservationKey };
-  const slot = await reserveSessionSlot(sessions, reservations, sessionLimits(options), owner, lifecycle);
-  if (slot === "closing") {
-    jsonRpcError(response, 503, -32000, "Servidor MCP em encerramento.");
-    return;
-  }
-  if (slot === "full") {
-    logSessionRefused("sessions");
-    jsonRpcError(response, 429, -32000, "Limite de sessões MCP atingido.");
-    return;
-  }
-  const releaseReservation = slot;
 
+  let releaseReservation = () => {};
   let session: Session | undefined;
   let initializedSessionId: string | undefined;
   const transport = new StreamableHTTPServerTransport({
@@ -572,35 +585,64 @@ async function handleRequest(
   });
   let server: McpServer | undefined;
   try {
-    server = await buildServerWithinHeap(options, {
-      apiKey,
-      uiEnabled: options.uiEnabled,
-      baseUrl: options.baseUrl,
-      fetch: options.fetch,
-      eventPollIntervalMs: options.eventPollIntervalMs ?? 15_000,
-      eventSignal: options.eventSignal,
-      maxEventSubscriptions: options.maxEventSubscriptions,
-      resolveRequestAuth: async (): Promise<RequestAuthContext> => {
-        const foreground = requestAuthContext.getStore();
-        if (foreground) {
-          const compatible = identity.auth_type === "oauth"
-            ? sameOAuthBinding(identity, foreground.identity)
-            : sameFingerprint(apiKeyFingerprint, foreground.credential);
-          if (!compatible) throw new IntrospectionError(401, "invalid_session_binding");
-          return foreground;
-        }
-        // Polls share the session cache and use the latest accepted token.
-        const credential = session?.backgroundCredential ?? apiKey;
-        const current = session
-          ? await resolveSessionIdentity(session, credential, options, identityCache)
-          : identity;
-        return { credential, identity: current };
-      },
-    }, identity);
-    if (!server) {
+    // A checagem do heap, a sessão que cede a vaga e a montagem vêm na mesma vez
+    // da fila: nenhuma sessão fecha para dar vaga a um pedido que a memória recusa.
+    const opening = await withinBuildQueue(async () => {
+      if (heapIsFull(options)) {
+        // Sem memória, a sessão da própria credencial sem POST nem DELETE há pelo
+        // menos um minuto cede antes da recusa: quem troca de sessão abre a nova
+        // quando o heap baixar, sem que as sessões que deixou para trás tranquem
+        // a Conta, e a sessão usada há pouco segue.
+        const usedBefore = Date.now() - MEMORY_YIELD_MIN_IDLE_MS;
+        await reclaimOldestReplaceableSession(
+          sessions,
+          (s) => s.reservationKey === owner.binding && s.lastForegroundAt <= usedBefore,
+        );
+        return "memory" as const;
+      }
+      const slot = await reserveSessionSlot(sessions, reservations, sessionLimits(options), owner, lifecycle);
+      if (typeof slot !== "function") return slot;
+      releaseReservation = slot;
+      return buildServer({
+        apiKey,
+        uiEnabled: options.uiEnabled,
+        baseUrl: options.baseUrl,
+        fetch: options.fetch,
+        eventPollIntervalMs: options.eventPollIntervalMs ?? 15_000,
+        eventSignal: options.eventSignal,
+        maxEventSubscriptions: options.maxEventSubscriptions,
+        resolveRequestAuth: async (): Promise<RequestAuthContext> => {
+          const foreground = requestAuthContext.getStore();
+          if (foreground) {
+            const compatible = identity.auth_type === "oauth"
+              ? sameOAuthBinding(identity, foreground.identity)
+              : sameFingerprint(apiKeyFingerprint, foreground.credential);
+            if (!compatible) throw new IntrospectionError(401, "invalid_session_binding");
+            return foreground;
+          }
+          // Polls share the session cache and use the latest accepted token.
+          const credential = session?.backgroundCredential ?? apiKey;
+          const current = session
+            ? await resolveSessionIdentity(session, credential, options, identityCache)
+            : identity;
+          return { credential, identity: current };
+        },
+      }, identity);
+    });
+    if (opening === "memory") {
       refuseForMemory(response);
       return;
     }
+    if (opening === "closing") {
+      jsonRpcError(response, 503, -32000, "Servidor MCP em encerramento.");
+      return;
+    }
+    if (opening === "full") {
+      logSessionRefused("sessions");
+      jsonRpcError(response, 429, -32000, "Limite de sessões MCP atingido.");
+      return;
+    }
+    server = opening;
     session = {
       activeForegroundRequests: 0,
       activeRequests: 0,
@@ -612,6 +654,7 @@ async function handleRequest(
       reservationKey: apiKeyReservationKey,
       backgroundCredential: apiKey,
       lastActivityAt: Date.now(),
+      lastForegroundAt: Date.now(),
       server,
       transport,
     };
@@ -620,7 +663,8 @@ async function handleRequest(
       jsonRpcError(response, 503, -32000, "Servidor MCP em encerramento.");
       return;
     }
-    await requestAuthContext.run({ credential: apiKey, identity }, () => handleSessionRequest(session!, request, response, body));
+    await whileInUse(session, request, () =>
+      requestAuthContext.run({ credential: apiKey, identity }, () => handleSessionRequest(session!, request, response, body)));
   } catch (error) {
     if (initializedSessionId && session) {
       await closeSession(sessions, initializedSessionId, session, "init_failed");
@@ -898,23 +942,41 @@ async function handleOrphanSessionRequest(
   }
 }
 
+/** Só o `POST` e o `DELETE` contam como uso da sessão; o GET/SSE, não. */
+function countsAsUse(request: IncomingMessage): boolean {
+  return request.method === "POST" || request.method === "DELETE";
+}
+
+/**
+ * Conta o `POST` ou `DELETE` em andamento enquanto `run` roda, desde antes da
+ * validação da credencial: assim a sessão não cede nem é recolhida no meio dele.
+ */
+async function whileInUse(session: Session, request: IncomingMessage, run: () => Promise<void>): Promise<void> {
+  if (!countsAsUse(request)) return run();
+  session.activeForegroundRequests += 1;
+  try {
+    await run();
+  } finally {
+    session.activeForegroundRequests -= 1;
+  }
+}
+
 async function handleSessionRequest(
   session: Session,
   request: IncomingMessage,
   response: ServerResponse,
   body: unknown,
 ): Promise<void> {
-  const isForegroundRequest = request.method !== "GET";
   session.activeRequests += 1;
-  if (isForegroundRequest) session.activeForegroundRequests += 1;
   session.lastActivityAt = Date.now();
-  if (!isForegroundRequest) repeatHintsWhenStreamOpens(session, response);
+  if (request.method === "GET") repeatHintsWhenStreamOpens(session, response);
   try {
     await session.transport.handleRequest(request, response, body);
   } finally {
-    if (isForegroundRequest) session.activeForegroundRequests -= 1;
     session.activeRequests -= 1;
     session.lastActivityAt = Date.now();
+    // Só o pedido atendido renova o prazo: a credencial recusada não.
+    if (countsAsUse(request)) session.lastForegroundAt = session.lastActivityAt;
   }
 }
 
@@ -1011,8 +1073,9 @@ function sessionLimits(options: StreamableHttpServerOptions): SessionLimits {
 /**
  * Cada servidor guarda o catálogo inteiro (alguns MB). Acima do percentual do
  * limite do heap, a sessão nova (e o atendimento avulso) é recusada como no
- * teto de sessões; as abertas seguem, e a vaga volta quando sessões fecham ou
- * expiram. O heap usado conta também o lixo ainda não coletado.
+ * teto de sessões; as abertas seguem, menos as ociosas (a da credencial que
+ * pede sessão nova e as que a varredura recolhe), e a vaga volta quando sessões
+ * fecham ou expiram. O heap usado conta também o lixo ainda não coletado.
  */
 function heapIsFull(options: StreamableHttpServerOptions): boolean {
   const percent = options.maxHeapPercent ?? DEFAULT_MAX_HEAP_PERCENT;
@@ -1033,15 +1096,20 @@ function refuseForMemory(response: ServerResponse): void {
  */
 let buildQueueTail: Promise<unknown> = Promise.resolve();
 
+/** Roda `task` na vez dela na fila do processo. */
+function withinBuildQueue<T>(task: () => Promise<T>): Promise<T> {
+  const run = buildQueueTail.then(task);
+  // Sem guardar o resultado: a fila não segura o último servidor montado.
+  buildQueueTail = run.then(() => undefined, () => undefined);
+  return run;
+}
+
 /** Monta na fila do processo; `undefined` quando o heap passou do percentual. */
 function buildServerWithinHeap(
   options: StreamableHttpServerOptions,
   ...args: Parameters<typeof buildServer>
 ): Promise<McpServer | undefined> {
-  const build = buildQueueTail.then(() => (heapIsFull(options) ? undefined : buildServer(...args)));
-  // Sem guardar o resultado: a fila não segura o último servidor montado.
-  buildQueueTail = build.then(() => undefined, () => undefined);
-  return build;
+  return withinBuildQueue(async () => (heapIsFull(options) ? undefined : buildServer(...args)));
 }
 
 function refuseRequestLimit(response: ServerResponse): void {
@@ -1062,9 +1130,10 @@ function logSessionRefused(reason: "memory" | "sessions"): void {
  * Reserva a vaga de uma sessão nova antes do `buildServer`. Alguns hosts criam
  * uma sessão por tool e não enviam DELETE /mcp; eles podem ainda deixar o
  * GET/SSE de cada sessão aberto, e então `activeRequests` nunca volta a zero e
- * o sweep não as recolhe. Por isso, no teto, a sessão há mais tempo sem uso,
- * sem POST/DELETE em andamento, cede a vaga. Um listener GET pode ser encerrado:
- * Eventos são duráveis e recuperáveis por cursor.
+ * o sweep não as recolhe. Por isso, no teto, a sessão há mais tempo sem POST
+ * nem DELETE (o GET não conta como uso), sem nenhum em andamento, cede a vaga.
+ * Um listener GET pode ser encerrado: Eventos são duráveis e recuperáveis por
+ * cursor.
  *
  * Quem cede: no teto do processo e no da chave, só uma sessão da mesma
  * credencial; no da Conta, primeiro uma da mesma credencial e, sem ela, uma de
@@ -1146,7 +1215,7 @@ async function reclaimOldestReplaceableSession(
   for (const candidate of sessions) {
     const [, session] = candidate;
     if (session.activeForegroundRequests !== 0 || !belongs(session)) continue;
-    if (!oldest || session.lastActivityAt < oldest[1].lastActivityAt) {
+    if (!oldest || session.lastForegroundAt < oldest[1].lastForegroundAt) {
       oldest = candidate;
     }
   }
