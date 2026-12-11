@@ -66,6 +66,7 @@ type RateBucket = {
 };
 
 type Session = {
+  /** `POST` e `DELETE` em andamento, contados desde antes da validação da credencial. */
   activeForegroundRequests: number;
   activeRequests: number;
   apiKeyFingerprint: Buffer;
@@ -81,8 +82,9 @@ type Session = {
   closing?: Promise<void>;
   lastActivityAt: number;
   /**
-   * Fim do último `POST` ou `DELETE` (ou a abertura da sessão); o GET/SSE não
-   * conta. Durante o pedido, a sessão já está protegida pelo contador de pedidos.
+   * Fim do último `POST` ou `DELETE` atendido (ou a abertura da sessão); o
+   * GET/SSE não conta. Durante o pedido, `activeForegroundRequests` protege a
+   * sessão.
    */
   lastForegroundAt: number;
   server: McpServer;
@@ -374,7 +376,8 @@ export async function startStreamableHttpServer(
     // reiniciar. Os Eventos se recuperam pelo cursor.
     const underPressure = heapIsFull(options);
     for (const [sessionId, session] of sessions) {
-      const idle = session.activeRequests === 0 && now - session.lastActivityAt >= idleTimeoutMs;
+      const idle = session.activeRequests === 0 && session.activeForegroundRequests === 0 &&
+        now - session.lastActivityAt >= idleTimeoutMs;
       const idleUnderPressure = underPressure && session.activeForegroundRequests === 0 &&
         now - session.lastForegroundAt >= idleTimeoutMs;
       if (idle || idleUnderPressure) void closeSession(sessions, sessionId, session, "idle");
@@ -519,19 +522,23 @@ async function handleRequest(
       jsonRpcError(response, 404, -32001, "Sessão MCP inválida.");
       return;
     }
-    const identity = await authenticateCurrentCredential(apiKey, options, response, identityCache, access, oauth, session);
-    if (!identity) return;
-    const compatible = session.identity.auth_type === "oauth"
-      ? sameOAuthBinding(session.identity, identity)
-      : identity.auth_type !== "oauth" && identity.account_id === session.identity.account_id && identity.environment === session.identity.environment;
-    if (!compatible) {
-      jsonRpcError(response, 404, -32001, "Sessão MCP inválida.");
-      return;
-    }
-    session.backgroundCredential = apiKey;
-    refreshServerIdentity(session.server, identity);
-    const body = request.method === "POST" ? await readJsonBody(request) : undefined;
-    await requestAuthContext.run({ credential: apiKey, identity }, () => handleSessionRequest(session, request, response, body));
+    // O POST ou DELETE conta como uso desde antes da validação da credencial: a
+    // sessão não cede nem é recolhida enquanto ele espera a API.
+    await whileInUse(session, request, async () => {
+      const identity = await authenticateCurrentCredential(apiKey, options, response, identityCache, access, oauth, session);
+      if (!identity) return;
+      const compatible = session.identity.auth_type === "oauth"
+        ? sameOAuthBinding(session.identity, identity)
+        : identity.auth_type !== "oauth" && identity.account_id === session.identity.account_id && identity.environment === session.identity.environment;
+      if (!compatible) {
+        jsonRpcError(response, 404, -32001, "Sessão MCP inválida.");
+        return;
+      }
+      session.backgroundCredential = apiKey;
+      refreshServerIdentity(session.server, identity);
+      const body = request.method === "POST" ? await readJsonBody(request) : undefined;
+      await requestAuthContext.run({ credential: apiKey, identity }, () => handleSessionRequest(session, request, response, body));
+    });
     return;
   }
 
@@ -656,7 +663,8 @@ async function handleRequest(
       jsonRpcError(response, 503, -32000, "Servidor MCP em encerramento.");
       return;
     }
-    await requestAuthContext.run({ credential: apiKey, identity }, () => handleSessionRequest(session!, request, response, body));
+    await whileInUse(session, request, () =>
+      requestAuthContext.run({ credential: apiKey, identity }, () => handleSessionRequest(session!, request, response, body)));
   } catch (error) {
     if (initializedSessionId && session) {
       await closeSession(sessions, initializedSessionId, session, "init_failed");
@@ -934,24 +942,41 @@ async function handleOrphanSessionRequest(
   }
 }
 
+/** Só o `POST` e o `DELETE` contam como uso da sessão; o GET/SSE, não. */
+function countsAsUse(request: IncomingMessage): boolean {
+  return request.method === "POST" || request.method === "DELETE";
+}
+
+/**
+ * Conta o `POST` ou `DELETE` em andamento enquanto `run` roda, desde antes da
+ * validação da credencial: assim a sessão não cede nem é recolhida no meio dele.
+ */
+async function whileInUse(session: Session, request: IncomingMessage, run: () => Promise<void>): Promise<void> {
+  if (!countsAsUse(request)) return run();
+  session.activeForegroundRequests += 1;
+  try {
+    await run();
+  } finally {
+    session.activeForegroundRequests -= 1;
+  }
+}
+
 async function handleSessionRequest(
   session: Session,
   request: IncomingMessage,
   response: ServerResponse,
   body: unknown,
 ): Promise<void> {
-  const isForegroundRequest = request.method !== "GET";
   session.activeRequests += 1;
-  if (isForegroundRequest) session.activeForegroundRequests += 1;
   session.lastActivityAt = Date.now();
-  if (!isForegroundRequest) repeatHintsWhenStreamOpens(session, response);
+  if (request.method === "GET") repeatHintsWhenStreamOpens(session, response);
   try {
     await session.transport.handleRequest(request, response, body);
   } finally {
-    if (isForegroundRequest) session.activeForegroundRequests -= 1;
     session.activeRequests -= 1;
     session.lastActivityAt = Date.now();
-    if (isForegroundRequest) session.lastForegroundAt = session.lastActivityAt;
+    // Só o pedido atendido renova o prazo: a credencial recusada não.
+    if (countsAsUse(request)) session.lastForegroundAt = session.lastActivityAt;
   }
 }
 

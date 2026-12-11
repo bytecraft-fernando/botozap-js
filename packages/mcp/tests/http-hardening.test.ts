@@ -875,6 +875,13 @@ describe("teto de sessões por Conta e pela memória do processo", () => {
       expect(eventSignal.count).toBe(3);
 
       expect(await isLive(remote.url, recent!)).toBe(true);
+      // Outro método que não o POST e o DELETE também não conta como uso.
+      const put = await fetch(remote.url, {
+        method: "PUT",
+        headers: { Authorization: `Bearer ${quiet!.token}`, "Mcp-Session-Id": quiet!.session },
+      });
+      await put.text();
+      expect(put.status).toBe(405);
       const heap = v8.getHeapStatistics();
       vi.spyOn(v8, "getHeapStatistics").mockReturnValue({ ...heap, heap_size_limit: 1_000, used_heap_size: 701 });
       vi.advanceTimersByTime(1_000);
@@ -950,6 +957,47 @@ describe("teto de sessões por Conta e pela memória do processo", () => {
       expect(await isLive(remote.url, used!)).toBe(false);
     } finally {
       for (const stream of streams) stream.abort();
+    }
+  });
+
+  it("a sessão não é recolhida enquanto o POST dela espera a validação da credencial", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    let validation: Promise<void> | undefined;
+    const api = capApi(keyPrincipals, () => validation ?? Promise.resolve());
+    const { remote, eventSignal } = await startCapped(api, { sessionIdleTimeoutMs: 60_000, sessionSweepIntervalMs: 1_000 });
+    // Uma sessão com o GET aberto e outra sem; chaves diferentes, para cada uma validar na API.
+    const [listening, plain] = await openSessions(remote.url, 2, (i) => KEYS_A[i]!);
+    const streams = [await openStream(remote.url, listening!)];
+    let release = () => {};
+    try {
+      // Passado o prazo, o POST seguinte de cada uma valida a credencial de novo na API.
+      vi.setSystemTime(Date.now() + 61_000);
+      validation = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const calls = meCalls(api);
+      const pending = [listening!, plain!].map((session) => mcpPost(remote.url, session.token, LIST_TOOLS, session.session));
+      await waitUntil(() => meCalls(api) === calls + 2, 2_000);
+
+      // A varredura passa, sem memória, enquanto as validações esperam.
+      const heap = v8.getHeapStatistics();
+      vi.spyOn(v8, "getHeapStatistics").mockReturnValue({ ...heap, heap_size_limit: 1_000, used_heap_size: 701 });
+      vi.advanceTimersByTime(2_000);
+      expect(eventSignal.count).toBe(2);
+
+      release();
+      for (const [index, session] of [listening!, plain!].entries()) {
+        const response = await pending[index]!;
+        await response.text();
+        expect(response.status).toBe(200);
+        expect(response.headers.get("mcp-session-id")).toBe(session.session);
+      }
+    } finally {
+      validation = undefined;
+      release();
+      for (const stream of streams) stream.abort();
+      // A varredura foi criada com o relógio falso: fecha antes de o afterEach voltar ao real.
+      await remote.close();
     }
   });
 
