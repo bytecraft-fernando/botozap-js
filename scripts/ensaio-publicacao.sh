@@ -132,9 +132,9 @@ for (const chave of ["sdk", "cli", "mcp"]) {
   console.log(`  ${name}@${version}: latest ${d.latest ?? "nenhuma"}, next ${d.next ?? "nenhuma"} (antes: latest ${a.latest ?? "nenhuma"})`);
   if (soRc && !rc) falhas.push(`${name}@${version} não é um rc`);
   if (soRc && a.latest === undefined) falhas.push(`${name} não tinha latest antes do rc: o ensaio não prova que ela fica`);
-  if (!rc && d.latest !== version) falhas.push(`${name}@${version} é estável, e a latest aponta para ${d.latest}`);
-  if (rc && d.next !== version) falhas.push(`${name}@${version} é rc, e a next aponta para ${d.next}`);
-  if (rc && a.latest !== undefined && d.latest !== a.latest) falhas.push(`${name}: o rc mudou a latest de ${a.latest} para ${d.latest}`);
+  if (!rc && d.latest !== version) falhas.push(`${name}@${version} é estável, e a latest aponta para ${d.latest ?? "nada"}`);
+  if (rc && d.next !== version) falhas.push(`${name}@${version} é rc, e a next aponta para ${d.next ?? "nada"}`);
+  if (rc && a.latest !== undefined && d.latest !== a.latest) falhas.push(`${name}: o rc mudou a latest de ${a.latest} para ${d.latest ?? "nada"}`);
 }
 if (falhas.length > 0) {
   console.error(`as dist-tags do Verdaccio não batem com as versões:\n  - ${falhas.join("\n  - ")}`);
@@ -173,6 +173,8 @@ publicar_e_verificar() {
 }
 
 # Caminhos absolutos: o Verdaccio lê o do log a partir da pasta de quem o roda.
+# O log sai sem cor: com CI no ambiente, o Verdaccio colore, e a contagem dos
+# pedidos de publicação no fim não acharia as linhas.
 VERDACCIO_DIR="$ENSAIO/verdaccio"
 mkdir -p "$VERDACCIO_DIR"
 cat >"$VERDACCIO_DIR/config.yaml" <<YAML
@@ -186,7 +188,7 @@ packages:
   '@botozap/*':
     access: \$all
     publish: \$authenticated
-log: { type: file, path: $VERDACCIO_DIR/verdaccio.log, level: http }
+log: { type: file, path: $VERDACCIO_DIR/verdaccio.log, level: http, colors: false }
 YAML
 
 inicio=$SECONDS
@@ -270,9 +272,15 @@ if [[ -s "$ENSAIO/rede.log" ]]; then
   cat "$ENSAIO/rede.log" >&2
   exit 1
 fi
+# Cada caminho publica os três: o Verdaccio aceitou seis pedidos de publicação.
+PUTS="$(grep -E "<-- 201, .*'PUT /@botozap%2f(sdk|cli|mcp)'" "$VERDACCIO_DIR/verdaccio.log" || true)"
 echo
-echo "Pedidos de publicação que o Verdaccio recebeu:"
-grep -E "<-- 201.*'PUT /@botozap" "$VERDACCIO_DIR/verdaccio.log" || true
+echo "Pedidos de publicação que o Verdaccio aceitou:"
+echo "$PUTS"
+if [[ "$(grep -c . <<<"$PUTS")" != 6 ]]; then
+  echo "o Verdaccio devia ter aceitado seis pedidos de publicação, três por caminho" >&2
+  exit 1
+fi
 for caminho in latest next; do
   echo
   echo "publicacao.json do caminho $caminho:"
