@@ -283,6 +283,9 @@ Acrescenta sem quebrar.
 - CLI: comando novo (como `botozap numbers sync`), flag opcional nova, campo novo no JSON.
 - MCP: ferramenta nova (como `sync_phone_numbers`), argumento opcional novo, campo novo na
   saída, resource novo, versão nova do protocolo.
+- MCP: uma das quatro dicas de uma ferramenta passa a pedir mais cuidado: `destructiveHint` ou
+  `openWorldHint` para `true`, `readOnlyHint` ou `idempotentHint` para `false`. O app pode
+  passar a pedir confirmação antes de rodá-la.
 - MCP: deixa de aceitar uma versão do protocolo que a especificação abandonou, com 60 dias de
   aviso. Quando é o SDK oficial do MCP que tira a versão, ela sai sem aviso nosso (veja o
   [contrato do MCP](#mcp-botozapmcp)).
@@ -305,9 +308,11 @@ compilar. Exigiriam uma 2.0:
   prioridade da chave ou o lugar do `config.json` sem migração; tornar `-o json` o padrão;
   passar a exigir `--yes` num comando que hoje roda sem confirmação.
 - MCP: remover ou renomear ferramenta; criar argumento obrigatório; aceitar menos valores num
-  argumento (um `enum` que encolhe); tirar campo da saída ou mudar seu tipo; mudar o template de
-  Eventos ou o significado do cursor; tirar um transporte; renomear variável de ambiente; deixar
-  de aceitar uma versão do protocolo que a especificação e o SDK oficial do MCP ainda aceitam.
+  argumento (um `enum` que encolhe); tirar campo da saída ou mudar seu tipo; trocar uma das
+  quatro dicas para pedir menos cuidado (`destructiveHint` para `false`, por exemplo), porque o
+  app pode passar a rodar a ferramenta sem perguntar; mudar o template de Eventos ou o
+  significado do cursor; tirar um transporte; renomear variável de ambiente; deixar de aceitar
+  uma versão do protocolo que a especificação e o SDK oficial do MCP ainda aceitam.
 - Todos: deixar de suportar uma linha do Node que ainda está dentro do suporte oficial.
 
 ### Exceções
