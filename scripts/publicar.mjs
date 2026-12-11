@@ -44,7 +44,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { verifyManifest } from "./verify-package.mjs";
+import { canalDa, VERSAO, verifyManifest } from "./verify-package.mjs";
 
 const RAIZ = fileURLToPath(new URL("..", import.meta.url));
 
@@ -61,22 +61,10 @@ export const REGISTRO = "publicacao.json";
 /** Espera pela janela de processamento do npm: 15 s entre consultas, 20 min no máximo. */
 export const ESPERA = { intervaloMs: 15_000, limiteMs: 20 * 60_000 };
 
-const VERSAO = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?$/;
-const RC = /^rc\.(0|[1-9]\d*)$/;
-
 /** A versão é estável: `X.Y.Z`, sem pré-versão. */
 function estavel(versao) {
   const partes = VERSAO.exec(versao);
   return partes !== null && partes[4] === undefined;
-}
-
-/** A dist-tag de uma versão: `latest` para a estável, `next` para `-rc.N`. Recusa o resto. */
-export function canalDa(versao) {
-  const partes = VERSAO.exec(versao);
-  if (!partes) throw new Error(`versão fora do formato X.Y.Z ou X.Y.Z-rc.N: ${versao}`);
-  if (partes[4] === undefined) return "latest";
-  if (RC.test(partes[4])) return "next";
-  throw new Error(`pré-versão fora do canal: ${versao}. A candidata é X.Y.Z-rc.N, na dist-tag next`);
 }
 
 /** Compara duas versões pelo SemVer: negativo se `a` vem antes de `b`. */

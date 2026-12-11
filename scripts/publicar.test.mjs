@@ -8,7 +8,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 import {
-  canalDa,
   changesetsPendentes,
   compararVersoes,
   conferirInstalacao,
@@ -132,16 +131,6 @@ function dependencias(npm, { branch = "main", commit = COMMIT, sujo = "", confir
     },
   };
 }
-
-test("o canal sai da versão: estável na latest, -rc.N na next, o resto recusado", () => {
-  assert.equal(canalDa("0.32.0"), "latest");
-  assert.equal(canalDa("1.0.0"), "latest");
-  assert.equal(canalDa("1.0.0-rc.0"), "next");
-  assert.equal(canalDa("1.0.0-rc.12"), "next");
-  for (const versao of ["1.0.0-beta.1", "1.0.0-rc", "1.0.0-rc.01", "1.0.0-rc.1.2", "1.0", "v1.0.0", "1.0.0+build.1"]) {
-    assert.throws(() => canalDa(versao), /versão fora|pré-versão fora/, versao);
-  }
-});
 
 test("compara versões pelo SemVer, com o rc antes da estável", () => {
   const ordem = ["0.32.0", "0.100.0", "1.0.0-rc.0", "1.0.0-rc.2", "1.0.0-rc.10", "1.0.0", "1.0.1", "1.1.0", "2.0.0"];

@@ -4,6 +4,19 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
+/** X.Y.Z, com pré-versão opcional. O canal sai da pré-versão: veja `canalDa`. */
+export const VERSAO = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?$/;
+const RC = /^rc\.(0|[1-9]\d*)$/;
+
+/** A dist-tag de uma versão: `latest` para a estável, `next` para `-rc.N`. Recusa o resto. */
+export function canalDa(versao) {
+  const partes = VERSAO.exec(versao);
+  if (!partes) throw new Error(`versão fora do formato X.Y.Z ou X.Y.Z-rc.N: ${versao}`);
+  if (partes[4] === undefined) return "latest";
+  if (RC.test(partes[4])) return "next";
+  throw new Error(`pré-versão fora do canal: ${versao}. A candidata é X.Y.Z-rc.N, na dist-tag next`);
+}
+
 export function verifyManifest(manifest, expected) {
   assert.equal(manifest.name, expected.name, "nome do pacote incorreto");
   assert.equal(manifest.version, expected.version, "versão do pacote incorreta");
