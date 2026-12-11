@@ -527,6 +527,84 @@ describe("teto de sessões por Conta e pela memória do processo", () => {
     }
   });
 
+  it("uma rajada da mesma Conta não passa de 8", async () => {
+    // Uma chave por pedido, para o teto por chave não entrar; as vinte autenticam juntas.
+    const keys = Array.from({ length: 20 }, (_, i) => `bz_live_rajada_conta_${i}`);
+    const api = capApi(new Map(keys.map((key) => [key, keyIdentity(ACCOUNT_A)])), arriveTogether(keys.length));
+    const { remote, eventSignal } = await startCapped(api);
+
+    // Só o initialize: sem o aviso seguinte, nenhum pedido cai no atendimento avulso.
+    const results = await Promise.all(keys.map((key) => postInitialize(remote.url, key)));
+
+    expect(results.filter((result) => result.status === 200).length).toBeGreaterThanOrEqual(8);
+    for (const refused of results.filter((result) => result.status !== 200)) expectSessionLimit(refused);
+    expect(eventSignal.peak).toBeLessThanOrEqual(8);
+    expect(eventSignal.count).toBe(8);
+  });
+
+  it("initialize recusado pelo transporte não deixa servidor montado", async () => {
+    const api = capApi(keyPrincipals);
+    const { remote, eventSignal } = await startCapped(api, { maxSessionsPerAccount: 1 });
+    const initialize = JSON.stringify(INITIALIZE);
+    const post = (headers: Record<string, string>) => fetch(remote.url, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${KEYS_A[0]}`, ...headers },
+      body: initialize,
+    });
+
+    const withoutStream = await post({ "Content-Type": "application/json", Accept: "application/json" });
+    expect(withoutStream.status).toBe(406);
+    await withoutStream.text();
+    await waitUntil(() => eventSignal.count === 0, 2_000);
+    const wrongType = await post({ "Content-Type": "text/plain", Accept: "application/json, text/event-stream" });
+    expect(wrongType.status).toBe(415);
+    await wrongType.text();
+    await waitUntil(() => eventSignal.count === 0, 2_000);
+    // Cada pedido montou um servidor, e nenhum ficou vivo nem ocupou a vaga da Conta.
+    expect(eventSignal.peak).toBe(1);
+    expect((await openSession(remote.url, KEYS_A[0]!)).status).toBe(200);
+    expect(eventSignal.count).toBe(1);
+  });
+
+  it("sem memória, a Conta cheia recusa a sessão nova sem reciclar nenhuma", async () => {
+    const api = capApi(keyPrincipals);
+    const { remote, eventSignal } = await startCapped(api);
+    const opened = await openSessions(remote.url, 8, (i) => KEYS_A[i % KEYS_A.length]!);
+    const heap = v8.getHeapStatistics();
+    const spy = vi.spyOn(v8, "getHeapStatistics")
+      .mockReturnValue({ ...heap, heap_size_limit: 1_000, used_heap_size: 701 });
+
+    expectSessionLimit(await openSession(remote.url, KEYS_A[0]!));
+    expect(eventSignal.count).toBe(8);
+    spy.mockRestore();
+    for (const session of opened) expect(await isLive(remote.url, session)).toBe(true);
+  });
+
+  it("o atendimento avulso de quem desistiu durante a autenticação não deixa servidor montado", async () => {
+    const abort = new AbortController();
+    const api = capApi(keyPrincipals, async () => {
+      abort.abort();
+      // Dá tempo de o servidor ver a conexão fechada antes de a autenticação terminar.
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+    const { remote, eventSignal } = await startCapped(api);
+
+    await expect(fetch(remote.url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${KEYS_A[0]}`,
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+        "Mcp-Session-Id": "00000000-0000-4000-8000-000000000000",
+      },
+      body: JSON.stringify(LIST_TOOLS),
+      signal: abort.signal,
+    })).rejects.toThrow();
+
+    // O servidor avulso chega a ser montado e é fechado logo depois.
+    await waitUntil(() => eventSignal.peak === 1 && eventSignal.count === 0, 2_000);
+  });
+
   it("com o heap acima de 70% do limite, a sessão nova é recusada e as abertas seguem", async () => {
     const api = capApi(keyPrincipals);
     const { remote } = await startCapped(api);
@@ -551,17 +629,8 @@ describe("teto de sessões por Conta e pela memória do processo", () => {
 
   it("numa rajada, cada montagem vê no heap a memória das montagens anteriores", async () => {
     const keys = Array.from({ length: 10 }, (_, i) => `bz_live_rajada_${i}`);
-    let arrived = 0;
-    let releaseIntrospection!: () => void;
-    const barrier = new Promise<void>((resolve) => {
-      releaseIntrospection = resolve;
-    });
     // Contas diferentes, para o teto da Conta não entrar; as dez autenticam juntas.
-    const api = capApi(new Map(keys.map((key, i) => [key, keyIdentity(`conta-rajada-${i}`)])), async () => {
-      arrived += 1;
-      if (arrived === keys.length) releaseIntrospection();
-      await barrier;
-    });
+    const api = capApi(new Map(keys.map((key, i) => [key, keyIdentity(`conta-rajada-${i}`)])), arriveTogether(keys.length));
     // Com as telas, como no remoto, o `buildServer` espera os recursos delas antes de registrar as tools.
     const { remote, eventSignal } = await startCapped(api, { uiEnabled: true });
     // Cada servidor montado assina o sinal; o heap simulado sobe 5% a cada um.
@@ -588,12 +657,18 @@ describe("teto de sessões por Conta e pela memória do processo", () => {
 });
 
 const LIST_TOOLS = { jsonrpc: "2.0", id: 3, method: "tools/list" };
+const INITIALIZE = {
+  jsonrpc: "2.0", id: 1, method: "initialize",
+  params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "teto", version: "1" } },
+};
 
 class CountingEventSignal implements EventSignalSource {
   private readonly listeners = new Set<() => void>();
+  private maxListeners = 0;
 
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
+    this.maxListeners = Math.max(this.maxListeners, this.listeners.size);
     return () => {
       this.listeners.delete(listener);
     };
@@ -602,6 +677,11 @@ class CountingEventSignal implements EventSignalSource {
   /** Cada sessão (ou atendimento avulso) assina o sinal enquanto está viva. */
   get count(): number {
     return this.listeners.size;
+  }
+
+  /** O maior número de servidores vivos ao mesmo tempo. */
+  get peak(): number {
+    return this.maxListeners;
   }
 }
 
@@ -684,22 +764,37 @@ function mcpPost(url: URL, token: string, body: unknown, session?: string): Prom
   });
 }
 
-async function openSession(url: URL, token: string) {
-  const response = await mcpPost(url, token, {
-    jsonrpc: "2.0", id: 1, method: "initialize",
-    params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "teto", version: "1" } },
+/** Segura cada `/me` até `count` pedidos chegarem: assim todos autenticam juntos. */
+function arriveTogether(count: number): () => Promise<void> {
+  let arrived = 0;
+  let releaseAll!: () => void;
+  const barrier = new Promise<void>((resolve) => {
+    releaseAll = resolve;
   });
+  return async () => {
+    arrived += 1;
+    if (arrived === count) releaseAll();
+    await barrier;
+  };
+}
+
+async function postInitialize(url: URL, token: string) {
+  const response = await mcpPost(url, token, INITIALIZE);
   const text = await response.text();
-  const session = response.headers.get("mcp-session-id");
-  if (response.status === 200 && session) {
-    await (await mcpPost(url, token, { jsonrpc: "2.0", method: "notifications/initialized" }, session)).text();
-  }
   return {
     status: response.status,
-    session,
+    session: response.headers.get("mcp-session-id"),
     payload: response.status === 200 ? undefined : (JSON.parse(text) as unknown),
     retryAfter: response.headers.get("retry-after"),
   };
+}
+
+async function openSession(url: URL, token: string) {
+  const result = await postInitialize(url, token);
+  if (result.status === 200 && result.session) {
+    await (await mcpPost(url, token, { jsonrpc: "2.0", method: "notifications/initialized" }, result.session)).text();
+  }
+  return result;
 }
 
 async function openSessions(url: URL, count: number, tokenFor: (index: number) => string): Promise<OpenedSession[]> {

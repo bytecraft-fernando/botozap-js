@@ -547,7 +547,6 @@ async function handleRequest(
     };
     await server.connect(transport);
     if (lifecycle.closing) {
-      await server.close().catch(() => {});
       jsonRpcError(response, 503, -32000, "Servidor MCP em encerramento.");
       return;
     }
@@ -555,13 +554,14 @@ async function handleRequest(
   } catch (error) {
     if (initializedSessionId && session) {
       await closeSession(sessions, initializedSessionId, session, "init_failed");
-    } else {
-      await server?.close().catch(() => {});
-      releaseReservation();
     }
     throw error;
   } finally {
     releaseReservation();
+    // Sem sessão aberta (o transporte recusou o initialize, houve erro ou o
+    // processo está encerrando), o servidor montado não entra no mapa nem na
+    // contagem: fecha aqui para não ficar vivo.
+    if (!initializedSessionId) await server?.close().catch(() => {});
   }
 }
 
@@ -744,15 +744,8 @@ async function handleOrphanSessionRequest(
     jsonRpcError(response, 503, -32000, "Servidor MCP em encerramento.");
     return;
   }
-  // Registrado antes da fila: o cliente pode desistir enquanto espera a montagem.
-  let server: McpServer | undefined;
-  let responseClosed = false;
-  response.on("close", () => {
-    responseClosed = true;
-    void server?.close().catch(() => {});
-  });
   // O atendimento avulso monta o catálogo inteiro, como uma sessão nova.
-  server = await buildServerWithinHeap(options, {
+  const server = await buildServerWithinHeap(options, {
     apiKey,
     uiEnabled: options.uiEnabled,
     baseUrl: options.baseUrl,
@@ -767,14 +760,21 @@ async function handleOrphanSessionRequest(
     refuseForMemory(response);
     return;
   }
-  if (responseClosed) {
-    await server.close().catch(() => {});
-    return;
-  }
-  logUnknownSession(sessionId, "served_stateless");
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
   try {
+    // Conecta antes de qualquer fechamento: as assinaturas do servidor só se
+    // soltam quando o transporte fecha.
     await server.connect(transport);
+    // O cliente pode ter desistido durante a autenticação ou a espera na fila:
+    // o "close" já passou e ninguém mais fecharia o servidor montado.
+    if (response.destroyed) {
+      await server.close();
+      return;
+    }
+    response.on("close", () => {
+      void server.close().catch(() => {});
+    });
+    logUnknownSession(sessionId, "served_stateless");
     await requestAuthContext.run({ credential: apiKey, identity }, () =>
       transport.handleRequest(request, response, body));
   } catch (error) {
@@ -924,7 +924,8 @@ function buildServerWithinHeap(
   ...args: Parameters<typeof buildServer>
 ): Promise<McpServer | undefined> {
   const build = buildQueueTail.then(() => (heapIsFull(options) ? undefined : buildServer(...args)));
-  buildQueueTail = build.catch(() => undefined);
+  // Sem guardar o resultado: a fila não segura o último servidor montado.
+  buildQueueTail = build.then(() => undefined, () => undefined);
   return build;
 }
 
@@ -936,8 +937,8 @@ function logSessionRefused(reason: "memory" | "sessions"): void {
  * Reserva a vaga de uma sessão nova antes do `buildServer`. Alguns hosts criam
  * uma sessão por tool e não enviam DELETE /mcp; eles podem ainda deixar o
  * GET/SSE de cada sessão aberto, e então `activeRequests` nunca volta a zero e
- * o sweep não as recolhe. Por isso, no teto, a sessão MAIS ANTIGA sem
- * POST/DELETE em andamento cede a vaga. Um listener GET pode ser encerrado:
+ * o sweep não as recolhe. Por isso, no teto, a sessão há mais tempo sem uso,
+ * sem POST/DELETE em andamento, cede a vaga. Um listener GET pode ser encerrado:
  * Eventos são duráveis e recuperáveis por cursor.
  *
  * Quem cede: no teto do processo e no da chave, só uma sessão da mesma
