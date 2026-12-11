@@ -12,9 +12,9 @@ on:
     inputs:
       versao:
         description: >-
-          Versão publicada no npm para o smoke do candidato (por exemplo,
-          1.0.0-rc.0), a mesma nos três pacotes. Vazio: os tarballs do
-          release:preparar deste commit.
+          Versão do npm para o smoke do candidato, instalada nos três pacotes:
+          só serve quando os três saíram nela (por exemplo, 1.0.0-rc.0).
+          Vazio: os tarballs do release:preparar deste commit.
         required: false
         default: ""
         type: string
@@ -242,9 +242,10 @@ jobs:
       # npm. Sem `versao`, o candidato são os tarballs do `release:preparar` deste
       # commit, o que só vale no commit da versão: num commit com changeset
       # pendente, o passo avisa no log e no resumo do job e pula, sem reprovar o
-      # disparo. A chave precisa dos escopos messages:send, messages:read e
-      # events:read; o script confere isso no GET /v1/me antes de instalar e
-      # mascara a chave em toda saída.
+      # disparo. O resumo do job registra também o aprovado e o reprovado, com o
+      # candidato e as versões instaladas. A chave precisa dos escopos
+      # messages:send, messages:read e events:read; o script confere isso no
+      # GET /v1/me antes de instalar e mascara a chave em toda saída.
       - name: Smoke do candidato no sandbox real
         shell: bash
         env:
