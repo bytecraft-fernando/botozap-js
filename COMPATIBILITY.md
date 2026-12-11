@@ -236,7 +236,8 @@ Trate o valor desconhecido: um `default` no `switch`, um texto genérico na tela
   `webhookDeliveries.list`, `tool_ids` em `ai.knowledge.coverage` e `type` em
   `contactFields.create`. Ficam fechados na resposta, de propósito:
   - o campo que escolhe o formato do objeto numa união (como `JourneyCatalogTrigger.kind`),
-    para o estreitamento por `if (x.kind === …)` funcionar. O formato novo chega numa minor do
+    mesmo quando ela tem hoje um formato só (o `default_action.type` do Instagram), para o
+    estreitamento por `if (x.kind === …)` funcionar. O formato novo chega numa minor do
     SDK, com o ramo novo. Um `switch` que confere com `never` que cobriu todos os ramos deixa de
     compilar nessa minor; isso não conta como quebra. Até lá, a API pode mandar o formato novo,
     então trate o caso desconhecido também nesses campos;
@@ -308,8 +309,8 @@ Estas mudanças podem sair numa patch ou minor, sempre com o motivo no CHANGELOG
 - **Meta.** Quando a Meta tira um recurso do ar, a API passa a responder com erro documentado,
   e o método e a ferramenta continuam existindo até a próxima major. Um campo que perde o dado
   continua na resposta, passa a vir `null` e é descontinuado. Se o tipo não aceitava `null`,
-  passa a aceitar nessa mesma versão. É a única mudança na resposta da API que, fora de uma
-  major, muda o tipo de um campo que já existia, porque a alternativa seria o dado sumir sem
+  passa a aceitar nessa mesma versão. É a única mudança na resposta da API em que, fora de uma
+  major, um campo que já existia passa a vir `null`, porque a alternativa seria o dado sumir sem
   aviso.
 
 ## Runtimes

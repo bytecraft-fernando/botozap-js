@@ -32,9 +32,9 @@ import { expect, it } from "vitest";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 /**
- * Fechados na resposta de propósito: discriminante de união. Abrir o campo que
- * escolhe o formato do objeto tira o estreitamento (`if (x.type === "image")
- * x.campoDeImagem`). Formato novo chega numa minor do SDK, com o ramo novo.
+ * Fechados na resposta de propósito: discriminante de união, mesmo a que tem
+ * hoje um formato só. Abrir o campo que escolhe o formato do objeto tira o
+ * estreitamento (`if (x.type === "image") x.campoDeImagem`). Formato novo chega numa minor do SDK, com o ramo novo.
  * `InstagramGenericElement.type` é o `default_action.type`, que por ora tem um
  * formato só (`web_url`); o MCP já o trata como união.
  */
