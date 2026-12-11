@@ -407,6 +407,22 @@ async function emParalelo(itens, limite, tarefa) {
 }
 
 /**
+ * O ambiente de todo processo da CLI: o de quem roda, sem cor, com a guarda de rede
+ * e sem as variáveis do BotoZap. O FORCE_COLOR sai: com ele e o NO_COLOR juntos, o
+ * Node avisa no stderr, e o stderr de cada caso precisa sair vazio.
+ */
+export function ambienteDaCli(env, extra) {
+  const base = {
+    ...env,
+    NO_COLOR: "1",
+    NODE_OPTIONS: [env.NODE_OPTIONS, `--require ${JSON.stringify(GUARDA)}`].filter(Boolean).join(" "),
+    ...extra,
+  };
+  for (const nome of ["BOTOZAP_API_KEY", "BOTOZAP_API_URL", "BOTOZAP_CONFIG_DIR", "FORCE_COLOR"]) delete base[nome];
+  return base;
+}
+
+/**
  * A rodada: a chave aleatória, a pasta em que os comandos rodam, a API falsa e o
  * que se juntou das execuções. `roda` acrescenta `-o json`; `rodaHumano`, não.
  */
@@ -421,15 +437,11 @@ async function novaRodada(bin) {
   });
   const api = await apiFalsa(armazenamento);
   const registro = path.join(pasta, "rede-barrada.log");
-  const base = {
-    ...process.env,
+  const base = ambienteDaCli(process.env, {
     HOME: pasta,
-    NO_COLOR: "1",
     CLIENTE_CLI_REDE: registro,
     NODE_EXTRA_CA_CERTS: armazenamento.certificado,
-    NODE_OPTIONS: [process.env.NODE_OPTIONS, `--require ${JSON.stringify(GUARDA)}`].filter(Boolean).join(" "),
-  };
-  for (const nome of ["BOTOZAP_API_KEY", "BOTOZAP_API_URL", "BOTOZAP_CONFIG_DIR"]) delete base[nome];
+  });
   const ambiente = (extra) => ({ ...base, BOTOZAP_CONFIG_DIR: path.join(pasta, "config"), ...extra });
   const execucoes = [];
   const falhas = [];
