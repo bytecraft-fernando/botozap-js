@@ -11,6 +11,7 @@ import { buildServer } from "../src/server.js";
 import { ASSISTANT_TOOLS } from "../src/catalog-profile.js";
 import { fullAccessIdentity } from "./helpers/identity.js";
 import { cursorPagingFixture } from "./contract-fixtures.js";
+import { validadorSobDemanda } from "./helpers/validador-sob-demanda.js";
 
 const API_KEY = "bz_live_webhook_channels_test";
 const BASE_URL = "https://api.test/v1";
@@ -85,7 +86,7 @@ async function connect(captured: Captured[], data: Record<string, unknown> = web
   };
   const server = await buildServer({ apiKey: API_KEY, baseUrl: BASE_URL, fetch }, fullAccessIdentity);
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-  const client = new Client({ name: "webhook-channels-test", version: "1" });
+  const client = new Client({ name: "webhook-channels-test", version: "1" }, { jsonSchemaValidator: validadorSobDemanda() });
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
   clients.push(client);
   return client;

@@ -17,6 +17,7 @@ import { createRegister } from "../src/register.js";
 import { buildServer, type ApiIdentity } from "../src/server.js";
 import { CONTACT_ID, CONVERSATION_ID, CUSTOMER_ID, MESSAGE_ID, PHONE_ID, offsetMetaFixture } from "./contract-fixtures.js";
 import { fullAccessIdentity } from "./helpers/identity.js";
+import { validadorSobDemanda } from "./helpers/validador-sob-demanda.js";
 
 type Schema = Record<string, any>;
 const UI_CAPABILITIES = { extensions: { "io.modelcontextprotocol/ui": { mimeTypes: ["text/html;profile=mcp-app"] } } } as any;
@@ -30,7 +31,7 @@ afterEach(async () => {
 });
 
 async function connect(server: McpServer, capabilities: Record<string, unknown> = {}): Promise<Client> {
-  const client = new Client({ name: "valor-novo-test", version: "1" }, { capabilities });
+  const client = new Client({ name: "valor-novo-test", version: "1" }, { capabilities, jsonSchemaValidator: validadorSobDemanda() });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
   clients.push(client);

@@ -15,6 +15,7 @@ import {
 } from "../src/http.js";
 import { waitUntil, withTimeout } from "./helpers/async.js";
 import { fullAccessIdentity } from "./helpers/identity.js";
+import { validadorSobDemanda } from "./helpers/validador-sob-demanda.js";
 
 const API_KEY = "bz_live_http_transport_secret";
 const EVENTS_URI = "botozap://events?after=0&limit=100";
@@ -149,7 +150,7 @@ async function connect(url: URL, apiKey = API_KEY): Promise<{
   const transport = new StreamableHTTPClientTransport(url, {
     requestInit: { headers: { Authorization: `Bearer ${apiKey}` } },
   });
-  const client = new Client({ name: "remote-http-test", version: "0.0.0" });
+  const client = new Client({ name: "remote-http-test", version: "0.0.0" }, { jsonSchemaValidator: validadorSobDemanda() });
   await client.connect(transport);
   openClients.push(client);
   return { client, transport };

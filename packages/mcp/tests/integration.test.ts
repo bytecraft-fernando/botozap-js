@@ -19,6 +19,7 @@ import {
   cursorPagingFixture,
   messageFixture,
 } from "./contract-fixtures.js";
+import { validadorSobDemanda } from "./helpers/validador-sob-demanda.js";
 
 const API_KEY = "bz_live_integração_secreta_123";
 const BASE_URL = "https://api.test/v1";
@@ -109,7 +110,7 @@ function jsonResponse(status: number, payload: unknown): Response {
 async function connect(): Promise<Client> {
   const server = await buildServer({ apiKey: API_KEY, baseUrl: BASE_URL, fetch: fetchStub }, fullAccessIdentity);
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-  const client = new Client({ name: "test-client", version: "0.0.0" });
+  const client = new Client({ name: "test-client", version: "0.0.0" }, { jsonSchemaValidator: validadorSobDemanda() });
   await Promise.all([
     server.connect(serverTransport),
     client.connect(clientTransport),

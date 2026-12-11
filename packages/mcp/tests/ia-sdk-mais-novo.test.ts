@@ -7,6 +7,7 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterEach, expect, it, vi } from "vitest";
+import { validadorSobDemanda } from "./helpers/validador-sob-demanda.js";
 
 vi.mock("@botozap/sdk", async (importOriginal) => {
   const real = await importOriginal<typeof import("@botozap/sdk")>();
@@ -38,7 +39,7 @@ it("um SDK mais novo, com operação e tipo de campo novos, não derruba o MCP",
   const fetch = vi.fn(async () => Response.json({ data: [], meta: { page: 1, per_page: 20, total_count: 0, total_pages: 0 } }));
   const server = await buildServer({ apiKey: "bz_live_sdk_novo", baseUrl: "https://api.test/v1", fetch }, fullAccessIdentity);
   const [serverSide, clientSide] = InMemoryTransport.createLinkedPair();
-  const client = new Client({ name: "sdk-mais-novo", version: "1" });
+  const client = new Client({ name: "sdk-mais-novo", version: "1" }, { jsonSchemaValidator: validadorSobDemanda() });
   await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
   clients.push(client);
 

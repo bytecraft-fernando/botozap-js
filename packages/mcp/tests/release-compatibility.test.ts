@@ -14,6 +14,7 @@ import {
 import { quebrasDeDicas, quebrasDeEntrada, quebrasDeSaida } from "./helpers/compatibilidade-de-schema.js";
 import { MESSAGE_ID, CONVERSATION_ID, PHONE_ID } from "./contract-fixtures.js";
 import { fullAccessIdentity } from "./helpers/identity.js";
+import { validadorSobDemanda } from "./helpers/validador-sob-demanda.js";
 
 // Os catálogos com telas leem o HTML das telas do `dist`; o contrato das
 // ferramentas não depende dele, e o teste não depende do build.
@@ -195,7 +196,7 @@ describe("compatibilidade das ferramentas de envio antigas", () => {
       return Response.json({ id: MESSAGE_ID, wamid: "wamid.compat", to: "5511999999999", status: "sent" });
     } }, fullAccessIdentity);
     const [ct, st] = InMemoryTransport.createLinkedPair();
-    const client = new Client({ name: "legacy-send-compatibility", version: "1" });
+    const client = new Client({ name: "legacy-send-compatibility", version: "1" }, { jsonSchemaValidator: validadorSobDemanda() });
     try {
       await Promise.all([server.connect(st), client.connect(ct)]);
       for (const [name, args] of [

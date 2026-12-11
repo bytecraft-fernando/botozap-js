@@ -22,6 +22,7 @@ import {
   messageFixture,
   offsetMetaFixture,
 } from "./contract-fixtures.js";
+import { validadorSobDemanda } from "./helpers/validador-sob-demanda.js";
 
 const API_KEY = "bz_live_integração_secreta_123";
 const BASE_URL = "https://api.test/v1";
@@ -415,7 +416,7 @@ async function connect(fetchImpl: typeof fetch = fetchStub): Promise<Client> {
     fetch: fetchImpl,
   }, fullAccessIdentity);
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-  const client = new Client({ name: "structured-output-test", version: "0.0.0" });
+  const client = new Client({ name: "structured-output-test", version: "0.0.0" }, { jsonSchemaValidator: validadorSobDemanda() });
   await Promise.all([
     server.connect(serverTransport),
     client.connect(clientTransport),

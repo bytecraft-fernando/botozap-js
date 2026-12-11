@@ -17,6 +17,7 @@ import {
 } from "../src/http.js";
 import { waitUntil } from "./helpers/async.js";
 import { fullAccessIdentity } from "./helpers/identity.js";
+import { validadorSobDemanda } from "./helpers/validador-sob-demanda.js";
 
 /**
  * Reconexão do Streamable HTTP com a recuperação pelo cursor que o README do
@@ -266,7 +267,7 @@ async function connect(
       return response;
     },
   });
-  const client = new Client({ name: "http-reconexao-cursor-test", version: "0.0.0" });
+  const client = new Client({ name: "http-reconexao-cursor-test", version: "0.0.0" }, { jsonSchemaValidator: validadorSobDemanda() });
   const hints: string[] = [];
   client.setNotificationHandler(ResourceUpdatedNotificationSchema, ({ params }) => {
     hints.push(params.uri);

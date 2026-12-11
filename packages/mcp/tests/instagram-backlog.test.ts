@@ -6,6 +6,7 @@ import { MCP_TOOL_POLICIES } from "../src/permissions.js";
 import { TOOL_ROUTES } from "../src/tool-routes.js";
 import { fullAccessIdentity } from "./helpers/identity.js";
 import { cursorPagingFixture } from "./contract-fixtures.js";
+import { validadorSobDemanda } from "./helpers/validador-sob-demanda.js";
 
 const ACCOUNT = "20000000-0000-4000-8000-000000000001";
 const RULE = "40000000-0000-4000-8000-000000000001";
@@ -22,7 +23,7 @@ afterEach(async () => { await Promise.allSettled(clients.splice(0).map(c => c.cl
 async function connect(responses: Response[] = [], identity: ApiIdentity = fullAccessIdentity) {
   const fetch = vi.fn(async () => { const response = responses.shift(); if (!response) throw Error("requisição inesperada"); return response; });
   const server = await buildServer({ apiKey: "bz_live_test", baseUrl: "https://api.test/v1", fetch }, identity);
-  const client = new Client({ name: "backlog-test", version: "0" });
+  const client = new Client({ name: "backlog-test", version: "0" }, { jsonSchemaValidator: validadorSobDemanda() });
   const [ct, st] = InMemoryTransport.createLinkedPair(); await Promise.all([server.connect(st), client.connect(ct)]); clients.push(client);
   return { client, fetch };
 }

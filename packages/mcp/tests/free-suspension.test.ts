@@ -9,6 +9,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { buildServer, refreshServerIdentity, type ApiIdentity } from "../src/server.js";
 import { MCP_TOOL_POLICIES } from "../src/permissions.js";
 import { fullAccessIdentity } from "./helpers/identity.js";
+import { validadorSobDemanda } from "./helpers/validador-sob-demanda.js";
 
 const CUSTOMER_ID = "c1000000-0000-4000-8000-000000000002";
 const PHONE_ID = "b1000000-0000-4000-8000-000000000002";
@@ -81,7 +82,7 @@ async function connect(identity: ApiIdentity) {
     return Response.json({ error: { code: "not_found", message: "não encontrado" } }, { status: 404 });
   });
   const server = await buildServer({ apiKey: "bz_live_free_test", baseUrl: "https://api.test/v1", fetch }, identity);
-  const client = new Client({ name: "free-test", version: "1" });
+  const client = new Client({ name: "free-test", version: "1" }, { jsonSchemaValidator: validadorSobDemanda() });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
   clients.push(client);

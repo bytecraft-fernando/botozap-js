@@ -4,6 +4,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { AI_OPERATIONS } from "@botozap/sdk";
 import { buildServer } from "../src/server.js";
 import { fullAccessIdentity } from "./helpers/identity.js";
+import { validadorSobDemanda } from "./helpers/validador-sob-demanda.js";
 const id = "11111111-1111-4111-8111-111111111111",
   revision = "9007199254740993",
   clients: Client[] = [];
@@ -32,7 +33,7 @@ async function connect(payload: unknown = { data: { id } }, status = 200) {
     fetch,
   }, fullAccessIdentity);
   const [a, b] = InMemoryTransport.createLinkedPair();
-  const client = new Client({ name: "ai-test", version: "1" });
+  const client = new Client({ name: "ai-test", version: "1" }, { jsonSchemaValidator: validadorSobDemanda() });
   await Promise.all([server.connect(b), client.connect(a)]);
   clients.push(client);
   return { client, fetch };

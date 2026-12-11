@@ -10,6 +10,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { buildServer, MAX_TOOL_INPUT_ELEMENTS } from "../src/server.js";
 import { fullAccessIdentity } from "./helpers/identity.js";
+import { validadorSobDemanda } from "./helpers/validador-sob-demanda.js";
 
 const clients: Client[] = [];
 
@@ -17,7 +18,7 @@ async function connect() {
   const fetch = vi.fn(async () => Response.json({ data: { id: "wh_1", secret: "s" } }, { status: 201 }));
   const server = await buildServer({ apiKey: "bz_live_fake", baseUrl: "https://example.test/v1", fetch }, fullAccessIdentity);
   const [a, b] = InMemoryTransport.createLinkedPair();
-  const client = new Client({ name: "tool-input-limit", version: "1" });
+  const client = new Client({ name: "tool-input-limit", version: "1" }, { jsonSchemaValidator: validadorSobDemanda() });
   await Promise.all([server.connect(b), client.connect(a)]);
   clients.push(client);
   return { client, fetch };
