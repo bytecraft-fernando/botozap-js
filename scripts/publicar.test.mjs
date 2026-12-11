@@ -20,12 +20,11 @@ import {
   manifestoDo,
   naFaixa,
   npmReal,
-  PACOTES,
   pacotesDaPasta,
   preparar,
   publicar,
 } from "./publicar.mjs";
-import { nodeDaPolitica } from "./verify-package.mjs";
+import { nodeDaPolitica, PACOTES } from "./verify-package.mjs";
 
 const RAIZ = fileURLToPath(new URL("..", import.meta.url));
 const COMMIT = "a".repeat(40);

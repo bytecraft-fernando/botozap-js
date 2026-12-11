@@ -45,16 +45,9 @@ import path from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import { ehPrincipal } from "./principal.mjs";
-import { canalDa, VERSAO, verifyTarball } from "./verify-package.mjs";
+import { canalDa, PACOTES, VERSAO, verifyTarball } from "./verify-package.mjs";
 
 const RAIZ = fileURLToPath(new URL("..", import.meta.url));
-
-/** Os três pacotes, na ordem de publicação: o SDK antes de quem depende dele. */
-export const PACOTES = [
-  { chave: "sdk", nome: "@botozap/sdk", dependeDe: [] },
-  { chave: "cli", nome: "@botozap/cli", dependeDe: ["@botozap/sdk"] },
-  { chave: "mcp", nome: "@botozap/mcp", dependeDe: ["@botozap/sdk"] },
-];
 
 /** O arquivo da pasta da publicação com o que o preparar validou e o que saiu depois. */
 export const REGISTRO = "publicacao.json";

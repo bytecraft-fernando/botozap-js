@@ -57,7 +57,7 @@ fi
 if [[ "$GATE_MODO" != registro ]]; then
   for package_name in sdk cli mcp; do
     # Validar ANTES do override usado para testar candidatos ainda não publicados.
-    # Caso contrário, workspace:* pode ser mascarado pelo SDK local (#209).
+    # Caso contrário, um workspace:^ que chegasse ao tarball seria mascarado pelo SDK local (#209).
     node "$GATE_ROOT/scripts/verify-package.mjs" \
       "$GATE_TARBALL_DIR/$package_name.tgz" \
       "$GATE_ROOT/packages/$package_name/package.json" \

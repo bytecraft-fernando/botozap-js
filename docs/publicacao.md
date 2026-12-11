@@ -60,7 +60,8 @@ nada sai. Ele recusa:
     (como objeto ou texto) e cada alvo do `exports`, em qualquer profundidade. O alvo do `exports`
     precisa começar com `./`, e um alvo com `*` precisa casar com pelo menos um arquivo;
   - na CLI e no MCP, o SDK pedido por outra coisa que não `^<versão do SDK desta pasta>`: a versão
-    exata, `*`, uma faixa mais larga ou o SDK fora das dependências;
+    exata, `*`, uma faixa mais larga ou o SDK fora de `dependencies` (inclusive só em
+    `peerDependencies`);
 - uma versão que já está no registro com outros bytes;
 - uma versão que puxaria para trás a `latest` ou, num rc, a `next`;
 - uma versão que já está no registro igual, mas com a dist-tag do canal apontando para outra versão;

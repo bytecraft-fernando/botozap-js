@@ -197,3 +197,32 @@ test("na linha de comando, o que recusa sai com código 1 e a mensagem, sem pilh
   assert.match(ruim.stderr, /tarball recusado: .*pacote\.tgz\n {2}main: "\.\/dist\/index\.cjs" não está no tarball/);
   assert.doesNotMatch(ruim.stderr, /at verifyPaths/);
 });
+
+test("na linha de comando, a CLI e o MCP pedem o SDK pelo PACOTES: sem ele em dependencies, ou com ele só em peerDependencies, são recusados", () => {
+  const manifest = (name, campos) => ({ name, version: "0.27.0", engines: { node: nodeDaPolitica() }, ...campos });
+  const rodar = (pacote, fonte = pacote) => {
+    const arquivo = tarball(pacote, []);
+    const pasta = path.dirname(arquivo);
+    writeFileSync(path.join(pasta, "package.json"), JSON.stringify(fonte));
+    writeFileSync(path.join(pasta, "sdk.json"), JSON.stringify({ name: "@botozap/sdk", version: "0.32.0" }));
+    const script = fileURLToPath(new URL("verify-package.mjs", import.meta.url));
+    return spawnSync(process.execPath, [script, arquivo, path.join(pasta, "package.json"), path.join(pasta, "sdk.json")], { encoding: "utf8" });
+  };
+  for (const name of ["@botozap/cli", "@botozap/mcp"]) {
+    const bom = rodar(manifest(name, { dependencies: { "@botozap/sdk": "^0.32.0" } }));
+    assert.equal(bom.status, 0, bom.stderr);
+    // O package.json do checkout também sem o SDK, ou com ele só em peerDependencies (o workspace:^ vira ^0.32.0).
+    const casos = {
+      "sem o SDK": [{}, {}],
+      "com o SDK só em peerDependencies": [{ peerDependencies: { "@botozap/sdk": "^0.32.0" } }, { peerDependencies: { "@botozap/sdk": "workspace:^" } }],
+    };
+    for (const [caso, [noTarball, noCheckout]] of Object.entries(casos)) {
+      const ruim = rodar(manifest(name, noTarball), manifest(name, noCheckout));
+      assert.equal(ruim.status, 1, `${name} ${caso}: ${ruim.stdout}`);
+      assert.match(ruim.stderr, /tarball recusado: .*\n {2}dependencies\.@botozap\/sdk: undefined, e a CLI e o MCP pedem o SDK pela faixa "\^0\.32\.0"/, `${name} ${caso}`);
+    }
+  }
+  const fora = rodar(manifest("@botozap/outro", {}));
+  assert.equal(fora.status, 1);
+  assert.match(fora.stderr, /@botozap\/outro não está no PACOTES \(@botozap\/sdk, @botozap\/cli, @botozap\/mcp\)/);
+});
