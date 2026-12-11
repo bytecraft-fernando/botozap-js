@@ -12,13 +12,19 @@
 #   - o publicar roda com a guarda de rede do cliente de referência da CLI
 #     (scripts/cliente-cli-rede.cjs), que barra no npm qualquer conexão para fora
 #     da máquina; uma conexão barrada reprova o ensaio;
-#   - no fim, o Verdaccio para e a pasta da rodada é apagada.
+#   - no fim, ou se o ensaio for interrompido (Ctrl-C, SIGTERM, SIGHUP), o
+#     Verdaccio e o passo em andamento param, com os processos filhos, e a
+#     pasta da rodada é apagada.
 #
 # As dependências de terceiros do consumidor do verificar vêm do registro
 # padrão, por leitura, como no gate:tarballs.
 #
 # Uso: pnpm release:ensaio   (de um checkout limpo; qualquer branch)
 set -euo pipefail
+# Cada processo em segundo plano ganha o próprio grupo: o encerrar derruba o
+# grupo inteiro (o pnpm e o Verdaccio; o publicar e o build, os gates e o npm
+# que ele chama), sem depender de o pai repassar o sinal.
+set -m
 
 VERDACCIO=7.1.3
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -26,11 +32,32 @@ ENSAIO="$(mktemp -d "${TMPDIR:-/tmp}/botozap-ensaio.XXXXXX")"
 PORTA="$(node -e 'const s = require("node:net").createServer(); s.listen(0, "127.0.0.1", () => { console.log(s.address().port); s.close(); })')"
 REGISTRO="http://127.0.0.1:$PORTA/"
 
+VERDACCIO_PID=""
+PASSO_PID=""
+
 encerrar() {
-  pkill -f -- "--listen 127.0.0.1:$PORTA" 2>/dev/null || true
+  trap - EXIT INT TERM HUP
+  local pid
+  for pid in $PASSO_PID $VERDACCIO_PID; do
+    kill -TERM -- "-$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+  done
   rm -rf "$ENSAIO"
 }
 trap encerrar EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
+
+# Roda um passo em segundo plano e espera por ele: o bash só atende um sinal
+# depois que o comando em primeiro plano termina, e o `wait` é interrompido na
+# hora. A entrada vem do /dev/null: o ensaio não pergunta nada.
+passo() {
+  "$@" </dev/null &
+  PASSO_PID=$!
+  wait "$PASSO_PID"
+  PASSO_PID=""
+}
 
 # Caminhos absolutos: o Verdaccio lê o do log a partir da pasta de quem o roda.
 VERDACCIO_DIR="$ENSAIO/verdaccio"
@@ -49,9 +76,9 @@ packages:
 log: { type: file, path: $VERDACCIO_DIR/verdaccio.log, level: http }
 YAML
 
-# Num subshell, para o shell não anunciar o "Terminated" quando o encerrar o para.
-(pnpm dlx "verdaccio@$VERDACCIO" --config "$VERDACCIO_DIR/config.yaml" --listen "127.0.0.1:$PORTA" \
-  >"$VERDACCIO_DIR/saida.log" 2>&1 &)
+pnpm dlx "verdaccio@$VERDACCIO" --config "$VERDACCIO_DIR/config.yaml" --listen "127.0.0.1:$PORTA" \
+  >"$VERDACCIO_DIR/saida.log" 2>&1 </dev/null &
+VERDACCIO_PID=$!
 for _ in $(seq 1 120); do
   curl -fsS "${REGISTRO}-/ping" >/dev/null 2>&1 && break
   sleep 1
@@ -74,10 +101,10 @@ export NPM_CONFIG_USERCONFIG="$ENSAIO/npmrc"
 export NPM_CONFIG_UPDATE_NOTIFIER=false
 
 cd "$RAIZ"
-node scripts/publicar.mjs preparar --saida "$ENSAIO/pacotes"
-CLIENTE_CLI_REDE="$ENSAIO/rede.log" NODE_OPTIONS="--require $RAIZ/scripts/cliente-cli-rede.cjs" \
+passo node scripts/publicar.mjs preparar --saida "$ENSAIO/pacotes"
+passo env CLIENTE_CLI_REDE="$ENSAIO/rede.log" NODE_OPTIONS="--require $RAIZ/scripts/cliente-cli-rede.cjs" \
   node scripts/publicar.mjs publicar "$ENSAIO/pacotes"
-node scripts/publicar.mjs verificar "$ENSAIO/pacotes"
+passo node scripts/publicar.mjs verificar "$ENSAIO/pacotes"
 
 if [[ -s "$ENSAIO/rede.log" ]]; then
   echo "O publicar tentou conexões para fora da máquina:" >&2
