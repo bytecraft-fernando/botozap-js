@@ -145,6 +145,15 @@ const agentConfig = z
     skill_ids: z.array(uuid).max(100).optional(),
     // Arquivos da biblioteca que o agente pode mandar (#1447), com conversations.attach_files em tool_ids.
     file_ids: z.array(uuid).max(40).optional(),
+    voice_reply: z
+      .object({
+        mode: z.enum(["off", "when_audio", "always"]),
+        voice_id: z.string().regex(/^[A-Za-z0-9]{1,64}$/).nullable().optional(),
+        voice_name: text.max(100).nullable().optional(),
+      })
+      .strict()
+      .optional()
+      .describe("Resposta em áudio no WhatsApp com uma voz da ElevenLabs do Cliente (#2101): when_audio quando a última mensagem do contato é áudio, always em toda resposta. voice_id vem de ai_voice_voices; voice_name é só para mostrar. Precisa da chave em ai_voice_save_key. Ligado sem voice_id, o rascunho salva, mas a publicação pede a voz. O que se copia (link, telefone, código) sai por escrito."),
     platform_skills: z.enum(["none", "all"]).optional(),
     memory_enabled: z.boolean().optional(),
     data_access: z
@@ -505,6 +514,26 @@ export function aiToolInput(op: AiOperation): { input: Record<string, ZodTypeAny
   return { input: unknown.some((f) => !f.optional) ? null : input, unknown };
 }
 
+/**
+ * Efeito que a descrição da operação no SDK não conta e que o modelo precisa saber
+ * antes de chamar a ferramenta. Fica aqui, e não no `AI_OPERATIONS`, porque o SDK
+ * instalado pode ser de outra versão da faixa.
+ */
+const AI_TOOL_EFFECT_NOTES: Readonly<Record<string, string>> = {
+  "memory.createEntry":
+    "A entrada nasce ativa, sem aprovação nem publicação, e vale na hora se a memória estiver ligada. Sem contact_id, entra nas instruções do agente em todos os atendimentos do Cliente. Com contact_id, entra só nas conversas desse contato, como dado do contato, e não nas instruções. Crie só a pedido de quem opera.",
+};
+
+/** Descrição da ferramenta de uma operação de IA: rota, escopo, o que faz e paginação. */
+function aiToolDescription(op: AiOperation, scope: string): string {
+  const what = [op.description, AI_TOOL_EFFECT_NOTES[aiOperationName(op)]].filter(Boolean).join(" ") ||
+    `Operação ${op.name} sobre recursos do grupo ${op.group}.`;
+  const paging = "page" in op.fields
+    ? "Paginação por offset: page começa em 1; per_page aceita até 100 quando disponível. Use meta para acompanhar total_count/total_pages."
+    : "";
+  return `${op.method} ${op.path}. ${scope}; chave live. ${what} Use customer_id do cliente autorizado; não confunda com account_id. ${paging}`;
+}
+
 /** As ferramentas de IA desta versão, com os avisos do que ficou de fora (uma vez por processo). */
 const AI_TOOLS = AI_TOOL_OPERATIONS.flatMap(({ op }) => {
   const { input, unknown } = aiToolInput(op);
@@ -552,7 +581,7 @@ export function registerAiTools(register: Register) {
           : z.object({ data: z.unknown() });
     register(
       aiToolName(op),
-      `${op.method} ${op.path}. ${scope}; chave live. ${op.description || `Operação ${op.name} sobre recursos do grupo ${op.group}.`} Use customer_id do cliente autorizado; não confunda com account_id. ${"page" in op.fields ? "Paginação por offset: page começa em 1; per_page aceita até 100 quando disponível. Use meta para acompanhar total_count/total_pages." : ""}`,
+      aiToolDescription(op, scope),
       input,
       output,
       async (client, args) => {

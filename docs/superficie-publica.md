@@ -945,7 +945,7 @@ Node `>=22.12`. Binário: `botozap-mcp`. O pacote não declara `exports` nem `ma
 
 - **Versões do protocolo aceitas:** `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`, `2024-10-07`.
 - **Capacidades anunciadas (catálogo completo):** `{"resources":{"subscribe":true,"listChanged":true},"tools":{"listChanged":true}}`.
-- **Variáveis de ambiente do contrato (a tabela do README do pacote):** `BOTOZAP_API_KEY`, `BOTOZAP_API_URL`, `BOTOZAP_MCP_TRANSPORT`, `BOTOZAP_MCP_HOST`, `BOTOZAP_MCP_PORT`, `BOTOZAP_MCP_ALLOWED_HOSTS`, `BOTOZAP_MCP_ALLOWED_ORIGINS`, `BOTOZAP_MCP_RATE_LIMIT_PER_CLIENT`, `BOTOZAP_MCP_RATE_LIMIT_GLOBAL`, `BOTOZAP_MCP_TRUSTED_PROXY_CIDRS`, `BOTOZAP_EVENT_BUS_DATABASE_URL`, `BOTOZAP_MCP_UI_ENABLED`.
+- **Variáveis de ambiente do contrato (a tabela do README do pacote):** `BOTOZAP_API_KEY`, `BOTOZAP_API_URL`, `BOTOZAP_MCP_TRANSPORT`, `BOTOZAP_MCP_HOST`, `BOTOZAP_MCP_PORT`, `BOTOZAP_MCP_ALLOWED_HOSTS`, `BOTOZAP_MCP_ALLOWED_ORIGINS`, `BOTOZAP_MCP_RATE_LIMIT_PER_CLIENT`, `BOTOZAP_MCP_RATE_LIMIT_GLOBAL`, `BOTOZAP_MCP_AUTH_FAILURE_LIMIT_PER_CLIENT`, `BOTOZAP_MCP_MAX_SESSIONS_PER_ACCOUNT`, `BOTOZAP_MCP_MAX_HEAP_PERCENT`, `BOTOZAP_MCP_TRUSTED_PROXY_CIDRS`, `BOTOZAP_EVENT_BUS_DATABASE_URL`, `BOTOZAP_MCP_UI_ENABLED`.
 - **Variáveis lidas só pelo MCP remoto do BotoZap, fora do contrato (COMPATIBILITY.md):** `BOTOZAP_MCP_OAUTH_CLIENT_PROFILES`, `BOTOZAP_MCP_UI_ACCOUNTS`, `BOTOZAP_MCP_UI_DOMAIN`, `OAUTH_ENABLED`, `OAUTH_ISSUER_URL`, `OAUTH_RESOURCE_URL`, `OPENAI_APPS_CHALLENGE`.
 - **Templates de resource:** `botozap://events{?after,limit}` (`application/json`).
 - **Resources de UI (só com MCP Apps):** `ui://botozap/booking/<hash>.html`, `ui://botozap/cases/<hash>.html`, `ui://botozap/global/<hash>.html`, `ui://botozap/live/<hash>.html`, `ui://botozap/radar-cards/<hash>.html`, `ui://botozap/reply/<hash>.html`, `ui://botozap/review/<hash>.html`, `ui://botozap/template/<hash>.html`; o `<hash>` muda com o conteúdo da tela.
@@ -1051,7 +1051,7 @@ só vê as ferramentas dos seus escopos.
 | `ai_memory_approve_entry` | `customer_id`, `id`, `expected_revision` | — | `data`, `error` | destrutiva | completo |
 | `ai_memory_archive_entry` | `customer_id`, `id`, `expected_revision` | — | `data`, `error` | destrutiva, idempotente | completo |
 | `ai_memory_checkpoints` | `customer_id` | `agent_id`, `conversation_id` | `data`, `error` | leitura, idempotente | completo |
-| `ai_memory_create_entry` | `customer_id`, `title`, `body` | `contact_id` | `data`, `error` | — | completo |
+| `ai_memory_create_entry` | `customer_id`, `title`, `body` | `contact_id` | `data`, `error` | destrutiva | completo |
 | `ai_memory_entries` | `customer_id` | `status`, `contact_id` | `data`, `error` | leitura, idempotente | completo |
 | `ai_memory_entry_events` | `customer_id`, `id` | — | `data`, `error` | leitura, idempotente | completo |
 | `ai_memory_get` | `customer_id` | — | `data`, `error` | leitura, idempotente | completo |

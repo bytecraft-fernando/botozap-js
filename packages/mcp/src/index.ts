@@ -10,7 +10,11 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { connectPostgresEventSignal } from "./event-bus.js";
 import {
   assertSecureHttpBind,
+  DEFAULT_AUTH_FAILURE_LIMIT_PER_CLIENT,
+  DEFAULT_MAX_HEAP_PERCENT,
+  DEFAULT_MAX_SESSIONS_PER_ACCOUNT,
   parseCsvAllowlist,
+  parsePercent,
   parsePositiveInteger,
   startStreamableHttpServer,
 } from "./http.js";
@@ -51,6 +55,21 @@ async function startHttpFromEnv(): Promise<void> {
     1_200,
     "BOTOZAP_MCP_RATE_LIMIT_GLOBAL",
   );
+  const authFailureLimitPerClientPerMinute = parsePositiveInteger(
+    process.env.BOTOZAP_MCP_AUTH_FAILURE_LIMIT_PER_CLIENT,
+    DEFAULT_AUTH_FAILURE_LIMIT_PER_CLIENT,
+    "BOTOZAP_MCP_AUTH_FAILURE_LIMIT_PER_CLIENT",
+  );
+  const maxSessionsPerAccount = parsePositiveInteger(
+    process.env.BOTOZAP_MCP_MAX_SESSIONS_PER_ACCOUNT,
+    DEFAULT_MAX_SESSIONS_PER_ACCOUNT,
+    "BOTOZAP_MCP_MAX_SESSIONS_PER_ACCOUNT",
+  );
+  const maxHeapPercent = parsePercent(
+    process.env.BOTOZAP_MCP_MAX_HEAP_PERCENT,
+    DEFAULT_MAX_HEAP_PERCENT,
+    "BOTOZAP_MCP_MAX_HEAP_PERCENT",
+  );
   const trustedProxyCidrs = parseCsvAllowlist(
     process.env.BOTOZAP_MCP_TRUSTED_PROXY_CIDRS,
   );
@@ -73,6 +92,9 @@ async function startHttpFromEnv(): Promise<void> {
       allowedOrigins,
       rateLimitPerClientPerMinute,
       rateLimitGlobalPerMinute,
+      authFailureLimitPerClientPerMinute,
+      maxSessionsPerAccount,
+      maxHeapPercent,
       trustedProxyCidrs,
     });
   } catch (error) {

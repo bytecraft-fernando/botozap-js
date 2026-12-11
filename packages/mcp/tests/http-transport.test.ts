@@ -812,6 +812,7 @@ describe("transporte MCP Streamable HTTP", () => {
       eventPollIntervalMs: 1_000,
       maxSessions: 25,
       maxSessionsPerApiKey: 25,
+      maxSessionsPerAccount: 25,
       host: "127.0.0.1",
       port: 0,
     });

@@ -100,7 +100,9 @@ test("o que sai do SDK, da CLI ou do MCP cai, um por linha", () => {
     variaveis: ["BOTOZAP_API_KEY"],
   }));
   atual.sdk.exports.tipos = ["Conversation"];
+  atual.sdk.exports.constantes = [];
   assert.deepEqual(compararBase(BASE, atual), [
+    "sdk: a constante AI_PURPOSES saiu",
     "sdk: o tipo MessageStatus saiu",
     "sdk: o método client.conversations.list saiu",
     "botozap conversations get: o comando saiu",
