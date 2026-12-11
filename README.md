@@ -80,8 +80,8 @@ O que é contrato a partir da `1.0`, e o que exige major, está no
 [`docs/superficie-publica.md`](./docs/superficie-publica.md). O `pnpm test` termina
 com o `gate:superficie`, que confere essa superfície contra a base de
 `scripts/superficie/`: nada sai nem muda, inclusive a forma dos tipos do SDK e os
-valores que cada flag aceita. Nas rodadas do CI de dezembro de 2026, ele levou de 4 a
-7 s por perna. O que entra vai para a base com
+valores que cada flag aceita. Nas rodadas do CI de dezembro de 2026, ele levou de 4,0 a
+7,4 s por perna. O que entra vai para a base com
 `node scripts/superficie-publica.mjs --acrescentar`. O `--regerar` é só para quebra de
 propósito, nos casos do cabeçalho do script, e pede `--motivo`, que fica em
 `scripts/superficie/regeneracoes.md`.
