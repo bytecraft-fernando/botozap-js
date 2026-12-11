@@ -4701,7 +4701,8 @@ declare const PLAN_ERROR_CODES: readonly [
     "plan_restricted",
     "free_form_limit_reached",
     "free_number_cap",
-    "free_cap"
+    "free_cap",
+    "feature_unavailable"
 ];
 declare function isPlanError(error: unknown): error is BotoZapError & {
     readonly code: (typeof PLAN_ERROR_CODES)[number];

@@ -455,11 +455,11 @@ catch (err) {
 Ele decide pelo `code`, não pelo status: 403 também é falta de escopo
 (`forbidden_scope`), e 422 também é campo inválido.
 `403 plan_restricted` nas escritas de IA, Agenda, Calendário, Jornadas, execuções,
-Regras de mensagem do Direct e Perguntas e menu do Instagram
-(`422 plan_restricted` em funil, transmissões e regras de comentário),
+Regras de mensagem do Direct, Perguntas e menu do Instagram, automação do número e
+IA dos comentários (`422 plan_restricted` em funil, transmissões e regras de comentário),
 `403 feature_unavailable` no CRM (`opportunities`, `demands`) e no Radar, leituras
-incluídas (`422 feature_unavailable` nas propostas comerciais da IA, numa Conta
-sem o CRM no plano), `429 free_form_limit_reached` (limite de mensagens 1:1 do Free),
+incluídas (`422 feature_unavailable` nas propostas comerciais da IA, numa Conta que
+tem os agentes de IA e não tem o CRM), `429 free_form_limit_reached` (limite de mensagens 1:1 do Free),
 `402 free_number_cap` (setup além do teto de Números do Free ou envio por um
 Número suspenso) e `402 free_cap` (2º Cliente no Free ou envio por um Cliente
 suspenso). Um caso usa o mesmo código e não é plano: a regra de comentário com
