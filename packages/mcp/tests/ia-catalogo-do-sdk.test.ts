@@ -2,7 +2,8 @@
  * Trava do monorepo para o catálogo de IA. Fora dele, com o SDK em `^1`, o MCP
  * pula a operação ou o tipo de campo que não conhece (tests/ia-sdk-mais-novo).
  * Aqui, quem acrescenta operação ou tipo de campo no SDK precisa classificar a
- * operação em ai-tool-effects.ts e registrar o tipo em tools/ai.ts.
+ * operação em ai-tool-effects.ts e registrar o tipo em tools/ai.ts. O tipo do
+ * campo que já existe fica congelado em tests/ia-tipo-de-campo-congelado.
  */
 import { AI_OPERATIONS } from "@botozap/sdk";
 import { describe, expect, it } from "vitest";
@@ -40,6 +41,15 @@ describe("o que a trava confere", () => {
     expect(optional.unknown).toEqual([{ field: "periodo", type: "date_range", optional: true }]);
     const required = aiToolInput({ ...base, fields: { ...base.fields, periodo: { type: "date_range", optional: false } } });
     expect(required.input).toBeNull();
+  });
+
+  it("a paginação fica com o schema fixo, qualquer que seja o tipo declarado", () => {
+    const pagination = { page: { type: "pagina", optional: true }, per_page: { type: "pagina", optional: true } };
+    const { input, unknown } = aiToolInput({ ...base, fields: { ...base.fields, ...pagination } });
+    expect(Object.keys(input ?? {})).toEqual(["customer_id", "page", "per_page"]);
+    expect(input?.per_page?.safeParse(100).success).toBe(true);
+    expect(input?.per_page?.safeParse(101).success).toBe(false);
+    expect(unknown).toEqual([]);
   });
 
   it("nome de propriedade do Object não passa por tipo conhecido", () => {

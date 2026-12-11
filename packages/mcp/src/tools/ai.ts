@@ -458,6 +458,20 @@ function fieldSchema(type: string): ZodTypeAny | undefined {
   return type.includes("|") ? z.enum(type.split("|") as [string, ...string[]]) : undefined;
 }
 
+/** Paginação: schema fixo, qualquer que seja o tipo que o SDK declara. */
+const paginationSchemas: Record<string, ZodTypeAny> = {
+  page: z.number().int().positive(),
+  per_page: z.number().int().min(1).max(100),
+};
+
+/**
+ * Se o MCP monta o argumento pelo tipo que o SDK declara. Não monta no `file`,
+ * que vira `file_base64`, nem na paginação, que tem schema fixo.
+ */
+export function aiFieldUsesType(field: string): boolean {
+  return field !== "file" && !Object.hasOwn(paginationSchemas, field);
+}
+
 /** Campo de tipo que esta versão do MCP não conhece. */
 export type UnknownAiField = { field: string; type: string; optional: boolean };
 
@@ -471,13 +485,11 @@ export function aiToolInput(op: AiOperation): { input: Record<string, ZodTypeAny
   const unknown: UnknownAiField[] = [];
   for (const [name, f] of Object.entries(op.fields)) {
     if (name === "file") continue;
-    let schema = fieldSchema(f.type);
+    const schema = aiFieldUsesType(name) ? fieldSchema(f.type) : paginationSchemas[name];
     if (!schema) {
       unknown.push({ field: name, type: f.type, optional: f.optional });
       continue;
     }
-    if (name === "page") schema = z.number().int().positive();
-    if (name === "per_page") schema = z.number().int().min(1).max(100);
     input[name] = f.optional ? schema.optional() : schema;
   }
   if (op.shape === "multipart")
