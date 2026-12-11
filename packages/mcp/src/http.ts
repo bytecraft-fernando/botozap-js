@@ -22,6 +22,16 @@ const MAX_BODY_BYTES = 1_048_576;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const DEFAULT_RATE_LIMIT_PER_CLIENT = 120;
 const DEFAULT_RATE_LIMIT_GLOBAL = 1_200;
+/**
+ * Validações de credencial que falham (401 da API) por cliente/IP, por minuto.
+ * Cabe com folga na saída compartilhada de um host, em que muitos usuários
+ * chegam pelo mesmo IP e cada token vencido dá um 401. Em janela fixa, um
+ * cliente chega no máximo ao dobro disso em 60 s corridos.
+ */
+export const DEFAULT_AUTH_FAILURE_LIMIT_PER_CLIENT = 60;
+/** A credencial recusada fica guardada (pela impressão) para a repetição não ir à API. */
+const REJECTED_CREDENTIAL_TTL_MS = 10_000;
+const REJECTED_CREDENTIAL_MAX_ENTRIES = 2_000;
 const MAX_TRACKED_RATE_LIMIT_CLIENTS = 10_000;
 const DEFAULT_MAX_SESSIONS = 1_000;
 // Hosts remotos (Grok, ChatGPT) abrem sessões novas com frequência sem
@@ -44,6 +54,8 @@ type HeaderGate = {
 type RateBucket = {
   count: number;
   startedAt: number;
+  /** A janela já recusou um pedido (e deixou o registro da recusa). */
+  refused?: boolean;
 };
 
 type Session = {
@@ -121,10 +133,22 @@ export interface StreamableHttpServerOptions {
    * qual a sessão nova é recusada. As sessões abertas seguem.
    */
   maxHeapPercent?: number;
-  /** Requisições MCP por cliente/IP em uma janela fixa de um minuto. */
+  /**
+   * Requisições MCP por cliente/IP em uma janela fixa de um minuto, contadas
+   * antes da autenticação. No IPv6, os endereços do mesmo /64 contam juntos.
+   */
   rateLimitPerClientPerMinute?: number;
-  /** Requisições MCP globais por processo em uma janela fixa de um minuto. */
+  /**
+   * Requisições MCP globais por processo em uma janela fixa de um minuto. Conta
+   * só o pedido com credencial válida, depois da autenticação.
+   */
   rateLimitGlobalPerMinute?: number;
+  /**
+   * Validações de credencial que a API recusa (401) por cliente/IP em uma
+   * janela fixa de um minuto. No teto, a credencial que o processo ainda não
+   * validou recebe 429 até a janela virar.
+   */
+  authFailureLimitPerClientPerMinute?: number;
   /** CIDRs dos proxies autorizados a alcançar `/mcp` (ex.: ranges Cloudflare). */
   trustedProxyCidrs?: readonly string[];
   port?: number;
@@ -186,44 +210,87 @@ export function parsePercent(
   return value;
 }
 
-class HttpRateLimiter {
-  private readonly clients = new Map<string, RateBucket>();
-  private global: RateBucket = { count: 0, startedAt: 0 };
+/**
+ * Contagem por chave numa janela fixa de um minuto, com teto de chaves guardadas.
+ * `onRefused` roda na primeira recusa de cada janela de cada chave: o registro
+ * não cresce com a insistência de quem já está no limite.
+ */
+class WindowCounter {
+  private readonly buckets = new Map<string, RateBucket>();
 
-  constructor(
-    private readonly perClientLimit: number,
-    private readonly globalLimit: number,
-  ) {}
+  constructor(private readonly limit: number, private readonly onRefused: () => void) {}
 
-  allow(client: string, now = Date.now()): boolean {
-    this.global = currentBucket(this.global, now);
+  /** Conta uma unidade se ela cabe na janela da chave; devolve a janela contada. */
+  take(key: string, now = Date.now()): RateBucket | undefined {
     this.compact(now);
-
-    const key =
-      this.clients.has(client) || this.clients.size < MAX_TRACKED_RATE_LIMIT_CLIENTS
-        ? client
+    const tracked =
+      this.buckets.has(key) || this.buckets.size < MAX_TRACKED_RATE_LIMIT_CLIENTS
+        ? key
         : "__overflow__";
-    const bucket = currentBucket(this.clients.get(key), now);
-    this.clients.set(key, bucket);
-
-    if (
-      bucket.count >= this.perClientLimit ||
-      this.global.count >= this.globalLimit
-    ) {
-      return false;
+    const bucket = currentBucket(this.buckets.get(tracked), now);
+    this.buckets.set(tracked, bucket);
+    if (bucket.count >= this.limit) {
+      if (!bucket.refused) {
+        bucket.refused = true;
+        this.onRefused();
+      }
+      return undefined;
     }
     bucket.count += 1;
-    this.global.count += 1;
-    return true;
+    return bucket;
   }
 
   private compact(now: number): void {
-    if (this.clients.size < MAX_TRACKED_RATE_LIMIT_CLIENTS) return;
-    for (const [key, bucket] of this.clients) {
-      if (now - bucket.startedAt >= RATE_LIMIT_WINDOW_MS) this.clients.delete(key);
+    if (this.buckets.size < MAX_TRACKED_RATE_LIMIT_CLIENTS) return;
+    for (const [key, bucket] of this.buckets) {
+      if (now - bucket.startedAt >= RATE_LIMIT_WINDOW_MS) this.buckets.delete(key);
     }
   }
 }
+
+/**
+ * Encerra uma validação na API: `rejected` diz se a API recusou a credencial (401).
+ * Devolvido só quando a validação cabe no teto de falhas do cliente.
+ */
+type FinishCredentialLookup = (rejected: boolean) => void;
+
+class HttpRateLimiter {
+  private readonly perClient: WindowCounter;
+  private readonly global: WindowCounter;
+  private readonly authFailures: WindowCounter;
+
+  constructor(perClientLimit: number, globalLimit: number, authFailureLimit: number) {
+    this.perClient = new WindowCounter(perClientLimit, () => logRequestRefused("client"));
+    this.global = new WindowCounter(globalLimit, () => logRequestRefused("global"));
+    this.authFailures = new WindowCounter(authFailureLimit, () => logRequestRefused("auth_failures"));
+  }
+
+  /** Antes da autenticação: todo pedido conta no limite do cliente. */
+  allowClient(client: string): boolean {
+    return this.perClient.take(client) !== undefined;
+  }
+
+  /** Depois da autenticação: só o pedido com credencial válida conta no limite global. */
+  allowAuthenticated(): boolean {
+    return this.global.take("global") !== undefined;
+  }
+
+  /**
+   * Reserva uma validação na API no teto de falhas do cliente. A reserva vale
+   * enquanto a validação está em voo, para pedidos simultâneos não passarem do
+   * teto; só a que termina em 401 fica contada.
+   */
+  beginCredentialLookup(client: string): FinishCredentialLookup | undefined {
+    const bucket = this.authFailures.take(client);
+    if (!bucket) return undefined;
+    return (rejected) => {
+      if (!rejected) bucket.count -= 1;
+    };
+  }
+}
+
+/** O cliente do pedido e os limites que ele ainda passa depois do limite por cliente. */
+type RequestAccess = { client: string; limiter: HttpRateLimiter };
 
 export function buildTrustedProxyList(
   cidrs: readonly string[],
@@ -267,6 +334,7 @@ export async function startStreamableHttpServer(
   const rateLimiter = new HttpRateLimiter(
     options.rateLimitPerClientPerMinute ?? DEFAULT_RATE_LIMIT_PER_CLIENT,
     options.rateLimitGlobalPerMinute ?? DEFAULT_RATE_LIMIT_GLOBAL,
+    options.authFailureLimitPerClientPerMinute ?? DEFAULT_AUTH_FAILURE_LIMIT_PER_CLIENT,
   );
   const trustedProxyList = buildTrustedProxyList(options.trustedProxyCidrs ?? []);
 
@@ -385,11 +453,13 @@ async function handleRequest(
   if (!acceptTrustedProxy(request, response, trustedProxyList)) {
     return;
   }
-  if (!rateLimiter.allow(rateLimitClientKey(request, trustedProxyList !== undefined))) {
-    response.setHeader("Retry-After", "60");
-    jsonRpcError(response, 429, -32000, "Limite de requisições MCP atingido.");
+  // O limite por cliente conta antes da autenticação; o global, só depois dela.
+  const client = rateLimitClientKey(request, trustedProxyList !== undefined);
+  if (!rateLimiter.allowClient(client)) {
+    refuseRequestLimit(response);
     return;
   }
+  const access: RequestAccess = { client, limiter: rateLimiter };
   if (!acceptMcpHttpHeaders(request, response, headerGate)) {
     return;
   }
@@ -420,7 +490,7 @@ async function handleRequest(
   if (sessionId) {
     const session = sessions.get(sessionId);
     if (!session && request.method === "POST") {
-      await handleOrphanSessionRequest(request, response, sessionId, apiKey, lifecycle, options, oauth, identityCache);
+      await handleOrphanSessionRequest(request, response, sessionId, apiKey, lifecycle, options, oauth, identityCache, access);
       return;
     }
     if (!session || (session.identity.auth_type !== "oauth" && !sameFingerprint(session.apiKeyFingerprint, apiKey))) {
@@ -428,7 +498,7 @@ async function handleRequest(
       jsonRpcError(response, 404, -32001, "Sessão MCP inválida.");
       return;
     }
-    const identity = await authenticateCurrentCredential(apiKey, options, response, identityCache, oauth, session);
+    const identity = await authenticateCurrentCredential(apiKey, options, response, identityCache, access, oauth, session);
     if (!identity) return;
     const compatible = session.identity.auth_type === "oauth"
       ? sameOAuthBinding(session.identity, identity)
@@ -455,7 +525,7 @@ async function handleRequest(
     return;
   }
 
-  const identity = await authenticateCurrentCredential(apiKey, options, response, identityCache, oauth);
+  const identity = await authenticateCurrentCredential(apiKey, options, response, identityCache, access, oauth);
   if (!identity) return;
 
   if (lifecycle.closing) {
@@ -577,9 +647,10 @@ const IDENTITY_CACHE_TTL_MS = 60_000;
  * credencial há poucos segundos.
  *
  * Mesmo TTL do cache por sessão (60 s). Uma credencial diferente NUNCA lê a
- * entrada de outra (chave = fingerprint + baseUrl). Falha de introspecção
- * nunca é cacheada — só a resolução com sucesso grava a entrada. Buscas
- * concorrentes da MESMA credencial compartilham uma única requisição em voo.
+ * entrada de outra (chave = fingerprint + baseUrl). Das falhas, só o 401 fica
+ * guardado, por `REJECTED_CREDENTIAL_TTL_MS`: repetir a mesma credencial
+ * recusada nesse prazo não vai de novo à API. Buscas concorrentes da MESMA
+ * credencial compartilham uma única requisição em voo.
  * Tamanho limitado por poda LRU (reinserção no acerto, remoção do mais antigo
  * no excedente) para não crescer sem limite com muitas credenciais distintas.
  *
@@ -598,10 +669,17 @@ function processIdentityKey(credential: string, baseUrl: string | undefined): st
   return `${fingerprint(credential).toString("base64url")}:${baseUrl ?? DEFAULT_API_URL}`;
 }
 
+/**
+ * Chamado só quando a validação vai de fato à API (sem cache nem busca em voo).
+ * Sem retorno, a validação não sai e o pedido recebe 429.
+ */
+type AdmitCredentialLookup = () => FinishCredentialLookup | undefined;
+
 type ProcessIdentityCache = {
   resolve(
     credential: string,
     options: Pick<StreamableHttpServerOptions, "baseUrl" | "fetch">,
+    admitLookup?: AdmitCredentialLookup,
   ): Promise<ApiIdentity>;
 };
 
@@ -611,9 +689,10 @@ type ProcessIdentityCache = {
  * entre si por engano. */
 function createProcessIdentityCache(): ProcessIdentityCache {
   const cache = new Map<string, { identity: ApiIdentity; cachedAt: number }>();
+  const rejected = new Map<string, { error: IntrospectionError; rejectedAt: number }>();
   const inflight = new Map<string, Promise<ApiIdentity>>();
   return {
-    async resolve(credential, options) {
+    async resolve(credential, options, admitLookup) {
       const key = processIdentityKey(credential, options.baseUrl);
       const cached = cache.get(key);
       if (cached && Date.now() - cached.cachedAt < IDENTITY_CACHE_TTL_MS) {
@@ -622,18 +701,30 @@ function createProcessIdentityCache(): ProcessIdentityCache {
         cache.set(key, cached);
         return cached.identity;
       }
+      const recentRejection = rejected.get(key);
+      if (recentRejection && Date.now() - recentRejection.rejectedAt < REJECTED_CREDENTIAL_TTL_MS) {
+        throw recentRejection.error;
+      }
       const existing = inflight.get(key);
       if (existing) return existing;
+      const finishLookup = admitLookup?.();
+      if (admitLookup && !finishLookup) throw new IntrospectionError(429, "credential_failures_limited");
 
       const request = (async () => {
-        const identity = await getApiIdentity({ apiKey: credential, baseUrl: options.baseUrl, fetch: options.fetch });
-        cache.set(key, { identity, cachedAt: Date.now() });
-        while (cache.size > PROCESS_IDENTITY_CACHE_MAX_ENTRIES) {
-          const oldestKey = cache.keys().next().value;
-          if (oldestKey === undefined) break;
-          cache.delete(oldestKey);
+        try {
+          const identity = await getApiIdentity({ apiKey: credential, baseUrl: options.baseUrl, fetch: options.fetch });
+          rejected.delete(key);
+          rememberBounded(cache, key, { identity, cachedAt: Date.now() }, PROCESS_IDENTITY_CACHE_MAX_ENTRIES);
+          finishLookup?.(false);
+          return identity;
+        } catch (error) {
+          const isRejection = error instanceof IntrospectionError && error.httpStatus === 401;
+          if (isRejection) {
+            rememberBounded(rejected, key, { error, rejectedAt: Date.now() }, REJECTED_CREDENTIAL_MAX_ENTRIES);
+          }
+          finishLookup?.(isRejection);
+          throw error;
         }
-        return identity;
       })();
       inflight.set(key, request);
       try {
@@ -645,11 +736,23 @@ function createProcessIdentityCache(): ProcessIdentityCache {
   };
 }
 
+/** Grava no fim do mapa (mais recente) e poda as entradas mais antigas acima do teto. */
+function rememberBounded<V>(map: Map<string, V>, key: string, value: V, maxEntries: number): void {
+  map.delete(key);
+  map.set(key, value);
+  while (map.size > maxEntries) {
+    const oldestKey = map.keys().next().value;
+    if (oldestKey === undefined) break;
+    map.delete(oldestKey);
+  }
+}
+
 /** One refresh at a time per session, shared by foreground requests and polls.
- * An incompatible bearer never updates the cache or the background credential. */
+ * An incompatible bearer never updates the cache or the background credential.
+ * Background polls pass no `admitLookup`: they have no client request to count. */
 async function resolveSessionIdentity(
   session: Session, credential: string, options: StreamableHttpServerOptions,
-  identityCache: ProcessIdentityCache,
+  identityCache: ProcessIdentityCache, admitLookup?: AdmitCredentialLookup,
 ): Promise<ApiIdentity> {
   for (;;) {
     if (sameFingerprint(session.identityFingerprint, credential) &&
@@ -666,7 +769,7 @@ async function resolveSessionIdentity(
       continue;
     }
     const refresh = (async () => {
-      const current = await identityCache.resolve(credential, options);
+      const current = await identityCache.resolve(credential, options, admitLookup);
       const compatible = session.identity.auth_type === "oauth"
         ? sameOAuthBinding(session.identity, current)
         : current.auth_type !== "oauth" && sameFingerprint(session.apiKeyFingerprint, credential) &&
@@ -690,16 +793,22 @@ async function resolveSessionIdentity(
   }
 }
 
+/**
+ * Valida a credencial do pedido (cache, teto de falhas do cliente e API) e só
+ * então conta o pedido no limite global: quem não tem credencial válida não
+ * gasta a cota de todos.
+ */
 async function authenticateCurrentCredential(
   credential: string, options: StreamableHttpServerOptions,
-  response: ServerResponse, identityCache: ProcessIdentityCache,
+  response: ServerResponse, identityCache: ProcessIdentityCache, access: RequestAccess,
   oauth?: ProtectedResourceConfig, session?: Session,
 ): Promise<ApiIdentity | undefined> {
+  const admitLookup = () => access.limiter.beginCredentialLookup(access.client);
+  let identity: ApiIdentity;
   try {
-    const identity = session ? await resolveSessionIdentity(session, credential, options, identityCache)
-      : await identityCache.resolve(credential, options);
+    identity = session ? await resolveSessionIdentity(session, credential, options, identityCache, admitLookup)
+      : await identityCache.resolve(credential, options, admitLookup);
     if (identity.auth_type === "oauth" && !oauth) throw new IntrospectionError(401, "oauth_disabled");
-    return identity;
   } catch (error) {
     const failure = error instanceof IntrospectionError ? error : new IntrospectionError(503, "introspection_unavailable");
     if (failure.httpStatus === 401) bearerChallenge(response, oauth, true);
@@ -712,6 +821,11 @@ async function authenticateCurrentCredential(
     jsonRpcError(response, failure.httpStatus, -32001, message);
     return undefined;
   }
+  if (!access.limiter.allowAuthenticated()) {
+    refuseRequestLimit(response);
+    return undefined;
+  }
+  return identity;
 }
 
 /**
@@ -731,6 +845,7 @@ async function handleOrphanSessionRequest(
   options: StreamableHttpServerOptions,
   oauth: ProtectedResourceConfig | undefined,
   identityCache: ProcessIdentityCache,
+  access: RequestAccess,
 ): Promise<void> {
   const body = await readJsonBody(request);
   if (isInitializeRequest(body)) {
@@ -738,7 +853,7 @@ async function handleOrphanSessionRequest(
     jsonRpcError(response, 404, -32001, "Sessão MCP inválida.");
     return;
   }
-  const identity = await authenticateCurrentCredential(apiKey, options, response, identityCache, oauth);
+  const identity = await authenticateCurrentCredential(apiKey, options, response, identityCache, access, oauth);
   if (!identity) return;
   if (lifecycle.closing) {
     jsonRpcError(response, 503, -32000, "Servidor MCP em encerramento.");
@@ -929,6 +1044,16 @@ function buildServerWithinHeap(
   return build;
 }
 
+function refuseRequestLimit(response: ServerResponse): void {
+  response.setHeader("Retry-After", "60");
+  jsonRpcError(response, 429, -32000, "Limite de requisições MCP atingido.");
+}
+
+/** Só o limite que recusou: sem IP, impressão nem identificador do cliente. */
+function logRequestRefused(reason: "auth_failures" | "client" | "global"): void {
+  console.error(JSON.stringify({ event: "mcp_request_refused", reason }));
+}
+
 function logSessionRefused(reason: "memory" | "sessions"): void {
   console.error(JSON.stringify({ event: "mcp_session_refused", reason }));
 }
@@ -1056,9 +1181,37 @@ function acceptMcpHttpHeaders(
 function rateLimitClientKey(request: IncomingMessage, trustProxy: boolean): string {
   if (trustProxy) {
     const cloudflareClient = singleHeader(request, "cf-connecting-ip");
-    if (cloudflareClient && isIP(cloudflareClient) !== 0) return cloudflareClient;
+    if (cloudflareClient && isIP(cloudflareClient) !== 0) return clientNetwork(cloudflareClient);
   }
-  return singleHeader(request, "fly-client-ip") ?? request.socket.remoteAddress ?? "unknown";
+  return clientNetwork(singleHeader(request, "fly-client-ip") ?? request.socket.remoteAddress ?? "unknown");
+}
+
+/**
+ * Um cliente IPv6 costuma ter um /64 inteiro, então os endereços dele contam
+ * juntos. O IPv4 escrito como IPv6 (`::ffff:a.b.c.d`) conta como o IPv4.
+ */
+function clientNetwork(address: string): string {
+  if (isIP(address) !== 6) return address;
+  const groups = ipv6Groups(address);
+  if (groups.slice(0, 5).every((group) => group === 0) && groups[5] === 0xffff) {
+    return [groups[6]! >> 8, groups[6]! & 255, groups[7]! >> 8, groups[7]! & 255].join(".");
+  }
+  return `${groups.slice(0, 4).map((group) => group.toString(16)).join(":")}::/64`;
+}
+
+/** Os oito grupos de 16 bits de um IPv6 válido, com `::`, IPv4 no fim e zona. */
+function ipv6Groups(address: string): number[] {
+  const [head, tail] = address.split("%")[0]!.split("::");
+  const parse = (text: string | undefined): number[] =>
+    !text ? [] : text.split(":").flatMap((group) => {
+      if (!group.includes(".")) return [Number.parseInt(group, 16)];
+      const [a, b, c, d] = group.split(".").map(Number);
+      return [(a! << 8) | b!, (c! << 8) | d!];
+    });
+  const start = parse(head);
+  const end = parse(tail);
+  const zeros = tail === undefined ? [] : new Array<number>(8 - start.length - end.length).fill(0);
+  return [...start, ...zeros, ...end];
 }
 
 function acceptTrustedProxy(
