@@ -86,8 +86,19 @@ exports[`MCP — send_media_message > anuncia o contrato de mídia e seus limite
     "additionalProperties": false,
     "properties": {
       "channel": {
+        "anyOf": [
+          {
+            "enum": [
+              "whatsapp",
+              "instagram",
+            ],
+            "type": "string",
+          },
+          {
+            "type": "string",
+          },
+        ],
         "description": "Canal do envio; ausente no WhatsApp.",
-        "type": "string",
       },
       "error": {
         "additionalProperties": false,
@@ -241,8 +252,24 @@ exports[`MCP — send_media_message > anuncia o contrato de mídia e seus limite
         "type": "string",
       },
       "type": {
+        "anyOf": [
+          {
+            "enum": [
+              "reaction",
+              "interactive",
+              "text",
+              "image",
+              "video",
+              "audio",
+              "document",
+            ],
+            "type": "string",
+          },
+          {
+            "type": "string",
+          },
+        ],
         "description": "WhatsApp: só em reação. Instagram: text, interactive ou o tipo da mídia.",
-        "type": "string",
       },
       "wamid": {
         "description": "ID da Mensagem atribuído pelo WhatsApp/Meta; null fora do WhatsApp (use external_id).",

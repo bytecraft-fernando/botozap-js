@@ -46,6 +46,18 @@ export const metaPhoneNumberIdSchema = z.string().describe(
   "ID Meta do Número (phone_number_id); use em send_message.from.",
 );
 
+declare const newValue: unique symbol;
+declare const newNumber: unique symbol;
+
+/**
+ * Valor fora da lista conhecida, só no tipo. Um literal escrito no código não
+ * cabe nele, e é isso que faz o `satisfies` com {@link OpenEnums} recusar um
+ * valor conhecido que o SDK não tem.
+ */
+export type NewValue = string & { readonly [newValue]: true };
+/** Número fora da lista conhecida, só no tipo (veja {@link NewValue}). */
+export type NewNumber = number & { readonly [newNumber]: true };
+
 /**
  * Campo de lista conhecida numa resposta da API (status, tipo, origem e afins).
  * A API pode mandar um valor novo a qualquer momento ("Valores novos nas
@@ -53,9 +65,18 @@ export const metaPhoneNumberIdSchema = z.string().describe(
  * conhecidos e aceita qualquer outro texto, e a ferramenta repassa o valor em
  * vez de responder com erro. As entradas seguem com `z.enum`, porque o que a
  * API aceita é uma lista fechada.
+ *
+ * No tipo, o texto fora da lista é {@link NewValue}: o `satisfies` contra
+ * `OpenEnums<tipo do SDK>` confere que cada valor conhecido existe no SDK.
  */
 export function openEnum<const T extends readonly [string, ...string[]]>(values: T) {
-  return z.union([z.enum(values), z.string()]);
+  return z.union([z.enum(values), z.string()]) as unknown as z.ZodType<T[number] | NewValue>;
+}
+
+/** Como {@link openEnum}, para uma lista conhecida de inteiros. */
+export function openIntEnum<const T extends readonly [number, number, ...number[]]>(values: T) {
+  const known = values.map((value) => z.literal(value)) as unknown as [z.ZodLiteral<T[number]>, z.ZodLiteral<T[number]>];
+  return z.union([z.union(known), z.number().int()]) as unknown as z.ZodType<T[number] | NewNumber>;
 }
 
 /** Literal ou valores de `z.enum` no campo `type` de uma variante. */
@@ -86,18 +107,46 @@ type NewTypeVariant = z.ZodObject<{ type: z.ZodEffects<z.ZodString> }>;
 
 /**
  * Tipo do SDK com as listas conhecidas abertas, como a saída do MCP aceita
- * (veja {@link openEnum}): `"a" | "b"` passa a aceitar outro texto, e `0 | 30`,
- * outro número. Os demais campos seguem conferidos contra o tipo do SDK.
+ * (veja {@link openEnum}): `"a" | "b"` vira `"a" | "b" | NewValue`, e `0 | 30`,
+ * `0 | 30 | NewNumber`. Se o SDK já abriu a lista (`"a" | (string & {})`), só
+ * os literais contam. Um campo `string` sem lista segue `string`. Assim o
+ * `satisfies` aceita valor novo e recusa um valor conhecido que o SDK não tem,
+ * como `openEnum(["actve"])`.
  */
-export type OpenEnums<T> = T extends string
-  ? T | (string & {})
-  : T extends number
-    ? T | (number & {})
-    : T extends readonly (infer Item)[]
-      ? OpenEnums<Item>[]
-      : T extends object
-        ? { [Key in keyof T]: OpenEnums<T[Key]> }
-        : T;
+export type OpenEnums<T> =
+  | ([KnownStrings<T>] extends [never] ? Extract<T, string> : KnownStrings<T> | NewValue)
+  | ([KnownNumbers<T>] extends [never] ? Extract<T, number> : KnownNumbers<T> | NewNumber)
+  | OpenRest<Exclude<T, string | number>>;
+
+/** Os literais de texto de uma união, sem `string` nem `string & {}`. */
+type KnownStrings<T> = T extends string ? (string extends T ? never : T) : never;
+/** Os literais numéricos de uma união, sem `number` nem `number & {}`. */
+type KnownNumbers<T> = T extends number ? (number extends T ? never : T) : never;
+type OpenRest<T> = T extends readonly (infer Item)[]
+  ? OpenEnums<Item>[]
+  : T extends object
+    ? { [Key in keyof T]: OpenEnums<T[Key]> }
+    : T;
+
+// Conferências do próprio tipo: valor novo cabe, valor digitado errado não,
+// com o SDK de lista fechada e com o de lista aberta.
+type Accepts<Out extends OpenEnums<Sdk>, Sdk> = [Out, Sdk];
+type ClosedStatus = "active" | "ended";
+type OpenStatus = ClosedStatus | (string & {});
+type OpenEnumsChecks = [
+  Accepts<"active" | NewValue, ClosedStatus>,
+  Accepts<"active" | NewValue, OpenStatus>,
+  Accepts<{ status: "ended" | NewValue; name: string }, { status: ClosedStatus; name: string }>,
+  Accepts<0 | 30 | NewNumber, 0 | 30 | 180>,
+  // @ts-expect-error "actve" não está na lista do SDK
+  Accepts<"actve" | NewValue, ClosedStatus>,
+  // @ts-expect-error "actve" não está na lista do SDK, mesmo com ela aberta
+  Accepts<"actve" | NewValue, OpenStatus>,
+  // @ts-expect-error o campo com lista precisa de openEnum, não de z.string()
+  Accepts<string, ClosedStatus>,
+  // @ts-expect-error 18 não está na lista do SDK
+  Accepts<18 | NewNumber, 0 | 30 | 180>,
+];
 
 const SEND_OUTCOMES = ["rejected", "accepted", "unknown"] as const;
 const SEND_RETRIES = ["backoff", "after_correction", "reconcile_first", "unknown"] as const;
@@ -229,6 +278,8 @@ const reactionShape = {
 };
 const REACTION_ACTIONS = ["react", "unreact"] as const;
 const REACTION_DESCRIPTION = "Só em type='reaction': alvo e ação.";
+const SEND_CHANNEL_DESCRIPTION = "Canal do envio; ausente no WhatsApp.";
+const SEND_TYPE_DESCRIPTION = "WhatsApp: só em reação. Instagram: text, interactive ou o tipo da mídia.";
 
 export const sendMessageResultSchema = z
   .object({
@@ -244,7 +295,7 @@ export const sendMessageResultSchema = z
       .nullable()
       .optional()
       .describe("Identificador da Mensagem no canal (o mid no Instagram)."),
-    channel: z.string().optional().describe("Canal do envio; ausente no WhatsApp."),
+    channel: z.string().optional().describe(SEND_CHANNEL_DESCRIPTION),
     to: z.string().describe("Destinatário solicitado pelo cliente."),
     sent_to: z
       .string()
@@ -253,7 +304,7 @@ export const sendMessageResultSchema = z
     status: z.string().describe("Status inicial do envio."),
     sandbox: z.boolean().optional(),
     warnings: z.array(z.object({ code: z.string(), message: z.string() }).strip()).optional(),
-    type: z.string().optional().describe("WhatsApp: só em reação. Instagram: text, interactive ou o tipo da mídia."),
+    type: z.string().optional().describe(SEND_TYPE_DESCRIPTION),
     reaction: z
       .object({ ...reactionShape, action: z.enum(REACTION_ACTIONS) })
       .strip()
@@ -269,6 +320,8 @@ export const sendMessageResultSchema = z
  */
 export const fullSendMessageResultSchema = sendMessageResultSchema
   .extend({
+    channel: openEnum(["whatsapp", "instagram"]).optional().describe(SEND_CHANNEL_DESCRIPTION),
+    type: openEnum(["reaction", "interactive", "text", "image", "video", "audio", "document"]).optional().describe(SEND_TYPE_DESCRIPTION),
     reaction: z
       .object({ ...reactionShape, action: openEnum(REACTION_ACTIONS) })
       .strip()
@@ -443,8 +496,7 @@ export const consentSchema = z
     channel: consentChannel,
     purpose: consentPurpose,
     state: openEnum(["granted", "revoked"]).describe("granted = aceitou; revoked = recusou."),
-    origin: z
-      .string()
+    origin: openEnum(["manual", "import", "api", "keyword", "conversation_button", "contact_keyword", "template_button", "meta_opt_out", "owner_declaration"])
       .describe("manual, import, api, keyword (Palavra de saída), conversation_button, contact_keyword (Palavra de volta), template_button (botão de saída do template), meta_opt_out (recusa informada pela Meta) ou owner_declaration (declaração do dono no follow-up de Marketing)."),
     recorded_by: z.string().nullable(),
     evidence: z.string(),
@@ -1048,8 +1100,7 @@ export const historyImportResultSchema = itemResultSchemaFor(
       status: openEnum(["awaiting_choice", "queued", "requested", "declined", "failed", "expired", "unconfirmed", "skipped"])
         .describe("awaiting_choice: esperando a escolha; queued: escolhida, pedido à Meta ainda vai sair; os demais são o desfecho."),
       // Os dias conhecidos e outro número que a API passe a oferecer.
-      window_days: z
-        .union([z.union([z.literal(0), z.literal(30), z.literal(180)]), z.number().int()])
+      window_days: openIntEnum([0, 30, 180])
         .nullable()
         .describe("Dias escolhidos; null sem escolha."),
       window_source: openEnum(["customer", "default"]).nullable(),
@@ -1154,7 +1205,7 @@ export const metaCostReportSchema = z
     customer_id: internalUuidSchema
       .nullable()
       .describe("Cliente do recorte; null quando cobre a Conta inteira."),
-    source: z.string(),
+    source: openEnum(["meta_pricing_analytics"]),
     approximate: z.literal(true),
     from: z.string(),
     to: z.string(),
@@ -1174,12 +1225,12 @@ export const metaCostReportSchema = z
     estimate: z
       .object({
         available: z.boolean(),
-        basis: z.string(),
-        market: z.string(),
+        basis: openEnum(["published_rates"]),
+        market: openEnum(["BR"]),
         rates_effective_from: z.string(),
         rates_as_of: z.string(),
         source_url: z.string(),
-        excludes: z.array(z.string()),
+        excludes: z.array(openEnum(["volume_tiers", "non_brazil_recipients"])),
       })
       .strip(),
     sync: z
@@ -1260,7 +1311,8 @@ type OpenAccountExport = OpenEnums<Omit<AccountExport, "scope">> & {
 export const accountExportSchema = z
   .object({
     id: internalUuidSchema,
-    status: z.string().describe("pending (na fila), processing, ready (pronto), failed ou expired (passou os 7 dias)."),
+    status: openEnum(["pending", "processing", "ready", "failed", "expired"])
+      .describe("pending (na fila), processing, ready (pronto), failed ou expired (passou os 7 dias)."),
     format: openEnum(["json", "csv"]),
     scope: openTypeUnion([
       z
@@ -1279,7 +1331,7 @@ export const accountExportSchema = z
         .strip(),
     ]),
     requested_by: z.string(),
-    requested_via: z.string().describe("painel ou api."),
+    requested_via: openEnum(["painel", "api"]).describe("painel ou api."),
     created_at: z.string(),
     finished_at: z.string().nullable(),
     expires_at: z.string().nullable().describe("Quando o arquivo é apagado (7 dias depois de pronto)."),
