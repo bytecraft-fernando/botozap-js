@@ -68,11 +68,22 @@ function event(cursor: number): BotoZapEvent {
 
 type EventRead = { after: string; answered: boolean };
 
+type HeldRead = { started: Promise<void>; release(): void };
+
+type FakeApi = {
+  url: string;
+  events: BotoZapEvent[];
+  reads: EventRead[];
+  /** Segura a próxima leitura de `/events` até `release()`. */
+  holdNextRead(): HeldRead;
+};
+
 /** Stream durável da API falsa: `after` exclusivo, páginas de até `limit`. */
-async function startApi(): Promise<{ url: string; events: BotoZapEvent[]; reads: EventRead[] }> {
+async function startApi(): Promise<FakeApi> {
   const events: BotoZapEvent[] = [];
   const reads: EventRead[] = [];
-  const api = createServer((request, response) => {
+  let held: { markStarted: () => void; released: Promise<void> } | undefined;
+  const api = createServer(async (request, response) => {
     const url = new URL(request.url ?? "/", "http://127.0.0.1");
     if (request.headers.authorization !== `Bearer ${API_KEY}`) {
       jsonResponse(response, 401, { error: { code: "unauthorized", message: "Chave inválida." } });
@@ -83,6 +94,12 @@ async function startApi(): Promise<{ url: string; events: BotoZapEvent[]; reads:
       return;
     }
     if (url.pathname === "/events") {
+      const hold = held;
+      held = undefined;
+      if (hold) {
+        hold.markStarted();
+        await hold.released;
+      }
       const after = url.searchParams.get("after") ?? "0";
       const limit = Number(url.searchParams.get("limit") ?? "100");
       const read: EventRead = { after, answered: false };
@@ -102,7 +119,24 @@ async function startApi(): Promise<{ url: string; events: BotoZapEvent[]; reads:
   });
   await new Promise<void>((resolve) => api.listen(0, "127.0.0.1", resolve));
   cleanups.push(() => closeServer(api));
-  return { url: `http://127.0.0.1:${port(api)}`, events, reads };
+  return {
+    url: `http://127.0.0.1:${port(api)}`,
+    events,
+    reads,
+    holdNextRead() {
+      let markStarted = () => {};
+      let release = () => {};
+      const started = new Promise<void>((resolve) => {
+        markStarted = resolve;
+      });
+      const released = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      held = { markStarted, released };
+      cleanups.push(async () => release());
+      return { started, release };
+    },
+  };
 }
 
 function jsonResponse(response: ServerResponse, status: number, payload: unknown): void {
@@ -438,6 +472,24 @@ describe("reconexão do Streamable HTTP pelo cursor de Eventos", () => {
     await consumer.drain(connection.client, "0");
     expect(consumer.processed).toEqual(ids(1, 2));
     expect(consumer.repeated).toEqual(ids(1));
+  });
+
+  it("a assinatura feita durante a leitura de outra tem o probe logo depois", async () => {
+    const api = await startApi();
+    api.events.push(event(1), event(2));
+    const remote = await startMcp(api.url, new TestEventSignal());
+    const connection = await connect(remote.url);
+
+    // Reconexão com duas assinaturas: a segunda chega com o probe da
+    // primeira ainda no ar. O heartbeat de 60 s fica fora do prazo.
+    const firstProbe = api.holdNextRead();
+    await connection.client.subscribeResource({ uri: eventsUri("0") });
+    await firstProbe.started;
+    await connection.client.subscribeResource({ uri: eventsUri("1") });
+    firstProbe.release();
+
+    await waitUntil(() => connection.hints.length >= 2, 1_000);
+    expect([...connection.hints].sort()).toEqual([eventsUri("0"), eventsUri("1")]);
   });
 
   it("a repetição do aviso respeita o limite de 8 assinaturas por sessão", async () => {
