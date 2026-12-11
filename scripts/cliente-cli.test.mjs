@@ -9,6 +9,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import {
+  ARQUIVO,
   comandos,
   conferirEntradas,
   falhasDasEntradas,
@@ -17,6 +18,7 @@ import {
   problemasDaVarredura,
   problemasDoJson,
   problemasDoRecibo,
+  problemasDoUpload,
   RECIBO,
   textoDasEntradas,
   tipo,
@@ -70,15 +72,24 @@ test("leitura e escrita saem com 0, e só os comandos locais ficam sem chamar a 
   assert.deepEqual(problemasDaVarredura("login", certa, [GET]), ["está em LOCAIS e chamou a API"]);
 });
 
-test("a escrita de ESCRITAS_COM_ERRO sai com o erro esperado, e só com ele", () => {
-  const erro = (code) => ({ status: 1, stdout: "", stderr: JSON.stringify({ error: { code, message: "x", status: 0 } }) });
-  assert.deepEqual(problemasDaVarredura("ai files upload", erro("upload_transport_error"), [POST]), []);
-  assert.deepEqual(problemasDaVarredura("ai files upload", erro("error"), [POST]), [
-    "está em ESCRITAS_COM_ERRO com upload_transport_error, e saiu com 1 e error",
+test("o upload que sai com 0 mandou o arquivo e imprime o que o complete devolveu", () => {
+  const upload = [
+    { metodo: "POST", caminho: "/api/v1/ai/uploads" },
+    { metodo: "POST", caminho: "/api/v1/ai/uploads/ref-upload/complete" },
+  ];
+  const saida = (stdout) => ({ status: 0, stdout, stderr: "" });
+  const nome = "ai files upload";
+  assert.deepEqual(problemasDoUpload(nome, saida(JSON.stringify(ARQUIVO, null, 2)), upload, 1), []);
+  assert.deepEqual(problemasDoUpload(nome, saida(`Arquivo enviado.\n${JSON.stringify(ARQUIVO)}`), upload, 1), [
+    "o stdout não é o arquivo que o complete devolveu",
   ]);
-  assert.deepEqual(problemasDaVarredura("ai files upload", { status: 0, stdout: "{}", stderr: "" }, [POST]), [
-    "está em ESCRITAS_COM_ERRO com upload_transport_error, e saiu com 0",
+  assert.deepEqual(problemasDoUpload(nome, saida(JSON.stringify(ARQUIVO)), upload.slice(0, 1), 0), [
+    "o arquivo não chegou ao armazenamento",
+    "o upload não foi completado",
   ]);
+  // O upload que sai com 1 já reprova na varredura, e o preparo sozinho não é upload.
+  assert.deepEqual(problemasDoUpload(nome, { status: 1, stdout: "", stderr: ERRO }, upload, 0), []);
+  assert.deepEqual(problemasDoUpload("ai uploads prepare", saida("{}"), upload.slice(0, 1), 0), []);
 });
 
 test("o envio que sai com 0 imprime o recibo da API", () => {

@@ -4,11 +4,10 @@
 //
 //   - Varredura: todo comando roda com `-o json`. A lista sai da árvore de
 //     comandos da própria CLI instalada (`dist/program.js`). Os pedidos que
-//     chegam à API falsa separam a leitura (só GET) da escrita. Leitura e escrita
-//     saem com 0, só o JSON no stdout e nada no stderr, e o envio imprime o
-//     recibo da API. Só as escritas de ESCRITAS_COM_ERRO saem com 1, com o code
-//     esperado: stdout vazio e o erro em `{ "error": { "code", "message",
-//     "status" } }` no stderr.
+//     chegam à API falsa separam a leitura (só GET) da escrita. Todo comando sai
+//     com 0, só o JSON no stdout e nada no stderr. O envio imprime o recibo da
+//     API, e os três uploads da IA mandam o arquivo a um armazenamento falso por
+//     https e imprimem o que o `complete` devolveu.
 //   - Linha congelada: cada comando roda com a linha dele em
 //     scripts/cliente-cli-entradas.json, uma por comando: os argumentos e, quando
 //     o comando pede, o JSON de entrada (`--input-file`), com os campos que a
@@ -19,24 +18,29 @@
 //     --acrescentar` (depois do `pnpm build`), que grava a linha automática dele
 //     (`linhaAutomatica`) e não toca nas outras. A linha de um comando que já
 //     existia só muda editada no lugar, e mudar o que a CLI aceita é quebra.
-//   - Erros: 401 e 422 da API, rede, configuração, confirmação recusada e uso.
-//     O erro de uso que o commander acha antes de executar sai em texto, como a
-//     política diz.
+//   - Erros: 401 e 422 da API, rede, configuração, confirmação recusada, uso e
+//     o armazenamento fora do ar (status 0) ou recusando o arquivo (o status
+//     dele), com código 1, stdout vazio e o erro em `{ "error": { "code",
+//     "message", "status" } }` no stderr. O erro de uso que o commander acha
+//     antes de executar sai em texto, como a política diz.
 //   - `BOTOZAP_CONFIG_DIR`: o `config.json` sai com 0600, e a chave gravada nele
 //     serve à chamada seguinte.
 //   - A chave não aparece em nenhum stdout nem stderr da rodada.
 //
 // Rede: todo processo da CLI carrega a guarda `cliente-cli-rede.cjs`, que barra
 // conexão para fora da máquina. Antes da varredura, um canário confere que a CLI
-// usa a URL da API falsa; se não usa, o gate para ali.
+// usa a URL da API falsa; se não usa, o gate para ali. O armazenamento falso usa
+// um certificado gerado na rodada pelo `openssl`, que só os processos da CLI da
+// rodada aceitam (`NODE_EXTRA_CA_CERTS`).
 //
 // Uso: node scripts/cliente-cli.mjs <pasta-do-consumidor>
 // A pasta precisa ter o @botozap/cli instalado; o gate:tarballs a monta.
 // Acréscimo: node scripts/cliente-cli.mjs --acrescentar (lê a CLI do workspace).
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { createServer as createHttpsServer } from "node:https";
 import { availableParallelism, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -47,18 +51,6 @@ const GUARDA = fileURLToPath(new URL("./cliente-cli-rede.cjs", import.meta.url))
 
 /** Comandos que não chamam a API: saem com 0, como a leitura. Os demais têm de chegar a ela. */
 export const LOCAIS = new Set(["config get", "config path", "config set", "login"]);
-
-/**
- * As escritas que saem com erro contra a API falsa, com o `code` esperado. As
- * demais saem com 0, como a leitura. O motivo, nas três: o SDK só manda o arquivo
- * ao armazenamento por https (`putArtifact`), e a API falsa é http. O upload
- * preparado aponta para uma porta https fechada da máquina, e o PUT falha.
- */
-export const ESCRITAS_COM_ERRO = {
-  "ai files upload": "upload_transport_error",
-  "ai knowledge upload": "upload_transport_error",
-  "ai skills import-zip": "upload_transport_error",
-};
 
 /** As linhas congeladas: a linha de comando e o JSON de entrada de cada comando. */
 const ENTRADAS = fileURLToPath(new URL("./cliente-cli-entradas.json", import.meta.url));
@@ -71,6 +63,7 @@ const ARQUIVOS = {
   "componentes.json": JSON.stringify([{ type: "BODY", text: "Olá" }]),
   "interativo.json": JSON.stringify({ type: "button", body: { text: "Olá" }, action: { buttons: [{ type: "reply", reply: { id: "sim", title: "Sim" } }] } }),
   "regra.json": JSON.stringify({ name: "Preço", trigger: "keyword", keywords: ["preço"], actions: [{ type: "message", message: { type: "text", text: "Oi" } }] }),
+  "upload.json": JSON.stringify({ customer_id: "ref-cliente", file_path: "anexo.pdf", name: "Catálogo", description: "Quando pedirem" }),
 };
 
 /**
@@ -218,24 +211,13 @@ const NAO_CHEGOU =
   "campo do JSON de entrada que aceitava, e isso é quebra (COMPATIBILITY.md), que não se conserta mudando a linha. " +
   "Só a linha de um comando que entrou nesta mudança se acerta à mão";
 
-/**
- * O que a varredura reprova num comando, pelo tipo dele: todo comando sai com 0,
- * menos as escritas de ESCRITAS_COM_ERRO, que saem com o erro esperado. Vazio
- * quando passa.
- */
+/** O que a varredura reprova num comando, pelo tipo dele: todo comando sai com 0. Vazio quando passa. */
 export function problemasDaVarredura(nome, execucao, pedidos) {
   const visto = tipo(pedidos);
   const problemas = problemasDoJson(execucao);
   if (visto === "local" && !LOCAIS.has(nome)) return [NAO_CHEGOU, ...problemas];
   if (visto !== "local" && LOCAIS.has(nome)) return ["está em LOCAIS e chamou a API", ...problemas];
-  const esperado = ESCRITAS_COM_ERRO[nome];
-  if (esperado === undefined) {
-    return execucao.status === 0 ? problemas : [`${SUJEITO[visto]} não saiu com 0`, ...problemas];
-  }
-  const veio = json(execucao.stderr)?.valor?.error?.code;
-  if (execucao.status === 1 && veio === esperado) return problemas;
-  const saida = [execucao.status ?? execucao.sinal, veio].filter((parte) => parte !== undefined).join(" e ");
-  return [`está em ESCRITAS_COM_ERRO com ${esperado}, e saiu com ${saida}`, ...problemas];
+  return execucao.status === 0 ? problemas : [`${SUJEITO[visto]} não saiu com 0`, ...problemas];
 }
 
 /** O recibo do envio, que o SDK confere e a CLI imprime como veio. */
@@ -247,6 +229,28 @@ export function problemasDoRecibo(execucao, pedidos) {
   const envio = pedidos.some((pedido) => pedido.metodo === "POST" && pedido.caminho === ENVIO);
   if (execucao.status !== 0 || !envio) return [];
   return isDeepStrictEqual(json(execucao.stdout)?.valor, RECIBO) ? [] : ["o stdout não é o recibo da API"];
+}
+
+/** O arquivo pronto que o `complete` devolve, e que o upload imprime como veio. */
+export const ARQUIVO = { id: "ref-arquivo", status: "ready" };
+const PREPARO = "/api/v1/ai/uploads";
+const COMPLETE = "/api/v1/ai/uploads/ref-upload/complete";
+
+/** Os uploads da IA: preparo, PUT do arquivo no armazenamento e `complete`. */
+export const UPLOADS = new Set(["ai files upload", "ai knowledge upload", "ai skills import-zip"]);
+
+/**
+ * O upload que sai com 0 mandou o arquivo ao armazenamento (`puts`, os PUTs que
+ * chegaram a ele na rodada) e imprime o que o `complete` devolveu. Vazio quando
+ * passa.
+ */
+export function problemasDoUpload(nome, execucao, pedidos, puts) {
+  if (execucao.status !== 0 || !UPLOADS.has(nome)) return [];
+  return [
+    ...(puts > 0 ? [] : ["o arquivo não chegou ao armazenamento"]),
+    ...(pedidos.some((pedido) => pedido.metodo === "POST" && pedido.caminho === COMPLETE) ? [] : ["o upload não foi completado"]),
+    ...(isDeepStrictEqual(json(execucao.stdout)?.valor, ARQUIVO) ? [] : ["o stdout não é o arquivo que o complete devolveu"]),
+  ];
 }
 
 /** As execuções em que a chave aparece: o trecho que a máscara esconde basta. */
@@ -262,25 +266,65 @@ const CORPO = {
 };
 
 /**
+ * Armazenamento falso, por https, com um certificado gerado na rodada para o
+ * 127.0.0.1. Guarda quantos PUTs chegaram de cada rodada (`/<rodada>/upload`) e
+ * responde 200, ou o status que `recusar` deu à rodada.
+ */
+async function armazenamentoFalso(pasta) {
+  const chave = path.join(pasta, "armazenamento.key");
+  const certificado = path.join(pasta, "armazenamento.crt");
+  try {
+    execFileSync("openssl", [
+      "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "1",
+      "-subj", "/CN=127.0.0.1", "-addext", "subjectAltName=IP:127.0.0.1", "-keyout", chave, "-out", certificado,
+    ], { stdio: "ignore" });
+  } catch (erro) {
+    throw new Error(`o cliente de referência precisa do openssl para servir o armazenamento por https: ${erro.message}`);
+  }
+  const puts = new Map();
+  const recusas = new Map();
+  const servidor = createHttpsServer({ key: readFileSync(chave), cert: readFileSync(certificado) }, (req, res) => {
+    const rodada = req.url.match(/^\/([^/]+)\/upload$/)?.[1] ?? "";
+    if (req.method === "PUT") puts.set(rodada, (puts.get(rodada) ?? 0) + 1);
+    req.resume();
+    req.on("end", () => {
+      res.writeHead(recusas.get(rodada) ?? 200, { connection: "close" });
+      res.end();
+    });
+  });
+  await new Promise((resolve) => servidor.listen(0, "127.0.0.1", resolve));
+  return {
+    certificado,
+    url: (rodada) => `https://127.0.0.1:${servidor.address().port}/${rodada}/upload`,
+    puts: (rodada) => puts.get(rodada) ?? 0,
+    recusar: (rodada, status) => recusas.set(rodada, status),
+    fechar: () => new Promise((resolve) => servidor.close(resolve)),
+  };
+}
+
+/**
  * API falsa. Cada rodada usa a própria URL base, `/<rodada>/api/v1`, e a API
  * guarda os pedidos de cada uma. A resposta padrão serve a lista e o item; o
- * envio recebe o recibo, o preparo do upload da IA aponta para uma porta https
- * fechada, e a de arquivo binário vai para quem pede imagem. `respostas` troca a
+ * envio recebe o recibo, o preparo do upload da IA aponta para o armazenamento
+ * (ou para a URL que `uploadEm` deu à rodada), o `complete` devolve o arquivo
+ * pronto, e a de arquivo binário vai para quem pede imagem. `respostas` troca a
  * de uma rodada.
  */
-async function apiFalsa() {
+async function apiFalsa(armazenamento) {
   const pedidos = new Map();
   const respostas = new Map();
+  const uploads = new Map();
   const corpos = {
-    [`POST ${ENVIO}`]: RECIBO,
-    "POST /api/v1/ai/uploads": {
+    [`POST ${ENVIO}`]: () => RECIBO,
+    [`POST ${PREPARO}`]: (rodada) => ({
       data: {
         upload_id: "ref-upload",
-        upload_url: `https://127.0.0.1:${await portaFechada()}/upload`,
+        upload_url: uploads.get(rodada) ?? armazenamento.url(rodada),
         headers: { "Content-Type": "application/octet-stream" },
         expires_at: "2999-01-01T00:00:00.000Z",
       },
-    },
+    }),
+    [`POST ${COMPLETE}`]: () => ({ data: ARQUIVO }),
   };
   const servidor = createServer((req, res) => {
     const [, rodada = "", caminho = ""] = req.url.match(/^\/([^/]+)(\/.*)$/) ?? [];
@@ -298,7 +342,7 @@ async function apiFalsa() {
         return res.end(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
       }
       res.writeHead(200, { "content-type": "application/json", connection: "close" });
-      res.end(JSON.stringify(corpos[`${req.method} ${caminho}`] ?? CORPO));
+      res.end(JSON.stringify(corpos[`${req.method} ${caminho}`]?.(rodada) ?? CORPO));
     });
   });
   await new Promise((resolve) => servidor.listen(0, "127.0.0.1", resolve));
@@ -308,6 +352,7 @@ async function apiFalsa() {
     pedidos: (rodada) => pedidos.get(rodada) ?? [],
     todos: () => [...pedidos.values()].flat(),
     responder: (rodada, status, corpo) => respostas.set(rodada, { status, corpo }),
+    uploadEm: (rodada, url) => uploads.set(rodada, url),
     fechar: () => new Promise((resolve) => servidor.close(resolve)),
   };
 }
@@ -364,13 +409,18 @@ async function novaRodada(bin) {
   const chave = `bz_sandbox_${segredo}`;
   const pasta = mkdtempSync(path.join(tmpdir(), "botozap-cliente-cli-"));
   for (const [nome, conteudo] of Object.entries(ARQUIVOS)) writeFileSync(path.join(pasta, nome), conteudo);
-  const api = await apiFalsa();
+  const armazenamento = await armazenamentoFalso(pasta).catch((erro) => {
+    rmSync(pasta, { recursive: true, force: true });
+    throw erro;
+  });
+  const api = await apiFalsa(armazenamento);
   const registro = path.join(pasta, "rede-barrada.log");
   const base = {
     ...process.env,
     HOME: pasta,
     NO_COLOR: "1",
     CLIENTE_CLI_REDE: registro,
+    NODE_EXTRA_CA_CERTS: armazenamento.certificado,
     NODE_OPTIONS: [process.env.NODE_OPTIONS, `--require ${JSON.stringify(GUARDA)}`].filter(Boolean).join(" "),
   };
   for (const nome of ["BOTOZAP_API_KEY", "BOTOZAP_API_URL", "BOTOZAP_CONFIG_DIR"]) delete base[nome];
@@ -387,6 +437,7 @@ async function novaRodada(bin) {
     chave,
     pasta,
     api,
+    armazenamento,
     ambiente,
     execucoes,
     falhas,
@@ -405,7 +456,7 @@ async function novaRodada(bin) {
       );
     },
     async fechar() {
-      await api.fechar();
+      await Promise.all([api.fechar(), armazenamento.fechar()]);
       rmSync(pasta, { recursive: true, force: true });
     },
   };
@@ -429,8 +480,8 @@ async function conferirCanario(r) {
  * ambiente. Comando sem linha não roda: falta o `--acrescentar`. Conta o que viu.
  */
 async function varrer(r, lista, entradas) {
-  for (const [constante, nomes] of Object.entries({ ESCRITAS_COM_ERRO: Object.keys(ESCRITAS_COM_ERRO), LOCAIS: [...LOCAIS] })) {
-    for (const nome of nomes.filter((nome) => !lista.some((item) => item.nome === nome))) {
+  for (const [constante, nomes] of Object.entries({ LOCAIS, UPLOADS })) {
+    for (const nome of [...nomes].filter((nome) => !lista.some((item) => item.nome === nome))) {
       r.falhas.push(`${constante} cita "${nome}", que não é comando da CLI`);
     }
   }
@@ -452,6 +503,7 @@ async function varrer(r, lista, entradas) {
     r.reprova(item.nome, execucao, [
       ...problemasDaVarredura(item.nome, execucao, pedidos),
       ...problemasDoRecibo(execucao, pedidos),
+      ...problemasDoUpload(item.nome, execucao, pedidos, r.armazenamento.puts(rodada)),
     ]);
   }
   return contagem;
@@ -465,6 +517,9 @@ async function conferirErros(r) {
   r.api.responder("e401", 401, { error: { code: "unauthorized", message: "Chave de API inválida." } });
   r.api.responder("e422", 422, { error: { code: "validation_error", message: "wa_id inválido." } });
   const rede = `http://127.0.0.1:${await portaFechada()}/api/v1`;
+  r.api.uploadEm("upload-fora", `https://127.0.0.1:${await portaFechada()}/upload`);
+  r.armazenamento.recusar("upload-recusado", 403);
+  const upload = ["ai", "files", "upload", "--input-file", "upload.json"];
   const casos = [
     ["401 da API", ["contacts", "list", "--api-key", r.chave, "--api-url", r.api.url("e401")], "unauthorized", 401],
     ["422 da API", ["contacts", "create", "--wa-id", "5500000000001"], "validation_error", 422, r.comChave("e422")],
@@ -473,6 +528,9 @@ async function conferirErros(r) {
     ["apagar sem --yes", ["contacts", "delete", "ref-contato"], "confirmation_required", 0, r.comChave("local")],
     // A recusa dentro do comando sai em JSON, mas o code dela a política não fixa.
     ["uso: falta --to", ["messages", "send", "--text", "Olá"], null, 0, r.comChave("local")],
+    // O upload da IA: o armazenamento que não responde dá status 0, e o que recusa, o status dele.
+    ["upload: armazenamento fora do ar", upload, "upload_transport_error", 0, r.comChave("upload-fora")],
+    ["upload: armazenamento recusa o arquivo", upload, "upload_transport_error", 403, r.comChave("upload-recusado")],
   ];
   for (const [rotulo, argv, code, status, env] of casos) {
     const execucao = await r.roda(argv, { env });
