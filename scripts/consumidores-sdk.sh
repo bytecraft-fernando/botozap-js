@@ -53,13 +53,14 @@ GATE_TMP="$(mktemp -d "${TMPDIR:-/tmp}/botozap-consumidores-sdk.XXXXXX")"
 trap 'rm -rf "$GATE_TMP"' EXIT
 
 # O gate testa o dist: sem build, ou com um src mais novo que ele, testaria
-# outro código que não o do checkout.
+# outro código que não o do checkout. O tsconfig.json conta porque os `.d.ts`
+# saem dele.
 for artefato in index.js index.cjs index.d.ts index.d.cts; do
   if [[ ! -f "$SDK/dist/$artefato" ]]; then
     echo "o SDK não foi construído: rode \`pnpm build\` antes" >&2
     exit 1
   fi
-  mais_novo="$(find "$SDK/src" "$SDK/tsup.config.ts" -type f -newer "$SDK/dist/$artefato" -print -quit)"
+  mais_novo="$(find "$SDK/src" "$SDK/tsup.config.ts" "$SDK/tsconfig.json" -type f -newer "$SDK/dist/$artefato" -print -quit)"
   if [[ -n "$mais_novo" ]]; then
     echo "o dist do SDK é mais velho que ${mais_novo#"$GATE_ROOT/"}: rode \`pnpm build\` antes" >&2
     exit 1
