@@ -28,6 +28,12 @@ import { fullAccessIdentity } from "./helpers/identity.js";
  */
 
 const API_KEY = "bz_live_http_reconexao_cursor";
+/** Credencial de outra Conta, com stream de Eventos próprio. */
+const OTHER_API_KEY = "bz_live_http_reconexao_outra_conta";
+const OTHER_IDENTITY = {
+  ...fullAccessIdentity,
+  account_id: "00000000-0000-4000-8000-000000000002",
+};
 const PAGE_LIMIT = 2;
 
 const cleanups: Array<() => Promise<unknown>> = [];
@@ -73,6 +79,8 @@ type HeldRead = { started: Promise<void>; release(): void };
 type FakeApi = {
   url: string;
   events: BotoZapEvent[];
+  /** Stream da outra Conta, lido só com `OTHER_API_KEY`. */
+  otherEvents: BotoZapEvent[];
   reads: EventRead[];
   /** Segura a próxima leitura de `/events` até `release()`. */
   holdNextRead(): HeldRead;
@@ -81,16 +89,19 @@ type FakeApi = {
 /** Stream durável da API falsa: `after` exclusivo, páginas de até `limit`. */
 async function startApi(): Promise<FakeApi> {
   const events: BotoZapEvent[] = [];
+  const otherEvents: BotoZapEvent[] = [];
   const reads: EventRead[] = [];
   let held: { markStarted: () => void; released: Promise<void> } | undefined;
   const api = createServer(async (request, response) => {
     const url = new URL(request.url ?? "/", "http://127.0.0.1");
-    if (request.headers.authorization !== `Bearer ${API_KEY}`) {
+    const authorization = request.headers.authorization;
+    const own = authorization === `Bearer ${API_KEY}`;
+    if (!own && authorization !== `Bearer ${OTHER_API_KEY}`) {
       jsonResponse(response, 401, { error: { code: "unauthorized", message: "Chave inválida." } });
       return;
     }
     if (url.pathname === "/me") {
-      jsonResponse(response, 200, { data: fullAccessIdentity });
+      jsonResponse(response, 200, { data: own ? fullAccessIdentity : OTHER_IDENTITY });
       return;
     }
     if (url.pathname === "/events") {
@@ -104,7 +115,8 @@ async function startApi(): Promise<FakeApi> {
       const limit = Number(url.searchParams.get("limit") ?? "100");
       const read: EventRead = { after, answered: false };
       reads.push(read);
-      const remaining = events.filter((item) => Number(item.cursor) > Number(after));
+      const stream = own ? events : otherEvents;
+      const remaining = stream.filter((item) => Number(item.cursor) > Number(after));
       const data = remaining.slice(0, limit);
       const cursor = data.at(-1)?.cursor ?? after;
       const hasMore = remaining.length > data.length;
@@ -122,6 +134,7 @@ async function startApi(): Promise<FakeApi> {
   return {
     url: `http://127.0.0.1:${port(api)}`,
     events,
+    otherEvents,
     reads,
     holdNextRead() {
       let markStarted = () => {};
@@ -223,15 +236,22 @@ type Connection = {
   transport: StreamableHTTPClientTransport;
   /** URIs de cada `notifications/resources/updated` recebido, na ordem. */
   hints: string[];
+  /** Quantas vezes o GET/SSE de avisos da sessão abriu (200). */
+  streamsOpened(): number;
 };
 
 /**
  * Cliente oficial do SDK. `beforeGet` segura o GET/SSE de avisos antes de ele
  * sair, para pôr o probe da assinatura na frente.
  */
-async function connect(url: URL, beforeGet?: () => Promise<void>): Promise<Connection> {
+async function connect(
+  url: URL,
+  options: { apiKey?: string; beforeGet?: () => Promise<void> } = {},
+): Promise<Connection> {
+  const { apiKey = API_KEY, beforeGet } = options;
+  let streamsOpened = 0;
   const transport = new StreamableHTTPClientTransport(url, {
-    requestInit: { headers: { Authorization: `Bearer ${API_KEY}` } },
+    requestInit: { headers: { Authorization: `Bearer ${apiKey}` } },
     // O GET/SSE que cai volta logo, como no padrão do SDK, só que mais rápido.
     reconnectionOptions: {
       initialReconnectionDelay: 20,
@@ -241,7 +261,9 @@ async function connect(url: URL, beforeGet?: () => Promise<void>): Promise<Conne
     },
     fetch: async (input, init) => {
       if (init?.method === "GET" && beforeGet) await beforeGet();
-      return fetchWithoutPool(input, init);
+      const response = await fetchWithoutPool(input, init);
+      if (init?.method === "GET" && response.ok) streamsOpened += 1;
+      return response;
     },
   });
   const client = new Client({ name: "http-reconexao-cursor-test", version: "0.0.0" });
@@ -251,7 +273,16 @@ async function connect(url: URL, beforeGet?: () => Promise<void>): Promise<Conne
   });
   await client.connect(transport);
   cleanups.push(() => client.close());
-  return { client, transport, hints };
+  return { client, transport, hints, streamsOpened: () => streamsOpened };
+}
+
+/** A rede da sessão cai e volta; espera o GET/SSE dela abrir de novo. */
+async function reopenStream(proxy: TcpProxy, connection: Connection): Promise<void> {
+  const opened = connection.streamsOpened();
+  proxy.down();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  proxy.up();
+  await waitUntil(() => connection.streamsOpened() > opened, 3_000);
 }
 
 /**
@@ -410,9 +441,11 @@ describe("reconexão do Streamable HTTP pelo cursor de Eventos", () => {
       const after = consumer.cursor;
       const probeAnswered = () =>
         api.reads.slice(readsBefore).some((read) => read.after === after && read.answered);
-      const connection = await connect(remote.url, async () => {
-        await waitUntil(probeAnswered, 2_000);
-        await new Promise((resolve) => setTimeout(resolve, 100));
+      const connection = await connect(remote.url, {
+        beforeGet: async () => {
+          await waitUntil(probeAnswered, 2_000);
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        },
       });
       const uri = eventsUri(after);
       await connection.client.subscribeResource({ uri });
@@ -515,6 +548,43 @@ describe("reconexão do Streamable HTTP pelo cursor de Eventos", () => {
     const repeated = connection.hints.slice(8);
     expect(repeated).toHaveLength(8);
     expect([...repeated].sort()).toEqual([...uris].sort());
+  });
+
+  it("a repetição fica na assinatura que teve aviso, na própria sessão, e não volta sem Evento novo", async () => {
+    const api = await startApi();
+    api.events.push(event(1));
+    api.otherEvents.push({ ...event(1), id: "outra-conta-event-1" });
+    const remote = await startMcp(api.url, new TestEventSignal());
+    const proxy = await startProxy(Number(remote.url.port));
+
+    // A sessão A passa pelo proxy. A B, de outra credencial e outra Conta,
+    // vai direto ao servidor e não cai junto. As duas assinam com o GET/SSE
+    // já aberto, então nenhuma repetição sai antes da queda.
+    const a = await connect(proxy.url);
+    const b = await connect(remote.url, { apiKey: OTHER_API_KEY });
+    await waitUntil(() => a.streamsOpened() === 1 && b.streamsOpened() === 1, 2_000);
+    const withHint = eventsUri("0");
+    // Nenhum Evento depois do 1: esta assinatura nunca tem aviso.
+    const withoutHint = eventsUri("1");
+    await a.client.subscribeResource({ uri: withoutHint });
+    await a.client.subscribeResource({ uri: withHint });
+    await b.client.subscribeResource({ uri: withHint });
+    await waitUntil(() => a.hints.length === 1 && b.hints.length === 1, 2_000);
+    expect(a.hints).toEqual([withHint]);
+
+    // O GET da A cai e volta: só a assinatura dela que teve aviso repete, e
+    // a B, que também teve aviso, não recebe nada.
+    await reopenStream(proxy, a);
+    await waitUntil(() => a.hints.length >= 2, 2_000);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(a.hints).toEqual([withHint, withHint]);
+    expect(b.hints).toEqual([withHint]);
+
+    // Volta de novo sem Evento novo no meio: nada se repete.
+    await reopenStream(proxy, a);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(a.hints).toEqual([withHint, withHint]);
+    expect(b.hints).toEqual([withHint]);
   });
 });
 
