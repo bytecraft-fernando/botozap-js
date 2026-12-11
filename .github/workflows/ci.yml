@@ -49,6 +49,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
+          # Sem isso, o setup-node usa a versão que já está no cache do runner,
+          # que pode estar semanas atrás da mais recente da linha.
+          check-latest: true
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Nenhum fetch/cliente HTTP fora do SDK
