@@ -133,6 +133,16 @@ describe("anotações MCP explícitas", () => {
     }
   });
 
+  it("criar entrada de memória é destrutiva, como editar, aprovar, reativar e publicar: vale na hora para o agente", async () => {
+    const tools = new Map((await listTools(fullAccessIdentity, false)).map((tool) => [tool.name, tool.annotations]));
+    const destrutiva = { readOnlyHint: false, destructiveHint: true, openWorldHint: false };
+    for (const name of ["ai_memory_create_entry", "ai_memory_update_entry", "ai_memory_approve_entry", "ai_memory_reactivate_entry", "ai_memory_publish"]) {
+      expect(tools.get(name), name).toMatchObject(destrutiva);
+    }
+    // Repetir a criação cria outra entrada.
+    expect(tools.get("ai_memory_create_entry")?.idempotentHint).toBe(false);
+  });
+
   it("assistant catalog (OAuth/ChatGPT) publishes the reviewed hints", async () => {
     vi.stubEnv("BOTOZAP_MCP_OAUTH_CLIENT_PROFILES", `${clientId}:assistant`);
     const tools = await listTools(oauth, true);

@@ -102,7 +102,7 @@ classify([
   "routers.create",
   "credentials.create",
   "knowledge.create",
-  "memory.createEntry", "memory.setEnabled",
+  "memory.setEnabled",
   "skills.create", "skills.importZip", "skills.install",
   "followupFlows.create", "followupFlows.installModel",
   "commercialProposals.request",
@@ -147,6 +147,9 @@ classify([
   "files.update", "files.remove",
   // Voz das respostas (#2101): o modelo e a chave guardada mudam a fala do agente.
   "voice.setModel", "voice.remove",
+  // A entrada manual nasce ativa, sem aprovação nem publicação, e entra na hora nas
+  // instruções do agente para os contatos do Cliente.
+  "memory.createEntry",
 ], DESTRUCTIVE);
 
 // Irreversible effects crossing the account boundary: sending messages/notices,
