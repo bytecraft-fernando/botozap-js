@@ -132,8 +132,9 @@ pnpm --filter @botozap/mcp test
 | `BOTOZAP_MCP_PORT` | Remoto | `3001` | Porta do endpoint remoto (`0` escolhe uma porta livre). |
 | `BOTOZAP_MCP_ALLOWED_HOSTS` | Remoto | loopback em localhost | CSV saneado (trim, vazio descartado) dos valores de `Host` aceitos em `/mcp`. Obrigatória fora de localhost. |
 | `BOTOZAP_MCP_ALLOWED_ORIGINS` | Remoto | vazio | CSV saneado das `Origin` aceitas em `/mcp` (match exato). Sem `Origin` continua aceito; `Origin` presente só passa se estiver na lista. |
-| `BOTOZAP_MCP_RATE_LIMIT_PER_CLIENT` | Remoto | `120` | Requisições por minuto por cliente/IP antes da autenticação. |
-| `BOTOZAP_MCP_RATE_LIMIT_GLOBAL` | Remoto | `1200` | Teto global de requisições por minuto por processo. |
+| `BOTOZAP_MCP_RATE_LIMIT_PER_CLIENT` | Remoto | `120` | Requisições por minuto por cliente/IP antes da autenticação. No IPv6, os endereços do mesmo /64 contam juntos. |
+| `BOTOZAP_MCP_RATE_LIMIT_GLOBAL` | Remoto | `1200` | Teto global de requisições por minuto por processo. Conta só o pedido com credencial válida, depois da autenticação. |
+| `BOTOZAP_MCP_AUTH_FAILURE_LIMIT_PER_CLIENT` | Remoto | `60` | Validações de credencial que a API recusa (`401`) por minuto por cliente/IP (IPv6 por /64). No teto, a credencial que o processo ainda não validou recebe `429` até a janela virar; a validada há menos de 60 s segue. |
 | `BOTOZAP_MCP_MAX_SESSIONS_PER_ACCOUNT` | Remoto | `8` | Sessões simultâneas de uma Conta, somadas todas as credenciais dela. |
 | `BOTOZAP_MCP_MAX_HEAP_PERCENT` | Remoto | `70` | Percentual (de 1 a 100) do limite do heap do processo acima do qual a sessão nova é recusada. As abertas seguem. |
 | `BOTOZAP_MCP_TRUSTED_PROXY_CIDRS` | Remoto | vazio | CSV de CIDRs autorizados a alcançar `/mcp`; com Cloudflare, use somente as faixas oficiais e o rate limit passa a usar `CF-Connecting-IP`. |
@@ -176,6 +177,22 @@ Quando `BOTOZAP_MCP_TRUSTED_PROXY_CIDRS` está definida, `/mcp` exige que o
 direto ao origin mesmo com `Host` forjado. Em deploy atrás da Cloudflare,
 mantenha a lista sincronizada com `https://www.cloudflare.com/ips/`; somente
 depois dessa validação o rate limiter confia em `CF-Connecting-IP`.
+
+Cada requisição a `/mcp` conta no limite do cliente antes da autenticação
+(`BOTOZAP_MCP_RATE_LIMIT_PER_CLIENT`). O teto global
+(`BOTOZAP_MCP_RATE_LIMIT_GLOBAL`) conta só depois dela: requisição sem credencial
+válida não gasta a cota dos outros clientes. As duas recusas respondem `429`
+JSON-RPC (`-32000`, "Limite de requisições MCP atingido.") com `Retry-After: 60`.
+
+A credencial que o processo ainda não validou vai à API (`GET /v1/me`). Cada
+cliente tem um teto de validações recusadas pela API por minuto
+(`BOTOZAP_MCP_AUTH_FAILURE_LIMIT_PER_CLIENT`); a validação em andamento ocupa uma
+vaga até terminar, e só a recusada (`401`) fica contada. No teto, a credencial
+ainda não validada recebe `429` JSON-RPC (`-32001`, "Limite de introspecção
+atingido.") com `Retry-After: 60`, sem ir à API; a credencial validada há menos
+de 60 s segue atendida. A credencial recusada fica guardada por 10 s pela impressão (nunca em
+claro): repetir a mesma credencial nesse prazo responde `401` sem nova validação
+e sem contar de novo no teto.
 
 Use uma conexão PostgreSQL persistente/direta ou pooler em modo de sessão;
 pooler em modo de transação não preserva `LISTEN`. O bus carrega somente um
