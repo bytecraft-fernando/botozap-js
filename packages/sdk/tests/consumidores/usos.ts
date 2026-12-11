@@ -84,7 +84,7 @@ export async function templatesDaPagina(boto: BotoZap, page: number): Promise<{ 
 
 export async function conversaEMensagens(boto: BotoZap, id: string): Promise<[Conversation, Message[]]> {
   const conversa = await boto.conversations.get(id);
-  const { data } = await boto.messages.list({ sort: "event_at", limit: 50 });
+  const { data } = await boto.messages.list({ conversation_id: id, sort: "event_at", limit: 50 });
   return [conversa, data];
 }
 
@@ -135,10 +135,16 @@ export function rotuloDoStatus(status: SendResult["status"]): string {
 }
 export const statusConhecido: MessageStatus = "delivered";
 
-// Erros: ramificar por `code`, nunca pela mensagem.
-export async function enviarComTratamento(boto: BotoZap): Promise<string> {
+// Erros: ramificar por `code`, nunca pela mensagem. A chave sai da intenção e
+// vai em toda tentativa: sem ela, um erro ambíguo (rede, prazo) pode esconder
+// uma mensagem que já saiu, e repetir duplica.
+export async function enviarComTratamento(boto: BotoZap, pedidoId: string): Promise<string> {
   try {
-    return (await boto.messages.send({ to: "+5500000000002", text: "Olá" })).status;
+    const recibo = await boto.messages.send(
+      { to: "+5500000000002", text: "Olá" },
+      { idempotencyKey: `saudacao-${pedidoId}` },
+    );
+    return recibo.status;
   } catch (err) {
     if (isPlanError(err)) return `plano: ${err.code}`;
     if (isNotConnected(err)) return "reconecte o número";
@@ -151,7 +157,9 @@ function explicar(err: BotoZapError): string {
   switch (err.code) {
     case "network_error":
     case "timeout":
-      return "repita com a mesma chave de idempotência";
+      return "repita com a mesma chave e o mesmo corpo: se a primeira saiu, a API devolve o recibo dela";
+    case "idempotency_pending":
+      return "a primeira tentativa pode ter saído: confira o histórico antes de repetir";
     case "aborted":
       return "cancelado";
     case "meta_error":
@@ -159,6 +167,7 @@ function explicar(err: BotoZapError): string {
   }
   if (err.status === 429) return `aguarde ${err.headers?.["retry-after"] ?? "um pouco"}`;
   if (err.outcome === "rejected" && err.retry === "after_correction") return "corrija e repita";
+  if (err.outcome === "unknown" || err.outcome === "accepted") return "confira se a mensagem saiu antes de repetir";
   return `${err.status} ${err.code}: ${err.message}`;
 }
 export const codigosDePlano: readonly string[] = PLAN_ERROR_CODES;
