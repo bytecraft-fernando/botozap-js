@@ -230,6 +230,13 @@ export interface AiAgentConfig<V extends string = never> {
   skill_ids?: string[];
   /** Arquivos da biblioteca (`ai.files`) que o agente pode mandar, até 40; com `conversations.attach_files` em `tool_ids` (#1447). */
   file_ids?: string[];
+  /**
+   * Resposta em áudio no WhatsApp com uma voz da ElevenLabs do Cliente (#2101). `when_audio`: quando a
+   * última mensagem do contato é áudio; `always`: toda resposta. `voice_id` vem de `ai.voice.voices`;
+   * `voice_name` é só para mostrar. Precisa da chave em `ai.voice.saveKey`. Ligado sem `voice_id`, o
+   * rascunho salva, mas a publicação pede a voz. O que o contato precisa copiar sai por escrito.
+   */
+  voice_reply?: { mode: "off" | "when_audio" | "always" | V; voice_id?: string | null; voice_name?: string | null };
   /** Opt-in platform skills composed at runtime; Customer copies override them. */
   platform_skills?: "none" | "all" | V;
   memory_enabled?: boolean;
