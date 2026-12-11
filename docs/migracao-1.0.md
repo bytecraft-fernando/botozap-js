@@ -299,9 +299,12 @@ O pacote publicado passa a levar o `CHANGELOG.md`. Nada a fazer.
 ## MCP (`@botozap/mcp`)
 
 Tudo abaixo sai junto, na `0.30.0`: quem vem da `0.28.0` (a última publicada antes) ou da
-`0.29.0` encontra as mesmas mudanças. Nenhuma ferramenta, argumento ou campo de saída sai.
-Quem usa o catálogo completo (chave de API) continua funcionando sem mudar nada; o ajuste,
-quando existe, é em código que gera tipos a partir do `outputSchema`.
+`0.29.0` encontra as mesmas mudanças. Nenhum argumento ou campo de saída sai, e nenhuma
+ferramenta sai do catálogo da chave de produção. Com a chave sandbox, sai uma ferramenta que
+nunca funcionou nela (veja
+[abaixo](#a-chave-sandbox-deixa-de-ver-configure_radar_stage_rule)). Quem usa o catálogo
+completo (chave de API) continua funcionando sem mudar nada; o ajuste, quando existe, é em
+código que gera tipos a partir do `outputSchema`.
 
 ### Valor novo num campo de enum chega na resposta
 
@@ -350,6 +353,12 @@ mandar chega só com o campo `type`, sem os outros campos. Antes a ferramenta re
 `isError`. Um tipo conhecido em formato errado continua recusado.
 
 **O que fazer:** ignore o item cujo `type` você não conhece.
+
+### A chave sandbox deixa de ver `configure_radar_stage_rule`
+
+Com a chave sandbox, `configure_radar_stage_rule` sai do catálogo, com e sem as telas. A API
+sempre recusou essa rota com a chave sandbox (403 `sandbox_forbidden`): a ferramenta aparecia,
+mas nenhuma chamada passava. Com a chave de produção, nada muda. **O que fazer:** nada.
 
 ### Campo novo em objeto de resposta é removido, não recusado
 

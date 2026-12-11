@@ -80,5 +80,5 @@ pnpm exec tsc -p tsconfig.json
 node "$GATE_ROOT/scripts/cliente-cli.mjs" "$GATE_CONSUMER_DIR"
 
 cp "$GATE_ROOT/scripts/packed-tools-only.mjs" ./packed-tools-only.mjs
-cp "$GATE_ROOT/packages/mcp/tests/fixtures/release-0.6.0-tools.json" ./release-0.6.0-tools.json
+cp "$GATE_ROOT/packages/mcp/tests/fixtures/mcp-publicado.json" ./mcp-publicado.json
 node ./packed-tools-only.mjs
