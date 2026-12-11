@@ -11,8 +11,9 @@
 // - lista de valores (união de literais): o antigo tem de caber no novo, ou seja,
 //   valor só entra;
 // - tupla de literais exportada (`PLAN_ERROR_CODES`): valor só entra, e no fim;
-//   nenhum sai nem muda de lugar. O tipo que deriva dela (o `code` que o
-//   `isPlanError` estreita) ganha o valor junto;
+//   nenhum sai nem muda de lugar. Os tipos que derivam dela ganham o valor junto,
+//   também numa resposta fechada (o `code` que o `isPlanError` estreita, o
+//   `AiEnabledProvider` do `AI_CREDENTIAL_PROVIDERS`);
 // - método do cliente, função e construtor: a assinatura nova aceita a chamada
 //   antiga e devolve o que cabia no retorno antigo, com parâmetros comparados no
 //   sentido certo (sem a bivariância que o TypeScript dá aos métodos).
@@ -23,12 +24,15 @@
 // o nome (veja `sentidoDoTipo`).
 //
 // Numa minor, um campo de enum de resposta pode ganhar valor (`outcome` do
-// `BotoZapError`), e uma união escolhida por um campo como `kind` pode ganhar
-// formato (`JourneyCatalogTrigger`): COMPATIBILITY.md, "Valores novos nas
-// respostas". Para isso o alvo das asserções de resposta é a base com esses
-// ramos novos do atual (veja `baseLarga`); o ramo que já existia continua
-// conferido, e o que sai cai na presença. Qualquer outro tipo que cresce numa
-// resposta (`number | null` que aceita `"timeout"`) é troca de tipo e cai.
+// `BotoZapError`), uma união escolhida por um campo como `kind` pode ganhar
+// formato (`JourneyCatalogTrigger`), e uma tupla de literais exportada pode
+// ganhar valor no fim (`PLAN_ERROR_CODES`), com os tipos que derivam dela:
+// COMPATIBILITY.md, "Valores novos nas respostas". Para isso o alvo das
+// asserções de resposta é a base com esses ramos e valores novos do atual (veja
+// `baseLarga`); o que já existia continua conferido, e o que sai cai na presença.
+// Qualquer outro tipo que cresce numa resposta (`number | null` que aceita
+// `"timeout"`) é troca de tipo e cai. A base larga gerada com a sintaxe quebrada
+// é erro da trava: ela não passa calada.
 //
 // Atribuição não pega campo opcional que some, nem campo de entrada que some,
 // nem valor que sai de uma união aberta (`"a" | (string & {})`). Para isso a
@@ -697,6 +701,10 @@ export function conferirTiposSdk(ts, { base, atual }) {
     larga,
   });
   const final = programa(ts, { ...arquivos, ...(larga ? { [ARQUIVO.larga]: larga } : {}), [ARQUIVO.conferencia]: texto }, inicial);
+  // Com a sintaxe quebrada, o TypeScript se recupera com tipos de erro, e toda
+  // asserção que mira a base larga passaria calada.
+  const [quebra] = larga ? final.getSyntacticDiagnostics(final.getSourceFile(ARQUIVO.larga)) : [];
+  if (quebra) throw new Error(`a base larga gerada não compila: ${ts.flattenDiagnosticMessageText(quebra.messageText, " ")}`);
   const arquivo = final.getSourceFile(ARQUIVO.conferencia);
   const diagnosticos = [...final.getSyntacticDiagnostics(arquivo), ...final.getSemanticDiagnostics(arquivo)];
   for (const diagnostico of diagnosticos) {

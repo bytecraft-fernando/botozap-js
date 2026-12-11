@@ -13,7 +13,8 @@
 // acrescenta: `--acrescentar` recusa gravar se algo da base sumiu ou mudou, e
 // também regrava o docs/superficie-publica.md. Ramo novo que o COMPATIBILITY.md
 // deixa entrar numa minor (valor de enum de resposta, formato novo escolhido por
-// um campo como `kind`) passa com `--acrescentar`.
+// um campo como `kind`, valor novo no fim de uma tupla exportada como o
+// `PLAN_ERROR_CODES`, com os tipos que derivam dela) passa com `--acrescentar`.
 //
 // `--regerar` grava a superfície de hoje por cima, inclusive o que saiu, e só com
 // `--motivo`, que fica em scripts/superficie/regeneracoes.md com o que saiu ou

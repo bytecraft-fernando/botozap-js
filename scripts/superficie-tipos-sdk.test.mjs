@@ -221,6 +221,23 @@ test("tupla de valores que ganha valor no fim passa, e a função que estreita p
   assert.deepEqual(conferirTiposSdk(ts, { base: normalizarDts(ts, vazia), atual: normalizarDts(ts, atual) }), []);
 });
 
+test("na tupla que ganha o primeiro valor, a função que passa a estreitar para string cai", () => {
+  // A base larga ganha `readonly ["default"]`. Com a vírgula errada (`readonly [, "default"]`),
+  // o TypeScript se recuperaria com um tipo de erro, e a conferência passaria calada: a trava
+  // recusa com erro a base larga que não compila.
+  const vazia = BASE.replace('readonly ["default", "router"]', "readonly []");
+  const atual = BASE.replace('readonly ["default", "router"]', 'readonly ["default"]')
+    .replace("valor is (typeof AI_PURPOSES)[number]", "valor is string");
+  const falhas = conferirTiposSdk(ts, { base: normalizarDts(ts, vazia), atual: normalizarDts(ts, atual) });
+  assert.deepEqual(cabecalhos(falhas), ["isPurpose (o valor novo tem de caber no tipo antigo)"]);
+});
+
+test("tupla de valores que sai inteira fica para a conferência dos nomes, sem lançar exceção", () => {
+  // A função que deriva dela continua exportada; a constante sai do `export { … }`, como o
+  // tsup emite. Quem diz "sdk: a constante AI_PURPOSES saiu" é o superficie-base.mjs.
+  assert.deepEqual(conferir(["export { AI_PURPOSES, BotoZap,", "export { BotoZap,"]), []);
+});
+
 test("tupla de valores que ganha valor no meio, muda a ordem, perde valor ou deixa de ser tupla cai", () => {
   const tupla = "AI_PURPOSES (lista de valores: nenhum valor sai nem muda de lugar, e o novo entra no fim)";
   const funcao = "isPurpose (o valor novo tem de caber no tipo antigo)";

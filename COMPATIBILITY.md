@@ -245,10 +245,13 @@ Trate o valor desconhecido: um `default` no `switch`, um texto genérico na tela
     compilar nessa minor; isso não conta como quebra. Até lá, a API pode mandar o formato novo,
     então trate o caso desconhecido também nesses campos;
   - `outcome` e `retry` do `BotoZapError`, que decidem se repetir um envio é seguro: valor que o
-    SDK não conhece chega como `undefined`, e se trata como `unknown`;
-  - as constantes que listam valores (`PLAN_ERROR_CODES`, `AI_PURPOSES` e afins): o valor novo
-    entra no fim, numa minor, junto com o tipo que deriva delas (o `code` que `isPlanError`
-    estreita), e o que já está nelas não sai nem muda de lugar.
+    SDK não conhece chega como `undefined`, e se trata como `unknown`.
+- No SDK, fora das respostas, as constantes que listam valores (`PLAN_ERROR_CODES`,
+  `AI_CREDENTIAL_PROVIDERS`, `AI_PURPOSES` e afins) ganham valor novo no fim, numa minor. O que
+  já está nelas não sai nem muda de lugar. O tipo que deriva de uma delas ganha o valor junto,
+  também onde uma resposta o usa fechado: o `code` que `isPlanError` estreita e o
+  `AiEnabledProvider` no `provider` das configurações de agente, de roteador, de vínculo e de
+  tarifa.
 - Na CLI, o JSON repassa o valor que a API mandou.
 - No MCP, a saída das ferramentas aceita o valor novo em vez de responder com erro.
 
