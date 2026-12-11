@@ -256,7 +256,7 @@ function problemasDeTag(pacote, tags) {
   return [];
 }
 
-/** Lê o registro para `pacote` e recusa o que os `problemasNoRegistro` apontam. */
+/** O que o registro tem de `pacote` agora: a versão, as dist-tags e os `problemasNoRegistro`. */
 function lerNoRegistro(deps, pacote) {
   const existente = deps.npm.ver(`${pacote.nome}@${pacote.versao}`, "dist.integrity");
   const tags = deps.npm.tags(pacote.nome);
