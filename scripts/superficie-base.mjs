@@ -5,9 +5,12 @@
 //
 // - listas (exports, métodos, ferramentas, variáveis, valores de uma flag): todo
 //   item da base continua na lista atual;
-// - comando da CLI: continua existindo, com os mesmos argumentos na mesma posição
-//   (argumento novo só no fim e opcional) e as mesmas flags; flag nova num comando
-//   que já existia não pode ser obrigatória;
+// - comando da CLI: continua existindo, com os mesmos apelidos, os argumentos na
+//   mesma posição e as mesmas flags; flag nova num comando que já existia não pode
+//   ser obrigatória; apelido de grupo de comandos também não sai;
+// - argumento da CLI: conta a posição, se é obrigatório e se aceita vários valores;
+//   o nome só aparece na ajuda e pode mudar, e o obrigatório pode passar a opcional
+//   (aceita mais); argumento novo só no fim e opcional;
 // - flag: a mesma forma curta, o mesmo tipo de valor, o mesmo padrão; a lista de
 //   valores aceitos só cresce, e uma flag livre não passa a ter lista.
 
@@ -35,6 +38,7 @@ export function projetarBase({ sdk, cli, mcp }) {
         argumentos: comando.args,
         opcoes: opcoes(comando.options),
       }])),
+      apelidosDeGrupo: Object.fromEntries(Object.entries(cli.groupAliases ?? {}).map(([grupo, apelidos]) => [grupo, ordenar(apelidos)])),
     },
     mcp: {
       binarios: ordenar(Object.keys(mcp.manifest.bin ?? {})),
@@ -94,13 +98,21 @@ function compararFlags(rotulo, base = {}, atual = {}, { novasPodemSerExigidas = 
   return falhas;
 }
 
+/** `<id>` é obrigatório, `[id]` é opcional, `...` aceita vários valores. */
+const formaDoArgumento = (argumento) => ({ opcional: argumento.startsWith("["), varios: argumento.includes("...") });
+
 function compararArgumentos(rotulo, base, atual) {
-  const falhas = [];
-  base.forEach((argumento, indice) => {
-    if (atual[indice] !== argumento) falhas.push(`${rotulo}: o argumento ${indice + 1} era ${argumento} e virou ${atual[indice] ?? "—"}`);
+  const falhas = base.flatMap((argumento, indice) => {
+    const posicao = `${rotulo}: o argumento ${indice + 1} (${argumento})`;
+    if (indice >= atual.length) return [`${posicao} saiu`];
+    const [antes, agora] = [formaDoArgumento(argumento), formaDoArgumento(atual[indice])];
+    return [
+      ...(antes.opcional && !agora.opcional ? [`${posicao} era opcional e virou obrigatório: ${atual[indice]}`] : []),
+      ...(antes.varios === agora.varios ? [] : [`${posicao} ${antes.varios ? "deixou de" : "passou a"} aceitar vários valores: ${atual[indice]}`]),
+    ];
   });
   for (const argumento of atual.slice(base.length)) {
-    if (!argumento.startsWith("[")) falhas.push(`${rotulo}: argumento novo e obrigatório ${argumento}`);
+    if (!formaDoArgumento(argumento).opcional) falhas.push(`${rotulo}: argumento novo e obrigatório ${argumento}`);
   }
   return falhas;
 }
@@ -121,6 +133,11 @@ function compararCli(base, atual) {
       ...compararArgumentos(comando, forma.argumentos, agora.argumentos),
       ...compararFlags(comando, forma.opcoes, agora.opcoes),
     );
+  }
+  for (const [grupo, apelidos] of Object.entries(base.apelidosDeGrupo ?? {})) {
+    // O grupo que ganha ação vira comando, e o apelido vai junto.
+    const agora = atual.apelidosDeGrupo?.[grupo] ?? atual.comandos[grupo]?.apelidos;
+    falhas.push(...itensQueSairam(apelidos, agora, (apelido) => `${grupo}: o apelido ${apelido} do grupo saiu`));
   }
   return falhas;
 }
@@ -179,13 +196,33 @@ export function variaveisDoReadme(markdown) {
   return nomes;
 }
 
-/** Variáveis que o código lê por `process.env.X` ou `process.env["X"]`. */
-export function variaveisLidas(textos) {
+/**
+ * Variáveis que o COMPATIBILITY.md diz que só o MCP remoto do BotoZap lê, fora do
+ * contrato: as do item que fala delas, na lista do que não é contrato.
+ */
+export function variaveisDoRemoto(markdown) {
+  const item = markdown.split(/\n- /).find((parte) => parte.includes("variáveis que só o MCP remoto"));
+  if (!item) throw new Error("o COMPATIBILITY.md não tem o item das \"variáveis que só o MCP remoto\" usa");
+  const nomes = [...item.matchAll(/`([A-Z][A-Z0-9_]*)`/g)].map((nome) => nome[1]);
+  if (nomes.length === 0) throw new Error("o item das variáveis do MCP remoto, no COMPATIBILITY.md, não lista nenhuma");
+  return nomes;
+}
+
+/**
+ * Variáveis que o código lê por `process.env.X` ou `process.env["X"]`, pela árvore
+ * do TypeScript: o nome citado num comentário ou num texto não conta.
+ */
+export function variaveisLidas(ts, textos) {
   const nomes = new Set();
-  for (const texto of textos) {
-    for (const leitura of texto.matchAll(/process\.env\.([A-Z0-9_]+)|process\.env\[["']([A-Z0-9_]+)["']\]/g)) {
-      nomes.add(leitura[1] ?? leitura[2]);
+  const ehEnv = (no) => ts.isPropertyAccessExpression(no) && no.name.text === "env"
+    && ts.isIdentifier(no.expression) && no.expression.text === "process";
+  const visitar = (no) => {
+    if (ts.isPropertyAccessExpression(no) && ehEnv(no.expression)) nomes.add(no.name.text);
+    if (ts.isElementAccessExpression(no) && ehEnv(no.expression) && ts.isStringLiteralLike(no.argumentExpression)) {
+      nomes.add(no.argumentExpression.text);
     }
-  }
+    ts.forEachChild(no, visitar);
+  };
+  for (const texto of textos) visitar(ts.createSourceFile("lido.ts", texto, ts.ScriptTarget.Latest));
   return nomes;
 }

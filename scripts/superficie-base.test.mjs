@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import path from "node:path";
 import { test } from "node:test";
-import { acrescimos, compararBase, projetarBase, variaveisDoReadme, variaveisLidas } from "./superficie-base.mjs";
+import { fileURLToPath } from "node:url";
+import { acrescimos, compararBase, projetarBase, variaveisDoReadme, variaveisDoRemoto, variaveisLidas } from "./superficie-base.mjs";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const ts = createRequire(path.join(ROOT, "packages/sdk/package.json"))("typescript");
 
 /** Flag como o commander guarda, só com o que a base lê. */
 const flag = (flags, extra = {}) => {
@@ -20,7 +26,7 @@ const flag = (flags, extra = {}) => {
 };
 
 /** Uma superfície pequena como a do inventário, com trocas por cima. */
-function superficie({ comandos, ferramentas, variaveis, metodos } = {}) {
+function superficie({ comandos, ferramentas, variaveis, metodos, apelidosDeGrupo } = {}) {
   return {
     sdk: {
       exports: { Classes: ["BotoZap"], "Funções": ["isPlanError"], Constantes: ["AI_PURPOSES"], Interfaces: ["Conversation"], Tipos: ["MessageStatus"], Enums: [] },
@@ -46,6 +52,7 @@ function superficie({ comandos, ferramentas, variaveis, metodos } = {}) {
           ],
         },
       ],
+      groupAliases: apelidosDeGrupo ?? { "botozap conversations": ["conv"] },
     },
     mcp: {
       manifest: { bin: { "botozap-mcp": "dist/index.js" } },
@@ -143,11 +150,28 @@ test("flag que passa a exigir valor de uma lista ou a ser obrigatória cai", () 
   ]);
 });
 
-test("argumento que muda cai; argumento novo só no fim e opcional", () => {
-  const trocar = (args) => projetarBase(superficie({ comandos: comando("botozap conversations get", (c) => ({ ...c, args })) }));
-  assert.deepEqual(compararBase(BASE, trocar(["[id]"])), ["botozap conversations get: o argumento 1 era <id> e virou [id]"]);
-  assert.deepEqual(compararBase(BASE, trocar(["<id>", "<campo>"])), ["botozap conversations get: argumento novo e obrigatório <campo>"]);
-  assert.deepEqual(compararBase(BASE, trocar(["<id>", "[campo]"])), []);
+test("argumento: conta a posição, a obrigatoriedade e se aceita vários; o nome não", () => {
+  const trocar = (args, base = BASE) =>
+    compararBase(base, projetarBase(superficie({ comandos: comando("botozap conversations get", (c) => ({ ...c, args })) })));
+  const opcional = projetarBase(superficie({ comandos: comando("botozap conversations get", (c) => ({ ...c, args: ["[id]"] })) }));
+  // O nome só aparece na ajuda; obrigatório que vira opcional aceita mais.
+  assert.deepEqual(trocar(["<identificador>"]), []);
+  assert.deepEqual(trocar(["[id]"]), []);
+  assert.deepEqual(trocar(["<id>", "[campo]"]), []);
+  assert.deepEqual(trocar(["<id>"], opcional), ["botozap conversations get: o argumento 1 ([id]) era opcional e virou obrigatório: <id>"]);
+  assert.deepEqual(trocar(["<id>..."]), ["botozap conversations get: o argumento 1 (<id>) passou a aceitar vários valores: <id>..."]);
+  assert.deepEqual(trocar([]), ["botozap conversations get: o argumento 1 (<id>) saiu"]);
+  assert.deepEqual(trocar(["<id>", "<campo>"]), ["botozap conversations get: argumento novo e obrigatório <campo>"]);
+});
+
+test("apelido de grupo de comandos não sai; o grupo que ganha ação leva o apelido", () => {
+  assert.deepEqual(BASE.cli.apelidosDeGrupo, { "botozap conversations": ["conv"] });
+  assert.deepEqual(compararBase(BASE, projetarBase(superficie({ apelidosDeGrupo: {} }))), [
+    "botozap conversations: o apelido conv do grupo saiu",
+  ]);
+  const comAcao = superficie({ apelidosDeGrupo: {} });
+  comAcao.cli.commands.push({ command: "botozap conversations", aliases: ["conv"], args: [], options: [] });
+  assert.deepEqual(compararBase(BASE, projetarBase(comAcao)), []);
 });
 
 test("flag nova obrigatória cai num comando que já existia e passa num comando novo", () => {
@@ -197,11 +221,26 @@ test("variáveis do README saem da tabela da seção certa", () => {
   assert.throws(() => variaveisDoReadme("## Outra\n"), /não tem a seção/);
 });
 
-test("variáveis lidas pelo código, nos dois jeitos de ler", () => {
-  const lidas = variaveisLidas([
+test("variáveis lidas pelo código, nos dois jeitos de ler; comentário e texto não contam", () => {
+  const lidas = variaveisLidas(ts, [
     'const host = process.env.BOTOZAP_MCP_HOST?.trim();',
     "const key = process.env['BOTOZAP_API_KEY'];",
-    "// BOTOZAP_MCP_PORT só citada num comentário não conta",
+    "// antes: process.env.BOTOZAP_MCP_RATE_LIMIT_GLOBAL",
+    "/* process.env.BOTOZAP_MCP_PORT */ const ajuda = 'use process.env.OAUTH_ENABLED';",
   ]);
   assert.deepEqual([...lidas].sort(), ["BOTOZAP_API_KEY", "BOTOZAP_MCP_HOST"]);
+});
+
+test("variáveis do MCP remoto saem do item do COMPATIBILITY.md que fala delas", () => {
+  const compatibilidade = [
+    "## O que não é contrato",
+    "",
+    "- As telas de MCP Apps (`BOTOZAP_MCP_UI_ENABLED` liga).",
+    "- O perfil `assistant` e as variáveis que só o MCP remoto do",
+    "  BotoZap usa: `OAUTH_ENABLED` e",
+    "  `BOTOZAP_MCP_UI_DOMAIN`. Esse perfil é parte do serviço.",
+    "- Importar o pacote como biblioteca (`NAO_ENTRA`).",
+  ].join("\n");
+  assert.deepEqual(variaveisDoRemoto(compatibilidade), ["OAUTH_ENABLED", "BOTOZAP_MCP_UI_DOMAIN"]);
+  assert.throws(() => variaveisDoRemoto("- Outro item.\n"), /não tem o item/);
 });

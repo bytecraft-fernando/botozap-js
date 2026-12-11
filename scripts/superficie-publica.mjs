@@ -6,16 +6,20 @@
 //   node scripts/superficie-publica.mjs --json          # o mesmo levantamento em JSON
 //   node scripts/superficie-publica.mjs --conferir      # a trava (pnpm gate:superficie)
 //   node scripts/superficie-publica.mjs --acrescentar   # leva o que entrou para a base
-//   node scripts/superficie-publica.mjs --regerar       # refaz a base: só quebra de propósito
+//   node scripts/superficie-publica.mjs --regerar --motivo "…"   # só quebra de propósito
 //
 // A base fica em scripts/superficie/: base.json (os nomes; veja superficie-base.mjs)
 // e sdk.d.ts (a forma dos tipos do SDK; veja superficie-tipos-sdk.mjs). Ela só
 // acrescenta: `--acrescentar` recusa gravar se algo da base sumiu ou mudou, e
-// também regrava o docs/superficie-publica.md. `--regerar` grava a superfície de
-// hoje por cima, inclusive o que saiu: use só numa quebra de propósito, com o
-// motivo no PR (por exemplo, uma remoção da fase 2 antes do candidato da 1.0).
-// Ramo novo numa união fechada de resposta, que o COMPATIBILITY.md deixa entrar
-// numa minor, passa com `--acrescentar`.
+// também regrava o docs/superficie-publica.md. Ramo novo que o COMPATIBILITY.md
+// deixa entrar numa minor (valor de enum de resposta, formato novo escolhido por
+// um campo como `kind`) passa com `--acrescentar`.
+//
+// `--regerar` grava a superfície de hoje por cima, inclusive o que saiu, e só com
+// `--motivo`, que fica em scripts/superficie/regeneracoes.md com o que saiu ou
+// mudou. Na 1.x ele só cabe numa major; antes do candidato da 1.0, também nas
+// remoções da fase 2 e quando o inventário passa a ver um limite que o código já
+// tinha (por exemplo, os valores de uma flag validados na ação).
 //
 // Nada aqui chama a API: o MCP é montado em memória com uma identidade que tem
 // todos os escopos e um fetch que recusa qualquer requisição.
@@ -23,7 +27,7 @@ import { createRequire } from "node:module";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { acrescimos, compararBase, projetarBase, variaveisDoReadme, variaveisLidas } from "./superficie-base.mjs";
+import { acrescimos, compararBase, projetarBase, variaveisDoReadme, variaveisDoRemoto, variaveisLidas } from "./superficie-base.mjs";
 import { conferirTiposSdk, normalizarDts } from "./superficie-tipos-sdk.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -33,6 +37,8 @@ const CAMINHO = {
   baseSdk: join(ROOT, "scripts/superficie/sdk.d.ts"),
   dtsSdk: join(ROOT, "packages/sdk/dist/index.d.ts"),
   readmeMcp: join(ROOT, "packages/mcp/README.md"),
+  compatibilidade: join(ROOT, "COMPATIBILITY.md"),
+  registro: join(ROOT, "scripts/superficie/regeneracoes.md"),
 };
 const manifest = (name) =>
   JSON.parse(readFileSync(join(ROOT, "packages", name, "package.json"), "utf8"));
@@ -118,6 +124,7 @@ async function cliSurface() {
   const { createProgram } = await load("packages/cli/dist/program.js");
   const program = createProgram();
   const commands = [];
+  const groupAliases = {};
   const walk = (command, path) => {
     for (const child of command.commands) {
       const words = [...path, child.name()];
@@ -130,13 +137,15 @@ async function cliSurface() {
           ),
           options: child.options.map(option),
         });
+      } else if (child.aliases().length) {
+        groupAliases[words.join(" ")] = child.aliases();
       }
       walk(child, words);
     }
   };
   walk(program, ["botozap"]);
   commands.sort((a, b) => (a.command < b.command ? -1 : a.command > b.command ? 1 : 0));
-  return { manifest: manifest("cli"), globalOptions: program.options.map(option), commands };
+  return { manifest: manifest("cli"), globalOptions: program.options.map(option), commands, groupAliases };
 }
 
 async function mcpSurface() {
@@ -228,12 +237,14 @@ async function mcpSurface() {
     .sort((a, b) => a.name.localeCompare(b.name));
 
   const source = join(ROOT, "packages/mcp/src");
-  const env = variaveisLidas(readdirSync(source, { recursive: true })
+  const env = variaveisLidas(requireFrom("sdk")("typescript"), readdirSync(source, { recursive: true })
     .filter((file) => String(file).endsWith(".ts"))
     .map((file) => readFileSync(join(source, String(file)), "utf8")));
-  // As variáveis do contrato são as da tabela do README (COMPATIBILITY.md). Cada
-  // uma tem de ser lida pelo código: renomear lá e não aqui também cai.
+  // As variáveis do contrato são as da tabela do README; as do MCP remoto, fora do
+  // contrato, as que o COMPATIBILITY.md lista. Cada uma tem de ser lida pelo código,
+  // e o código não lê nenhuma outra: renomear num lado só cai.
   const contractEnv = variaveisDoReadme(readFileSync(CAMINHO.readmeMcp, "utf8"));
+  const remoteEnv = variaveisDoRemoto(readFileSync(CAMINHO.compatibilidade, "utf8"));
 
   return {
     manifest: manifest("mcp"),
@@ -241,7 +252,9 @@ async function mcpSurface() {
     capabilities: plain.capabilities,
     env: [...env].sort(),
     contractEnv,
-    unreadContractEnv: contractEnv.filter((name) => !env.has(name)),
+    remoteEnv,
+    unreadEnv: [...contractEnv, ...remoteEnv].filter((name) => !env.has(name)),
+    undocumentedEnv: [...env].filter((name) => !contractEnv.includes(name) && !remoteEnv.includes(name)).sort(),
     counts: { plain: plain.tools.length, withUi: withUi.tools.length, assistant: assistant.tools.length },
     templates: plain.templates.map((template) => ({
       uriTemplate: template.uriTemplate,
@@ -283,13 +296,13 @@ function markdown({ sdk, cli, mcp }) {
     "regrava esta lista junto com a base congelada (`scripts/superficie/`), e o",
     "`pnpm gate:superficie` falha se ela estiver velha. O que desta lista é contrato, e o",
     "que não é, está no [COMPATIBILITY.md](../COMPATIBILITY.md). O que é `@internal` no",
-    "SDK fica fora.",
+    "SDK fica fora. A versão de cada pacote fica de fora: subir a versão não mexe nesta lista.",
     "",
-    "| Pacote | Versão lida | Superfície |",
-    "| --- | --- | --- |",
-    `| \`${sdk.manifest.name}\` | ${sdk.manifest.version} | ${exportCount} exports, ${sdk.resources.length - 1} recursos, ${methodCount} métodos |`,
-    `| \`${cli.manifest.name}\` | ${cli.manifest.version} | ${cli.commands.length} comandos, ${cli.globalOptions.length} opções globais |`,
-    `| \`${mcp.manifest.name}\` | ${mcp.manifest.version} | ${mcp.counts.plain} ferramentas no catálogo completo (${mcp.counts.withUi} com MCP Apps, ${mcp.counts.assistant} no perfil \`assistant\`), ${mcp.templates.length} template de resource, ${mcp.uiResources.length} resources de UI |`,
+    "| Pacote | Superfície |",
+    "| --- | --- |",
+    `| \`${sdk.manifest.name}\` | ${exportCount} exports, ${sdk.resources.length - 1} recursos, ${methodCount} métodos |`,
+    `| \`${cli.manifest.name}\` | ${cli.commands.length} comandos, ${cli.globalOptions.length} opções globais |`,
+    `| \`${mcp.manifest.name}\` | ${mcp.counts.plain} ferramentas no catálogo completo (${mcp.counts.withUi} com MCP Apps, ${mcp.counts.assistant} no perfil \`assistant\`), ${mcp.templates.length} template de resource, ${mcp.uiResources.length} resources de UI |`,
     "",
     "## SDK",
     "",
@@ -325,6 +338,11 @@ function markdown({ sdk, cli, mcp }) {
   for (const command of cli.commands) {
     lines.push(`| ${code(command.command)} | ${list(command.args)} | ${list(command.options.map(flag))} |`);
   }
+  const apelidos = [
+    ...cli.commands.filter((command) => command.aliases.length).map((command) => [command.command, command.aliases]),
+    ...Object.entries(cli.groupAliases),
+  ].map(([nome, lista]) => `${code(nome)}: ${list(lista)}`);
+  if (apelidos.length) lines.push("", `Apelidos: ${apelidos.join("; ")}.`);
   lines.push(
     "",
     "## MCP",
@@ -334,7 +352,7 @@ function markdown({ sdk, cli, mcp }) {
     `- **Versões do protocolo aceitas:** ${list(mcp.protocolVersions)}.`,
     `- **Capacidades anunciadas (catálogo completo):** ${code(JSON.stringify(mcp.capabilities))}.`,
     `- **Variáveis de ambiente do contrato (a tabela do README do pacote):** ${list(mcp.contractEnv)}.`,
-    `- **Variáveis lidas só pelo MCP remoto do BotoZap, fora do contrato:** ${list(mcp.env.filter((name) => !mcp.contractEnv.includes(name)))}.`,
+    `- **Variáveis lidas só pelo MCP remoto do BotoZap, fora do contrato (COMPATIBILITY.md):** ${list([...mcp.remoteEnv].sort())}.`,
     `- **Templates de resource:** ${mcp.templates.map((t) => `${code(t.uriTemplate)} (${code(t.mimeType)})`).join(", ") || "—"}.`,
     `- **Resources de UI (só com MCP Apps):** ${mcp.uiResources.map((r) => code(r.uri)).join(", ") || "—"}; o \`<hash>\` muda com o conteúdo da tela.`,
     `- **Prompts:** ${list(mcp.prompts)}.`,
@@ -375,8 +393,12 @@ function conferir(surface) {
   const atual = projetarBase(surface);
   const dtsAtual = normalizarDts(ts, readFileSync(CAMINHO.dtsSdk, "utf8"));
   const doc = markdown(surface);
-  const incoerencias = surface.mcp.unreadContractEnv.map((name) =>
-    `mcp: ${name} está na tabela de variáveis do README, mas o código do MCP não lê process.env.${name}`);
+  const incoerencias = [
+    ...surface.mcp.unreadEnv.map((name) => `mcp: ${name} está ${surface.mcp.contractEnv.includes(name)
+      ? "na tabela de variáveis do README" : "na lista do MCP remoto do COMPATIBILITY.md"}, mas o código do MCP não lê process.env.${name}`),
+    ...surface.mcp.undocumentedEnv.map((name) =>
+      `mcp: o código lê process.env.${name}, que não está na tabela do README (contrato) nem na lista do MCP remoto do COMPATIBILITY.md`),
+  ];
   const gravar = () => {
     writeFileSync(CAMINHO.base, `${JSON.stringify(atual, null, 2)}\n`);
     writeFileSync(CAMINHO.baseSdk, dtsAtual);
@@ -401,27 +423,69 @@ function conferir(surface) {
 }
 
 const lista = (titulo, itens) => (itens.length ? `${titulo}\n${itens.map((item) => `  - ${item}`).join("\n")}\n` : "");
-const COMO_QUEBRAR = [
-  "Na 1.x, nada da superfície sai nem muda: acrescente um campo, um método, uma flag ou uma",
-  "ferramenta nova em vez de mudar o que existe (COMPATIBILITY.md). Se a quebra é de",
-  "propósito, como uma remoção da fase 2 antes do candidato da 1.0, rode",
-  "`node scripts/superficie-publica.mjs --regerar` e ponha o motivo no PR.",
+const COMO_ACRESCENTAR = [
+  "Na 1.x, nada da superfície sai nem muda (COMPATIBILITY.md): deixe o que existe e acrescente",
+  "ao lado um campo, um método, um valor, uma flag ou uma ferramenta nova; depois rode",
+  "`node scripts/superficie-publica.mjs --acrescentar`. Tirar ou mudar o que existe é 2.0; as",
+  "poucas exceções antes do candidato da 1.0 estão no cabeçalho deste script.",
 ].join("\n");
+const CABECALHO_DO_REGISTRO = [
+  "# Regenerações da base da superfície",
+  "",
+  "Cada `node scripts/superficie-publica.mjs --regerar --motivo \"…\"` acrescenta uma entrada",
+  "aqui, com o motivo e o que saiu ou mudou da base. Na 1.x, a base só se regenera numa major;",
+  "antes do candidato da 1.0, também nas remoções da fase 2 e quando o inventário passa a ver",
+  "um limite que o código já tinha.",
+  "",
+].join("\n");
+
+/** O valor de `--nome valor` ou `--nome=valor` na linha de comando. */
+function argumento(nome) {
+  const indice = process.argv.indexOf(nome);
+  if (indice >= 0) return process.argv[indice + 1];
+  return process.argv.find((item) => item.startsWith(`${nome}=`))?.slice(nome.length + 1);
+}
+
+/** Acrescenta a regeneração ao registro: data, motivo e o que saiu ou mudou. */
+function registrarRegeneracao(motivo, falhas) {
+  const anterior = existsSync(CAMINHO.registro) ? readFileSync(CAMINHO.registro, "utf8") : CABECALHO_DO_REGISTRO;
+  const saiu = falhas.length ? falhas.map((falha) => `- ${falha.split("\n")[0]}`) : ["- nada: a base foi criada"];
+  const entrada = [`## ${new Date().toISOString().slice(0, 10)}`, "", motivo, "", "Saiu ou mudou:", "", ...saiu, ""];
+  writeFileSync(CAMINHO.registro, `${anterior}\n${entrada.join("\n")}`);
+}
+
+/**
+ * `--regerar`: grava a superfície de hoje por cima da base, inclusive o que saiu,
+ * só com `--motivo`, que vai para o registro junto com o que saiu ou mudou. Sem
+ * nada saindo, recusa: o caminho é `--acrescentar`.
+ */
+function regerar(semBase, falhas, gravar) {
+  const motivo = argumento("--motivo")?.trim();
+  if (!motivo) {
+    return { texto: "Nada foi gravado: `--regerar` pede `--motivo \"…\"`, que fica em scripts/superficie/regeneracoes.md.\n", codigo: 1 };
+  }
+  if (!semBase && !falhas.length) {
+    return { texto: "Nada foi gravado: nada saiu nem mudou da base. Para levar o que entrou, rode `--acrescentar`.\n", codigo: 1 };
+  }
+  gravar();
+  registrarRegeneracao(motivo, falhas);
+  return {
+    texto: `${lista("Base refeita. Saiu ou mudou:", falhas)}Gravados a base (scripts/superficie/), o docs/superficie-publica.md e o motivo em scripts/superficie/regeneracoes.md.\n`,
+    codigo: 0,
+  };
+}
 
 /** Os modos da trava. Devolve o texto e o código de saída. */
 function trava(modo, surface) {
   const { incoerencias, semBase, falhas, novidades, gravar } = conferir(surface);
   if (incoerencias.length) return { texto: lista("A superfície de hoje não fecha:", incoerencias), codigo: 1 };
   if (semBase && modo !== "--regerar") {
-    return { texto: "Não há base em scripts/superficie/: rode `node scripts/superficie-publica.mjs --regerar` uma vez.\n", codigo: 1 };
+    return { texto: "Não há base em scripts/superficie/: rode `node scripts/superficie-publica.mjs --regerar --motivo \"…\"` uma vez.\n", codigo: 1 };
   }
-  if (modo === "--regerar") {
-    gravar();
-    return { texto: lista("Base refeita. Saiu ou mudou (explique no PR):", falhas) + lista("Entrou:", novidades), codigo: 0 };
-  }
+  if (modo === "--regerar") return regerar(semBase, falhas, gravar);
   if (falhas.length) {
     const recusa = modo === "--acrescentar" ? "Nada foi gravado. " : "";
-    return { texto: `${lista("Saiu ou mudou da superfície congelada:", falhas)}\n${recusa}${COMO_QUEBRAR}\n`, codigo: 1 };
+    return { texto: `${lista("Saiu ou mudou da superfície congelada:", falhas)}\n${recusa}${COMO_ACRESCENTAR}\n`, codigo: 1 };
   }
   if (modo === "--acrescentar") {
     if (novidades.length) gravar();
