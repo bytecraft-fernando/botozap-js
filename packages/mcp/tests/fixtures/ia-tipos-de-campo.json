@@ -1,0 +1,852 @@
+{
+  "agents.archive": {
+    "archived": "boolean",
+    "customer_id": "uuid",
+    "expected_revision": "revision",
+    "id": "uuid"
+  },
+  "agents.capabilityUsage": {
+    "customer_id": "uuid",
+    "days": "number",
+    "id": "uuid"
+  },
+  "agents.create": {
+    "config": "agentConfig",
+    "customer_id": "uuid",
+    "description": "string",
+    "name": "string"
+  },
+  "agents.diagnostic": {
+    "customer_id": "uuid",
+    "id": "uuid"
+  },
+  "agents.duplicate": {
+    "customer_id": "uuid",
+    "id": "uuid",
+    "name": "string"
+  },
+  "agents.get": {
+    "customer_id": "uuid",
+    "id": "uuid"
+  },
+  "agents.list": {
+    "customer_id": "uuid"
+  },
+  "agents.operation": {
+    "customer_id": "uuid",
+    "expected_revision": "revision",
+    "id": "uuid",
+    "mode": "automatic|assisted",
+    "paused": "boolean"
+  },
+  "agents.preview": {
+    "customer_id": "uuid",
+    "id": "uuid",
+    "messages": "messages",
+    "operation_key": "uuid",
+    "version_id": "uuid"
+  },
+  "agents.publish": {
+    "customer_id": "uuid",
+    "expected_revision": "revision",
+    "id": "uuid",
+    "version_id": "uuid"
+  },
+  "agents.restore": {
+    "customer_id": "uuid",
+    "expected_draft_revision": "revision",
+    "id": "uuid",
+    "version_id": "uuid"
+  },
+  "agents.saveDraft": {
+    "config": "agentConfig",
+    "customer_id": "uuid",
+    "description": "string",
+    "expected_revision": "revision",
+    "id": "uuid",
+    "name": "string"
+  },
+  "alerts.list": {
+    "customer_id": "uuid",
+    "kind": "alertKind",
+    "severity": "info|warning|critical",
+    "status": "open|acknowledged|resolved"
+  },
+  "alerts.resolveBulk": {
+    "created_before": "datetime",
+    "customer_id": "uuid",
+    "filters": "alertBulkFilters"
+  },
+  "alerts.update": {
+    "customer_id": "uuid",
+    "expected_revision": "number",
+    "id": "uuid",
+    "status": "open|acknowledged|resolved"
+  },
+  "cases.chatHistory": {
+    "customer_id": "uuid",
+    "id": "uuid"
+  },
+  "cases.consult": {
+    "customer_id": "uuid",
+    "id": "uuid",
+    "operation_key": "uuid",
+    "question": "caseQuestion"
+  },
+  "cases.events": {
+    "customer_id": "uuid",
+    "id": "uuid"
+  },
+  "cases.get": {
+    "customer_id": "uuid",
+    "id": "uuid"
+  },
+  "cases.list": {
+    "customer_id": "uuid",
+    "kind": "agendamento|duvida|problema|financeiro|acesso|outro",
+    "source": "agent|guardrail|human|operator",
+    "status": "open|waiting|resolved|closed"
+  },
+  "cases.messages": {
+    "customer_id": "uuid",
+    "id": "uuid"
+  },
+  "cases.reply": {
+    "action": "resolved|need_lead_info|escalate",
+    "body": "caseBody",
+    "customer_id": "uuid",
+    "expected_revision": "number",
+    "id": "uuid",
+    "operation_key": "uuid"
+  },
+  "cases.update": {
+    "assigned_user_id": "nullableUuid",
+    "customer_id": "uuid",
+    "expected_revision": "number",
+    "id": "uuid",
+    "message": "string",
+    "resume_agent": "boolean",
+    "status": "open|waiting|resolved|closed"
+  },
+  "commercialProposals.decide": {
+    "apply_effect": "boolean",
+    "customer_id": "uuid",
+    "decision": "approve|dismiss",
+    "id": "uuid",
+    "note": "string",
+    "seq": "number"
+  },
+  "commercialProposals.jobs": {
+    "customer_id": "uuid"
+  },
+  "commercialProposals.list": {
+    "customer_id": "uuid",
+    "opportunity_id": "uuid",
+    "status": "pending|approved|dismissed|superseded|decided"
+  },
+  "commercialProposals.request": {
+    "customer_id": "uuid",
+    "opportunity_id": "uuid",
+    "request_key": "requestKey"
+  },
+  "commercialProposals.saveSettings": {
+    "customer_id": "uuid",
+    "enabled": "boolean",
+    "expected_revision": "number"
+  },
+  "commercialProposals.settings": {
+    "customer_id": "uuid"
+  },
+  "credentials.create": {
+    "customer_id": "uuid",
+    "key": "secret",
+    "label": "string",
+    "provider": "provider"
+  },
+  "credentials.get": {
+    "customer_id": "uuid",
+    "id": "uuid"
+  },
+  "credentials.list": {
+    "customer_id": "uuid"
+  },
+  "credentials.remove": {
+    "customer_id": "uuid",
+    "expected_revision": "revision",
+    "id": "uuid"
+  },
+  "credentials.revalidate": {
+    "customer_id": "uuid",
+    "expected_revision": "revision",
+    "id": "uuid"
+  },
+  "credentials.update": {
+    "active": "boolean",
+    "customer_id": "uuid",
+    "expected_revision": "revision",
+    "id": "uuid",
+    "key": "secret",
+    "label": "string"
+  },
+  "eligibility.authorizations": {
+    "channel_account_id": "uuid",
+    "customer_id": "uuid",
+    "limit": "number",
+    "status": "active|all"
+  },
+  "eligibility.channel": {
+    "customer_id": "uuid",
+    "id": "uuid"
+  },
+  "eligibility.get": {
+    "customer_id": "uuid"
+  },
+  "eligibility.revokeAuthorization": {
+    "customer_id": "uuid",
+    "id": "uuid"
+  },
+  "eligibility.saveChannel": {
+    "confirm_open_to_all": "boolean",
+    "customer_id": "uuid",
+    "expected_revision": "revisionZero",
+    "id": "uuid",
+    "mode": "open|allowlist|pre_go_live",
+    "test_phone_numbers": "testPhones"
+  },
+  "eligibility.saveSettings": {
+    "assignment_blocks_ai": "boolean",
+    "authorization_ttl_days": "number",
+    "authorize_automation_replies": "boolean",
+    "authorize_broadcast_replies": "boolean",
+    "customer_id": "uuid",
+    "expected_revision": "revisionZero"
+  },
+  "evolution.get": {
+    "agent_id": "uuid",
+    "customer_id": "uuid",
+    "days": "evolutionDays"
+  },
+  "executions.decide": {
+    "agent_id": "uuid",
+    "customer_id": "uuid",
+    "decision": "approve|reject",
+    "id": "uuid"
+  },
+  "executions.get": {
+    "agent_id": "uuid",
+    "customer_id": "uuid",
+    "id": "uuid"
+  },
+  "executions.list": {
+    "agent_id": "uuid",
+    "customer_id": "uuid",
+    "status": "string"
+  },
+  "files.get": {
+    "customer_id": "uuid",
+    "id": "uuid"
+  },
+  "files.list": {
+    "customer_id": "uuid"
+  },
+  "files.remove": {
+    "customer_id": "uuid",
+    "expected_revision": "revision",
+    "id": "uuid"
+  },
+  "files.update": {
+    "active": "boolean",
+    "caption": "string",
+    "customer_id": "uuid",
+    "description": "string",
+    "expected_revision": "revision",
+    "id": "uuid",
+    "name": "string"
+  },
+  "followupFlows.control": {
+    "customer_id": "uuid",
+    "expected_revision": "revision",
+    "id": "uuid",
+    "status": "active|paused|archived"
+  },
+  "followupFlows.create": {
+    "customer_id": "uuid",
+    "graph": "graph",
+    "name": "string",
+    "settings": "flowSettings"
+  },
+  "followupFlows.get": {
+    "customer_id": "uuid",
+    "id": "uuid"
+  },
+  "followupFlows.installModel": {
+    "customer_id": "uuid",
+    "model_id": "string",
+    "name": "string",
+    "stage_id": "uuid"
+  },
+  "followupFlows.list": {
+    "customer_id": "uuid"
+  },
+  "followupFlows.models": {},
+  "followupFlows.publish": {
+    "customer_id": "uuid",
+    "expected_revision": "revision",
+    "id": "uuid"
+  },
+  "followupFlows.rollback": {
+    "customer_id": "uuid",
+    "expected_revision": "revision",
+    "id": "uuid",
+    "version_id": "uuid"
+  },
+  "followupFlows.update": {
+    "customer_id": "uuid",
+    "expected_revision": "revision",
+    "graph": "graph",
+    "id": "uuid",
+    "name": "string",
+    "settings": "flowSettings"
+  },
+  "followupFlows.versions": {
+    "customer_id": "uuid",
+    "id": "uuid"
+  },
+  "followups.cancelPromise": {
+    "customer_id": "uuid",
+    "id": "uuid",
+    "reason": "string"
+  },
+  "followups.control": {
+    "action": "pause|resume|postpone|skip|cancel",
+    "branch_id": "string",
+    "customer_id": "uuid",
+    "due_at": "datetime",
+    "expected_revision": "revision",
+    "id": "uuid",
+    "note": "string"
+  },
+  "followups.decideEffect": {
+    "approve": "boolean",
+    "customer_id": "uuid",
+    "id": "uuid"
+  },
+  "followups.enroll": {
+    "agent_id": "uuid",
+    "appointment_id": "uuid",
+    "contact_id": "uuid",
+    "conversation_id": "uuid",
+    "customer_id": "uuid",
+    "flow_id": "uuid",
+    "operation_key": "uuid"
+  },
+  "followups.get": {
+    "customer_id": "uuid",
+    "id": "uuid"
+  },
+  "followups.getPromise": {
+    "customer_id": "uuid",
+    "id": "uuid"
+  },
+  "followups.list": {
+    "contact_id": "uuid",
+    "customer_id": "uuid",
+    "flow_id": "uuid",
+    "limit": "number",
+    "status": "string"
+  },
+  "followups.promises": {
+    "contact_id": "uuid",
+    "cursor": "queueCursor",
+    "customer_id": "uuid",
+    "limit": "number",
+    "q": "queueSearch",
+    "status": "queueStatus"
+  },
+  "followups.queue": {
+    "contact_id": "uuid",
+    "cursor": "queueCursor",
+    "customer_id": "uuid",
+    "flow_id": "uuid",
+    "kind": "enrollment|promise",
+    "limit": "number",
+    "q": "queueSearch",
+    "status": "queueStatus"
+  },
+  "followups.resolveEffect": {
+    "customer_id": "uuid",
+    "id": "uuid",
+    "note": "evidence",
+    "outcome": "sent|rejected|cancelled",
+    "wamid": "string"
+  },
+  "followups.resolvePromise": {
+    "customer_id": "uuid",
+    "id": "uuid",
+    "note": "evidence",
+    "outcome": "sent|rejected",
+    "wamid": "string"
+  },
+  "followups.schedulePromise": {
+    "agent_id": "uuid",
+    "contact_id": "uuid",
+    "context_snapshot": "string",
+    "conversation_id": "uuid",
+    "customer_id": "uuid",
+    "operation_key": "uuid",
+    "outside_window": "alert|template",
+    "promise": "string",
+    "promised_at": "datetime",
+    "reason": "string",
+    "template_id": "uuid",
+    "template_variables": "templateVariables"
+  },
+  "inferences.list": {
+    "agent_id": "uuid",
+    "customer_id": "uuid",
+    "from": "datetime",
+    "outcome": "ok|failed|unknown|in_progress",
+    "point": "inferencePoint",
+    "purpose": "purpose",
+    "to": "datetime"
+  },
+  "knowledge.catalogItems": {
+    "customer_id": "uuid",
+    "id": "uuid"
+  },
+  "knowledge.chunks": {
+    "customer_id": "uuid",
+    "id": "uuid"
+  },
+  "knowledge.citations": {
+    "conversation_id": "uuid",
+    "customer_id": "uuid",
+    "execution_id": "uuid"
+  },
+  "knowledge.conversationPermission": {
+    "allowed": "boolean",
+    "customer_id": "uuid",
+    "expected_revision": "revisionZero",
+    "id": "uuid"
+  },
+  "knowledge.conversationPreview": {
+    "customer_id": "uuid",
+    "id": "uuid"
+  },
+  "knowledge.conversations": {
+    "customer_id": "uuid"
+  },
+  "knowledge.coverage": {
+    "allowed_stage_ids": "uuidList",
+    "customer_id": "uuid",
+    "knowledge_source_ids": "uuidList",
+    "skill_ids": "uuidList",
+    "tool_ids": "toolIdList"
+  },
+  "knowledge.create": {
+    "customer_id": "uuid",
+    "kind": "text|faq|document|catalog|conversation",
+    "name": "string",
+    "text": "string"
+  },
+  "knowledge.get": {
+    "customer_id": "uuid",
+    "id": "uuid"
+  },
+  "knowledge.importSource": {
+    "conversation_id": "uuid",
+    "customer_id": "uuid",
+    "expected_revision": "revisionZero",
+    "kind": "services|products|conversation",
+    "name": "string",
+    "permission_revision": "revisionZero",
+    "preview_hash": "sha256",
+    "products": "catalogProducts",
+    "reviewed": "true",
+    "source_id": "uuid"
+  },
+  "knowledge.list": {
+    "customer_id": "uuid"
+  },
+  "knowledge.reindex": {
+    "customer_id": "uuid",
+    "expected_revision": "revision",
+    "id": "uuid"
+  },
+  "knowledge.remove": {
+    "customer_id": "uuid",
+    "expected_revision": "revision",
+    "id": "uuid"
+  },
+  "knowledge.search": {
+    "customer_id": "uuid",
+    "query": "string",
+    "source_ids": "uuids",
+    "threshold": "number",
+    "top_k": "number"
+  },
+  "knowledge.searchDiagnostics": {
+    "customer_id": "uuid",
+    "query": "string",
+    "source_ids": "uuids",
+    "threshold": "number",
+    "top_k": "number"
+  },
+  "knowledge.syncCatalog": {
+    "customer_id": "uuid",
+    "event_key": "eventKey",
+    "id": "uuid",
+    "integration": "integration",
+    "removals": "catalogRemovals",
+    "upserts": "catalogUpserts"
+  },
+  "knowledge.update": {
+    "active": "boolean",
+    "customer_id": "uuid",
+    "expected_revision": "revision",
+    "id": "uuid",
+    "name": "string",
+    "text": "string"
+  },
+  "knowledge.upload": {
+    "customer_id": "uuid",
+    "file_name": "string",
+    "name": "string"
+  },
+  "memory.approveEntry": {
+    "customer_id": "uuid",
+    "expected_revision": "revision",
+    "id": "uuid"
+  },
+  "memory.archiveEntry": {
+    "customer_id": "uuid",
+    "expected_revision": "revision",
+    "id": "uuid"
+  },
+  "memory.checkpoints": {
+    "agent_id": "uuid",
+    "conversation_id": "uuid",
+    "customer_id": "uuid"
+  },
+  "memory.createEntry": {
+    "body": "string",
+    "contact_id": "uuid",
+    "customer_id": "uuid",
+    "title": "string"
+  },
+  "memory.entries": {
+    "contact_id": "uuid",
+    "customer_id": "uuid",
+    "status": "active|pending|archived"
+  },
+  "memory.entryEvents": {
+    "customer_id": "uuid",
+    "id": "uuid"
+  },
+  "memory.get": {
+    "customer_id": "uuid"
+  },
+  "memory.publish": {
+    "content": "string",
+    "customer_id": "uuid",
+    "expected_revision": "revision"
+  },
+  "memory.reactivateEntry": {
+    "customer_id": "uuid",
+    "expected_revision": "revisionZero",
+    "id": "uuid"
+  },
+  "memory.setEnabled": {
+    "customer_id": "uuid",
+    "enabled": "boolean",
+    "expected_revision": "revision"
+  },
+  "memory.updateEntry": {
+    "body": "string",
+    "customer_id": "uuid",
+    "expected_revision": "revision",
+    "id": "uuid",
+    "title": "string"
+  },
+  "memory.versions": {
+    "customer_id": "uuid"
+  },
+  "notices.diagnostics": {
+    "customer_id": "uuid"
+  },
+  "notices.effect": {
+    "customer_id": "uuid",
+    "days": "number"
+  },
+  "notices.get": {
+    "customer_id": "uuid"
+  },
+  "notices.jobs": {
+    "customer_id": "uuid"
+  },
+  "notices.options": {
+    "customer_id": "uuid"
+  },
+  "notices.retry": {
+    "customer_id": "uuid",
+    "id": "uuid"
+  },
+  "notices.test": {
+    "confirm_send": "true",
+    "customer_id": "uuid",
+    "operation_key": "uuid"
+  },
+  "notices.update": {
+    "consent_confirmed": "boolean",
+    "contact_id": "nullableUuid",
+    "customer_id": "uuid",
+    "enabled": "boolean",
+    "expected_revision": "number",
+    "template_id": "nullableUuid",
+    "variable_map": "noticeMap"
+  },
+  "operator.metrics": {
+    "agent_id": "uuid",
+    "customer_id": "uuid",
+    "days": "number"
+  },
+  "operator.promises": {
+    "agent_id": "uuid",
+    "customer_id": "uuid",
+    "limit": "number",
+    "status": "pending|owned|unowned|dismissed"
+  },
+  "proposals.analyze": {
+    "agent_id": "uuid",
+    "customer_id": "uuid",
+    "limit": "number"
+  },
+  "proposals.decide": {
+    "customer_id": "uuid",
+    "decision": "apply|reject",
+    "expected_revision": "number",
+    "id": "uuid",
+    "reason": "string"
+  },
+  "proposals.list": {
+    "agent_id": "uuid",
+    "customer_id": "uuid",
+    "status": "pending|applied|rejected"
+  },
+  "proposals.saveSettings": {
+    "customer_id": "uuid",
+    "enabled": "boolean",
+    "expected_revision": "number"
+  },
+  "proposals.settings": {
+    "customer_id": "uuid"
+  },
+  "providers.catalog": {
+    "customer_id": "uuid"
+  },
+  "providers.get": {
+    "customer_id": "uuid"
+  },
+  "providers.models": {
+    "credential_id": "uuid",
+    "customer_id": "uuid",
+    "provider": "provider"
+  },
+  "providers.removeBinding": {
+    "customer_id": "uuid",
+    "purpose": "configurablePurpose"
+  },
+  "providers.saveBinding": {
+    "credential_id": "uuid",
+    "customer_id": "uuid",
+    "fallback": "binding",
+    "model": "string",
+    "provider": "provider",
+    "purpose": "configurablePurpose"
+  },
+  "providers.syncCatalog": {
+    "credential_id": "uuid",
+    "customer_id": "uuid",
+    "expected_revision": "revision"
+  },
+  "routers.activateMember": {
+    "agent_id": "uuid",
+    "customer_id": "uuid",
+    "expected_agent_revision": "revision",
+    "id": "uuid",
+    "mode": "automatic|assisted"
+  },
+  "routers.archive": {
+    "customer_id": "uuid",
+    "expected_revision": "revision",
+    "id": "uuid"
+  },
+  "routers.create": {
+    "config": "routerConfig",
+    "customer_id": "uuid"
+  },
+  "routers.get": {
+    "customer_id": "uuid",
+    "id": "uuid"
+  },
+  "routers.list": {
+    "customer_id": "uuid"
+  },
+  "routers.operation": {
+    "active": "boolean",
+    "customer_id": "uuid",
+    "expected_owner_agent_id": "nullableUuid",
+    "expected_revision": "revision",
+    "id": "uuid",
+    "replace_current": "boolean"
+  },
+  "routers.test": {
+    "customer_id": "uuid",
+    "id": "uuid",
+    "last_sent_message": "nullableString",
+    "request_key": "uuid",
+    "sticky_agent_id": "nullableUuid",
+    "sticky_intent": "nullableString",
+    "text": "string"
+  },
+  "routers.update": {
+    "config": "routerConfig",
+    "customer_id": "uuid",
+    "expected_revision": "revision",
+    "id": "uuid"
+  },
+  "skills.catalog": {
+    "customer_id": "uuid"
+  },
+  "skills.composition": {
+    "customer_id": "uuid"
+  },
+  "skills.create": {
+    "active": "boolean",
+    "body": "string",
+    "customer_id": "uuid",
+    "description": "string",
+    "matcher": "matcher",
+    "name": "string"
+  },
+  "skills.decideNearMiss": {
+    "customer_id": "uuid",
+    "decision": "accept|ignore",
+    "expected_revision": "revisionZero",
+    "id": "uuid",
+    "phrase": "string",
+    "skill_revision": "revisionZero"
+  },
+  "skills.get": {
+    "customer_id": "uuid",
+    "id": "uuid"
+  },
+  "skills.importZip": {
+    "customer_id": "uuid",
+    "expected_revision": "revision",
+    "file_name": "string",
+    "id": "uuid"
+  },
+  "skills.install": {
+    "customer_id": "uuid",
+    "slug": "string",
+    "version_id": "uuid"
+  },
+  "skills.list": {
+    "customer_id": "uuid"
+  },
+  "skills.nearMisses": {
+    "customer_id": "uuid",
+    "skill_id": "uuid",
+    "status": "pending|accepted|ignored"
+  },
+  "skills.reference": {
+    "customer_id": "uuid",
+    "id": "uuid",
+    "path": "string",
+    "version_id": "uuid"
+  },
+  "skills.remove": {
+    "customer_id": "uuid",
+    "expected_revision": "revision",
+    "id": "uuid"
+  },
+  "skills.update": {
+    "active": "boolean",
+    "body": "string",
+    "customer_id": "uuid",
+    "description": "string",
+    "expected_revision": "revision",
+    "id": "uuid",
+    "matcher": "matcher",
+    "name": "string"
+  },
+  "skills.versions": {
+    "customer_id": "uuid",
+    "id": "uuid"
+  },
+  "styleAdjustments.list": {
+    "customer_id": "uuid"
+  },
+  "styleAdjustments.save": {
+    "adjustment": "styleAdjustment",
+    "customer_id": "uuid",
+    "enabled": "boolean",
+    "expected_revision": "revisionZero"
+  },
+  "uploads.complete": {
+    "customer_id": "uuid",
+    "id": "uuid"
+  },
+  "uploads.prepare": {
+    "byte_size": "number",
+    "caption": "string",
+    "customer_id": "uuid",
+    "description": "string",
+    "expected_revision": "revision",
+    "file_name": "string",
+    "kind": "knowledge|skill|file",
+    "mime_type": "string",
+    "name": "string",
+    "sha256": "sha256",
+    "skill_id": "uuid"
+  },
+  "usage.budget": {
+    "customer_id": "uuid"
+  },
+  "usage.get": {
+    "agent_id": "uuid",
+    "customer_id": "uuid",
+    "from": "datetime",
+    "purpose": "purpose",
+    "to": "datetime"
+  },
+  "usage.rates": {
+    "customer_id": "uuid"
+  },
+  "usage.reprice": {
+    "confirm": "true",
+    "customer_id": "uuid",
+    "expected_revision": "number",
+    "model": "string",
+    "provider": "provider"
+  },
+  "usage.saveBudget": {
+    "alarm_threshold_pct": "number",
+    "customer_id": "uuid",
+    "expected_revision": "number",
+    "mode": "off|warn|block",
+    "monthly_limit_usd": "nullableNumber"
+  },
+  "usage.saveRate": {
+    "audio_pricing": "audioPricing",
+    "cache_read_usd_per_million": "number",
+    "cache_write_usd_per_million": "number",
+    "customer_id": "uuid",
+    "expected_revision": "number",
+    "input_usd_per_million": "number",
+    "model": "string",
+    "output_usd_per_million": "number",
+    "provider": "provider"
+  }
+}

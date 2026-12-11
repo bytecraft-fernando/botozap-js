@@ -2,9 +2,9 @@ import { z, type ZodTypeAny } from "zod";
 import {
   AI_CONFIGURABLE_PURPOSES,
   AI_CREDENTIAL_PROVIDERS,
-  AI_OPERATIONS,
   AI_PURPOSES,
 } from "@botozap/sdk";
+import { AI_TOOL_OPERATIONS, aiOperationName, aiToolName, warnAiCatalog, type AiOperation } from "../ai-operations.js";
 import type { Register } from "../register.js";
 import { emptyOperationResult } from "../register.js";
 const uuid = z.string().uuid(),
@@ -452,7 +452,67 @@ const schemas: Record<string, ZodTypeAny> = {
     })
     .strict(),
 };
-const snake = (s: string) => s.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+/** Schema de um tipo de campo das operações de IA, ou `undefined` se o MCP não o conhece. */
+function fieldSchema(type: string): ZodTypeAny | undefined {
+  if (Object.hasOwn(schemas, type)) return schemas[type];
+  return type.includes("|") ? z.enum(type.split("|") as [string, ...string[]]) : undefined;
+}
+
+/** Paginação: schema fixo, qualquer que seja o tipo que o SDK declara. */
+const paginationSchemas: Record<string, ZodTypeAny> = {
+  page: z.number().int().positive(),
+  per_page: z.number().int().min(1).max(100),
+};
+
+/**
+ * Se o MCP monta o argumento pelo tipo que o SDK declara. Não monta no `file`,
+ * que vira `file_base64`, nem na paginação, que tem schema fixo.
+ */
+export function aiFieldUsesType(field: string): boolean {
+  return field !== "file" && !Object.hasOwn(paginationSchemas, field);
+}
+
+/** Campo de tipo que esta versão do MCP não conhece. */
+export type UnknownAiField = { field: string; type: string; optional: boolean };
+
+/**
+ * Entrada da ferramenta de uma operação de IA. Um campo de tipo que o MCP não
+ * conhece (de um SDK mais novo) sai da entrada se for opcional. Se for
+ * obrigatório, a ferramenta não tem como ser chamada, e `input` volta `null`.
+ */
+export function aiToolInput(op: AiOperation): { input: Record<string, ZodTypeAny> | null; unknown: UnknownAiField[] } {
+  const input: Record<string, ZodTypeAny> = {};
+  const unknown: UnknownAiField[] = [];
+  for (const [name, f] of Object.entries(op.fields)) {
+    if (name === "file") continue;
+    const schema = aiFieldUsesType(name) ? fieldSchema(f.type) : paginationSchemas[name];
+    if (!schema) {
+      unknown.push({ field: name, type: f.type, optional: f.optional });
+      continue;
+    }
+    input[name] = f.optional ? schema.optional() : schema;
+  }
+  if (op.shape === "multipart")
+    input.file_base64 = z
+      .string()
+      .min(1)
+      .max(op.group === "skills" ? 7 * 1024 * 1024 : 28 * 1024 * 1024)
+      .describe(
+        "Conteúdo base64 do arquivo autorizado; nunca um caminho do servidor MCP.",
+      );
+  return { input: unknown.some((f) => !f.optional) ? null : input, unknown };
+}
+
+/** As ferramentas de IA desta versão, com os avisos do que ficou de fora (uma vez por processo). */
+const AI_TOOLS = AI_TOOL_OPERATIONS.flatMap(({ op }) => {
+  const { input, unknown } = aiToolInput(op);
+  for (const f of unknown) {
+    const consequence = f.optional ? "o campo sai da entrada da ferramenta" : "a ferramenta fica de fora";
+    warnAiCatalog(`o campo ${f.field} de ${aiOperationName(op)} tem um tipo (${f.type}) que esta versão do MCP não conhece; ${consequence}.`);
+  }
+  return input ? [{ op, input }] : [];
+});
+
 export function registerAiTools(register: Register) {
   register(
     "control_conversation_agent",
@@ -468,28 +528,7 @@ export function registerAiTools(register: Register) {
       ),
     }),
   );
-  for (const op of AI_OPERATIONS) {
-    const input: Record<string, ZodTypeAny> = {};
-    for (const [name, f] of Object.entries(op.fields)) {
-      if (name === "file") continue;
-      let schema =
-        schemas[f.type] ??
-        (f.type.includes("|")
-          ? z.enum(f.type.split("|") as [string, ...string[]])
-          : undefined);
-      if (!schema) throw new Error(`Tipo IA não registrado: ${f.type}`);
-      if (name === "page") schema = z.number().int().positive();
-      if (name === "per_page") schema = z.number().int().min(1).max(100);
-      input[name] = f.optional ? schema.optional() : schema;
-    }
-    if (op.shape === "multipart")
-      input.file_base64 = z
-        .string()
-        .min(1)
-        .max(op.group === "skills" ? 7 * 1024 * 1024 : 28 * 1024 * 1024)
-        .describe(
-          "Conteúdo base64 do arquivo autorizado; nunca um caminho do servidor MCP.",
-        );
+  for (const { op, input } of AI_TOOLS) {
     const scope =
       op.scope ?? (op.method === "GET" ? "agents:read" : "agents:write");
     const output =
@@ -510,7 +549,7 @@ export function registerAiTools(register: Register) {
           ? z.object({ success: z.literal(true) })
           : z.object({ data: z.unknown() });
     register(
-      `ai_${snake(op.group)}_${snake(op.name)}`,
+      aiToolName(op),
       `${op.method} ${op.path}. ${scope}; chave live. ${op.description || `Operação ${op.name} sobre recursos do grupo ${op.group}.`} Use customer_id do cliente autorizado; não confunda com account_id. ${"page" in op.fields ? "Paginação por offset: page começa em 1; per_page aceita até 100 quando disponível. Use meta para acompanhar total_count/total_pages." : ""}`,
       input,
       output,

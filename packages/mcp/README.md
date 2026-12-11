@@ -23,7 +23,8 @@ expõem `{ error: { code, message, status } }` em `structuredContent`, sem
 credenciais.
 
 > **Status: preview público `0.x`.** Sem promessa de estabilidade de tools e
-> argumentos até a `1.0`; fixe a versão para integrações reproduzíveis.
+> argumentos até a `1.0`; fixe a versão para integrações reproduzíveis. A partir
+> da `1.0` vale a [política de compatibilidade](https://github.com/bytecraft-fernando/botozap-js/blob/main/COMPATIBILITY.md).
 
 ## Requisitos
 
@@ -31,12 +32,11 @@ credenciais.
 - Uma chave de API do BotoZap (gere em **/chaves** no painel).
 - **pnpm** (este monorepo usa pnpm exclusivamente).
 
-## Descoberta por permissão (próxima versão)
+## Descoberta por permissão
 
 A inicialização consulta `GET /v1/me` pelo SDK e anuncia somente as ferramentas
-permitidas pelos escopos e pelo ambiente da credencial. A API precisa oferecer
-esse endpoint antes de publicar o SDK e o MCP; erro de introspecção impede iniciar a
-sessão, sem fallback para o catálogo completo. Essa consulta não exige
+permitidas pelos escopos e pelo ambiente da credencial. Erro de introspecção impede
+iniciar a sessão, sem fallback para o catálogo completo. Essa consulta não exige
 `events:read`: o escopo só é necessário para o resource de Eventos.
 
 No stdio, o catálogo reflete a inicialização; reconecte após alterar escopos.
@@ -62,10 +62,12 @@ pessoa confirmou a ação. OAuth e a publicação no diretório ChatGPT são eta
 separadas.
 
 Para desenvolvimento: `buildServer` é assíncrono. Aguarde sua conclusão antes de
-conectar o transporte. Os testes de operação usam identidade previamente validada;
-os testes de descoberta exercitam o contrato real de introspecção com HTTP simulado.
+conectar o transporte. Importar o pacote como biblioteca (`buildServer` e os outros
+módulos de `dist/`) fica fora do contrato: o contrato é o binário e o protocolo.
+Os testes de operação usam identidade previamente validada; os testes de
+descoberta exercitam o contrato real de introspecção com HTTP simulado.
 
-## Compatibilidade das respostas e ordem de publicação
+## Compatibilidade das respostas
 
 Recibos de envio (`send_message`, `send_media_message`, `reply_to_conversation`)
 seguem a API: no WhatsApp trazem `wamid`; no Instagram, `wamid: null`, `channel:
@@ -79,9 +81,19 @@ identificou remoção de campo público na projeção final. O segredo HMAC de w
 continua disponível apenas em `create_webhook`. Conteúdo dinâmico de mensagens,
 metadados de contatos e payloads de IA preservam seus objetos de negócio.
 
-**Publique primeiro a API com `GET /v1/me` validado; só depois publique SDK e MCP.**
-Clientes que usam `npx @botozap/mcp` ou `pnpm dlx @botozap/mcp` sem versão podem
-receber a atualização imediatamente. Veja o [plano de release](../../docs/chatgpt-phase1-release.md)
+Campos de enum na saída (`status`, `type`, `role` e afins) anunciam no
+`outputSchema` os valores conhecidos e aceitam qualquer texto: um valor novo da API
+chega na resposta em vez de virar erro. Trate o valor desconhecido com um caso
+padrão. `outcome` e `retry` do erro estruturado seguem o mesmo formato; neles o SDK
+repassa só os valores que conhece, e o MCP aceita os que uma versão mais nova do SDK
+trouxer. Nas listas com um `type` que define o formato do item (ações de
+regra, itens de menu do Instagram, escopo da exportação), um tipo novo chega só com
+o campo `type`. Campos novos que o schema ainda não declara são removidos da saída.
+O perfil `assistant` (sessões OAuth do app no ChatGPT) mantém os schemas revisados
+no diretório.
+
+Clientes que usam `npx @botozap/mcp` ou `pnpm dlx @botozap/mcp` sem versão recebem
+cada versão nova assim que ela sai. Veja o [plano de release](../../docs/chatgpt-phase1-release.md)
 para a auditoria dos campos e as verificações por ambiente.
 
 ## Instalação
@@ -89,8 +101,16 @@ para a auditoria dos campos e as verificações por ambiente.
 O pacote pode ser executado diretamente do npm:
 
 ```bash
-pnpm dlx @botozap/mcp@0.2.6
+pnpm dlx @botozap/mcp
 ```
+
+Para receber só mudanças compatíveis, use `@botozap/mcp@1` a partir da `1.0`; ele
+recebe cada `1.x` nova. Na `0.x`, uma minor pode quebrar: fixe a versão exata
+(`pnpm dlx @botozap/mcp@<versão>`, a lista está no [CHANGELOG](./CHANGELOG.md)).
+O `dlx` e o `npx` resolvem as dependências sem lockfile, e a partir da `1.0` isso
+inclui o SDK. Para rodar sempre as mesmas versões, instale o MCP num projeto com
+lockfile, como diz a [política](https://github.com/bytecraft-fernando/botozap-js/blob/main/COMPATIBILITY.md#versões-entre-os-pacotes).
+Os exemplos abaixo usam a versão mais recente.
 
 Para desenvolver o monorepo localmente:
 
@@ -116,9 +136,15 @@ pnpm --filter @botozap/mcp test
 | `BOTOZAP_MCP_RATE_LIMIT_GLOBAL` | Remoto | `1200` | Teto global de requisições por minuto por processo. |
 | `BOTOZAP_MCP_TRUSTED_PROXY_CIDRS` | Remoto | vazio | CSV de CIDRs autorizados a alcançar `/mcp`; com Cloudflare, use somente as faixas oficiais e o rate limit passa a usar `CF-Connecting-IP`. |
 | `BOTOZAP_EVENT_BUS_DATABASE_URL` | Obrigatória no remoto | — | Conexão PostgreSQL de sessão que suporta `LISTEN/NOTIFY`. |
+| `BOTOZAP_MCP_UI_ENABLED` | Opcional | desligada | `true` liga as telas de MCP Apps (painel de revisão e afins), em stdio ou HTTP. Só aparecem para o cliente que negocia MCP Apps; veja [Intenção de envio e painel de revisão](#intenção-de-envio-e-painel-de-revisão). |
 
 Sem a configuração obrigatória do transporte escolhido, o servidor falha
 imediatamente com uma mensagem clara e sem imprimir o valor recebido.
+
+`OAUTH_ENABLED`, `OAUTH_ISSUER_URL`, `OAUTH_RESOURCE_URL`, `OPENAI_APPS_CHALLENGE`,
+`BOTOZAP_MCP_OAUTH_CLIENT_PROFILES`, `BOTOZAP_MCP_UI_ACCOUNTS` e
+`BOTOZAP_MCP_UI_DOMAIN` são usadas só pelo MCP remoto que o BotoZap opera. Fazem
+parte do serviço, não do contrato do pacote, e podem mudar em qualquer versão.
 
 ### Streamable HTTP (operador da plataforma)
 
@@ -134,7 +160,7 @@ BOTOZAP_MCP_HOST=0.0.0.0 \
 BOTOZAP_MCP_PORT=3001 \
 BOTOZAP_MCP_ALLOWED_HOSTS=mcp.botozap.com.br \
 BOTOZAP_EVENT_BUS_DATABASE_URL=postgresql://... \
-pnpm dlx @botozap/mcp@0.2.6
+pnpm dlx @botozap/mcp
 ```
 
 Bind em `0.0.0.0` ou `::` sem `BOTOZAP_MCP_ALLOWED_HOSTS` recusa o boot (fail-closed). Em `127.0.0.1`/`::1`/`localhost` a allowlist padrão de loopback é aplicada e o desenvolvimento local segue igual.
@@ -165,8 +191,8 @@ O processo mantém no máximo 1.000 sessões, 5 sessões por chave e 8 resources
 Eventos por sessão. `resources/unsubscribe` interrompe o consumo daquele
 resource; `DELETE /mcp` encerra a sessão e libera listeners/timers. Uma sessão
 que perde o transporte sem enviar `DELETE` é recolhida após 5 minutos sem
-request ativo (varredura a cada 30 s). Esses limites são conservadores para o
-preview `0.x` e podem mudar antes da `1.0`.
+request ativo (varredura a cada 30 s). Esses limites podem subir em qualquer
+versão; descer, só numa major ou por segurança.
 
 ## Usar com Claude Code
 
@@ -175,7 +201,7 @@ Via CLI:
 ```bash
 claude mcp add botozap \
   --env BOTOZAP_API_KEY=bz_live_suachaveaqui \
-  -- pnpm dlx @botozap/mcp@0.2.6
+  -- pnpm dlx @botozap/mcp
 ```
 
 Ou no JSON do MCP (`.mcp.json` do projeto ou config do usuário):
@@ -185,7 +211,7 @@ Ou no JSON do MCP (`.mcp.json` do projeto ou config do usuário):
   "mcpServers": {
     "botozap": {
       "command": "pnpm",
-      "args": ["dlx", "@botozap/mcp@0.2.6"],
+      "args": ["dlx", "@botozap/mcp"],
       "env": {
         "BOTOZAP_API_KEY": "bz_live_suachaveaqui"
       }
@@ -203,7 +229,7 @@ Edite `~/.cursor/mcp.json` (global) ou `.cursor/mcp.json` (no projeto):
   "mcpServers": {
     "botozap": {
       "command": "pnpm",
-      "args": ["dlx", "@botozap/mcp@0.2.6"],
+      "args": ["dlx", "@botozap/mcp"],
       "env": {
         "BOTOZAP_API_KEY": "bz_live_suachaveaqui"
       }
@@ -335,8 +361,8 @@ empacota com pnpm, verifica as dependências no próprio tarball e publica esse
 mesmo arquivo com `npm publish`. Publicação usa npm; instalação, build e pack
 continuam usando pnpm. `pnpm release:mcp --dry-run` valida sem publicar e aceita
 branches de revisão com alterações locais; a publicação real exige `main` limpa.
-Publique primeiro o SDK 0.10.0, depois a CLI 0.6.1 e o MCP 0.8.0: os dois
-tarballs dependem da versão exata do SDK, convertida de `workspace:*`.
+Publique primeiro o SDK, depois a CLI e o MCP: os dois tarballs dependem da
+versão do SDK, convertida de `workspace:*`.
 
 Não publique o diretório com outro empacotador: `workspace:*` pertence ao
 monorepo e precisa virar a versão do SDK no artefato. A versão 0.2.5 violou esse
@@ -387,6 +413,13 @@ inferências, promessas do operador, catálogo de modelos, execuções e uso. Sc
 `agents:read/write`; aprovação exige chave criada por
 owner/admin ainda autorizado. Prévia não envia WhatsApp. Não há carteira, créditos
 ou compra de vagas de IA. `ai_agents_diagnostic` devolve o diagnóstico do agente, o mesmo do painel (só lê, sem custo). O catálogo de provedores é só `openai` e `anthropic`: as entradas `ai_*` aceitam só esses dois (outro provedor responde `provider_not_enabled`). [Contratos e exemplos IA](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/ai.md).
+
+As ferramentas `ai_*` vêm das operações de IA do SDK instalado que esta versão do
+MCP classificou. Se o SDK for mais novo que o MCP, uma operação que o MCP ainda não
+classificou fica sem ferramenta, e um campo de tipo que ele não conhece sai da
+entrada (se o campo for obrigatório, a ferramenta fica de fora). Cada caso gera um
+aviso no stderr, e o servidor sobe com as demais ferramentas. Para ter a ferramenta
+nova, atualize o MCP.
 
 ### Tamanho e contrato dos retornos
 
@@ -440,10 +473,8 @@ O build inclui `dist/ui/review.html`, sem assets externos nem credenciais.
 dados fictícios. O pacote de plugin candidato está em `plugins/botozap`; não é
 uma publicação no diretório.
 
-API `/v1/me` **e suporte a idempotência** devem estar disponíveis antes de publicar
-os pacotes novos. Resultados terminais por chave expiram após 24h; uma tentativa
-desconhecida permanece pendente até reconciliação. Ver
-`docs/chatgpt-phase1-release.md` para a ordem de release e compatibilidade.
+Resultados terminais por chave expiram após 24h; uma tentativa desconhecida
+permanece pendente até reconciliação.
 
 Recusas confirmadas (`outcome: rejected`) liberam a chave. Aguarde o backoff ou
 corrija a causa e repita com a mesma chave; após liberação, outro payload é uma
@@ -539,7 +570,7 @@ A configuração opcional `BOTOZAP_MCP_OAUTH_CLIENT_PROFILES` aceita pares UUID:
 e948ea06-d925-41b6-980c-d7ea3538a4ac:assistant,1ec8fa7c-f51a-44dd-88b2-b5696bc0b627:assistant
 ```
 
-Os perfis válidos são `assistant` e `full`. `full` é uma opção explícita para clientes futuros que precisem do catálogo completo; não altera os scopes/rotas autorizados. A configuração é lida na criação da sessão/servidor e rejeita UUIDs, perfis ou duplicatas inválidos. O filtro vale no registro, na atualização de identidade e na execução: conhecer o nome de uma tool omitida não permite chamá-la. Nenhuma configuração foi aplicada a produção neste PR.
+Os perfis válidos são `assistant` e `full`. `full` é uma opção explícita para clientes futuros que precisem do catálogo completo; não altera os scopes/rotas autorizados. A configuração é lida na criação da sessão/servidor e rejeita UUIDs, perfis ou duplicatas inválidos. O filtro vale no registro, na atualização de identidade e na execução: conhecer o nome de uma tool omitida não permite chamá-la. O perfil `assistant` e essa variável são do MCP remoto que o BotoZap opera e ficam fora do contrato do pacote.
 
 ## Instagram — onda 2
 

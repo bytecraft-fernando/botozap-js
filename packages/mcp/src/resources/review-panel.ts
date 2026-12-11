@@ -1,10 +1,10 @@
-import {isToolAllowed,getToolPolicy} from '../permissions.js';
 import { uiContent, uiToolMetadata } from './versioned-ui.js';
 import { registerLivePanel } from './live-panel.js';
 import { registerGlobalPanel } from './global-panel.js';
 import { registerTemplatePanel } from "./template-panel.js";
 import { registerCasesPanel } from "./cases-panel.js";
 import { registerBookingPanel } from "./booking-panel.js";
+import { conversationCustomerId } from "./conversation-customer.js";
 import { randomUUID } from "node:crypto";
 /** Optional conversation review panel. No credential is embedded in its resource. */
 import { registerAppResource } from "@modelcontextprotocol/ext-apps/server";
@@ -14,7 +14,7 @@ import { BotoZapError } from "../client.js";
 import { z } from "zod";
 import type { Register } from "../register.js";
 import { registerGetChannelAccount } from "../tools/channel-accounts.js";
-import { conversationSchema, listCustomersResultSchema } from "../schemas.js";
+import { fullStageReviewReplyResultSchema, listCustomersResultSchema } from "../schemas.js";
 
 export const radarToolMetadata = () => uiToolMetadata('radar-cards');
 export const replyToolMetadata = () => uiToolMetadata('reply');
@@ -44,21 +44,12 @@ export function registerReviewPanel(server: McpServer, register: Register): void
     "stage_review_reply",
     "Prepara um rascunho editável no painel de revisão após confirmar acesso à conversa. Não envia mensagem.",
     { conversation_id: z.string().uuid(), text: z.string().min(1).max(4096) },
-    z.object({
-      customer_id: z.string().uuid(),
-      conversation: conversationSchema,
-      draft: z.object({ text: z.string(), idempotency_key: z.string().uuid() }).strict(),
-    }).strict(),
+    fullStageReviewReplyResultSchema,
     async (client, args, identity) => {
       const conversation = await client.conversations.get(String(args.conversation_id));
-      if(conversation.channel==='instagram'&&!isToolAllowed(getToolPolicy('get_channel_account'),identity))throw new BotoZapError('forbidden_scope','Esta autorização não permite consultar a conta de canal.',403);
-      const channelId=(conversation.channel_account as {id?:string}|null)?.id;
-      const number = conversation.channel === 'instagram' && channelId
-        ? await client.requestItem<{customer_id:string}>('GET', `/channel_accounts/${encodeURIComponent(channelId!)}`)
-        : conversation.phone_number_id ? await client.phoneNumbers.get(conversation.phone_number_id) : null;
-      if (!number) throw new BotoZapError('unsupported_channel', 'Conta de canal indisponível.', 422);
-      if (!number.customer_id) throw new BotoZapError("missing_customer", "Não foi possível confirmar o cliente desta conversa.", 422);
-      return { customer_id: number.customer_id, conversation, draft: { text: String(args.text), idempotency_key: randomUUID() } };
+      const customer_id = await conversationCustomerId(client, conversation, identity);
+      if (!customer_id) throw new BotoZapError("missing_customer", "Não foi possível confirmar o cliente desta conversa.", 422);
+      return { customer_id, conversation, draft: { text: String(args.text), idempotency_key: randomUUID() } };
     },
   );
   register(

@@ -86,8 +86,19 @@ exports[`MCP — send_media_message > anuncia o contrato de mídia e seus limite
     "additionalProperties": false,
     "properties": {
       "channel": {
+        "anyOf": [
+          {
+            "enum": [
+              "whatsapp",
+              "instagram",
+            ],
+            "type": "string",
+          },
+          {
+            "type": "string",
+          },
+        ],
         "description": "Canal do envio; ausente no WhatsApp.",
-        "type": "string",
       },
       "error": {
         "additionalProperties": false,
@@ -106,21 +117,35 @@ exports[`MCP — send_media_message > anuncia o contrato de mídia e seus limite
             "type": "integer",
           },
           "outcome": {
-            "enum": [
-              "rejected",
-              "accepted",
-              "unknown",
+            "anyOf": [
+              {
+                "enum": [
+                  "rejected",
+                  "accepted",
+                  "unknown",
+                ],
+                "type": "string",
+              },
+              {
+                "type": "string",
+              },
             ],
-            "type": "string",
           },
           "retry": {
-            "enum": [
-              "backoff",
-              "after_correction",
-              "reconcile_first",
-              "unknown",
+            "anyOf": [
+              {
+                "enum": [
+                  "backoff",
+                  "after_correction",
+                  "reconcile_first",
+                  "unknown",
+                ],
+                "type": "string",
+              },
+              {
+                "type": "string",
+              },
             ],
-            "type": "string",
           },
           "status": {
             "description": "Status HTTP; 0 quando não houve resposta HTTP.",
@@ -160,11 +185,18 @@ exports[`MCP — send_media_message > anuncia o contrato de mídia e seus limite
         "description": "Só em type='reaction': alvo e ação.",
         "properties": {
           "action": {
-            "enum": [
-              "react",
-              "unreact",
+            "anyOf": [
+              {
+                "enum": [
+                  "react",
+                  "unreact",
+                ],
+                "type": "string",
+              },
+              {
+                "type": "string",
+              },
             ],
-            "type": "string",
           },
           "emoji": {
             "type": "string",
@@ -212,16 +244,45 @@ exports[`MCP — send_media_message > anuncia o contrato de mídia e seus limite
         "type": "string",
       },
       "status": {
+        "anyOf": [
+          {
+            "enum": [
+              "sent",
+              "delivered",
+              "read",
+              "failed",
+            ],
+            "type": "string",
+          },
+          {
+            "type": "string",
+          },
+        ],
         "description": "Status inicial do envio.",
-        "type": "string",
       },
       "to": {
         "description": "Destinatário solicitado pelo cliente.",
         "type": "string",
       },
       "type": {
+        "anyOf": [
+          {
+            "enum": [
+              "reaction",
+              "interactive",
+              "text",
+              "image",
+              "video",
+              "audio",
+              "document",
+            ],
+            "type": "string",
+          },
+          {
+            "type": "string",
+          },
+        ],
         "description": "WhatsApp: só em reação. Instagram: text, interactive ou o tipo da mídia.",
-        "type": "string",
       },
       "wamid": {
         "description": "ID da Mensagem atribuído pelo WhatsApp/Meta; null fora do WhatsApp (use external_id).",
