@@ -251,6 +251,13 @@ test("tupla de valores que ganha valor no meio, muda a ordem, perde valor ou dei
   assert.match(lista[0], /atual: readonly string\[\]$/);
 });
 
+test("tupla de números segue a mesma regra: fora de ordem cai", () => {
+  const dias = (tupla) => normalizarDts(ts, BASE.replace('readonly ["default", "router"]', tupla));
+  assert.deepEqual(cabecalhos(conferirTiposSdk(ts, { base: dias("readonly [7, 30]"), atual: dias("readonly [30, 7]") })), [
+    "AI_PURPOSES (lista de valores: nenhum valor sai nem muda de lugar, e o novo entra no fim)",
+  ]);
+});
+
 test("parâmetro opcional do método que vira obrigatório cai", () => {
   assert.deepEqual(cabecalhos(conferir(["list(params?: ListConversationsParams)", "list(params: ListConversationsParams)"])), [
     "client.conversations.list (aceita a chamada antiga e devolve o que cabia no retorno antigo)",

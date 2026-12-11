@@ -12,8 +12,9 @@
 //   valor só entra;
 // - tupla de literais exportada (`PLAN_ERROR_CODES`): valor só entra, e no fim;
 //   nenhum sai nem muda de lugar. Os tipos que derivam dela ganham o valor junto,
-//   também numa resposta fechada (o `code` que o `isPlanError` estreita, o
-//   `AiEnabledProvider` do `AI_CREDENTIAL_PROVIDERS`);
+//   também onde a base os marca como resposta: o `code` que o `isPlanError`
+//   estreita, e o `AiEnabledProvider` do `AI_CREDENTIAL_PROVIDERS` nas entradas de
+//   IA que uma leitura reaproveita num `Omit` (veja `sentidos`);
 // - método do cliente, função e construtor: a assinatura nova aceita a chamada
 //   antiga e devolve o que cabia no retorno antigo, com parâmetros comparados no
 //   sentido certo (sem a bivariância que o TypeScript dá aos métodos).
