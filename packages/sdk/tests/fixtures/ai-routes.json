@@ -614,5 +614,29 @@
   {
     "method": "DELETE",
     "path": "/ai/files/:id"
+  },
+  {
+    "method": "GET",
+    "path": "/ai/voice"
+  },
+  {
+    "method": "PUT",
+    "path": "/ai/voice"
+  },
+  {
+    "method": "PATCH",
+    "path": "/ai/voice"
+  },
+  {
+    "method": "POST",
+    "path": "/ai/voice/revalidate"
+  },
+  {
+    "method": "DELETE",
+    "path": "/ai/voice"
+  },
+  {
+    "method": "GET",
+    "path": "/ai/voice/voices"
   }
 ]

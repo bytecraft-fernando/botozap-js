@@ -86,11 +86,14 @@ classify([
   "operator.metrics", "operator.promises", "evolution.get",
   "styleAdjustments.list",
   "files.list", "files.get",
+  "voice.get",
 ], READ);
 
 // Reads that contact a configured provider or execute a remote inference/query.
 classify([
   "providers.models",
+  // #2101: lista as vozes na ElevenLabs com a chave do Cliente.
+  "voice.voices",
 ], READ_EXTERNAL);
 
 // Additive changes confined to BotoZap's account-scoped state.
@@ -119,6 +122,7 @@ classify([
   "providers.syncCatalog",
   "proposals.analyze", "knowledge.search", "knowledge.searchDiagnostics",
   "uploads.prepare", "uploads.complete",
+  "voice.revalidate",
 ], WRITE_EXTERNAL);
 
 // Account state whose replacement, deletion, approval, activation, or commit can
@@ -141,6 +145,8 @@ classify([
   "knowledge.conversationPermission", "knowledge.syncCatalog", "styleAdjustments.save",
   // Arquivos do agente (#1447): a edição vale na hora para os agentes publicados; apagar é de vez.
   "files.update", "files.remove",
+  // Voz das respostas (#2101): o modelo e a chave guardada mudam a fala do agente.
+  "voice.setModel", "voice.remove",
 ], DESTRUCTIVE);
 
 // Irreversible effects crossing the account boundary: sending messages/notices,
@@ -156,6 +162,9 @@ classify([
   // resume_agent=true hands the conversation back to the AI agent, which then
   // answers the WhatsApp/Instagram contact on its own.
   "cases.update",
+  // Voz das respostas (#2101): troca a chave guardada (a anterior se perde) e valida a nova
+  // na ElevenLabs.
+  "voice.saveKey",
 ], DESTRUCTIVE_EXTERNAL);
 
 /**
@@ -179,6 +188,9 @@ const IDEMPOTENT_WRITES = new Set<string>([
   "eligibility.saveSettings", "eligibility.saveChannel", "eligibility.revokeAuthorization",
   "styleAdjustments.save",
   "files.update", "files.remove",
+  // voice.saveKey fica de fora: cada gravação volta a validação para pendente e chama a
+  // ElevenLabs de novo, e a repetição pode rebaixar uma chave já validada.
+  "voice.setModel", "voice.remove",
 ]);
 
 /**

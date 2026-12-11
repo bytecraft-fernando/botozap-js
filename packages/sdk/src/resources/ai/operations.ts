@@ -3900,4 +3900,103 @@ export const AI_OPERATIONS: readonly AiOperation[] = [
       },
     },
   },
+  // #2101 voz das respostas (ElevenLabs, chave do Cliente): appended so existing indexes stay stable.
+  {
+    group: "voice",
+    name: "get",
+    method: "GET",
+    path: "/ai/voice",
+    shape: "item",
+    description:
+      "A voz das respostas do Cliente: modelo, final da chave (last4), revisão e a última validação na ElevenLabs (validation_status pending/valid/invalid, last_error e last_error_message). null quando nunca configurada; 404 not_found para Cliente de outra Conta. A chave nunca volta.",
+    fields: {
+      customer_id: {
+        type: "uuid",
+        optional: false,
+      },
+    },
+  },
+  {
+    group: "voice",
+    name: "saveKey",
+    method: "PUT",
+    path: "/ai/voice",
+    shape: "item",
+    description:
+      "Grava ou troca a chave da ElevenLabs do Cliente (no Vault) e a valida na hora; a resposta traz o resultado da validação, nunca a chave. pending quando a ElevenLabs não respondeu: valide de novo com revalidate. Vale a última gravação (sem expected_revision); se outra gravação ou a remoção chegar durante a validação, 409 revision_conflict: leia com get antes de repetir. Repetir a mesma chave valida de novo. Pelo OAuth, recusado: só pelo painel ou por chave de API.",
+    fields: {
+      customer_id: {
+        type: "uuid",
+        optional: false,
+      },
+      key: {
+        type: "secret",
+        optional: false,
+      },
+    },
+  },
+  {
+    group: "voice",
+    name: "setModel",
+    method: "PATCH",
+    path: "/ai/voice",
+    shape: "item",
+    description:
+      "Troca o modelo da voz: eleven_flash_v2_5 (padrão, mais rápido e metade do preço), eleven_multilingual_v2, eleven_v4_turbo ou eleven_v4 (melhor qualidade). Sem chave cadastrada, 404 not_found.",
+    fields: {
+      customer_id: {
+        type: "uuid",
+        optional: false,
+      },
+      model: {
+        type: "voiceModel",
+        optional: false,
+      },
+    },
+  },
+  {
+    group: "voice",
+    name: "revalidate",
+    method: "POST",
+    path: "/ai/voice/revalidate",
+    shape: "item",
+    description:
+      "Valida de novo, na ElevenLabs, a chave guardada (sem mandá-la outra vez) e responde a configuração. Se a ElevenLabs não responder, validation_status fica como estava e last_error diz o porquê: só valeu com valid e last_error null. Sem chave, 404 not_found; a chave trocada ou removida durante a validação, 409 revision_conflict.",
+    fields: {
+      customer_id: {
+        type: "uuid",
+        optional: false,
+      },
+    },
+  },
+  {
+    group: "voice",
+    name: "remove",
+    method: "DELETE",
+    path: "/ai/voice",
+    shape: "empty",
+    description:
+      "Apaga a configuração e a chave guardada; 404 not_found quando não havia. Pelo OAuth, recusado: só pelo painel ou por chave de API.",
+    fields: {
+      customer_id: {
+        type: "uuid",
+        optional: false,
+      },
+    },
+  },
+  {
+    group: "voice",
+    name: "voices",
+    method: "GET",
+    path: "/ai/voice/voices",
+    shape: "item",
+    description:
+      "As vozes da conta ElevenLabs do Cliente (voice_id, name, category, preview_url), lidas com a chave dele, até 500. Sem chave, 409 voice_not_configured. Recusa da ElevenLabs: 422 auth_failed, missing_permissions, voice_quota_exceeded, voice_not_found ou voice_request_refused; 429 voice_rate_limited (sem Retry-After). ElevenLabs fora do ar ou resposta inesperada: 502 provider_unavailable ou invalid_response; demora: 504 timeout. 404 not_found para Cliente de outra Conta.",
+    fields: {
+      customer_id: {
+        type: "uuid",
+        optional: false,
+      },
+    },
+  },
 ];

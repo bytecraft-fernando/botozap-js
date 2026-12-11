@@ -37,6 +37,7 @@ const CONFIRMED = [
   "botozap ai providers remove-binding",
   "botozap ai knowledge remove",
   "botozap ai skills remove",
+  "botozap ai voice remove",
   "botozap ai followups cancel-promise",
   "botozap ai routers archive",
   "botozap ai eligibility revoke-authorization",
@@ -263,7 +264,7 @@ describe("operação sem corpo de resposta responde { success: true }", () => {
     "botozap billing slots cancel": { canceled: true },
   };
   const noBody = leaves().filter(({ path }) =>
-    path in previous || ["botozap calendar disconnect", "botozap contact-fields delete", "botozap ai files remove"].includes(path));
+    path in previous || ["botozap calendar disconnect", "botozap contact-fields delete", "botozap ai files remove", "botozap ai voice remove"].includes(path));
 
   it.each(noBody.map((leaf) => [leaf.path, leaf] as const))("%s", async (path, leaf) => {
     const out = vi.spyOn(process.stdout, "write").mockImplementation(() => true);

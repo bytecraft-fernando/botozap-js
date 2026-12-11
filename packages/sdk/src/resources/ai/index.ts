@@ -2,6 +2,9 @@ import type { Known } from "../../types.js";
 import type { BotoZap } from "../../client.js";
 import type { OffsetList } from "../../types.js";
 import type {
+  AiVoice,
+  AiVoiceModel,
+  AiVoiceSettings,
   AiAgentFile,
   AiAgentFileDetail,
   AiAgentFilePatch,
@@ -1283,8 +1286,41 @@ export class AiFilesResource {
     return uploadArtifact<AiAgentFile>(this.client, { ...input, kind: "file" });
   }
 }
+/**
+ * A voz das respostas (#2101): a chave da conta ElevenLabs do Cliente, o modelo e a última validação.
+ * A ElevenLabs cobra o uso direto na conta dela. A chave nunca volta; gravar e remover não passam pelo OAuth.
+ */
+export class AiVoiceResource {
+  /** @internal Use o recurso que o `BotoZap` já monta, como `client.ai.voice`. */
+  constructor(private readonly client: BotoZap) {}
+  /** GET /ai/voice — `null` quando nunca configurada. */
+  get(input: AiScope): Promise<AiVoiceSettings | null> {
+    return request(this.client, named("voice", "get"), input);
+  }
+  /** PUT /ai/voice — grava ou troca a chave e valida na hora; confira `validation_status`. */
+  saveKey(input: AiScope & { key: string }): Promise<AiVoiceSettings> {
+    return request(this.client, named("voice", "saveKey"), input);
+  }
+  /** PATCH /ai/voice — troca o modelo da voz. */
+  setModel(input: AiScope & { model: AiVoiceModel }): Promise<AiVoiceSettings> {
+    return request(this.client, named("voice", "setModel"), input);
+  }
+  /** POST /ai/voice/revalidate — valida de novo a chave guardada. */
+  revalidate(input: AiScope): Promise<AiVoiceSettings> {
+    return request(this.client, named("voice", "revalidate"), input);
+  }
+  /** DELETE /ai/voice — apaga a configuração e a chave guardada. */
+  remove(input: AiScope): Promise<void> {
+    return request(this.client, named("voice", "remove"), input);
+  }
+  /** GET /ai/voice/voices — as vozes da conta ElevenLabs do Cliente. */
+  voices(input: AiScope): Promise<AiVoice[]> {
+    return request(this.client, named("voice", "voices"), input);
+  }
+}
 export class Ai {
   readonly uploads: AiUploadsResource;
+  readonly voice: AiVoiceResource;
   readonly files: AiFilesResource;
   readonly agents: AiAgentsResource;
   readonly credentials: AiCredentialsResource;
@@ -1310,6 +1346,7 @@ export class Ai {
   /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {
     this.uploads = new AiUploadsResource(client);
+    this.voice = new AiVoiceResource(client);
     this.files = new AiFilesResource(client);
     this.agents = new AiAgentsResource(client);
     this.credentials = new AiCredentialsResource(client);
