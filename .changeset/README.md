@@ -9,3 +9,5 @@ para versionar os pacotes públicos (`@botozap/sdk`, `@botozap/cli`, `@botozap/m
   depois do `pnpm changeset version`, pelo roteiro de
   [`docs/publicacao.md`](../docs/publicacao.md). A candidata (`X.Y.Z-rc.N`) sai do
   modo pre (`pnpm changeset pre enter rc`), na dist-tag `next`.
+- O `pnpm changeset publish` não se usa: ele publica as pastas sem os gates, e o
+  `prepublishOnly` dos pacotes o recusa.

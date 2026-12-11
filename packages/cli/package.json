@@ -33,7 +33,7 @@
     "dev": "tsc -p tsconfig.json --watch",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "prepublishOnly": "pnpm run build",
+    "prepublishOnly": "node -e \"console.error('Este pacote sai pelo roteiro de docs/publicacao.md (pnpm release:preparar, na raiz do repositório). O publish na pasta do pacote não passa pelos gates.'); process.exit(1)\"",
     "start": "node dist/index.js"
   },
   "dependencies": {
