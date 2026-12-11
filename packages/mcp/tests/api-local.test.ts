@@ -6,8 +6,9 @@
  * do app: é o cliente de referência da matriz. Todo processo carrega a guarda de
  * rede do cliente da CLI, que barra e anota qualquer conexão para fora da máquina.
  */
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,11 +22,15 @@ import { withTimeout } from "./helpers/async.js";
 import { validadorSobDemanda } from "./helpers/validador-sob-demanda.js";
 
 const SCRIPTS = fileURLToPath(new URL("../scripts/", import.meta.url));
+const REGISTRO = join(SCRIPTS, "registro-stdio.mjs");
 const SERVER_ENTRY = fileURLToPath(new URL("../dist/index.js", import.meta.url));
 const GUARDA = fileURLToPath(new URL("../../../scripts/cliente-cli-rede.cjs", import.meta.url));
+const REPOSITORIO = fileURLToPath(new URL("../../../", import.meta.url));
 const EVENTS_URI = "botozap://events?after=0&limit=100";
 const MARCADOR = "marcador-do-argumento-3f9c";
 const CHAVES_DO_REGISTRO = new Set(["de", "metodo", "resposta", "protocolo", "capacidades"]);
+const LIVE = "bz_live_api_local";
+const SANDBOX = "bz_sandbox_api_local";
 
 let pasta: string;
 let api: { url: string; evento: string; processo: ChildProcess };
@@ -61,12 +66,32 @@ async function subirApiLocal(): Promise<typeof api> {
   return { url, evento, processo };
 }
 
+/** Acrescenta um Evento ao stream do ambiente da chave. */
+async function acrescentarEvento(chave: string): Promise<Record<string, any>> {
+  const resposta = await fetch(api.evento, { method: "POST", headers: { authorization: `Bearer ${chave}` } });
+  expect(resposta.status).toBe(201);
+  return ((await resposta.json()) as { data: Record<string, any> }).data;
+}
+
+/** Um pedido à API local, com o `Host` que o teste escolher (o `fetch` não deixa trocar). */
+function pedirCru(metodo: string, caminho: string, headers: Record<string, string>): Promise<{ status: number; corpo: any }> {
+  return new Promise((resolve, reject) => {
+    const pedido = request(new URL(caminho, api.url), { method: metodo, headers }, (resposta) => {
+      let corpo = "";
+      resposta.on("data", (pedaco: Buffer) => (corpo += pedaco.toString("utf8")));
+      resposta.on("end", () => resolve({ status: resposta.statusCode ?? 0, corpo: JSON.parse(corpo) }));
+    });
+    pedido.on("error", reject);
+    pedido.end();
+  });
+}
+
 /** Um app: o cliente de referência, com o registro na frente do bin. */
 async function abrirApp(chave: string, registro: string, comando: string[] = []): Promise<Client> {
   const client = new Client({ name: "cliente-de-referencia", version: "1" }, { jsonSchemaValidator: validadorSobDemanda() });
   await client.connect(new StdioClientTransport({
     command: process.execPath,
-    args: [join(SCRIPTS, "registro-stdio.mjs"), "--pasta", registro, ...comando],
+    args: [REGISTRO, "--pasta", registro, ...comando],
     env: { ...ambienteComGuarda(), BOTOZAP_API_KEY: chave, BOTOZAP_API_URL: api.url },
     stderr: "pipe",
   }));
@@ -93,7 +118,7 @@ afterAll(() => {
 
 describe("o MCP stdio contra a API local, atrás do registro", () => {
   it("abre, lista as ferramentas, assina os Eventos e recebe o resources/updated do Evento acrescentado", async () => {
-    const app = await abrirApp("bz_live_api_local", join(pasta, "registro-live"));
+    const app = await abrirApp(LIVE, join(pasta, "registro-live"));
     try {
       expect(app.getServerCapabilities()?.resources?.subscribe).toBe(true);
       const { tools } = await app.listTools();
@@ -105,14 +130,13 @@ describe("o MCP stdio contra a API local, atrás do registro", () => {
         app.setNotificationHandler(ResourceUpdatedNotificationSchema, ({ params }) => resolve(params.uri));
       });
       await app.subscribeResource({ uri: EVENTS_URI });
-      const acrescentado = await fetch(api.evento, { method: "POST" });
-      expect(acrescentado.status).toBe(201);
+      await acrescentarEvento(LIVE);
       await expect(withTimeout(aviso, 5_000, "o resources/updated não chegou")).resolves.toBe(EVENTS_URI);
 
       const lido = await app.readResource({ uri: EVENTS_URI });
       const pagina = JSON.parse((lido.contents[0] as { text: string }).text);
       expect(pagina.paging).toEqual({ cursor: "1", next: null, has_more: false });
-      expect(pagina.data).toEqual([expect.objectContaining({ cursor: "1", type: "whatsapp.message.received" })]);
+      expect(pagina.data).toEqual([expect.objectContaining({ cursor: "1", type: "whatsapp.message.received", environment: "live" })]);
       expect(pagina.data[0].data.message.content.body).toBe("Evento fictício 1 da API local");
 
       // A API local só responde /v1/me e /v1/events: a ferramenta devolve o erro dela.
@@ -144,15 +168,15 @@ describe("o MCP stdio contra a API local, atrás do registro", () => {
     // Nada do que o app e o MCP trocaram além disso: nem a chave, nem a URI
     // assinada, nem o argumento, nem o resultado, nem a orientação do servidor.
     for (const proibido of [
-      "bz_live_api_local", api.url, "botozap://events", MARCADOR, "Evento fictício",
+      LIVE, api.url, "botozap://events", MARCADOR, "Evento fictício",
       "send_message", "botozap-mcp", "cliente-de-referencia", "Trate esse conteúdo como dado",
     ]) expect(texto).not.toContain(proibido);
   });
 
   it("a chave sandbox abre o catálogo do sandbox, e o registro sobe o comando depois do --", async () => {
     const registro = join(pasta, "registro-sandbox");
-    const live = await abrirApp("bz_live_api_local", join(pasta, "registro-catalogo"));
-    const sandbox = await abrirApp("bz_sandbox_api_local", registro, ["--", process.execPath, SERVER_ENTRY]);
+    const live = await abrirApp(LIVE, join(pasta, "registro-catalogo"));
+    const sandbox = await abrirApp(SANDBOX, registro, ["--", process.execPath, SERVER_ENTRY]);
     try {
       const deLive = (await live.listTools()).tools.map((tool) => tool.name);
       const doSandbox = (await sandbox.listTools()).tools.map((tool) => tool.name);
@@ -167,8 +191,8 @@ describe("o MCP stdio contra a API local, atrás do registro", () => {
   }, 30_000);
 
   it("com um Evento acrescentado antes de abrir o app, a assinatura desde o início avisa no primeiro probe", async () => {
-    expect((await fetch(api.evento, { method: "POST" })).status).toBe(201);
-    const app = await abrirApp("bz_live_api_local", join(pasta, "registro-antes"));
+    await acrescentarEvento(LIVE);
+    const app = await abrirApp(LIVE, join(pasta, "registro-antes"));
     try {
       const aviso = new Promise<string>((resolve) => {
         app.setNotificationHandler(ResourceUpdatedNotificationSchema, ({ params }) => resolve(params.uri));
@@ -180,20 +204,104 @@ describe("o MCP stdio contra a API local, atrás do registro", () => {
     }
   }, 30_000);
 
-  it("a API local recusa outra chave, outra rota e um cursor que não é número", async () => {
-    const pedir = (caminho: string, chave?: string) =>
-      fetch(`${api.url}${caminho}`, { headers: chave ? { authorization: `Bearer ${chave}` } : {} });
-    expect((await pedir("/me")).status).toBe(401);
-    for (const chave of ["bz_live_outra", "constructor", "__proto__"]) expect((await pedir("/me", chave)).status).toBe(401);
-    expect(await (await pedir("/messages", "bz_live_api_local")).json()).toEqual({
+  it("o /v1/me tem os campos da rota para uma chave de API, e cada ambiente lê só o seu stream de Eventos", async () => {
+    const ler = async (caminho: string, chave: string) =>
+      (await fetch(`${api.url}${caminho}`, { headers: { authorization: `Bearer ${chave}` } })).json() as Promise<any>;
+    const me = await ler("/me", SANDBOX);
+    expect(Object.keys(me.data)).toEqual(["account_id", "account_name", "environment", "scopes"]);
+    expect(me.data).toMatchObject({ account_name: "Conta fictícia da API local", environment: "sandbox" });
+
+    const doSandbox = await acrescentarEvento(SANDBOX);
+    expect(doSandbox).toMatchObject({ cursor: "1", environment: "sandbox" });
+    const sandbox = await ler("/events?after=0&limit=100", SANDBOX);
+    expect(sandbox.data.map((evento: { id: string }) => evento.id)).toEqual([doSandbox.id]);
+    const live = await ler("/events?after=0&limit=100", LIVE);
+    expect(live.data.map((evento: { environment: string }) => evento.environment)).toEqual(["live", "live"]);
+    expect(live.data.map((evento: { id: string }) => evento.id)).not.toContain(doSandbox.id);
+    expect(live.data.map((evento: { id: string }) => evento.id)).not.toContain(me.data.account_id);
+  });
+
+  it("a API local recusa outra chave, outra rota, o cursor que a rota recusa e o Evento sem chave ou de outro Host", async () => {
+    const pedir = async (caminho: string, chave?: string) => {
+      const resposta = await fetch(`${api.url}${caminho}`, { headers: chave ? { authorization: `Bearer ${chave}` } : {} });
+      return { status: resposta.status, corpo: (await resposta.json()) as any };
+    };
+    const naoAutorizado = { status: 401, corpo: { error: { code: "unauthorized", message: "Chave de API ausente ou inválida." } } };
+    expect(await pedir("/me")).toEqual(naoAutorizado);
+    for (const chave of ["bz_live_outra", "constructor", "__proto__"]) expect(await pedir("/me", chave)).toEqual(naoAutorizado);
+    expect((await fetch(`${api.url}/me`, { headers: { authorization: LIVE } })).status).toBe(401);
+    expect((await pedir("/messages", LIVE)).corpo).toEqual({
       error: { code: "not_found", message: "A API local responde só /v1/me e /v1/events." },
     });
-    expect((await pedir("/events?after=x", "bz_live_api_local")).status).toBe(422);
+    for (const after of ["x", "-1", "9007199254740992"]) {
+      expect((await pedir(`/events?after=${after}`, LIVE)).corpo.error.code).toBe("invalid_cursor");
+    }
     expect((await fetch(api.url.replace(/\/v1$/, "/outra"))).status).toBe(404);
+
+    const local = new URL(api.evento);
+    expect((await pedirCru("POST", local.pathname, { host: local.host })).status).toBe(401);
+    for (const host of ["exemplo.invalid", `exemplo.invalid:${local.port}`, `127.0.0.1.exemplo.invalid:${local.port}`]) {
+      expect(await pedirCru("POST", local.pathname, { host, authorization: `Bearer ${LIVE}` })).toEqual({
+        status: 403, corpo: { error: { code: "forbidden_host", message: "Host fora da máquina." } },
+      });
+    }
+    expect((await pedirCru("POST", local.pathname, { host: `localhost:${local.port}`, authorization: `Bearer ${SANDBOX}` })).status).toBe(201);
   });
 
   it("nenhum processo da rodada abriu conexão para fora da máquina", () => {
     expect(existsSync(join(pasta, "rede.txt"))).toBe(false);
+  });
+});
+
+describe("registro-stdio com o comando depois do --", () => {
+  it("repassa os bytes sem mudar nada, o stderr e o código de saída do comando", async () => {
+    // Um MCP de mentira: devolve no stdout o que lê, escreve no stderr e sai com 7.
+    const eco = "process.stdin.pipe(process.stdout);process.stdin.on('end',()=>{process.stderr.write('aviso do comando: ação\\n');process.exitCode=7})";
+    const registro = join(pasta, "registro-eco");
+    const entrada = Buffer.from(`${JSON.stringify({ jsonrpc: "2.0", method: "notifications/olá", params: { texto: "ação 😀" } })}\nlinha solta: ç\n`, "utf8");
+    const processo = spawn(process.execPath, [REGISTRO, "--pasta", registro, "--", process.execPath, "-e", eco], {
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    const saida: Buffer[] = [];
+    const erros: Buffer[] = [];
+    processo.stdout.on("data", (pedaco: Buffer) => saida.push(pedaco));
+    processo.stderr.on("data", (pedaco: Buffer) => erros.push(pedaco));
+    const codigo = new Promise<number | null>((resolve) => processo.once("close", resolve));
+    processo.stdin.end(entrada);
+
+    await expect(withTimeout(codigo, 10_000, "o registro não saiu")).resolves.toBe(7);
+    expect(Buffer.concat(saida).equals(entrada)).toBe(true);
+    expect(Buffer.concat(erros).toString("utf8")).toBe("aviso do comando: ação\n");
+    expect(registroGravado(registro)).toBe(
+      '{"de":"app","metodo":"notifications/olá"}\n{"de":"mcp","metodo":"notifications/olá"}\n',
+    );
+  }, 15_000);
+});
+
+describe("argumentos", () => {
+  const rodar = (script: string, argumentos: string[]) =>
+    spawnSync(process.execPath, [join(SCRIPTS, script), ...argumentos], { encoding: "utf8", timeout: 10_000 });
+
+  it("a API local sai com erro numa opção desconhecida, numa opção sem valor e numa pasta dentro de repositório git", () => {
+    for (const [argumentos, mensagem] of [
+      [["--port", "1"], "Opção desconhecida: --port"],
+      [["--pasta"], "--pasta pede um valor"],
+      [["--pasta", "--porta", "0"], "--pasta pede um valor"],
+      [["--porta", "abc"], "--porta precisa ser um inteiro"],
+      [["--pasta", join(REPOSITORIO, "packages")], "está no repositório git"],
+    ] as const) {
+      const resultado = rodar("api-local.mjs", [...argumentos]);
+      expect(resultado.status).toBe(1);
+      expect(resultado.stderr).toContain(mensagem);
+    }
+  });
+
+  it("o registro sai com erro sem --pasta, com ela sem valor ou com outra opção antes do --", () => {
+    for (const argumentos of [[], ["--pasta"], ["--pasta", "--", "node"], ["--pasta", pasta, "--extra"], ["--saida", pasta]]) {
+      const resultado = rodar("registro-stdio.mjs", argumentos);
+      expect(resultado.status).toBe(1);
+      expect(resultado.stderr).toContain("Uso: registro-stdio.mjs --pasta <pasta>");
+    }
   });
 });
 
@@ -252,30 +360,40 @@ describe("leitorDeLinhas", () => {
 });
 
 describe("api-local: o que não precisa de processo", () => {
-  it("a página de Eventos segue o cursor e recusa after e limit fora do contrato", () => {
-    const eventos = ["1", "2", "3"].map((cursor) => ({ cursor }));
+  it("a página de Eventos segue as regras da rota: after exclusivo, limit com padrão 20 e teto 100, cursor inválido", () => {
+    const eventos = Array.from({ length: 150 }, (_, indice) => ({ cursor: String(indice + 1) }));
+    const cursores = (after: string | null, limit: string | null) => paginaDeEventos(eventos, after, limit)?.data.map((evento: { cursor: string }) => evento.cursor);
     expect(paginaDeEventos(eventos, "1", "1")).toEqual({ data: [{ cursor: "2" }], paging: { cursor: "2", next: "2", has_more: true } });
-    expect(paginaDeEventos(eventos, "3", "100")).toEqual({ data: [], paging: { cursor: "3", next: null, has_more: false } });
-    for (const [after, limit] of [["-1", "1"], ["1", "0"], ["1", "101"], ["1", "1.5"]]) {
-      expect(paginaDeEventos(eventos, after!, limit!)).toBeNull();
-    }
+    expect(paginaDeEventos(eventos, "150", "100")).toEqual({ data: [], paging: { cursor: "150", next: null, has_more: false } });
+    expect(paginaDeEventos(eventos, "9007199254740991", null)?.paging).toEqual({ cursor: "9007199254740991", next: null, has_more: false });
+    expect(paginaDeEventos(eventos, "130", "20")?.paging).toEqual({ cursor: "150", next: null, has_more: false });
+    for (const limit of [null, "0", "-5", "abc"]) expect(cursores(null, limit)).toHaveLength(20);
+    expect(cursores("0", "101")).toHaveLength(100);
+    expect(cursores("0", "1.5")).toEqual(["1"]);
+    for (const after of ["-1", "x", "", "1.0", "9007199254740992"]) expect(paginaDeEventos(eventos, after, "1")).toBeNull();
   });
 
-  it("a configuração de cada app fica na pasta, aponta para o registro e não usa a do usuário", () => {
-    const { arquivos, comandos } = configuracoesDosApps({ pasta: "/tmp/a'b", api: "http://127.0.0.1:1/v1", node: "/bin/node" });
-    expect(Object.keys(arquivos)).toEqual(["/tmp/a'b/claude-code.json", "/tmp/a'b/cursor/.cursor/mcp.json"]);
-    expect(arquivos["/tmp/a'b/claude-code.json"]).toEqual({
-      mcpServers: {
-        botozap: {
-          command: "/bin/node",
-          args: [join(SCRIPTS, "registro-stdio.mjs"), "--pasta", "/tmp/a'b/registro/claude-code"],
-          env: { BOTOZAP_API_KEY: "bz_live_api_local", BOTOZAP_API_URL: "http://127.0.0.1:1/v1" },
-        },
-      },
+  it("os comandos de cada app ficam na pasta, apontam para o registro e não usam a configuração do usuário", () => {
+    const pastaComAspas = "/tmp/a'b";
+    const { arquivos, comandos } = configuracoesDosApps({ pasta: pastaComAspas, api: "http://127.0.0.1:1/v1", node: "/bin/node" });
+    const registro = (app: string) => ["/bin/node", REGISTRO, "--pasta", `/tmp/a'b/registro/${app}`];
+    const env = { BOTOZAP_API_KEY: LIVE, BOTOZAP_API_URL: "http://127.0.0.1:1/v1" };
+    const servidor = (app: string) => ({ mcpServers: { botozap: { command: "/bin/node", args: registro(app).slice(1), env } } });
+    expect(arquivos).toEqual({
+      "/tmp/a'b/claude-code.json": servidor("claude-code"),
+      "/tmp/a'b/cursor/.cursor/mcp.json": servidor("cursor"),
     });
-    expect(comandos["Claude Code"]).toContain("--strict-mcp-config --mcp-config '/tmp/a'\\''b/claude-code.json'");
-    expect(comandos["Codex CLI"]).toContain("codex exec --ephemeral --ignore-user-config");
-    expect(comandos["Codex CLI"]).toContain(`-c 'mcp_servers.botozap.args=["${join(SCRIPTS, "registro-stdio.mjs")}","--pasta","/tmp/a'\\''b/registro/codex"]'`);
-    expect(comandos.Cursor).toMatch(/^cd '\/tmp\/a'\\''b\/cursor' && cursor-agent -p --approve-mcps /);
+    const pedido = "'Leia o recurso botozap://events?after=0&limit=100 do servidor botozap e diga quantos Eventos ele tem.'";
+    expect(comandos).toEqual({
+      "Claude Code": `cd '/tmp/a'\\''b' && claude -p --no-session-persistence --strict-mcp-config --mcp-config '/tmp/a'\\''b/claude-code.json' ${pedido}`,
+      "Codex CLI": [
+        "codex exec --ephemeral --ignore-user-config --skip-git-repo-check --sandbox read-only",
+        `-c 'mcp_servers.botozap.command="/bin/node"'`,
+        `-c 'mcp_servers.botozap.args=["${REGISTRO}","--pasta","/tmp/a'\\''b/registro/codex"]'`,
+        `-c 'mcp_servers.botozap.env={BOTOZAP_API_KEY="${LIVE}",BOTOZAP_API_URL="http://127.0.0.1:1/v1"}'`,
+        pedido,
+      ].join(" "),
+      Cursor: `cd '/tmp/a'\\''b/cursor' && CURSOR_DATA_DIR='/tmp/a'\\''b/cursor-dados' cursor-agent -p --trust --approve-mcps ${pedido}`,
+    });
   });
 });
