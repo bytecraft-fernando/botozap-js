@@ -59,6 +59,8 @@ nada sai. Ele recusa:
   - um caminho do manifesto que não está no tarball: `main`, `module`, `types`, `typings`, cada `bin`
     (como objeto ou texto) e cada alvo do `exports`, em qualquer profundidade. O alvo do `exports`
     precisa começar com `./`, e um alvo com `*` precisa casar com pelo menos um arquivo;
+  - na CLI e no MCP, o SDK pedido por outra coisa que não `^<versão do SDK desta pasta>`: a versão
+    exata, `*`, uma faixa mais larga ou o SDK fora das dependências;
 - uma versão que já está no registro com outros bytes;
 - uma versão que puxaria para trás a `latest` ou, num rc, a `next`;
 - uma versão que já está no registro igual, mas com a dist-tag do canal apontando para outra versão;
@@ -75,9 +77,15 @@ do MCP, espera aparecer no registro o SDK de que cada um depende, com o conteúd
 cada `npm publish`, confere o arquivo outra vez. Depois, lê o `dist.integrity` do registro e o compara
 com o arquivo.
 
-O pnpm empacota e o npm publica. O `pnpm pack` troca o `workspace:*` pela versão do SDK no tarball. Uma
-pasta publicada direto pelo npm levaria o `workspace:*`, como aconteceu na 0.2.5 do MCP. O `npm publish`
-de um `.tgz` sobe os bytes do arquivo e não roda o `prepublishOnly`.
+O pnpm empacota e o npm publica. O `pnpm pack` troca o `workspace:^` da CLI e do MCP pela faixa
+`^<versão do SDK>` no tarball. Uma pasta publicada direto pelo npm levaria o `workspace:^`, como levou o
+`workspace:*` na 0.2.5 do MCP. O `npm publish` de um `.tgz` sobe os bytes do arquivo e não roda o
+`prepublishOnly`.
+
+Toda versão nova do SDK sobe também a CLI e o MCP, numa patch, porque o `.changeset/config.json` liga o
+`updateInternalDependents: "always"`. Sem isso, numa patch só do SDK, o Changesets não sobe os dois (a
+versão nova cabe na faixa), e a CLI e o MCP sairiam na mesma versão com outra faixa no tarball: o
+publicar recusaria a versão que já está no registro com outros bytes.
 
 ## Roteiro
 
@@ -172,7 +180,8 @@ pnpm release:verificar <pasta>
 O consumidor instala as três versões exatas do registro, sem override. Ele confere:
 
 - que o lockfile tem o `integrity` validado de cada pacote;
-- que a CLI e o MCP resolvem o SDK publicado junto;
+- que a CLI e o MCP resolvem do registro um SDK da faixa que pedem: o publicado junto ou um mais novo da
+  mesma faixa;
 - os imports ESM e CJS, os exports, os tipos e os bins;
 - a CLI em script e um cliente MCP real.
 
