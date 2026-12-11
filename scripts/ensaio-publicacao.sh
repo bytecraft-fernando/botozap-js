@@ -3,6 +3,10 @@
 # preparar, o publicar e o verificar do scripts/publicar.mjs, os mesmos do
 # docs/publicacao.md, contra um Verdaccio só desta rodada:
 #
+#   - ele trabalha numa cópia do commit atual, uma worktree na pasta da rodada,
+#     e o checkout de quem roda não muda. Se houver changeset pendente, a cópia
+#     roda o `pnpm changeset version` e grava o resultado num commit local, como
+#     o PR chore(release) vai fazer: o ensaio publica as versões que vão sair;
 #   - o Verdaccio escuta só em 127.0.0.1, sem uplink: o @botozap/* existe só
 #     nele, e ele não fala com nenhum outro registro;
 #   - o npm e o pnpm usam um npmrc da rodada (NPM_CONFIG_USERCONFIG), com o
@@ -14,7 +18,7 @@
 #     da máquina; uma conexão barrada reprova o ensaio;
 #   - no fim, ou se o ensaio for interrompido (Ctrl-C, SIGTERM, SIGHUP), o
 #     Verdaccio e o passo em andamento param, com os processos filhos, e a
-#     pasta da rodada é apagada.
+#     cópia e a pasta da rodada são apagadas.
 #
 # As dependências de terceiros do consumidor do verificar vêm do registro
 # padrão, por leitura, como no gate:tarballs.
@@ -28,7 +32,12 @@ set -m
 
 VERDACCIO=7.1.3
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [[ -n "$(git -C "$RAIZ" status --porcelain)" ]]; then
+  echo "a árvore tem alterações: o ensaio publica o commit atual, rode de um checkout limpo" >&2
+  exit 1
+fi
 ENSAIO="$(mktemp -d "${TMPDIR:-/tmp}/botozap-ensaio.XXXXXX")"
+COPIA="$ENSAIO/copia"
 PORTA="$(node -e 'const s = require("node:net").createServer(); s.listen(0, "127.0.0.1", () => { console.log(s.address().port); s.close(); })')"
 REGISTRO="http://127.0.0.1:$PORTA/"
 
@@ -36,12 +45,17 @@ VERDACCIO_PID=""
 PASSO_PID=""
 
 encerrar() {
-  trap - EXIT INT TERM HUP
+  # O pnpm repassa o Ctrl-C e o SIGTERM ao script: o segundo sinal chega aqui e
+  # não pode interromper a limpeza.
+  trap '' INT TERM HUP
+  trap - EXIT
   local pid
   for pid in $PASSO_PID $VERDACCIO_PID; do
     kill -TERM -- "-$pid" 2>/dev/null || true
     wait "$pid" 2>/dev/null || true
   done
+  cd "$RAIZ"
+  git worktree remove --force "$COPIA" 2>/dev/null || true
   rm -rf "$ENSAIO"
 }
 trap encerrar EXIT
@@ -100,9 +114,21 @@ export NPM_CONFIG_USERCONFIG="$ENSAIO/npmrc"
 # uma conexão barrada sem relação com a publicação.
 export NPM_CONFIG_UPDATE_NOTIFIER=false
 
-cd "$RAIZ"
+# A cópia do commit atual. Com changeset pendente, ela faz o que o PR
+# chore(release) vai fazer, num commit que só existe nela.
+passo git -C "$RAIZ" worktree add --quiet --detach "$COPIA" HEAD
+cd "$COPIA"
+passo pnpm install --frozen-lockfile --prefer-offline
+passo pnpm changeset version
+if [[ -n "$(git status --porcelain)" ]]; then
+  echo "Changesets pendentes: a cópia rodou o pnpm changeset version, como o PR chore(release) vai fazer."
+  passo git add --all
+  passo git -c user.name=ensaio -c user.email=ensaio@127.0.0.1 -c commit.gpgsign=false \
+    commit --quiet --message "ensaio: pnpm changeset version"
+fi
+
 passo node scripts/publicar.mjs preparar --saida "$ENSAIO/pacotes"
-passo env CLIENTE_CLI_REDE="$ENSAIO/rede.log" NODE_OPTIONS="--require $RAIZ/scripts/cliente-cli-rede.cjs" \
+passo env CLIENTE_CLI_REDE="$ENSAIO/rede.log" NODE_OPTIONS="--require $COPIA/scripts/cliente-cli-rede.cjs" \
   node scripts/publicar.mjs publicar "$ENSAIO/pacotes"
 passo node scripts/publicar.mjs verificar "$ENSAIO/pacotes"
 
