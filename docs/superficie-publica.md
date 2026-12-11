@@ -1115,7 +1115,7 @@ só vê as ferramentas dos seus escopos.
 | `ai_voice_get` | `customer_id` | — | `data`, `error` | leitura, idempotente | completo |
 | `ai_voice_remove` | `customer_id` | — | `success`, `error` | destrutiva, idempotente | completo |
 | `ai_voice_revalidate` | `customer_id` | — | `data`, `error` | fora da Conta | completo |
-| `ai_voice_save_key` | `customer_id`, `key` | — | `data`, `error` | destrutiva, idempotente | completo |
+| `ai_voice_save_key` | `customer_id`, `key` | — | `data`, `error` | destrutiva, fora da Conta | completo |
 | `ai_voice_set_model` | `customer_id`, `model` | — | `data`, `error` | destrutiva, idempotente | completo |
 | `ai_voice_voices` | `customer_id` | — | `data`, `error` | leitura, idempotente, fora da Conta | completo |
 | `archive_journey` | `id`, `version` | — | `data`, `error` | destrutiva, idempotente, fora da Conta | completo |

@@ -3,6 +3,7 @@ import {
   AI_CONFIGURABLE_PURPOSES,
   AI_CREDENTIAL_PROVIDERS,
   AI_PURPOSES,
+  AI_VOICE_MODELS,
 } from "@botozap/sdk";
 import { AI_TOOL_OPERATIONS, aiOperationName, aiToolName, warnAiCatalog, type AiOperation } from "../ai-operations.js";
 import type { Register } from "../register.js";
@@ -326,7 +327,7 @@ const schemas: Record<string, ZodTypeAny> = {
   uuidList: z.array(uuid).max(100),
   evolutionDays: z.union([z.literal(7), z.literal(30), z.literal(90)]),
   styleAdjustment: z.enum(["sem_travessao_longo"]),
-  voiceModel: z.enum(["eleven_flash_v2_5", "eleven_multilingual_v2", "eleven_v4_turbo", "eleven_v4"]),
+  voiceModel: z.enum(AI_VOICE_MODELS),
   queueStatus: z.string().regex(/^[a-z_]{1,40}$/),
   queueSearch: z.string().trim().max(100),
   queueCursor: z.string().max(400),

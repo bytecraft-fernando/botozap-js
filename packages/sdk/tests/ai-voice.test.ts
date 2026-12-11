@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { AI_OPERATIONS, AI_VOICE_MODELS, BotoZap } from "../src/index.js";
 
-/** A voz das respostas (#2101) no SDK: as rotas, onde vai o Cliente e a recusa local do modelo fora da lista. */
+/** A voz das respostas (#2101) no SDK: as rotas, onde vai o Cliente e a lista de modelos. */
 const customer = "11111111-1111-4111-8111-111111111111";
 function client(handler: (url: string, init?: RequestInit) => Response) {
   const fetch = vi.fn<typeof globalThis.fetch>(async (target, init) => handler(String(target), init));

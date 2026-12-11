@@ -19,7 +19,7 @@ export const AI_CONFIRM: Readonly<Record<string, string>> = {
   "knowledge.remove": "Isto remove a fonte de conhecimento.",
   "skills.remove": "Isto remove a skill.",
   "files.remove": "Isto remove o arquivo da biblioteca do agente.",
-  "voice.remove": "Isto remove a chave da ElevenLabs guardada no BotoZap. A conta na ElevenLabs não muda.",
+  "voice.remove": "Isto remove a chave da ElevenLabs guardada no BotoZap e o modelo escolhido (uma chave nova volta ao padrão). A conta na ElevenLabs não muda.",
   "followups.cancelPromise": "Isto cancela o retorno prometido.",
   "routers.archive": "Isto desativa e arquiva o roteador (o histórico fica).",
   "eligibility.revokeAuthorization":

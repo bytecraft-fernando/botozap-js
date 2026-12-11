@@ -82,19 +82,24 @@ explícita. Não há fallback para uma chave de plataforma.
 
 ## Voz das respostas
 
-`voice` guarda a chave da conta ElevenLabs do Cliente, para o agente responder em
-áudio (#2101). A ElevenLabs cobra o uso direto na conta dela. Uma configuração por
+`voice` guarda a chave da conta ElevenLabs do Cliente (#2101), base da resposta em
+áudio do agente, que chega numa próxima atualização da API. A ElevenLabs cobra o uso
+direto na conta dela. Uma configuração por
 Cliente: `get` (ou `null`), `saveKey` (grava ou troca a chave e valida na hora),
 `setModel`, `revalidate`, `remove` e `voices` (as vozes da conta, lidas com a chave
 dele). As respostas trazem só `last4`, o estado da validação (`pending`, `valid`,
 `invalid`), `last_error` e `last_error_message`, nunca a chave. `pending` quer dizer
 que a ElevenLabs não respondeu: valide de novo com `revalidate`. No `revalidate` sem
 resposta, o estado fica como estava e `last_error` diz o porquê: a validação só valeu
-com `valid` e `last_error` nulo. Vale a última gravação (sem `expected_revision`), e
-Cliente de outra Conta responde 404. Na lista de vozes, a recusa da ElevenLabs chega
+com `valid` e `last_error` nulo. `valid` confirma a chave pela leitura das vozes; a
+permissão de fala é conferida quando o agente fala. Vale a última gravação (sem
+`expected_revision`): se outra gravação ou a remoção chegar durante a validação de
+`saveKey` ou `revalidate`, a resposta é 409 `revision_conflict`; leia com `get` antes de
+repetir. Cliente de outra Conta responde 404. Na lista de vozes, a recusa da ElevenLabs chega
 como 422 (`auth_failed`, `missing_permissions`, `voice_quota_exceeded`,
 `voice_not_found`, `voice_request_refused`) ou 429 `voice_rate_limited`, sem
-`Retry-After`. Modelos:
+`Retry-After`; ElevenLabs fora do ar, 502 `provider_unavailable` ou `invalid_response`,
+e demora, 504 `timeout`. Modelos:
 `eleven_flash_v2_5` (padrão), `eleven_multilingual_v2`, `eleven_v4_turbo` e
 `eleven_v4` (`AI_VOICE_MODELS`). Gravar e remover a chave não passam pelo OAuth: só
 pelo painel ou por chave de API. A chave precisa da fala (Text to Speech) e da

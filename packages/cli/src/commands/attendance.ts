@@ -35,12 +35,16 @@ export async function readInput(
     throw new Error("O arquivo deve conter um objeto JSON.");
   return value as Input;
 }
+/** O ID da linha; a voz da ElevenLabs (#2101) vem com `voice_id`. */
+const ID_COLUMN = { header: "ID", key: "id", format: (id: unknown, row: Input) => String(id ?? row.voice_id ?? "") };
 function display(value: unknown, format: string) {
-  if (format === "json") return printJson(value ?? { success: true });
+  // Só a resposta sem corpo vira `{ success: true }`; o `null` da API (ex.: `ai voice get` sem
+  // configuração) sai como `null`, como a API devolve.
+  if (format === "json") return printJson(value === undefined ? { success: true } : value);
   if (value === undefined) return printLine("Operação concluída.");
   if (Array.isArray(value))
     return printTable(value, [
-      { header: "ID", key: "id" },
+      ID_COLUMN,
       { header: "NOME", key: "name" },
       { header: "TÍTULO", key: "title" },
     ]);
