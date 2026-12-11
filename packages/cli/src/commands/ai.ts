@@ -1,7 +1,7 @@
 import { readFile, stat } from "node:fs/promises";
 import { basename } from "node:path";
 import type { Command } from "commander";
-import { AI_CONFIGURABLE_PURPOSES, AI_OPERATIONS } from "@botozap/sdk";
+import { AI_CONFIGURABLE_PURPOSES, AI_OPERATIONS, type AiOperation } from "@botozap/sdk";
 import { operation } from "./attendance.js";
 const kebab = (value: string) =>
   value.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
@@ -23,7 +23,40 @@ export const AI_CONFIRM: Readonly<Record<string, string>> = {
   "eligibility.revokeAuthorization":
     "Isto revoga a autorização na hora: resposta ainda não admitida para envio não sai.",
 };
-/** Every command maps to one declared /ai endpoint; inputs preserve exact revisions. */
+/** Arquivar com volta não pede `--yes` (ver `AI_CONFIRM`). */
+const AI_REVERSIBLE: ReadonlySet<string> = new Set(["agents.archive", "memory.archiveEntry"]);
+/** Nome que apaga, remove, cancela, revoga, desconecta, limpa, arquiva ou afins. */
+const DESTRUCTIVE_NAME =
+  /^(delete|remove|cancel|revoke|disconnect|clear|archive|purge|reset|destroy|wipe|erase|drop|truncate)(-|$)/;
+/** Comandos próprios da CLI dentro dos grupos de IA, fora do catálogo do SDK. */
+const OWN_SUBCOMMANDS: Readonly<Record<string, readonly string[]>> = { files: ["upload"] };
+
+/**
+ * Aviso da confirmação de uma operação. Uma operação que chega com um SDK mais
+ * novo, sem texto próprio em `AI_CONFIRM`, pede `--yes` se o método (DELETE) ou o
+ * nome disser que ela apaga.
+ */
+function confirmationFor(op: AiOperation): string | undefined {
+  const key = `${op.group}.${op.name}`;
+  if (key in AI_CONFIRM || AI_REVERSIBLE.has(key)) return AI_CONFIRM[key];
+  if (op.method === "DELETE" || DESTRUCTIVE_NAME.test(kebab(op.name)))
+    return `Isto executa ai ${kebab(op.group)} ${kebab(op.name)}, que pode não ter volta.`;
+  return undefined;
+}
+
+/** Já existe um subcomando com este nome (o commander recusa nome repetido). */
+const taken = (parent: Command, name: string) =>
+  parent.commands.some((command) => command.name() === name);
+/**
+ * Every command maps to one declared /ai endpoint; inputs preserve exact revisions.
+ *
+ * Os comandos saem do `AI_OPERATIONS` do SDK instalado. Com `@botozap/sdk` em
+ * `^1`, um SDK mais novo traz operações e tipos de campo que esta versão da CLI
+ * não conhece: as operações viram comandos (os comandos `ai` crescem com o SDK),
+ * e o campo de tipo novo segue sem validação local, para o SDK e a API validarem.
+ * Uma operação ou um grupo com o nome de um comando próprio da CLI fica de fora:
+ * o commander recusa nome repetido, e isso derrubaria a CLI inteira.
+ */
 export function registerAi(program: Command) {
   const root = program
     .command("ai")
@@ -42,10 +75,13 @@ export function registerAi(program: Command) {
     ["action"],
   );
   for (const group of new Set(AI_OPERATIONS.map((o) => o.group))) {
+    if (taken(root, kebab(group))) continue;
     const command = root
       .command(kebab(group))
       .description(`Operações de ${group}`);
     for (const op of AI_OPERATIONS.filter((o) => o.group === group)) {
+      const name = kebab(op.name);
+      if (OWN_SUBCOMMANDS[group]?.includes(name) || taken(command, name)) continue;
       const required = Object.entries(op.fields)
         .filter(([, v]) => !v.optional)
         .map(([k]) => k);
@@ -57,7 +93,7 @@ export function registerAi(program: Command) {
           : required;
       operation(
         command,
-        kebab(op.name),
+        name,
         `${op.method} ${op.path}. ${op.description} Campos: ${Object.keys(
           op.fields,
         )
@@ -94,7 +130,7 @@ export function registerAi(program: Command) {
         fields,
         {
           maxBytes: 1024 * 1024,
-          confirm: AI_CONFIRM[`${group}.${op.name}`],
+          confirm: confirmationFor(op),
           validate(input) {
             for (const [name, field] of Object.entries(op.fields)) {
               const value = input[name];
