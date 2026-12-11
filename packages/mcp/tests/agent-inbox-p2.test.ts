@@ -9,7 +9,7 @@ const click=(label:string)=>{const b=[...document.querySelectorAll('button')].fi
 it('acknowledged critical alert and eight paused conversations populate compact inline and full lists',async()=>{
  const screen=mountCases(document.body,{call:vi.fn(),context:vi.fn(async()=>{})});screen.bootstrap(casesStage('cases-p2'));
  await vi.waitFor(()=>expect(document.body.dataset.state).toBe('Alerta crítico'));
- expect(document.body.textContent).toContain('Reconhecido');expect(document.body.textContent).toContain('8 precisam de você');expect(document.querySelectorAll('.case-row')).toHaveLength(3);expect(document.body.textContent).toContain('+55 11 98966-9559');expect(document.body.textContent).toContain('Preciso remarcar');
+ expect(document.body.textContent).toContain('Reconhecido');expect(document.body.textContent).toContain('8 precisam de você');expect(document.querySelectorAll('.case-row')).toHaveLength(3);expect(document.body.textContent).toContain('+55 11 12345-6789');expect(document.body.textContent).toContain('Preciso remarcar');
  screen.setMode('fullscreen');await vi.waitFor(()=>expect(document.querySelectorAll('.case-row')).toHaveLength(8));expect(document.querySelector('.case-row')?.textContent).toContain('Crítico');expect(document.body.textContent).not.toContain('Confira o contexto');
 });
 it('opens authorized history/composer and resumes only after explicit confirmation, once',async()=>{
@@ -22,7 +22,7 @@ it('opens authorized history/composer and resumes only after explicit confirmati
 it('failed conversation authorization leaves the inbox and never mutates',async()=>{
  const call=vi.fn(async()=>({isError:true,structuredContent:{error:{message:'Sem permissão'}}}));mountCases(document.body,{call,context:vi.fn(async()=>{})}).bootstrap(casesStage('cases-p2'));click('Revisar conversa');await vi.waitFor(()=>expect(document.body.textContent).toContain('Sem permissão'));expect(document.querySelector('#draft')).toBeNull();expect(call).toHaveBeenCalledOnce();
 });
-it('formats phones centrally without modifying other identities',()=>{expect(formatPhone('+5511989669559')).toBe('+55 11 98966-9559');expect(formatPhone('551132345678')).toBe('+55 11 3234-5678');expect(formatPhone('Marina Oliveira')).toBe('Marina Oliveira');expect(formatPhone('@samia')).toBe('@samia');expect(formatPhone('+12025550123')).toBe('+12025550123');});
+it('formats phones centrally without modifying other identities',()=>{expect(formatPhone('+5511123456789')).toBe('+55 11 12345-6789');expect(formatPhone('551132345678')).toBe('+55 11 3234-5678');expect(formatPhone('Marina Oliveira')).toBe('Marina Oliveira');expect(formatPhone('@samia')).toBe('@samia');expect(formatPhone('+12025550123')).toBe('+12025550123');});
 it.each([0,1,2])('daily customer count %s is human and hides timezone identifiers',async count=>{
  const stage=casesStage('cases-p3');stage.structuredContent.usage={unique_contacts_today:count,timezone:'America/Sao_Paulo'};mountCases(document.body,{call:vi.fn(),context:vi.fn(async()=>{})}).bootstrap(stage);
  await vi.waitFor(()=>expect(document.body.textContent).toContain(count===0?'Nenhum cliente atendido hoje':count===1?'1 cliente atendido hoje':'2 clientes atendidos hoje'));

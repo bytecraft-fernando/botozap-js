@@ -5,9 +5,9 @@ import {contactLabel,contactAddress,formatPhone} from '../web/ui-helpers.js';
 import {reviewerContract as fixture} from './fixtures/app-reviewer.js';
 beforeEach(()=>{document.body.innerHTML='';HTMLElement.prototype.scrollIntoView=vi.fn();});
 it('prefers name, username and formatted phone without displaying BSUID or IGSID as phone',()=>{
- expect(contactLabel({name:'Sâmia',username:'samia',phone:'5511989669559'})).toBe('Sâmia');
+ expect(contactLabel({name:'Sâmia',username:'samia',phone:'5511123456789'})).toBe('Sâmia');
  expect(contactLabel({name:'BR.188abc',username:'samia'})).toBe('@samia');
- expect(contactLabel({phone:'5511989669559'})).toBe('+55 11 98966-9559');
+ expect(contactLabel({phone:'5511123456789'})).toBe('+55 11 12345-6789');
  expect(contactAddress({wa_id:'BR.188abc'})).toBe('');expect(formatPhone('1784000000000000')).toBe('');
 });
 it.each([0,2,10])('review of identity %s never sends before explicit confirmation',async index=>{
