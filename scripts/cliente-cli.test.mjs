@@ -8,6 +8,8 @@ import {
   comandos,
   problemasDaVarredura,
   problemasDoJson,
+  problemasDoRecibo,
+  RECIBO,
   tipo,
   vazamentos,
 } from "./cliente-cli.mjs";
@@ -47,16 +49,35 @@ test("o tipo do comando sai dos pedidos que chegaram à API", () => {
   assert.equal(tipo([GET, POST]), "escrita");
 });
 
-test("a leitura tem de sair com 0, e só os comandos locais ficam sem chamar a API", () => {
+test("leitura e escrita saem com 0, e só os comandos locais ficam sem chamar a API", () => {
   const recusada = { status: 1, stdout: "", stderr: ERRO };
+  const certa = { status: 0, stdout: "{}", stderr: "" };
   assert.deepEqual(problemasDaVarredura("contacts list", recusada, [GET]), ["a leitura não saiu com 0"]);
-  assert.deepEqual(problemasDaVarredura("contacts create", recusada, [POST]), []);
+  assert.deepEqual(problemasDaVarredura("contacts create", recusada, [POST]), ["a escrita não saiu com 0"]);
+  assert.deepEqual(problemasDaVarredura("contacts create", certa, [POST]), []);
   assert.match(problemasDaVarredura("contacts update", recusada, [])[0], /^não chegou à API/);
-  assert.deepEqual(problemasDaVarredura("config path", { status: 0, stdout: "{}", stderr: "" }, []), []);
+  assert.deepEqual(problemasDaVarredura("config path", certa, []), []);
   assert.deepEqual(problemasDaVarredura("config set", recusada, []), ["o comando local não saiu com 0"]);
-  assert.deepEqual(problemasDaVarredura("login", { status: 0, stdout: "{}", stderr: "" }, [GET]), [
-    "está em LOCAIS e chamou a API",
+  assert.deepEqual(problemasDaVarredura("login", certa, [GET]), ["está em LOCAIS e chamou a API"]);
+});
+
+test("a escrita de ESCRITAS_COM_ERRO sai com o erro esperado, e só com ele", () => {
+  const erro = (code) => ({ status: 1, stdout: "", stderr: JSON.stringify({ error: { code, message: "x", status: 0 } }) });
+  assert.deepEqual(problemasDaVarredura("ai files upload", erro("upload_transport_error"), [POST]), []);
+  assert.deepEqual(problemasDaVarredura("ai files upload", erro("error"), [POST]), [
+    "está em ESCRITAS_COM_ERRO com upload_transport_error, e saiu com 1 e error",
   ]);
+  assert.deepEqual(problemasDaVarredura("ai files upload", { status: 0, stdout: "{}", stderr: "" }, [POST]), [
+    "está em ESCRITAS_COM_ERRO com upload_transport_error, e saiu com 0",
+  ]);
+});
+
+test("o envio que sai com 0 imprime o recibo da API", () => {
+  const envio = [{ metodo: "POST", caminho: "/api/v1/messages" }];
+  const saida = (stdout) => ({ status: 0, stdout, stderr: "" });
+  assert.deepEqual(problemasDoRecibo(saida(JSON.stringify(RECIBO, null, 2)), envio), []);
+  assert.deepEqual(problemasDoRecibo(saida('{ "id": "ref-envio" }'), envio), ["o stdout não é o recibo da API"]);
+  assert.deepEqual(problemasDoRecibo(saida("{}"), [{ metodo: "POST", caminho: "/api/v1/contacts" }]), []);
 });
 
 test("os campos do JSON de entrada vão com o tipo fixado, sem correção", () => {

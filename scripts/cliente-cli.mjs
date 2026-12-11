@@ -5,8 +5,9 @@
 //   - Varredura: todo comando roda com `-o json`. A lista sai da árvore de
 //     comandos da própria CLI instalada (`dist/program.js`), então comando novo
 //     entra sozinho. Os pedidos que chegam à API falsa separam a leitura (só GET)
-//     da escrita. A leitura tem de sair com 0, o JSON no stdout e nada no stderr.
-//     Qualquer comando, com 0, só JSON no stdout; com 1, stdout vazio e o erro em
+//     da escrita. Leitura e escrita saem com 0, só o JSON no stdout e nada no
+//     stderr, e o envio imprime o recibo da API. Só as escritas de
+//     ESCRITAS_COM_ERRO saem com 1, com o code esperado: stdout vazio e o erro em
 //     `{ "error": { "code", "message", "status" } }` no stderr.
 //   - O JSON de entrada leva o tipo de cada campo fixado em EXEMPLOS, e a
 //     varredura não o corrige: o campo que a CLI aceitava e passa a recusar
@@ -27,9 +28,22 @@ import { createServer } from "node:http";
 import { availableParallelism, tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 
 /** Comandos que não chamam a API: saem com 0, como a leitura. Os demais têm de chegar a ela. */
 export const LOCAIS = new Set(["config get", "config path", "config set", "login"]);
+
+/**
+ * As escritas que saem com erro contra a API falsa, com o `code` esperado. As
+ * demais saem com 0, como a leitura. O motivo, nas três: o SDK só manda o arquivo
+ * ao armazenamento por https (`putArtifact`), e a API falsa é http. O upload
+ * preparado aponta para uma porta https fechada da máquina, e o PUT falha.
+ */
+export const ESCRITAS_COM_ERRO = {
+  "ai files upload": "upload_transport_error",
+  "ai knowledge upload": "upload_transport_error",
+  "ai skills import-zip": "upload_transport_error",
+};
 
 /**
  * Argumentos para os comandos que não chegam à API só com os automáticos: os
@@ -206,23 +220,40 @@ export function tipo(pedidos) {
   return pedidos.every((pedido) => pedido.metodo === "GET") ? "leitura" : "escrita";
 }
 
+const SUJEITO = { leitura: "a leitura", escrita: "a escrita", local: "o comando local" };
 const NAO_CHEGOU =
   "não chegou à API: argumento ou campo do JSON de entrada que a CLI aceitava e passou a recusar é quebra; " +
   "o que é novo entra em EXEMPLOS";
 
 /**
- * O que a varredura reprova num comando, pelo tipo dele: a leitura e o comando
- * local saem com 0; a escrita pode sair com 1, porque a resposta genérica da API
- * falsa não serve a todo método (o recibo do envio, o upload). Vazio quando passa.
+ * O que a varredura reprova num comando, pelo tipo dele: todo comando sai com 0,
+ * menos as escritas de ESCRITAS_COM_ERRO, que saem com o erro esperado. Vazio
+ * quando passa.
  */
 export function problemasDaVarredura(nome, execucao, pedidos) {
-  const problemas = problemasDoJson(execucao);
   const visto = tipo(pedidos);
-  if (visto === "leitura" && execucao.status !== 0) problemas.unshift("a leitura não saiu com 0");
-  if (visto === "local" && LOCAIS.has(nome) && execucao.status !== 0) problemas.unshift("o comando local não saiu com 0");
-  if (visto === "local" && !LOCAIS.has(nome)) problemas.unshift(NAO_CHEGOU);
-  if (visto !== "local" && LOCAIS.has(nome)) problemas.unshift("está em LOCAIS e chamou a API");
-  return problemas;
+  const problemas = problemasDoJson(execucao);
+  if (visto === "local" && !LOCAIS.has(nome)) return [NAO_CHEGOU, ...problemas];
+  if (visto !== "local" && LOCAIS.has(nome)) return ["está em LOCAIS e chamou a API", ...problemas];
+  const esperado = ESCRITAS_COM_ERRO[nome];
+  if (esperado === undefined) {
+    return execucao.status === 0 ? problemas : [`${SUJEITO[visto]} não saiu com 0`, ...problemas];
+  }
+  const veio = json(execucao.stderr)?.valor?.error?.code;
+  if (execucao.status === 1 && veio === esperado) return problemas;
+  const saida = [execucao.status ?? execucao.sinal, veio].filter((parte) => parte !== undefined).join(" e ");
+  return [`está em ESCRITAS_COM_ERRO com ${esperado}, e saiu com ${saida}`, ...problemas];
+}
+
+/** O recibo do envio, que o SDK confere e a CLI imprime como veio. */
+export const RECIBO = { id: "ref-envio", wamid: "wamid.ref-envio", to: "+5500000000001", status: "accepted" };
+const ENVIO = "/api/v1/messages";
+
+/** O envio que sai com 0 imprime o recibo da API. Vazio quando passa. */
+export function problemasDoRecibo(execucao, pedidos) {
+  const envio = pedidos.some((pedido) => pedido.metodo === "POST" && pedido.caminho === ENVIO);
+  if (execucao.status !== 0 || !envio) return [];
+  return isDeepStrictEqual(json(execucao.stdout)?.valor, RECIBO) ? [] : ["o stdout não é o recibo da API"];
 }
 
 /** As execuções em que a chave aparece: o trecho que a máscara esconde basta. */
@@ -239,12 +270,25 @@ const CORPO = {
 
 /**
  * API falsa. Cada rodada usa a própria URL base, `/<rodada>/api/v1`, e a API
- * guarda os pedidos de cada uma. A resposta padrão serve a lista e o item; a de
- * arquivo binário vai para quem pede imagem. `respostas` troca a de uma rodada.
+ * guarda os pedidos de cada uma. A resposta padrão serve a lista e o item; o
+ * envio recebe o recibo, o preparo do upload da IA aponta para uma porta https
+ * fechada, e a de arquivo binário vai para quem pede imagem. `respostas` troca a
+ * de uma rodada.
  */
 async function apiFalsa() {
   const pedidos = new Map();
   const respostas = new Map();
+  const corpos = {
+    [`POST ${ENVIO}`]: RECIBO,
+    "POST /api/v1/ai/uploads": {
+      data: {
+        upload_id: "ref-upload",
+        upload_url: `https://127.0.0.1:${await portaFechada()}/upload`,
+        headers: { "Content-Type": "application/octet-stream" },
+        expires_at: "2999-01-01T00:00:00.000Z",
+      },
+    },
+  };
   const servidor = createServer((req, res) => {
     const [, rodada = "", caminho = ""] = req.url.match(/^\/([^/]+)(\/.*)$/) ?? [];
     if (!pedidos.has(rodada)) pedidos.set(rodada, []);
@@ -261,7 +305,7 @@ async function apiFalsa() {
         return res.end(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
       }
       res.writeHead(200, { "content-type": "application/json", connection: "close" });
-      res.end(JSON.stringify(CORPO));
+      res.end(JSON.stringify(corpos[`${req.method} ${caminho}`] ?? CORPO));
     });
   });
   await new Promise((resolve) => servidor.listen(0, "127.0.0.1", resolve));
@@ -367,8 +411,15 @@ async function novaRodada(bin) {
 
 /** Todo comando com `-o json`, uma vez, com a chave pelo ambiente. Conta o que viu. */
 async function varrer(r, lista) {
-  for (const nome of Object.keys(EXEMPLOS)) {
-    if (!lista.some((item) => item.nome === nome)) r.falhas.push(`EXEMPLOS cita "${nome}", que não é comando da CLI`);
+  const citados = {
+    EXEMPLOS: Object.keys(EXEMPLOS),
+    ESCRITAS_COM_ERRO: Object.keys(ESCRITAS_COM_ERRO),
+    LOCAIS: [...LOCAIS],
+  };
+  for (const [constante, nomes] of Object.entries(citados)) {
+    for (const nome of nomes.filter((nome) => !lista.some((item) => item.nome === nome))) {
+      r.falhas.push(`${constante} cita "${nome}", que não é comando da CLI`);
+    }
   }
   const varredura = await emParalelo(lista, Math.max(2, availableParallelism()), async (item, indice) => {
     const { argv, json: entrada } = argumentos(item);
@@ -382,7 +433,10 @@ async function varrer(r, lista) {
   for (const { item, rodada, execucao } of varredura) {
     const pedidos = r.api.pedidos(rodada);
     contagem[tipo(pedidos)]++;
-    r.reprova(item.nome, execucao, problemasDaVarredura(item.nome, execucao, pedidos));
+    r.reprova(item.nome, execucao, [
+      ...problemasDaVarredura(item.nome, execucao, pedidos),
+      ...problemasDoRecibo(execucao, pedidos),
+    ]);
   }
   return contagem;
 }
@@ -401,15 +455,16 @@ async function conferirErros(r) {
     ["erro de rede", ["contacts", "list"], "network_error", 0, r.ambiente({ BOTOZAP_API_KEY: r.chave, BOTOZAP_API_URL: rede })],
     ["sem chave", ["contacts", "list"], "config_error", 0, r.ambiente({ BOTOZAP_API_URL: r.api.url("local"), BOTOZAP_CONFIG_DIR: path.join(r.pasta, "config-vazia") })],
     ["apagar sem --yes", ["contacts", "delete", "ref-contato"], "confirmation_required", 0, r.comChave("local")],
-    ["uso: falta --to", ["messages", "send", "--text", "Olá"], "error", 0, r.comChave("local")],
+    // A recusa dentro do comando sai em JSON, mas o code dela a política não fixa.
+    ["uso: falta --to", ["messages", "send", "--text", "Olá"], null, 0, r.comChave("local")],
   ];
   for (const [rotulo, argv, code, status, env] of casos) {
     const execucao = await r.roda(argv, { env });
     const problemas = problemasDoJson(execucao);
     if (execucao.status !== 1) problemas.unshift("não saiu com 1");
     const erro = json(execucao.stderr)?.valor?.error;
-    if (erro && (erro.code !== code || erro.status !== status)) {
-      problemas.push(`esperava code ${code} e status ${status}, veio ${erro.code} e ${erro.status}`);
+    if (erro && ((code !== null && erro.code !== code) || erro.status !== status)) {
+      problemas.push(`esperava code ${code ?? "qualquer"} e status ${status}, veio ${erro.code} e ${erro.status}`);
     }
     r.reprova(rotulo, execucao, problemas);
   }
