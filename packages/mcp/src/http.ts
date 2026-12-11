@@ -73,6 +73,11 @@ type Session = {
   backgroundCredential: string;
   closing?: Promise<void>;
   lastActivityAt: number;
+  /**
+   * Fim do último `POST` ou `DELETE` (ou a abertura da sessão); o GET/SSE não
+   * conta. Durante o pedido, a sessão já está protegida pelo contador de pedidos.
+   */
+  lastForegroundAt: number;
   server: McpServer;
   transport: StreamableHTTPServerTransport;
 };
@@ -130,7 +135,9 @@ export interface StreamableHttpServerOptions {
   maxSessionsPerAccount?: number;
   /**
    * Percentual do limite do heap do processo (`heap_size_limit` do V8) acima do
-   * qual a sessão nova é recusada. As sessões abertas seguem.
+   * qual a sessão nova é recusada. As sessões abertas seguem, menos as que a
+   * varredura recolhe: a sessão sem `POST` nem `DELETE` no prazo de ociosidade,
+   * mesmo com o GET/SSE aberto.
    */
   maxHeapPercent?: number;
   /**
@@ -152,7 +159,11 @@ export interface StreamableHttpServerOptions {
   /** CIDRs dos proxies autorizados a alcançar `/mcp` (ex.: ranges Cloudflare). */
   trustedProxyCidrs?: readonly string[];
   port?: number;
-  /** Tempo sem request ativo antes de recolher uma sessão abandonada. */
+  /**
+   * Tempo sem request ativo antes de recolher uma sessão abandonada. Acima do
+   * percentual do heap, conta o tempo sem `POST` nem `DELETE`, mesmo com o
+   * GET/SSE aberto.
+   */
   sessionIdleTimeoutMs?: number;
   /** Frequência da varredura de sessões abandonadas. */
   sessionSweepIntervalMs?: number;
@@ -350,13 +361,15 @@ export async function startStreamableHttpServer(
   const idleTimeoutMs = Math.max(1, options.sessionIdleTimeoutMs ?? 15 * 60_000);
   const sweep = setInterval(() => {
     const now = Date.now();
+    // Sem memória, o GET/SSE aberto não segura a sessão sem POST nem DELETE no
+    // prazo: hosts que deixam o GET aberto prenderiam a memória até o processo
+    // reiniciar. Os Eventos se recuperam pelo cursor.
+    const underPressure = heapIsFull(options);
     for (const [sessionId, session] of sessions) {
-      if (
-        session.activeRequests === 0 &&
-        now - session.lastActivityAt >= idleTimeoutMs
-      ) {
-        void closeSession(sessions, sessionId, session, "idle");
-      }
+      const idle = session.activeRequests === 0 && now - session.lastActivityAt >= idleTimeoutMs;
+      const idleUnderPressure = underPressure && session.activeForegroundRequests === 0 &&
+        now - session.lastForegroundAt >= idleTimeoutMs;
+      if (idle || idleUnderPressure) void closeSession(sessions, sessionId, session, "idle");
     }
   }, Math.max(1, options.sessionSweepIntervalMs ?? 30_000));
   sweep.unref?.();
@@ -612,6 +625,7 @@ async function handleRequest(
       reservationKey: apiKeyReservationKey,
       backgroundCredential: apiKey,
       lastActivityAt: Date.now(),
+      lastForegroundAt: Date.now(),
       server,
       transport,
     };
@@ -915,6 +929,7 @@ async function handleSessionRequest(
     if (isForegroundRequest) session.activeForegroundRequests -= 1;
     session.activeRequests -= 1;
     session.lastActivityAt = Date.now();
+    if (isForegroundRequest) session.lastForegroundAt = session.lastActivityAt;
   }
 }
 
@@ -1011,8 +1026,9 @@ function sessionLimits(options: StreamableHttpServerOptions): SessionLimits {
 /**
  * Cada servidor guarda o catálogo inteiro (alguns MB). Acima do percentual do
  * limite do heap, a sessão nova (e o atendimento avulso) é recusada como no
- * teto de sessões; as abertas seguem, e a vaga volta quando sessões fecham ou
- * expiram. O heap usado conta também o lixo ainda não coletado.
+ * teto de sessões; as abertas seguem, menos as que a varredura recolhe, e a
+ * vaga volta quando sessões fecham ou expiram. O heap usado conta também o lixo
+ * ainda não coletado.
  */
 function heapIsFull(options: StreamableHttpServerOptions): boolean {
   const percent = options.maxHeapPercent ?? DEFAULT_MAX_HEAP_PERCENT;

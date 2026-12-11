@@ -830,6 +830,40 @@ describe("teto de sessões por Conta e pela memória do processo", () => {
     for (const session of opened) expect(await isLive(remote.url, session)).toBe(true);
   });
 
+  it("sem memória, a varredura recolhe a sessão sem POST nem DELETE no prazo, mesmo com o GET aberto", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    const api = capApi(keyPrincipals);
+    const { remote, eventSignal } = await startCapped(api, { sessionIdleTimeoutMs: 60_000, sessionSweepIntervalMs: 1_000 });
+    const [quiet, recent, working] = await openSessions(remote.url, 3, (i) => KEYS_A[i]!);
+    const busy = await holdBusy(api, remote.url, [working!]);
+    const streams: AbortController[] = [];
+    try {
+      vi.advanceTimersByTime(50_000);
+      // O GET aberto ou reaberto agora não conta como uso: só o POST e o DELETE contam.
+      for (const session of [quiet!, recent!, working!]) streams.push(await openStream(remote.url, session));
+      streams[0] = await reopenStream(remote.url, quiet!, streams[0]!);
+      vi.advanceTimersByTime(55_000);
+      // Abaixo do percentual, nada muda: o GET aberto segura as três, passado o prazo.
+      expect(eventSignal.count).toBe(3);
+
+      expect(await isLive(remote.url, recent!)).toBe(true);
+      const heap = v8.getHeapStatistics();
+      vi.spyOn(v8, "getHeapStatistics").mockReturnValue({ ...heap, heap_size_limit: 1_000, used_heap_size: 701 });
+      vi.advanceTimersByTime(1_000);
+
+      // Recolhe só a sessão sem POST no prazo; a do POST recente e a do POST em andamento seguem.
+      await waitUntil(() => eventSignal.count === 2, 2_000);
+      expect(await isLive(remote.url, recent!)).toBe(true);
+      expect(await isLive(remote.url, working!)).toBe(true);
+    } finally {
+      for (const stream of streams) stream.abort();
+      api.releaseAll();
+      await busy.settled;
+      // A varredura foi criada com o relógio falso: fecha antes de o afterEach voltar ao real.
+      await remote.close();
+    }
+  });
+
   it("o atendimento avulso de quem desistiu durante a autenticação não deixa servidor montado", async () => {
     const abort = new AbortController();
     const api = capApi(keyPrincipals, async () => {
@@ -1129,6 +1163,40 @@ function callTool(url: URL, token: string, session: string): Promise<Response> {
   return mcpPost(url, token, {
     jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "list_contacts", arguments: {} },
   }, session);
+}
+
+/** Abre o GET/SSE da sessão e o deixa aberto até o `abort`. */
+async function openStream(url: URL, { token, session }: OpenedSession): Promise<AbortController> {
+  const abort = new AbortController();
+  const response = await fetch(url, {
+    method: "GET",
+    headers: { Authorization: `Bearer ${token}`, Accept: "text/event-stream", "Mcp-Session-Id": session },
+    signal: abort.signal,
+  });
+  expect(response.status).toBe(200);
+  return abort;
+}
+
+/**
+ * Fecha o GET/SSE da sessão e abre outro, como o host que reconecta o stream.
+ * Enquanto o servidor não vê o anterior fechado, o novo recebe 409.
+ */
+async function reopenStream(url: URL, opened: OpenedSession, previous: AbortController): Promise<AbortController> {
+  previous.abort();
+  const deadline = performance.now() + 2_000;
+  for (;;) {
+    const abort = new AbortController();
+    const response = await fetch(url, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${opened.token}`, Accept: "text/event-stream", "Mcp-Session-Id": opened.session },
+      signal: abort.signal,
+    });
+    if (response.status === 200) return abort;
+    await response.body?.cancel();
+    expect(response.status).toBe(409);
+    if (performance.now() >= deadline) throw new Error("o GET anterior não fechou");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
 }
 
 /** Deixa cada sessão com um POST em andamento: assim nenhuma pode ceder a vaga. */
