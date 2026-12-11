@@ -365,7 +365,7 @@ export interface ConsentRequestResult {
   contact_id: string;
   /** Canal do envio. */
   channel: ConsentChannel | (string & {});
-  type: "interactive";
+  type: "interactive" | (string & {});
   status: "sent" | (string & {});
   /** Destinatário efetivamente usado. */
   sent_to: string;
@@ -611,7 +611,7 @@ export interface InstagramCommentAiAutomation {
 export type InstagramCommentAiRepliedEvent = BotoZapEvent & {
   type: "instagram.comment.replied";
   data: {
-    channel: "instagram";
+    channel: "instagram" | (string & {});
     channel_account: ChannelAccountRef;
     external_id: string;
     comment: { id: string; reply_id: string; text: string; timestamp: string };

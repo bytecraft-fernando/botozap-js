@@ -5,19 +5,23 @@ import type {
   AiAgentConfigRead,
   AiBudget,
   AiCase,
+  AiCatalogModel,
   AiCredential,
   AiFlow,
   AiFlowInput,
+  AiStyleAdjustment,
   Appointment,
   AppointmentStatus,
   BotoZap,
   Consent,
+  ConsentRequestResult,
   ConsentState,
   Conversation,
   CreateAppointment,
   CreateOpportunity,
   Demand,
   HistoryImport,
+  InstagramCommentAiRepliedEvent,
   Journey,
   JourneyCatalogTrigger,
   JourneyConfig,
@@ -46,10 +50,16 @@ export const valoresNovos: [
   NonNullable<AiAgentConfigRead["style"]>["tone"],
   AiFlow["settings"]["purpose"],
   AiBudget["mode"],
+  // Também o campo de uma literal só: a API pode acrescentar um segundo valor.
+  AiStyleAdjustment["adjustment"],
+  ConsentRequestResult["type"],
+  NonNullable<AiCatalogModel["pricing"]>["source"],
+  InstagramCommentAiRepliedEvent["data"]["channel"],
 ] = [
   "valor_novo", "valor_novo", "valor_novo", "valor_novo", "valor_novo",
   "valor_novo", "valor_novo", "valor_novo", "valor_novo", "valor_novo",
   "valor_novo", "valor_novo", "valor_novo", "valor_novo", "valor_novo",
+  "valor_novo", "valor_novo", "valor_novo", "valor_novo",
 ];
 
 // O tipo com nome é a lista conhecida, a mesma da entrada. Guardar nele o campo da
@@ -89,6 +99,9 @@ export const oportunidade: CreateOpportunity = { title: "x", customer_id: "c", c
 export const compromisso: CreateAppointment = { contact_id: "k", scheduled_at: "2026-12-10T10:00:00Z", status: "pendente" };
 // @ts-expect-error a régua criada só aceita os gatilhos conhecidos.
 export const regua: JourneyConfig = { customer_id: "c", name: "r", steps: [], trigger_kind: "aniversario" };
+export const ajusteDeEstilo = (boto: BotoZap) =>
+  // @ts-expect-error o ajuste salvo só aceita os ajustes conhecidos.
+  boto.ai.styleAdjustments.save({ customer_id: "c", expected_revision: "0", adjustment: "sem_emoji", enabled: true });
 export const fluxo = (settings: AiFlowInput["settings"]) =>
   // @ts-expect-error o fluxo salvo só aceita utility ou marketing.
   ({ ...settings, purpose: "promocao" }) satisfies AiFlowInput["settings"];

@@ -504,7 +504,9 @@ stdin é um terminal (alguém digitando).
 
 Erro que não teve resposta da API sai com `status: 0`: falha de rede
 (`network_error`), falta de chave (`config_error`), confirmação recusada
-(`confirmation_required`) e validação local dos argumentos (`error`). Erro de uso
+(`confirmation_required`) e validação local dos argumentos (`error`). A exceção é
+a chave com espaço ou com vírgula, recusada antes de chamar a API: sai com
+`invalid_credential` e `status: 401`, como a chave que a API recusa. Erro de uso
 encontrado antes de executar (flag desconhecida, argumento faltando, `-o xml`) sai
 em texto, mesmo com `-o json`.
 
