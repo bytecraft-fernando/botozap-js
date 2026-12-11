@@ -197,7 +197,7 @@ test("o SDK esperado é o tarball do SDK desta pasta, e não o que a CLI pede: o
   const cli = lerRegistro(pasta).pacotes.find((p) => p.nome === "@botozap/cli");
   assert.deepEqual(cli.dependencias_internas, { "@botozap/sdk": "0.33.0" });
   const falso = registroFalso();
-  await assert.rejects(publicar(pasta, dependencias(falso.npm).deps), /dependencies\.@botozap\/sdk: "\^0\.32\.0", e a CLI e o MCP pedem o SDK pela faixa "\^0\.33\.0"/);
+  await assert.rejects(publicar(pasta, dependencias(falso.npm).deps), /cli\.tgz \(@botozap\/cli@0\.27\.0\) recusado: dependencies\.@botozap\/sdk: "\^0\.32\.0", e a CLI e o MCP pedem o SDK pela faixa "\^0\.33\.0"/);
   for (const [dependenciaDaCli, pedido] of [["0.33.0", '"0\\.33\\.0"'], ["*", '"\\*"'], [">=0.33.0", '">=0\\.33\\.0"'], [null, "undefined"]]) {
     const outra = preparada({ sdk: "0.33.0", dependenciaDaCli });
     await assert.rejects(publicar(outra, dependencias(falso.npm).deps), new RegExp(`dependencies\\.@botozap/sdk: ${pedido}, e a CLI`), String(dependenciaDaCli));

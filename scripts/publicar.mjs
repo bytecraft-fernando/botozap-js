@@ -174,11 +174,11 @@ export function conferirArquivo(pasta, pacote) {
   if (integrity !== pacote.integrity) {
     throw new Error(`${pacote.arquivo} mudou depois de validado (${pacote.nome}@${pacote.versao}): rode o preparar de novo`);
   }
-  verifyTarball(arquivo, {
-    name: pacote.nome,
-    version: pacote.versao,
-    internalDependencies: pacote.dependencias_internas,
-  });
+  try {
+    verifyTarball(arquivo, { name: pacote.nome, version: pacote.versao, internalDependencies: pacote.dependencias_internas });
+  } catch (erro) {
+    throw new Error(`${pacote.arquivo} (${pacote.nome}@${pacote.versao}) recusado: ${erro.message}`);
+  }
   if (canalDa(pacote.versao) !== pacote.canal) {
     throw new Error(`${pacote.nome}@${pacote.versao} vai para a dist-tag ${canalDa(pacote.versao)}, e não ${pacote.canal}`);
   }
