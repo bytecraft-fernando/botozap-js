@@ -85,6 +85,14 @@ Meta em `external_id`. Para correlacionar envios de qualquer canal, use
 
 A conta é derivada da chave de API. Você nunca passa um id de conta: o isolamento multi-tenant é garantido no servidor.
 
+## Primeiro envio pelo seu número
+
+O exemplo acima manda texto para um contato que escreveu para o seu número nas últimas 24 horas.
+O caminho inteiro, do número conectado à mensagem entregue, está no guia
+[Primeiro envio pela API](https://botozap.com.br/docs/quickstart/negocio?utm_source=github&utm_medium=referral&utm_campaign=guia-primeiro-envio-api-r1&utm_content=readme-sdk):
+chave de produção, envio por template para quem não escreveu e os erros mais comuns do primeiro
+envio. Funciona no plano Free.
+
 ## Mensagens
 
 ```ts
