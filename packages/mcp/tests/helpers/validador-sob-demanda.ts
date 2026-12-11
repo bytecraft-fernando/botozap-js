@@ -14,8 +14,9 @@ import type {
  * centenas de milissegundos de CPU no cliente, e o servidor responde em
  * dezenas. Aqui o `callTool` segue validando o `structuredContent` contra o
  * `outputSchema` com o mesmo AJV do SDK; só deixam de ser compilados os
- * schemas das ferramentas que o teste lista e não chama. Quem confere que
- * todo `outputSchema` do catálogo compila é o `schemas-de-saida-compilam`.
+ * schemas das ferramentas que o teste lista e não chama. O
+ * `schemas-de-saida-compilam` compila no AJV o `outputSchema` de cada
+ * ferramenta dos seis catálogos do `scripts/catalogo-por-perfil.mjs`.
  */
 export function validadorSobDemanda(): jsonSchemaValidator {
   const ajv = new AjvJsonSchemaValidator();
