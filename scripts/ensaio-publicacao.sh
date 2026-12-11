@@ -136,6 +136,7 @@ conferir_gate() {
 2|Cliente de referência da CLI:
 2|clean tarball tools-only: ok
 1|Tipos do SDK compilam em
+1|O consumidor do registro instalou os bytes validados
 1|Verificado no registro.
 MARCAS
   if [[ -n "$falhou" ]]; then
