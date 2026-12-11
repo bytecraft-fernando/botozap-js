@@ -817,11 +817,19 @@ describe("teto de sessões por Conta e pela memória do processo", () => {
   });
 
   it("sem memória, a credencial que pede sessão nova cede a dela há mais tempo sem uso, e só esse pedido é recusado", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const start = Date.now();
     const api = capApi(keyPrincipals);
     const { remote, eventSignal } = await startCapped(api);
     // A sessão de outra Conta é a mais antiga; na Conta cheia, a primeira chave tem as sessões 0, 3 e 6.
     const [other] = await openSessions(remote.url, 1, () => KEY_B);
-    const opened = await openSessions(remote.url, 8, (i) => KEYS_A[i % KEYS_A.length]!);
+    const opened: OpenedSession[] = [];
+    for (let index = 0; index < 8; index += 1) {
+      vi.setSystemTime(start + (index + 1) * 1_000);
+      opened.push(...await openSessions(remote.url, 1, () => KEYS_A[index % KEYS_A.length]!));
+    }
+    // Todas sem POST nem DELETE há mais de um minuto.
+    vi.setSystemTime(start + 70_000);
     const heap = v8.getHeapStatistics();
     const spy = vi.spyOn(v8, "getHeapStatistics")
       .mockReturnValue({ ...heap, heap_size_limit: 1_000, used_heap_size: 701 });
@@ -881,6 +889,67 @@ describe("teto de sessões por Conta e pela memória do processo", () => {
       await busy.settled;
       // A varredura foi criada com o relógio falso: fecha antes de o afterEach voltar ao real.
       await remote.close();
+    }
+  });
+
+  it("initialize repetido sem memória não fecha a sessão usada há pouco", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const api = capApi(keyPrincipals);
+    const { remote, eventSignal } = await startCapped(api);
+    const own = await openSessions(remote.url, 3, () => KEYS_A[0]!);
+    await openSessions(remote.url, 1, () => KEYS_A[1]!);
+    await openSessions(remote.url, 1, () => KEY_B);
+    // Cada sessão da credencial recebe um POST agora.
+    for (const session of own) expect(await isLive(remote.url, session)).toBe(true);
+    const usedAt = Date.now();
+    const heap = v8.getHeapStatistics();
+    vi.spyOn(v8, "getHeapStatistics").mockReturnValue({ ...heap, heap_size_limit: 1_000, used_heap_size: 701 });
+
+    // Fechar uma sessão não baixa o heap medido: as cinco tentativas veem o heap cheio, e nenhuma sessão cede.
+    for (let attempt = 0; attempt < 5; attempt += 1) expectSessionLimit(await openSession(remote.url, KEYS_A[0]!));
+    vi.setSystemTime(usedAt + 59_999);
+    expectSessionLimit(await openSession(remote.url, KEYS_A[0]!));
+    expect(eventSignal.count).toBe(5);
+
+    // Um minuto sem POST nem DELETE depois, uma sessão da credencial cede a cada tentativa.
+    vi.setSystemTime(usedAt + 60_000);
+    expectSessionLimit(await openSession(remote.url, KEYS_A[0]!));
+    expect(eventSignal.count).toBe(4);
+  });
+
+  it("cede a sessão há mais tempo sem POST nem DELETE, mesmo que o GET dela tenha aberto depois", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const start = Date.now();
+    const api = capApi(keyPrincipals);
+    const { remote, eventSignal } = await startCapped(api, { maxSessionsPerAccount: 2 });
+    const [abandoned, used] = await openSessions(remote.url, 2, () => KEYS_A[0]!);
+    const streams: AbortController[] = [];
+    try {
+      // No teto da Conta: a sessão usada recebe um POST, e só depois o GET da abandonada abre.
+      vi.setSystemTime(start + 10_000);
+      expect(await isLive(remote.url, used!)).toBe(true);
+      vi.setSystemTime(start + 20_000);
+      streams.push(await openStream(remote.url, abandoned!));
+      const [replacement] = await openSessions(remote.url, 1, () => KEYS_A[0]!);
+      expect(eventSignal.count).toBe(2);
+      expect(await isLive(remote.url, abandoned!)).toBe(false);
+
+      // Sem memória, a mesma regra: a sessão nova recebe um POST, e depois o GET da usada no começo abre.
+      vi.setSystemTime(start + 90_000);
+      expect(await isLive(remote.url, replacement!)).toBe(true);
+      vi.setSystemTime(start + 195_000);
+      streams.push(await openStream(remote.url, used!));
+      vi.setSystemTime(start + 200_000);
+      const heap = v8.getHeapStatistics();
+      const spy = vi.spyOn(v8, "getHeapStatistics")
+        .mockReturnValue({ ...heap, heap_size_limit: 1_000, used_heap_size: 701 });
+      expectSessionLimit(await openSession(remote.url, KEYS_A[0]!));
+      expect(eventSignal.count).toBe(1);
+      expect(await isLive(remote.url, replacement!)).toBe(true);
+      spy.mockRestore();
+      expect(await isLive(remote.url, used!)).toBe(false);
+    } finally {
+      for (const stream of streams) stream.abort();
     }
   });
 

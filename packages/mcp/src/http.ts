@@ -43,6 +43,13 @@ const DEFAULT_MAX_SESSIONS_PER_API_KEY = 16;
 export const DEFAULT_MAX_SESSIONS_PER_ACCOUNT = 8;
 /** Percentual do limite do heap acima do qual o processo recusa sessão nova. */
 export const DEFAULT_MAX_HEAP_PERCENT = 70;
+/**
+ * Acima do percentual do heap, a sessão da própria credencial só cede se estiver
+ * sem `POST` nem `DELETE` há pelo menos este tempo: o `initialize` repetido não
+ * derruba a sessão usada há pouco. Fechar uma sessão não baixa o heap medido até
+ * o GC passar, então sem esse mínimo cada tentativa faria ceder mais uma.
+ */
+const MEMORY_YIELD_MIN_IDLE_MS = 60_000;
 const LOCALHOST_ALLOWED_HOSTS = ["127.0.0.1", "localhost", "[::1]", "::1"] as const;
 const LOOPBACK_BINDS = new Set(["127.0.0.1", "::1", "localhost"]);
 
@@ -136,9 +143,9 @@ export interface StreamableHttpServerOptions {
   /**
    * Percentual do limite do heap do processo (`heap_size_limit` do V8) acima do
    * qual a sessão nova é recusada. As sessões abertas seguem, menos as ociosas:
-   * a credencial que pede sessão nova cede a dela há mais tempo sem uso, e a
-   * varredura recolhe a sessão sem `POST` nem `DELETE` no prazo de ociosidade,
-   * mesmo com o GET/SSE aberto.
+   * a credencial que pede sessão nova cede a dela sem `POST` nem `DELETE` há
+   * pelo menos um minuto, e a varredura recolhe a sessão sem `POST` nem
+   * `DELETE` no prazo de ociosidade, mesmo com o GET/SSE aberto.
    */
   maxHeapPercent?: number;
   /**
@@ -575,10 +582,15 @@ async function handleRequest(
     // da fila: nenhuma sessão fecha para dar vaga a um pedido que a memória recusa.
     const opening = await withinBuildQueue(async () => {
       if (heapIsFull(options)) {
-        // Sem memória, a sessão ociosa da própria credencial cede antes da
-        // recusa: quem troca de sessão abre a nova quando o heap baixar, sem que
-        // as sessões que deixou para trás tranquem a Conta.
-        await reclaimOldestReplaceableSession(sessions, (s) => s.reservationKey === owner.binding);
+        // Sem memória, a sessão da própria credencial sem POST nem DELETE há pelo
+        // menos um minuto cede antes da recusa: quem troca de sessão abre a nova
+        // quando o heap baixar, sem que as sessões que deixou para trás tranquem
+        // a Conta, e a sessão usada há pouco segue.
+        const usedBefore = Date.now() - MEMORY_YIELD_MIN_IDLE_MS;
+        await reclaimOldestReplaceableSession(
+          sessions,
+          (s) => s.reservationKey === owner.binding && s.lastForegroundAt <= usedBefore,
+        );
         return "memory" as const;
       }
       const slot = await reserveSessionSlot(sessions, reservations, sessionLimits(options), owner, lifecycle);
@@ -1093,9 +1105,10 @@ function logSessionRefused(reason: "memory" | "sessions"): void {
  * Reserva a vaga de uma sessão nova antes do `buildServer`. Alguns hosts criam
  * uma sessão por tool e não enviam DELETE /mcp; eles podem ainda deixar o
  * GET/SSE de cada sessão aberto, e então `activeRequests` nunca volta a zero e
- * o sweep não as recolhe. Por isso, no teto, a sessão há mais tempo sem uso,
- * sem POST/DELETE em andamento, cede a vaga. Um listener GET pode ser encerrado:
- * Eventos são duráveis e recuperáveis por cursor.
+ * o sweep não as recolhe. Por isso, no teto, a sessão há mais tempo sem POST
+ * nem DELETE (o GET não conta como uso), sem nenhum em andamento, cede a vaga.
+ * Um listener GET pode ser encerrado: Eventos são duráveis e recuperáveis por
+ * cursor.
  *
  * Quem cede: no teto do processo e no da chave, só uma sessão da mesma
  * credencial; no da Conta, primeiro uma da mesma credencial e, sem ela, uma de
@@ -1177,7 +1190,7 @@ async function reclaimOldestReplaceableSession(
   for (const candidate of sessions) {
     const [, session] = candidate;
     if (session.activeForegroundRequests !== 0 || !belongs(session)) continue;
-    if (!oldest || session.lastActivityAt < oldest[1].lastActivityAt) {
+    if (!oldest || session.lastForegroundAt < oldest[1].lastForegroundAt) {
       oldest = candidate;
     }
   }
