@@ -14,6 +14,10 @@ export function verifyManifest(manifest, expected) {
         `${field}.${name}: referência local no pacote publicado`);
     }
   }
+  // O registro e a dist-tag saem do roteiro (docs/publicacao.md): um `publishConfig.registry` no
+  // tarball levaria o `npm publish` para outro registro que não o que o publicar conferiu.
+  const publishConfig = Object.keys(manifest.publishConfig ?? {}).filter((key) => key !== "access");
+  assert.deepEqual(publishConfig, [], `publishConfig.${publishConfig.join(", publishConfig.")}: só o access sai no pacote`);
   for (const [name, version] of Object.entries(expected.internalDependencies ?? {})) {
     assert.equal(manifest.dependencies?.[name], version,
       `${name}: o tarball precisa fixar a versão do workspace`);

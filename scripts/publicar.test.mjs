@@ -3,7 +3,7 @@
 // roda no `pnpm release:ensaio`.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
@@ -16,7 +16,9 @@ import {
   integridadeNoLockfile,
   lerRegistro,
   manifestoDo,
+  PACOTES,
   pacotesDaPasta,
+  preparar,
   publicar,
 } from "./publicar.mjs";
 
@@ -42,7 +44,7 @@ function tarball(destino, manifesto) {
 }
 
 /** A pasta que o preparar deixa: os três tarballs e o publicacao.json. */
-function preparada({ sdk = "0.32.0", cli = "0.27.0", mcp = "0.29.0", dependenciaDaCli } = {}) {
+function preparada({ sdk = "0.32.0", cli = "0.27.0", mcp = "0.29.0", dependenciaDaCli, extraDoMcp = {} } = {}) {
   const pasta = novaPasta("botozap-publicar-");
   tarball(path.join(pasta, "sdk.tgz"), { name: "@botozap/sdk", version: sdk });
   tarball(path.join(pasta, "cli.tgz"), {
@@ -50,10 +52,18 @@ function preparada({ sdk = "0.32.0", cli = "0.27.0", mcp = "0.29.0", dependencia
     version: cli,
     dependencies: { "@botozap/sdk": dependenciaDaCli ?? sdk, commander: "^12.1.0" },
   });
-  tarball(path.join(pasta, "mcp.tgz"), { name: "@botozap/mcp", version: mcp, dependencies: { "@botozap/sdk": sdk } });
+  tarball(path.join(pasta, "mcp.tgz"), { name: "@botozap/mcp", version: mcp, dependencies: { "@botozap/sdk": sdk }, ...extraDoMcp });
   gravarRegistro(pasta, { commit: COMMIT, branch: "main", pacotes: pacotesDaPasta(pasta) });
   return pasta;
 }
+
+/** O registro com cada pacote dado já publicado: `{ nome: [versão, integrity, dist-tags] }`. */
+function jaPublicados(pacotes) {
+  return Object.fromEntries(Object.entries(pacotes).map(([nome, [versao, integrity, tags]]) => [nome, { versoes: { [versao]: integrity }, tags }]));
+}
+
+/** O `integrity` que o preparar gravou para `nome` na `pasta`. */
+const integridade = (pasta, nome) => lerRegistro(pasta).pacotes.find((p) => p.nome === nome).integrity;
 
 /**
  * Um registro falso com o contrato do `npmReal`. `atrasos` diz quantas consultas
@@ -95,7 +105,7 @@ function registroFalso({ url = LOCAL, inicial = {}, atrasos = {}, falhar = new S
 }
 
 function dependencias(npm, { branch = "main", commit = COMMIT, sujo = "", confirma = true } = {}) {
-  const relogio = { agora: 0, esperas: 0 };
+  const relogio = { agora: 0, esperas: 0, confirmacoes: 0 };
   const logs = [];
   const git = (args) => ({ status: sujo, "rev-parse": commit, branch })[args[0]];
   return {
@@ -104,7 +114,10 @@ function dependencias(npm, { branch = "main", commit = COMMIT, sujo = "", confir
     deps: {
       npm,
       git,
-      confirmar: async () => confirma,
+      confirmar: async () => {
+        relogio.confirmacoes += 1;
+        return confirma;
+      },
       esperar: async (ms) => {
         relogio.agora += ms;
         relogio.esperas += 1;
@@ -190,12 +203,73 @@ test("recusa um publicacao.json que manda um rc para a latest", async () => {
 
 test("recusa versão que já está no registro com outro conteúdo, e estável menor que a latest", async () => {
   const outro = registroFalso({ inicial: { "@botozap/sdk": { versoes: { "0.32.0": "sha512-outro" }, tags: { latest: "0.32.0" } } } });
-  await assert.rejects(publicar(preparada(), dependencias(outro.npm).deps), /já está no registro com outro conteúdo/);
+  await assert.rejects(publicar(preparada(), dependencias(outro.npm).deps), /já está no registro com outros bytes[\s\S]*changeset de @botozap\/sdk/);
   assert.deepEqual(outro.publicados, []);
 
   const adiante = registroFalso({ inicial: { "@botozap/sdk": { versoes: { "1.0.0": "x" }, tags: { latest: "1.0.0" } } } });
   await assert.rejects(publicar(preparada(), dependencias(adiante.npm).deps), /menor que a latest do registro \(1.0.0\)/);
   assert.deepEqual(adiante.publicados, []);
+});
+
+test("release só da CLI com o MCP mudado sem versão nova: nada sai, nem a confirmação é pedida", async () => {
+  const pasta = preparada({ cli: "0.27.1" });
+  const falso = registroFalso({
+    url: NPMJS,
+    inicial: jaPublicados({
+      "@botozap/sdk": ["0.32.0", integridade(pasta, "@botozap/sdk"), { latest: "0.32.0" }],
+      "@botozap/cli": ["0.27.0", "sha512-cli-0.27.0", { latest: "0.27.0" }],
+      "@botozap/mcp": ["0.29.0", "sha512-mcp-com-o-readme-velho", { latest: "0.29.0" }],
+    }),
+  });
+  const { deps, relogio } = dependencias(falso.npm);
+  await assert.rejects(publicar(pasta, deps), /nada foi publicado:\n {2}- @botozap\/mcp@0.29.0 já está no registro com outros bytes[\s\S]*acrescente um changeset de @botozap\/mcp/);
+  assert.deepEqual(falso.publicados, []);
+  assert.equal(relogio.confirmacoes, 0);
+});
+
+test("confere o arquivo de novo logo antes do npm publish, depois de esperar o SDK", async () => {
+  const pasta = preparada();
+  const falso = registroFalso();
+  const ver = falso.npm.ver;
+  let consultasDoSdk = 0;
+  falso.npm.ver = (spec, campo) => {
+    // A segunda consulta do SDK publicado é a da CLI, que espera por ele: o arquivo muda nessa janela.
+    if (spec === "@botozap/sdk@0.32.0" && falso.publicados.length === 1 && ++consultasDoSdk === 2) appendFileSync(path.join(pasta, "cli.tgz"), "x");
+    return ver(spec, campo);
+  };
+  await assert.rejects(publicar(pasta, dependencias(falso.npm).deps), /cli.tgz mudou depois de validado/);
+  assert.deepEqual(falso.publicados, ["@botozap/sdk@0.32.0 latest"]);
+});
+
+test("recusa um tarball com publishConfig além do access, que levaria o npm publish para outro registro", async () => {
+  const falso = registroFalso();
+  await assert.rejects(publicar(preparada({ extraDoMcp: { publishConfig: { access: "public", registry: NPMJS } } }), dependencias(falso.npm).deps), /publishConfig.registry/);
+  assert.deepEqual(falso.publicados, []);
+});
+
+test("na retomada, o que já estava no registro precisa da dist-tag do canal, e o rc não pode estar na latest", async () => {
+  const pasta = preparada();
+  const semTag = registroFalso({ inicial: jaPublicados({ "@botozap/sdk": ["0.32.0", integridade(pasta, "@botozap/sdk"), { latest: "0.31.0" }] }) });
+  await assert.rejects(publicar(pasta, dependencias(semTag.npm).deps), /@botozap\/sdk@0.32.0 já está no registro, mas a dist-tag latest aponta para 0.31.0/);
+  assert.deepEqual(semTag.publicados, []);
+
+  const rc = preparada({ sdk: "1.0.0-rc.0", cli: "1.0.0-rc.0", mcp: "1.0.0-rc.0" });
+  const tags = { latest: "1.0.0-rc.0", next: "1.0.0-rc.0" };
+  const naLatest = registroFalso({ inicial: jaPublicados({ "@botozap/sdk": ["1.0.0-rc.0", integridade(rc, "@botozap/sdk"), tags] }) });
+  await assert.rejects(publicar(rc, dependencias(naLatest.npm).deps), /@botozap\/sdk@1.0.0-rc.0 é candidata, mas a dist-tag latest aponta para ela/);
+  assert.deepEqual(naLatest.publicados, []);
+});
+
+test("recusa o rc menor que a next ou que a latest do registro", async () => {
+  const rc1 = preparada({ sdk: "1.0.0-rc.1", cli: "1.0.0-rc.1", mcp: "1.0.0-rc.1" });
+  const adiante = registroFalso({ inicial: jaPublicados({ "@botozap/sdk": ["1.0.0-rc.2", "x", { latest: "0.32.0", next: "1.0.0-rc.2" }] }) });
+  await assert.rejects(publicar(rc1, dependencias(adiante.npm).deps), /@botozap\/sdk@1.0.0-rc.1 é menor que a next do registro \(1.0.0-rc.2\)/);
+  assert.deepEqual(adiante.publicados, []);
+
+  const rc2 = preparada({ sdk: "1.0.0-rc.2", cli: "1.0.0-rc.2", mcp: "1.0.0-rc.2" });
+  const saiu = registroFalso({ inicial: jaPublicados({ "@botozap/cli": ["1.0.0", "x", { latest: "1.0.0", next: "1.0.0-rc.1" }] }) });
+  await assert.rejects(publicar(rc2, dependencias(saiu.npm).deps), /@botozap\/cli@1.0.0-rc.2 é menor que a latest do registro \(1.0.0\): a candidata é de uma versão que já saiu/);
+  assert.deepEqual(saiu.publicados, []);
 });
 
 test("uma publicação que parou no meio se retoma rodando de novo: o que saiu igual é pulado", async () => {
@@ -243,6 +317,49 @@ test("recusa outro commit e a árvore suja", async () => {
   await assert.rejects(publicar(preparada(), dependencias(falso.npm, { commit: "b".repeat(40) }).deps), /foi preparada em a{40}/);
   await assert.rejects(publicar(preparada(), dependencias(falso.npm, { sujo: " M package.json" }).deps), /a árvore tem alterações/);
   assert.deepEqual(falso.publicados, []);
+});
+
+/** Um checkout de mentira para o preparar: os três `package.json` e um arquivo órfão no `dist` da CLI. */
+function checkoutComOrfao() {
+  const raiz = novaPasta("botozap-publicar-raiz-");
+  const versoes = { sdk: "0.32.0", cli: "0.27.0", mcp: "0.29.0" };
+  for (const { chave, nome } of PACOTES) {
+    mkdirSync(path.join(raiz, "packages", chave, "dist"), { recursive: true });
+    const dependencies = chave === "sdk" ? {} : { "@botozap/sdk": versoes.sdk };
+    writeFileSync(path.join(raiz, "packages", chave, "package.json"), JSON.stringify({ name: nome, version: versoes[chave], dependencies }));
+  }
+  writeFileSync(path.join(raiz, "packages/cli/dist/orfao.js"), "// compilado de outra branch\n");
+  return raiz;
+}
+
+test("o preparar apaga o dist antes do build: um arquivo que sobrou de outro build não vai para o tarball", () => {
+  const raiz = checkoutComOrfao();
+  const chamadas = [];
+  const rodar = (comando, args, cwd) => {
+    chamadas.push(`${comando} ${args[0]}`);
+    if (args[0] === "build") {
+      assert.equal(existsSync(path.join(raiz, "packages/cli/dist")), false, "o build roda sem o dist velho");
+      for (const { chave } of PACOTES) {
+        mkdirSync(path.join(raiz, "packages", chave, "dist"));
+        writeFileSync(path.join(raiz, "packages", chave, "dist/index.js"), "export {};\n");
+      }
+    }
+    if (args[0] === "pack") {
+      const fonte = novaPasta("botozap-publicar-pack-");
+      cpSync(path.join(cwd, "package.json"), path.join(fonte, "package/package.json"));
+      cpSync(path.join(cwd, "dist"), path.join(fonte, "package/dist"), { recursive: true });
+      execFileSync("tar", ["-czf", args[2], "-C", fonte, "package"]);
+    }
+  };
+  const git = (args) => ({ status: "", "rev-parse": COMMIT, branch: "main" })[args[0]];
+  const saida = path.join(novaPasta("botozap-publicar-saida-"), "pacotes");
+  const { registro } = preparar(saida, { raiz, git, rodar });
+  assert.deepEqual(chamadas, ["pnpm build", "pnpm pack", "pnpm pack", "pnpm pack", "bash scripts/release-gate-tarballs.sh", "bash scripts/consumidores-sdk.sh"]);
+  const conteudo = execFileSync("tar", ["-tzf", path.join(saida, "cli.tgz")], { encoding: "utf8" });
+  assert.match(conteudo, /package\/dist\/index.js/);
+  assert.doesNotMatch(conteudo, /orfao/);
+  assert.equal(registro.commit, COMMIT);
+  assert.deepEqual(lerRegistro(saida).pacotes.map((p) => p.versao), ["0.32.0", "0.27.0", "0.29.0"]);
 });
 
 /** Um consumidor como o do `pnpm add` do registro: lockfile e node_modules no formato do pnpm. */
