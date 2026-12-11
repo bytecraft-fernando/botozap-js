@@ -40,7 +40,7 @@ export interface BusinessSlot {
  */
 export interface BillingGuarantee {
   /** Ciclo da assinatura: `monthly` ou `annual`. */
-  term: "monthly" | "annual";
+  term: "monthly" | "annual" | (string & {});
   /** Valor devolvido no cancelamento, em centavos. */
   amount_cents: number;
   /** Prazo final da garantia (ISO 8601). */

@@ -5,9 +5,9 @@ export type AppointmentStatus =
   | "confirmed"
   | "cancelled"
   | "completed"
-  | "no_show"
-  | (string & {});
-export interface AppointmentFields {
+  | "no_show";
+/** Campos do compromisso. `V` abre os campos de enum: `never` (o padrão) na entrada, que aceita só os valores conhecidos, e `string & {}` na resposta ({@link Appointment}). */
+export interface AppointmentFields<V extends string = never> {
   title?: string;
   scheduled_at: string;
   ends_at?: string;
@@ -15,7 +15,7 @@ export interface AppointmentFields {
   note?: string | null;
   service_id?: string | null;
   owner_user_id?: string | null;
-  status?: AppointmentStatus;
+  status?: AppointmentStatus | V;
   conversation_id?: string | null;
   opportunity_id?: string | null;
   demand_id?: string | null;
@@ -27,7 +27,7 @@ export type CreateAppointment = AppointmentFields & { contact_id: string };
 export type UpdateAppointment = Partial<AppointmentFields> & {
   expected_revision?: number;
 };
-export interface Appointment extends Required<AppointmentFields> {
+export interface Appointment extends Required<AppointmentFields<string & {}>> {
   id: string;
   account_id: string;
   customer_id: string;
@@ -72,13 +72,14 @@ export interface AppointmentScheduleInput {
   time_zone: string;
   windows: Array<{ dow: number; start: string; end: string }>;
 }
-export interface AppointmentExceptionInput {
+/** Exceção da agenda. `V` abre os campos de enum: `never` (o padrão) na entrada, que aceita só os valores conhecidos, e `string & {}` na resposta (o que `exceptions` devolve). */
+export interface AppointmentExceptionInput<V extends string = never> {
   customer_id: string;
   owner_user_id: string;
   local_date: string;
   start_minute: number;
   end_minute: number;
-  kind: "available" | "busy" | (string & {});
+  kind: "available" | "busy" | V;
   reason?: string | null;
 }
 export type AgendaRecord<T> = T & {
@@ -86,7 +87,8 @@ export type AgendaRecord<T> = T & {
   account_id: string;
   revision: number;
 };
-export class AgendaConfiguration<T> {
+/** `T` é a entrada; `R`, o que a API devolve (o padrão é `T`). */
+export class AgendaConfiguration<T, R = T> {
   /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(
     protected readonly client: BotoZap,
@@ -95,12 +97,12 @@ export class AgendaConfiguration<T> {
   list(params: {
     customer_id: string;
     page?: number;
-  }): Promise<OffsetList<AgendaRecord<T>>> {
+  }): Promise<OffsetList<AgendaRecord<R>>> {
     return this.client.requestOffsetList("GET", `/appointments/${this.kind}`, {
       query: { ...params },
     });
   }
-  create(input: T): Promise<AgendaRecord<T>> {
+  create(input: T): Promise<AgendaRecord<R>> {
     return this.client.requestItem("POST", `/appointments/${this.kind}`, {
       body: input,
     });
@@ -109,7 +111,7 @@ export class AgendaConfiguration<T> {
   update(
     id: string,
     input: Partial<T> & { expected_revision: number },
-  ): Promise<AgendaRecord<T>> {
+  ): Promise<AgendaRecord<R>> {
     return this.client.requestItem(
       "PATCH",
       `/appointments/${this.kind}/${encodeURIComponent(id)}`,
@@ -117,7 +119,10 @@ export class AgendaConfiguration<T> {
     );
   }
 }
-export class AgendaExceptions extends AgendaConfiguration<AppointmentExceptionInput> {
+export class AgendaExceptions extends AgendaConfiguration<
+  AppointmentExceptionInput,
+  AppointmentExceptionInput<string & {}>
+> {
   /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(client: BotoZap) {
     super(client, "exceptions");

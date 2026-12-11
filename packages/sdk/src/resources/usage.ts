@@ -39,7 +39,7 @@ export interface MetaCostGroup {
    */
   estimated_cost: number | null;
   /** Origem de `estimated_cost`; `null` quando `estimated_cost` é `null`. */
-  cost_source: MetaCostSource | null;
+  cost_source: MetaCostSource | null | (string & {});
 }
 
 /** Grupo por dia (UTC) e moeda. */
@@ -102,7 +102,7 @@ export interface MetaCostReport {
   to: string;
   /** `true` quando algum custo do recorte não está disponível (ver `unavailable_reason`). */
   unavailable: boolean;
-  unavailable_reason: MetaCostUnavailableReason | null;
+  unavailable_reason: MetaCostUnavailableReason | null | (string & {});
   /** Um grupo por moeda. */
   totals: MetaCostGroup[];
   /** Ordenado por dia e moeda. */

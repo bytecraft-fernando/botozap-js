@@ -5,20 +5,21 @@ export interface JourneyStep {
   delay_minutes: number;
   variable_map?: Record<string, string>;
 }
-export interface JourneyConfig {
+/** Configuração da régua. `V` abre os campos de enum: `never` (o padrão) na entrada, que aceita só os valores conhecidos, e `string & {}` na resposta ({@link Journey}). */
+export interface JourneyConfig<V extends string = never> {
   customer_id: string;
   name: string;
-  status?: "active" | "paused" | (string & {});
-  target_kind?: "contact" | "opportunity" | "demand" | (string & {});
+  status?: "active" | "paused" | V;
+  target_kind?: "contact" | "opportunity" | "demand" | V;
   trigger_kind?:
     | "contact_date"
     | "stage_entered"
     | "appointment"
     | "demand_status"
-    | (string & {});
+    | V;
   date_field_key?: string | null;
   stage_id?: string | null;
-  demand_status?: "open" | "in_progress" | "waiting_customer" | (string & {}) | null;
+  demand_status?: "open" | "in_progress" | "waiting_customer" | V | null;
   /** Serviço da Agenda que dispara a régua quando `trigger_kind` é `appointment`. */
   appointment_service_id?: string | null;
   offset_days?: number;
@@ -30,13 +31,13 @@ export interface JourneyConfig {
   send_end_hour?: number;
   steps: JourneyStep[];
 }
-export interface Journey extends Required<Omit<JourneyConfig, "steps" | "appointment_service_id">> {
+export interface Journey extends Required<Omit<JourneyConfig<string & {}>, "steps" | "appointment_service_id">> {
   appointment_service_id?: string | null;
   id: string;
   version: number;
   archived_at: string | null;
   pause_reason: string | null;
-  environment: "live" | "sandbox";
+  environment: "live" | "sandbox" | (string & {});
   catalog_key?: string | null;
   created_at?: string;
   steps?: JourneyStep[];
@@ -110,7 +111,7 @@ export interface JourneyCatalogItem {
   description: string;
   segments: JourneyCatalogSegment[];
   trigger: JourneyCatalogTrigger;
-  category: "UTILITY" | "MARKETING";
+  category: "UTILITY" | "MARKETING" | (string & {});
   /** Nome do template que o modelo cria no número. */
   template_name: string;
   template_language: string;

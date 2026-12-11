@@ -20,6 +20,14 @@ export interface ReplyToParam {
   message_id: string;
 }
 
+/**
+ * Só os valores conhecidos de um campo de enum: tira o `(string & {})` que deixa
+ * a resposta aceitar valor novo. Usado na entrada que reaproveita o tipo de um
+ * campo da resposta (`Known<AiCase["status"]>`): a lista fechada pega erro de
+ * digitação antes da API.
+ */
+export type Known<T> = T extends string ? (string extends T ? never : T) : T;
+
 /** Canal de uma mensagem/Conta de canal. Valores novos podem surgir. */
 export type MessageChannel = "whatsapp" | "instagram" | (string & {});
 
@@ -69,7 +77,7 @@ export interface SendReactionResult {
   wamid?: string;
   /** `""` quando a reação foi retirada. */
   emoji: string;
-  action: "react" | "unreact";
+  action: "react" | "unreact" | (string & {});
 }
 
 /**
@@ -287,7 +295,7 @@ export type ConsentChannel = "whatsapp" | "instagram";
 export type ConsentPurpose = "marketing" | "utility";
 
 /** Estado de um Consentimento: `granted` (aceitou) ou `revoked` (recusou). */
-export type ConsentState = "granted" | "revoked" | (string & {});
+export type ConsentState = "granted" | "revoked";
 
 /**
  * Como o Consentimento foi registrado. `manual` (painel), `import` (planilha),
@@ -314,9 +322,9 @@ export type ConsentOrigin =
 /** Um registro de Consentimento do Contato (por canal e finalidade). */
 export interface Consent {
   id: string;
-  channel: ConsentChannel;
-  purpose: ConsentPurpose;
-  state: ConsentState;
+  channel: ConsentChannel | (string & {});
+  purpose: ConsentPurpose | (string & {});
+  state: ConsentState | (string & {});
   origin: ConsentOrigin;
   /** Quem registrou, quando foi uma pessoa; `null` na API e nas origens automáticas. */
   recorded_by: string | null;
@@ -343,8 +351,8 @@ export interface ContactConsents {
 export interface ContactWarning {
   code: "consent_opted_out" | "consent_unconfirmed" | (string & {});
   message: string;
-  channel: ConsentChannel;
-  purpose: ConsentPurpose;
+  channel: ConsentChannel | (string & {});
+  purpose: ConsentPurpose | (string & {});
 }
 
 /** Resposta de `conversations.requestConsent` (201). */
@@ -356,13 +364,13 @@ export interface ConsentRequestResult {
   conversation_id: string;
   contact_id: string;
   /** Canal do envio. */
-  channel: ConsentChannel;
+  channel: ConsentChannel | (string & {});
   type: "interactive";
   status: "sent" | (string & {});
   /** Destinatário efetivamente usado. */
   sent_to: string;
   /** Finalidades pedidas. */
-  purposes: ConsentPurpose[];
+  purposes: (ConsentPurpose | (string & {}))[];
   /** Texto enviado. */
   body: string;
   /** `send_unrecorded`: a Meta aceitou e o registro falhou; não reenvie. */
@@ -413,7 +421,7 @@ export interface Conversation {
     [key: string]: unknown;
   };
   /** `"ctwa"` (anúncio), `"organic"` ou `null` quando desconhecida. */
-  entry_point?: ConversationEntryPoint | null;
+  entry_point?: ConversationEntryPoint | null | (string & {});
   /** Último referral de anúncio; `null` se a Conversa nunca veio de anúncio. */
   referral?: ConversationReferral | null;
   /**
@@ -533,12 +541,11 @@ export type WebhookDeliveryStatus =
   | "success"
   | "failed"
   | "exhausted"
-  | "limited"
-  | (string & {});
+  | "limited";
 
 export interface WebhookDelivery {
   id: string;
-  status?: WebhookDeliveryStatus;
+  status?: WebhookDeliveryStatus | (string & {});
   [key: string]: unknown;
 }
 
@@ -690,7 +697,7 @@ export interface SetupLinkTheme {
 export interface SetupLink {
   id: string;
   /** Canal que o link conecta (cada link conecta um canal só). */
-  channel: "whatsapp" | "instagram";
+  channel: "whatsapp" | "instagram" | (string & {});
   status: string;
   /**
    * Andamento da conexão. Apesar do nome, vale para os dois canais: num link do

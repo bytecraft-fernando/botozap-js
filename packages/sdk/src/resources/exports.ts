@@ -33,7 +33,7 @@ export interface ExportDownload {
 export interface AccountExport {
   id: string;
   status: ExportStatus;
-  format: ExportFormat;
+  format: ExportFormat | (string & {});
   scope: ExportScope;
   /** Quem pediu (nome da pessoa, "Aplicativo conectado" ou "API (chave …)"). */
   requested_by: string;

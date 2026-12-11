@@ -50,7 +50,7 @@ export interface WhatsAppBusinessProfile {
   description: string | null;
   email: string | null;
   websites: string[];
-  vertical: WhatsAppBusinessVertical | null;
+  vertical: WhatsAppBusinessVertical | null | (string & {});
   /** URL temporária da foto no CDN da Meta. */
   profile_picture_url: string | null;
   /**
@@ -176,19 +176,18 @@ export type HistoryImportStatus =
   | "failed"
   | "expired"
   | "unconfirmed"
-  | "skipped"
-  | (string & {});
+  | "skipped";
 
 /**
  * Inscrição do BotoZap para receber as mensagens do número na Meta:
  * `subscribed` (recebe), `missing` (a Meta parou de mandar) ou `unknown`
  * (a Meta não respondeu).
  */
-export type WebhookSubscriptionState = "subscribed" | "missing" | "unknown" | (string & {});
+export type WebhookSubscriptionState = "subscribed" | "missing" | "unknown";
 
 /** Resultado de `resubscribeWebhooks`. */
 export interface WebhookSubscription {
-  webhook_subscription: WebhookSubscriptionState;
+  webhook_subscription: WebhookSubscriptionState | (string & {});
 }
 
 /** Janela de conversas antigas a importar, em dias (0 = não importar). */
@@ -198,11 +197,11 @@ export type HistoryImportWindowDays = 0 | 30 | 180;
 export interface HistoryImport {
   /** UUID interno do número. */
   phone_id: string;
-  status: HistoryImportStatus;
+  status: HistoryImportStatus | (string & {});
   /** Janela fixada; `null` enquanto ninguém escolheu. */
   window_days: HistoryImportWindowDays | null;
   /** `customer` (escolhida por alguém) ou `default` (aplicada sozinha); `null` sem janela. */
-  window_source: "customer" | "default" | null;
+  window_source: "customer" | "default" | null | (string & {});
   window_set_at: string | null;
   /** A escolha ainda é aceita (`status` = `awaiting_choice` e dentro do prazo). */
   can_choose: boolean;

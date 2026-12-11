@@ -8,11 +8,11 @@ export interface Me {
    * para continuar compatível com um servidor sem o campo. */
   account_name?: string;
   /** Ambiente ao qual a chave pertence. */
-  environment: "live" | "sandbox";
+  environment: "live" | "sandbox" | (string & {});
   /** Scopes efetivos concedidos à chave. */
   scopes: string[];
   /** Ausente em versões anteriores da API; OAuth exige todos os campos abaixo. */
-  auth_type?: "api_key" | "oauth";
+  auth_type?: "api_key" | "oauth" | (string & {});
   user_id?: string;
   client_id?: string;
   grant_id?: string;

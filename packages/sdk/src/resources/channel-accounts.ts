@@ -266,7 +266,7 @@ export interface MessageRule {
   account_id: string;
   channel_account_id: string;
   name: string;
-  trigger: MessageRuleTrigger;
+  trigger: MessageRuleTrigger | (string & {});
   keywords: string[];
   excluded_keywords: string[];
   story_contains: string | null;

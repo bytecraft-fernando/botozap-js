@@ -52,11 +52,11 @@ await expect(boto.ai.files.upload(entrada)).rejects.toMatchObject({ code: "inval
 não é URL `http` ou `https` absoluta lança `Error` no construtor. Antes, o cliente era criado e
 a primeira chamada falhava com `TypeError: Invalid URL`.
 
-**Campos de enum das respostas aceitam valor novo.** Os campos `status`, `kind`, `outcome` e
-`state` das respostas (e os `*_status`, `*_kind` e `*_state`, como `measurement_status`)
-passam a aceitar qualquer string além dos valores conhecidos, como `MessageStatus` já fazia.
-Um `switch` que contava com a lista fechada para checar que cobriu todos os casos deixa de
-compilar: acrescente o caso desconhecido.
+**Campos de enum das respostas aceitam valor novo.** Todo campo de enum das respostas
+(`status`, `kind`, `channel`, `provider`, `source`, `severity`, `reason` e os outros) passa a
+aceitar qualquer string além dos valores conhecidos, como `MessageStatus` já fazia: a API pode
+acrescentar um valor sem esperar uma versão do SDK. Um `switch` que contava com a lista fechada
+para checar que cobriu todos os casos deixa de compilar: acrescente o caso desconhecido.
 
 ```ts
 function rotulo(status: AiCase["status"]): string {
@@ -70,18 +70,36 @@ function rotulo(status: AiCase["status"]): string {
 }
 ```
 
-Quando o tipo tem nome (`ConsentState`, `AppointmentStatus`, `AiCaseKind`,
-`HistoryImportStatus`, `WebhookDeliveryStatus` e outros), é o tipo nomeado que aceita o valor
-novo: quem guarda o campo numa variável desse tipo continua compilando. Onde a entrada usa o
-mesmo tipo da resposta (`RecordConsentParams.state`, `status` de oportunidade, demanda,
-compromisso e régua), a entrada também passa a aceitar qualquer string; a API continua
-recusando valor inválido.
+O tipo com nome (`ConsentState`, `AppointmentStatus`, `StageColor`, `AiProvider` e os outros)
+continua sendo a lista conhecida, a mesma que a entrada aceita; é o campo da resposta que
+acrescenta o valor novo (`Consent.state` é `ConsentState | (string & {})`). Guardar o campo
+numa variável do tipo com nome deixa de compilar: use o tipo do próprio campo
+(`Consent["state"]`) ou trate o valor novo antes.
 
-Continuam fechados de propósito: o `kind` ou o `status` que escolhe o formato do objeto numa
-união (como `JourneyCatalogTrigger.kind` e `AiAgentChannelSync.status`), para o estreitamento
-por `if (x.kind === …)` funcionar; o que só existe na entrada (como
-`UpdateBroadcastParams.status`); e `outcome` e `retry` do `BotoZapError`, que o SDK já limita
-aos valores conhecidos.
+```ts
+// Antes: const estado: ConsentState = consentimento.state;
+const estado: Consent["state"] = consentimento.state;
+```
+
+Comparar com `===` não estreita para a literal: depois de `if (c.status === "open")`, o tipo
+de `c.status` ainda inclui o valor novo, e atribuí-lo a um tipo literal (`const s: "open" =
+c.status`) não compila. Para chegar à lista conhecida, devolva a literal num `switch`, como no
+exemplo acima.
+
+A entrada aceita só os valores conhecidos, e erro de digitação aparece na compilação
+(`opportunities.create({ status: "wonn" })` não compila). Onde a entrada e a resposta usam a
+mesma estrutura (`OpportunityFields`, `DemandFields`, `JourneyConfig`, `AppointmentFields`,
+`AiAgentConfig`, `AiFlowSettings`, `AiBudgetInput` e `AppointmentExceptionInput`), ela ganhou o
+parâmetro de tipo `V`: sem ele (`JourneyConfig`), é a entrada fechada; a resposta usa
+`JourneyConfig<string & {}>`. Ficam abertos na entrada os filtros que já eram abertos
+(`channel` em `conversations.list` e `channelAccounts.list`, `status` em `webhookDeliveries.list`,
+`tool_ids` em `ai.knowledge.coverage`) e o `type` de `contactFields.create`, que recebe o tipo do
+campo da resposta.
+
+Continuam fechados de propósito: o campo que escolhe o formato do objeto numa união (como
+`JourneyCatalogTrigger.kind`, `FixedRuleMessage.type` e o `kind` do gatilho em
+`AiFlowSettings`), para o estreitamento por `if (x.kind === …)` funcionar; e `outcome` e
+`retry` do `BotoZapError`, que o SDK já limita aos valores conhecidos.
 
 **`Appointment.google_etag` e `google_base_data` saíram do tipo.** Eram dados internos da
 sincronização com o Google Calendar, descontinuados desde a 0.6.0. Tire as referências; o

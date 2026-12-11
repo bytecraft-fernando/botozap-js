@@ -1,3 +1,4 @@
+import type { Known } from "../../types.js";
 import type { BotoZap } from "../../client.js";
 import type { OffsetList } from "../../types.js";
 import type {
@@ -213,7 +214,7 @@ export class AiAgentsResource {
   ): Promise<{
     revision: string;
     paused: boolean;
-    mode: "automatic" | "assisted";
+    mode: "automatic" | "assisted" | (string & {});
     /** Canais que ficaram de fora ao ativar; os outros foram ligados. */
     skipped?: AiAgentSkippedChannel[];
   }> {
@@ -299,7 +300,7 @@ export class AiProvidersResource {
     purposes: Record<string, string>;
     credentials: AiCredential[];
     bindings: AiBinding[];
-    configurable_purposes: AiConfigurablePurpose[];
+    configurable_purposes: (AiConfigurablePurpose | (string & {}))[];
     configuration_sources: Record<
       "agent_turn" | "agent_operator" | "router",
       string
@@ -345,7 +346,7 @@ export class AiExecutionsResource {
   constructor(private readonly client: BotoZap) {}
   /** GET /ai/executions */
   list(
-    input: AiPage & { agent_id?: string; status?: AiExecution["status"] },
+    input: AiPage & { agent_id?: string; status?: Known<AiExecution["status"]> },
   ): Promise<OffsetList<AiExecution>> {
     return request(this.client, AI_OPERATIONS[20]!, input);
   }
@@ -621,7 +622,7 @@ export class AiSkillsResource {
   }
   /** Quase acionamentos por palavra de sondagem, para curadoria humana. */
   nearMisses(
-    input: AiScope & { status?: AiSkillNearMiss["status"]; skill_id?: string },
+    input: AiScope & { status?: Known<AiSkillNearMiss["status"]>; skill_id?: string },
   ): Promise<AiSkillNearMiss[]> {
     return request(this.client, named("skills", "nearMisses"), input);
   }
@@ -889,7 +890,7 @@ export class AiCasesResource {
   /** GET /ai/cases */
   list(
     input: AiPage & {
-      status?: AiCase["status"];
+      status?: Known<AiCase["status"]>;
       kind?: AiCaseKind;
       source?: AiCaseSource;
     },
@@ -920,7 +921,7 @@ export class AiCasesResource {
   update(
     input: AiScope & { id: string } & {
       expected_revision: number;
-      status?: AiCase["status"];
+      status?: Known<AiCase["status"]>;
       assigned_user_id?: string | null;
       message?: string;
       resume_agent?: boolean;
@@ -935,9 +936,9 @@ export class AiAlertsResource {
   /** GET /ai/alerts */
   list(
     input: AiPage & {
-      status?: AiAlert["status"];
+      status?: Known<AiAlert["status"]>;
       kind?: string;
-      severity?: AiAlert["severity"];
+      severity?: Known<AiAlert["severity"]>;
     },
   ): Promise<OffsetList<AiAlertListItem>> {
     return request(this.client, AI_OPERATIONS[77]!, input);
@@ -952,7 +953,7 @@ export class AiAlertsResource {
   update(
     input: AiScope & { id: string } & {
       expected_revision: number;
-      status: AiAlert["status"];
+      status: Known<AiAlert["status"]>;
     },
   ): Promise<AiAlert> {
     return request(this.client, AI_OPERATIONS[78]!, input);
@@ -1007,7 +1008,7 @@ export class AiProposalsResource {
   constructor(private readonly client: BotoZap) {}
   /** GET /ai/proposals */
   list(
-    input: AiPage & { agent_id?: string; status?: AiProposal["status"] },
+    input: AiPage & { agent_id?: string; status?: Known<AiProposal["status"]> },
   ): Promise<OffsetList<AiProposal>> {
     return request(this.client, AI_OPERATIONS[85]!, input);
   }
@@ -1098,7 +1099,7 @@ export class AiCommercialProposalsResource {
   /** Propostas de próxima ação; status decided reúne approved e dismissed. */
   list(
     input: AiPage & {
-      status?: AiCommercialProposal["status"] | "decided";
+      status?: Known<AiCommercialProposal["status"] | "decided">;
       opportunity_id?: string;
     },
   ): Promise<OffsetList<AiCommercialProposal>> {
@@ -1222,7 +1223,7 @@ export class AiOperatorResource {
   promises(
     input: AiScope & {
       agent_id?: string;
-      status?: AiTurnPromise["status"];
+      status?: Known<AiTurnPromise["status"]>;
       limit?: number;
     },
   ): Promise<AiTurnPromise[]> {

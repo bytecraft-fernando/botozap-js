@@ -1,3 +1,4 @@
+import type { Known } from "../types.js";
 import type { BotoZap } from "../client.js";
 import type { OffsetList, OffsetParams } from "../types.js";
 export type CrmMetadata = Record<string, string | number | boolean | null>;
@@ -9,16 +10,18 @@ export interface CrmFields {
   notes?: string | null;
   metadata?: CrmMetadata;
 }
-export interface OpportunityFields extends CrmFields {
+/** Campos da oportunidade. `V` abre os campos de enum: `never` (o padrão) na entrada, que aceita só os valores conhecidos, e `string & {}` na resposta ({@link Opportunity}). */
+export interface OpportunityFields<V extends string = never> extends CrmFields {
   stage_id?: string | null;
-  status?: "open" | "won" | "lost" | (string & {});
+  status?: "open" | "won" | "lost" | V;
   value_cents?: number;
   currency?: string;
   outcome_reason?: string | null;
 }
-export interface DemandFields extends CrmFields {
+/** Campos da demanda. `V` abre os campos de enum: `never` (o padrão) na entrada, que aceita só os valores conhecidos, e `string & {}` na resposta ({@link Demand}). */
+export interface DemandFields<V extends string = never> extends CrmFields {
   opportunity_id?: string | null;
-  status?: "open" | "in_progress" | "waiting_customer" | "resolved" | "closed" | (string & {});
+  status?: "open" | "in_progress" | "waiting_customer" | "resolved" | "closed" | V;
   due_at?: string | null;
   outcome?:
     | "resolved"
@@ -27,7 +30,7 @@ export interface DemandFields extends CrmFields {
     | "customer_cancelled"
     | "lost"
     | "no_response"
-    | (string & {})
+    | V
     | null;
 }
 export type CreateOpportunity = OpportunityFields & {
@@ -49,10 +52,10 @@ export type CrmRecord<F> = Required<F> & {
   updated_at: string;
   last_activity_at: string;
 };
-export type Opportunity = CrmRecord<OpportunityFields> & {
+export type Opportunity = CrmRecord<OpportunityFields<string & {}>> & {
   stage_entered_at: string;
 };
-export type Demand = CrmRecord<DemandFields>;
+export type Demand = CrmRecord<DemandFields<string & {}>>;
 export interface CrmQuery extends OffsetParams {
   customer_id: string;
   contact_id?: string;
@@ -146,7 +149,7 @@ export class CrmResource<F extends CrmFields, R> {
 }
 export interface RadarEntry {
   id: string;
-  entity_type: "opportunity" | "demand" | "return" | "appointment";
+  entity_type: "opportunity" | "demand" | "return" | "appointment" | (string & {});
   title: string;
   customer_id: string;
   contact_id: string;
@@ -156,7 +159,7 @@ export interface RadarEntry {
   next_step: string | null;
   next_step_at: string | null;
   last_activity_at: string | null;
-  bucket: "critical" | "at_risk" | "scheduled";
+  bucket: "critical" | "at_risk" | "scheduled" | (string & {});
   reasons: string[];
   automation_due_at: string | null;
   automation_error: string | null;
@@ -180,8 +183,8 @@ export interface StageRule extends Omit<StageRuleInput, "expected_version"> {
 }
 export interface RadarQuery extends OffsetParams {
   customer_id: string;
-  bucket?: RadarEntry["bucket"];
-  entity_type?: RadarEntry["entity_type"];
+  bucket?: Known<RadarEntry["bucket"]>;
+  entity_type?: Known<RadarEntry["entity_type"]>;
   owner_user_id?: string | "unassigned";
   reason?:
     | "unassigned"

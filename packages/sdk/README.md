@@ -348,6 +348,12 @@ const { data, meta } = await boto.templates.list({ page: 2, per_page: 20 });
 console.log(meta.total_count, meta.total_pages);
 ```
 
+Campo de enum da resposta (`status`, `channel`, `provider`…) aceita valor novo
+além dos conhecidos: a API pode acrescentar um sem esperar versão do SDK. O tipo
+com nome (`ConsentState`) é a lista conhecida, e o campo da resposta é
+`ConsentState | (string & {})`; trate o caso desconhecido num `default`. Na
+entrada vale só a lista conhecida.
+
 ## Tratamento de erro
 
 Respostas fora de 2xx viram `BotoZapError`, com o `code` e a `message` do envelope da API.

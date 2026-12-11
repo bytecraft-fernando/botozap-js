@@ -5,7 +5,7 @@ export interface ContactStage {
   /** Só as quatro etapas padrão têm chave fixa; a criada pelo cliente vem `null`. */
   key: string | null;
   label: string;
-  color: StageColor;
+  color: StageColor | (string & {});
   position: number;
   /**
    * Regra da etapa: para onde o contato vai quando manda mensagem estando nela.
@@ -17,7 +17,7 @@ export interface ContactField {
   id: string;
   key: string;
   label: string;
-  type: "text" | "number" | "boolean" | "date";
+  type: "text" | "number" | "boolean" | "date" | (string & {});
   position: number;
   created_at: string;
 }
