@@ -4,6 +4,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { buildServer } from '../src/server.js';
 import { fullAccessIdentity } from './helpers/identity.js';
+import { validadorSobDemanda } from './helpers/validador-sob-demanda.js';
 import { approvedTemplates, templateStage } from '../web/scenarios/template.js';
 import { service, ownerId, query, slots } from '../web/scenarios/booking.js';
 const clients: Client[] = [];
@@ -16,7 +17,7 @@ async function connect(enabled = true, identity: any = fullAccessIdentity, nativ
         return Response.json({ data, meta: { page: 1, per_page: 20, total_count: Array.isArray(data) ? data.length : 1, total_pages: 1 } });
     });
     const server = await buildServer({ apiKey: 'bz_live_test', baseUrl: 'https://api.test/v1', uiEnabled: enabled, fetch }, identity);
-    const client = new Client({ name: '3a-test', version: '1' }, { capabilities: { extensions: { 'io.modelcontextprotocol/ui': { mimeTypes: ['text/html;profile=mcp-app'] }, ...(native ? { 'openai/elicitation': { form: {} } } : {}) } } as any });
+    const client = new Client({ name: '3a-test', version: '1' }, { capabilities: { extensions: { 'io.modelcontextprotocol/ui': { mimeTypes: ['text/html;profile=mcp-app'] }, ...(native ? { 'openai/elicitation': { form: {} } } : {}) } } as any, jsonSchemaValidator: validadorSobDemanda() });
     if (native)
         client.setRequestHandler(z.object({ method: z.literal('openai/elicitation/create'), params: z.any() }), elicitation);
     const [ct, st] = InMemoryTransport.createLinkedPair();
