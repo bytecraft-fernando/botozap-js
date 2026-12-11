@@ -35,7 +35,7 @@ export function registerConfig(program: Command): void {
         return printJson({ path: configPath(), ...storedConfigJson(readConfig()) });
       }
       printLine(`Gravado em ${configPath()}`);
-      printLine(dim(`${key} = ${key === "apiKey" ? maskKey(value) : value}`));
+      printLine(`${key} = ${key === "apiKey" ? maskKey(value) : value}`, dim);
     });
 
   config
@@ -45,7 +45,8 @@ export function registerConfig(program: Command): void {
       const stored = readConfig();
       if (formatOf(cmd) === "json") return printJson(storedConfigJson(stored));
       printLine(`apiKey   ${maskKey(stored.apiKey)}`);
-      printLine(`baseUrl  ${stored.baseUrl ?? dim("(padrão)")}`);
+      if (stored.baseUrl === undefined) printLine("baseUrl  (padrão)", dim);
+      else printLine(`baseUrl  ${stored.baseUrl}`);
     });
 
   config

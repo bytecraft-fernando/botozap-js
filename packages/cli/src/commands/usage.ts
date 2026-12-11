@@ -52,12 +52,11 @@ function printMetaCosts(report: MetaCostReport): void {
     printLine(`Atenção: custo parcialmente indisponível — ${reason}.`);
   }
   printLine(
-    dim(
-      `Sincronizadas ${report.sync.synced_connections}/${report.sync.connections} conexões` +
-        (report.sync.last_synced_at ? `; última leitura ${report.sync.last_synced_at}` : "") +
-        (report.sync.covered_from ? `; coberto desde ${report.sync.covered_from}` : "") +
-        ". Valores aproximados; a fatura da Meta é a autoridade. Use -o json para o detalhe por dia.",
-    ),
+    `Sincronizadas ${report.sync.synced_connections}/${report.sync.connections} conexões` +
+      (report.sync.last_synced_at ? `; última leitura ${report.sync.last_synced_at}` : "") +
+      (report.sync.covered_from ? `; coberto desde ${report.sync.covered_from}` : "") +
+      ". Valores aproximados; a fatura da Meta é a autoridade. Use -o json para o detalhe por dia.",
+    dim,
   );
 }
 

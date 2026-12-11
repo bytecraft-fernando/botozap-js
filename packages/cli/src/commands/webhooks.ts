@@ -55,7 +55,7 @@ function printWebhook(data: Webhook): void {
   printDetail(detail);
   if (!Array.isArray(channelsHealth)) return;
   if (channelsHealth.length === 0) {
-    printLine(dim("Saúde por canal: todos os canais saudáveis."));
+    printLine("Saúde por canal: todos os canais saudáveis.", dim);
     return;
   }
   printLine("");
