@@ -8,6 +8,16 @@ const CONTA = "00000000-0000-4000-8000-000000000001";
 /** Cliente OAuth do perfil `assistant`, mapeado por `BOTOZAP_MCP_OAUTH_CLIENT_PROFILES`. */
 const CLIENTE_OAUTH = "00000000-0000-4000-8000-0000000000aa";
 const PERFIL_ASSISTANT = { BOTOZAP_MCP_OAUTH_CLIENT_PROFILES: `${CLIENTE_OAUTH}:assistant` };
+/**
+ * Variáveis do MCP remoto que mudam o catálogo (perfil por cliente OAuth, telas
+ * só para algumas Contas, domínio das telas). A coleta apaga as três e aplica só
+ * o `env` do perfil: o shell de quem roda não muda a base.
+ */
+export const AMBIENTE_DO_CATALOGO = [
+  "BOTOZAP_MCP_OAUTH_CLIENT_PROFILES",
+  "BOTOZAP_MCP_UI_ACCOUNTS",
+  "BOTOZAP_MCP_UI_DOMAIN",
+];
 /** Capacidade que o app cliente anuncia para receber as telas (MCP Apps). */
 const CAPACIDADE_TELAS = {
   extensions: { "io.modelcontextprotocol/ui": { mimeTypes: ["text/html;profile=mcp-app"] } },
@@ -48,15 +58,18 @@ export function perfisDoCatalogo({ escopos, rotas }) {
 }
 
 /**
- * O `tools/list` de um perfil. `mcp` traz `buildServer` do pacote medido e o
+ * O `tools/list` de um perfil, com o ambiente que muda o catálogo limpo e
+ * restaurado no fim. `mcp` traz `buildServer` do pacote medido e o
  * `Client` e o `InMemoryTransport` do SDK oficial do MCP. A API falsa recusa
  * toda chamada, e a coleta falha se houver alguma: o catálogo não pode depender
  * dela.
  */
 export async function listarFerramentas(mcp, perfil) {
   const env = perfil.env ?? {};
-  const antes = Object.fromEntries(Object.keys(env).map((nome) => [nome, process.env[nome]]));
+  const nomes = [...new Set([...AMBIENTE_DO_CATALOGO, ...Object.keys(env)])];
+  const antes = Object.fromEntries(nomes.map((nome) => [nome, process.env[nome]]));
   let chamadas = 0;
+  for (const nome of AMBIENTE_DO_CATALOGO) delete process.env[nome];
   Object.assign(process.env, env);
   try {
     const server = await mcp.buildServer(
@@ -97,4 +110,23 @@ export async function listarPorPerfil(mcp, perfis) {
   const catalogos = {};
   for (const [nome, perfil] of Object.entries(perfis)) catalogos[nome] = await listarFerramentas(mcp, perfil);
   return catalogos;
+}
+
+/** Os perfis do contrato do pacote; o `assistant` tem schemas revisados à parte e fica fora. */
+const PERFIS_DO_CONTRATO = ["completo", "completo_com_telas", "sandbox", "sandbox_com_telas"];
+
+/**
+ * As ferramentas cujo `inputSchema`, `outputSchema` ou dicas mudam entre os
+ * perfis do contrato. A base guarda um contrato por ferramenta, o do catálogo
+ * completo com telas: um estreitamento só na sandbox escaparia da comparação.
+ */
+export function contratoDiferenteEntrePerfis(catalogos) {
+  const contrato = (tool) =>
+    JSON.stringify({ inputSchema: tool.inputSchema, outputSchema: tool.outputSchema, annotations: tool.annotations });
+  const referencia = new Map(catalogos.completo_com_telas.map((tool) => [tool.name, contrato(tool)]));
+  return PERFIS_DO_CONTRATO.flatMap((perfil) =>
+    catalogos[perfil]
+      .filter((tool) => contrato(tool) !== referencia.get(tool.name))
+      .map((tool) => `${tool.name} em ${perfil}`),
+  );
 }

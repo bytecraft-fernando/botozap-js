@@ -17,7 +17,12 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { escoposERotas, listarPorPerfil, perfisDoCatalogo } from "./catalogo-por-perfil.mjs";
+import {
+  contratoDiferenteEntrePerfis,
+  escoposERotas,
+  listarPorPerfil,
+  perfisDoCatalogo,
+} from "./catalogo-por-perfil.mjs";
 
 const PACOTE = "@botozap/mcp";
 const MCP = fileURLToPath(new URL("..", import.meta.url));
@@ -119,6 +124,8 @@ function montarFerramentas(catalogos) {
     const fora = [...conjunto].filter((nome) => !nomes.completo_com_telas.has(nome));
     if (fora.length) throw new Error(`o perfil ${perfil} tem ferramentas fora do catálogo completo com telas: ${fora}`);
   }
+  const diferentes = contratoDiferenteEntrePerfis(catalogos);
+  if (diferentes.length) throw new Error(`schema ou dica muda entre os perfis do contrato: ${diferentes.join(", ")}`);
   return largo
     .map((tool) => ({
       name: tool.name,

@@ -4,7 +4,13 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { buildServer, type ApiIdentity } from "../src/server.js";
 import { EVENT_RESOURCE_POLICY, MCP_TOOL_POLICIES } from "../src/permissions.js";
-import { escoposERotas, listarFerramentas, listarPorPerfil } from "../scripts/catalogo-por-perfil.mjs";
+import {
+  AMBIENTE_DO_CATALOGO,
+  contratoDiferenteEntrePerfis,
+  escoposERotas,
+  listarFerramentas,
+  listarPorPerfil,
+} from "../scripts/catalogo-por-perfil.mjs";
 import { quebrasDeDicas, quebrasDeEntrada, quebrasDeSaida } from "./helpers/compatibilidade-de-schema.js";
 import { MESSAGE_ID, CONVERSATION_ID, PHONE_ID } from "./contract-fixtures.js";
 import { fullAccessIdentity } from "./helpers/identity.js";
@@ -103,12 +109,14 @@ function comparar(hoje: Map<string, Ferramenta>, perfisDeHoje: Record<string, Fe
 
 describe(`@botozap/mcp publicado (${PUBLICADA.version}) contra o de hoje`, () => {
   let quebras: Quebra[] = [];
+  let perfisDeHoje: Record<string, Ferramenta[]> = {};
   const deProposito = new Set(MUDANCAS_DE_PROPOSITO.map((mudanca) => mudanca.quebra));
   const inesperadas = (tipo: Tipo) =>
     quebras.filter((quebra) => quebra.tipo === tipo && !deProposito.has(quebra.texto)).map((quebra) => quebra.texto);
 
   beforeAll(async () => {
-    quebras = comparar(await catalogoMaisLargo(), await listarPorPerfil(mcp, base.perfis));
+    perfisDeHoje = await listarPorPerfil(mcp, base.perfis);
+    quebras = comparar(await catalogoMaisLargo(), perfisDeHoje);
   }, 60_000);
 
   it("a base é o tarball publicado da versão fixada, coletado sem chamar a API", () => {
@@ -136,6 +144,33 @@ describe(`@botozap/mcp publicado (${PUBLICADA.version}) contra o de hoje`, () =>
 
   it("a ferramenta continua em cada perfil em que estava", () => {
     expect(inesperadas("perfil")).toEqual([]);
+  });
+
+  it("o contrato de cada ferramenta é o mesmo nos perfis fora do assistant, e a comparação de um vale para todos", () => {
+    expect(contratoDiferenteEntrePerfis(perfisDeHoje)).toEqual([]);
+  });
+
+  it("o ambiente do MCP remoto no shell não muda a coleta, e volta como estava", async () => {
+    const shell = {
+      BOTOZAP_MCP_UI_ACCOUNTS: "00000000-0000-4000-8000-0000000000bb",
+      BOTOZAP_MCP_OAUTH_CLIENT_PROFILES: "00000000-0000-4000-8000-0000000000bb:assistant",
+      BOTOZAP_MCP_UI_DOMAIN: "https://telas.example.test",
+    };
+    expect(Object.keys(shell).sort()).toEqual([...AMBIENTE_DO_CATALOGO].sort());
+    const antes = Object.fromEntries(AMBIENTE_DO_CATALOGO.map((nome) => [nome, process.env[nome]]));
+    Object.assign(process.env, shell);
+    try {
+      for (const perfil of ["completo_com_telas", "assistant_com_telas"]) {
+        const tools: Ferramenta[] = await listarFerramentas(mcp, base.perfis[perfil]!);
+        expect(tools.map((tool) => tool.name), perfil).toEqual(perfisDeHoje[perfil]!.map((tool) => tool.name));
+      }
+      for (const [nome, valor] of Object.entries(shell)) expect(process.env[nome], nome).toBe(valor);
+    } finally {
+      for (const [nome, valor] of Object.entries(antes)) {
+        if (valor === undefined) delete process.env[nome];
+        else process.env[nome] = valor;
+      }
+    }
   });
 
   it("cada mudança de propósito da lista ainda acontece e diz o motivo e onde está escrita", () => {
