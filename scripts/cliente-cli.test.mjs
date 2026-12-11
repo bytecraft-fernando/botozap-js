@@ -221,7 +221,9 @@ test("a CLI roda sem cor e com o stderr vazio, mesmo com FORCE_COLOR e a chave d
     assert.equal(env.NO_COLOR, "1");
     for (const nome of ["FORCE_COLOR", "BOTOZAP_API_KEY", "BOTOZAP_API_URL"]) assert.equal(env[nome], undefined, nome);
     assert.match(env.NODE_OPTIONS, /--require ".*cliente-cli-rede\.cjs"/);
-    const execucao = spawnSync(process.execPath, ["-e", "process.stdout.write('ok')"], { encoding: "utf8", env });
+    // O Node só avisa do FORCE_COLOR com o NO_COLOR quando algo lê a profundidade de cor, como o styleText.
+    const script = "require('node:util').styleText('red','x'); process.stdout.write('ok')";
+    const execucao = spawnSync(process.execPath, ["-e", script], { encoding: "utf8", env });
     assert.deepEqual({ status: execucao.status, stdout: execucao.stdout, stderr: execucao.stderr }, { status: 0, stdout: "ok", stderr: "" });
   } finally {
     rmSync(pasta, { recursive: true, force: true });
