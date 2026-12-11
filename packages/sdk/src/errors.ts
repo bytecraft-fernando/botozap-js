@@ -112,12 +112,16 @@ export function invalidRequest(message: string): BotoZapError {
  * (`phoneNumbers.getHistoryImport`/`setHistoryImport`):
  * `history_import_not_available` (404, número sem importação),
  * `history_import_locked` (409, a escolha já foi feita ou o prazo acabou).
- * Nas configurações do número, nas conversas antigas e na saúde
- * (`phoneNumbers.health`), o número do sandbox responde `not_found` (404) à
- * chave de produção, e a chave sandbox recebe `sandbox_forbidden` (403).
- * Template: `sandbox_not_supported` (422, editar template no sandbox). Recusa
- * da Meta no envio e no pedido de consentimento: `meta_error`, com o
- * código da Meta em {@link BotoZapError.metaCode} quando houver. Reenvio de
+ * Nas configurações do número, nas conversas antigas, na saúde
+ * (`phoneNumbers.health`), no rótulo e na remoção (`phoneNumbers.update` e
+ * `delete`), o número do sandbox responde `not_found` (404) à chave de
+ * produção, e a chave sandbox recebe `sandbox_forbidden` (403).
+ * Template: `sandbox_not_supported` (422, editar template no sandbox); no
+ * `templates.sync`, `reconnect_required` (409, a Meta recusou a autorização ou
+ * não deixa mais ler a conta: reconecte o número) e `meta_error` (502, outra
+ * falha da Meta). Recusa da Meta no envio e no pedido de consentimento:
+ * `meta_error`, com o código da Meta em {@link BotoZapError.metaCode} quando
+ * houver. Reenvio de
  * entrega (`webhookDeliveries.replay`): `delivery_not_replayable` (409, a
  * entrega não está `exhausted` nem `limited`), `forward_limit_reached` (409,
  * entrega `limited` e o limite de repasse do mês acabou),
