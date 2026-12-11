@@ -166,12 +166,13 @@ function explicar(err: BotoZapError): string {
   if (err.status === 429) return `aguarde ${err.headers?.["retry-after"] ?? "um pouco"}`;
   // O `outcome` decide se repetir é seguro, também no `meta_error`: só
   // `rejected` é recusa. Com `unknown` (o 502 em que a Meta falhou ou não
-  // respondeu) ou `accepted`, a mensagem pode ter saído. Um `meta_error` sem
-  // `outcome`, o valor que o SDK não conhece, vale como `unknown`.
+  // respondeu) ou `accepted`, a mensagem pode ter saído. No envio, todo erro
+  // em que a API respondeu traz `outcome`: sem ele, é o valor que o SDK não
+  // conhece, e vale como `unknown`.
   if (err.outcome === "rejected") {
     if (err.code === "meta_error") return `a Meta recusou (${err.metaCode ?? "sem código"})`;
     if (err.retry === "after_correction") return "corrija e repita";
-  } else if (err.outcome !== undefined || err.code === "meta_error") {
+  } else if (err.outcome !== undefined || err.status > 0) {
     return "confira se a mensagem saiu antes de repetir";
   }
   return `${err.status} ${err.code}: ${err.message}`;
