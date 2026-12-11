@@ -12,7 +12,7 @@ import type {
   RadarQuery,
   StageRuleInput,
 } from "@botozap/sdk";
-import { context } from "./shared.js";
+import { YES_FLAG, YES_HELP, confirmDestructive, context } from "./shared.js";
 import { printJson, printDetail, printTable, printLine } from "../output.js";
 
 type Input = Record<string, unknown>;
@@ -61,13 +61,30 @@ function display(value: unknown, format: string) {
   }
   printJson(value);
 }
+export interface OperationOptions {
+  /** Validação própria do JSON; sem ela, vale a de CAS (`expected_version` e afins). */
+  validate?: (input: Input) => void;
+  maxBytes?: number;
+  /** Operação sem volta: pede `--yes` (ou "sim" no terminal) com este aviso. */
+  confirm?: string;
+}
+/** CAS padrão: `expected_version`, `version` e `expected_revision` inteiros (0 só em stage-rule). */
+function validateCas(data: Input, signature: string) {
+  for (const key of ["expected_version", "version", "expected_revision"])
+    if (
+      data[key] !== undefined &&
+      (!Number.isInteger(data[key]) ||
+        Number(data[key]) < (signature.startsWith("stage-rule") ? 0 : 1))
+    )
+      throw new Error(`${key} deve ser inteiro positivo.`);
+}
 export function operation(
   parent: Command,
   signature: string,
   description: string,
   run: Operation,
   required: string[] = [],
-  inputOptions?: { validate: (input: Input) => void; maxBytes?: number },
+  options: OperationOptions = {},
 ) {
   const cmd = parent
     .command(signature)
@@ -76,6 +93,7 @@ export function operation(
       "--input-file <path>",
       "arquivo JSON com campos/filtros da operação; consulte --help",
     );
+  if (options.confirm) cmd.option(YES_FLAG, YES_HELP);
   if (required.length)
     cmd.addHelpText(
       "after",
@@ -86,21 +104,16 @@ export function operation(
     const opts = command.opts();
     const data = await readInput(
       opts.inputFile as string | undefined,
-      inputOptions?.maxBytes,
+      options.maxBytes,
     );
     for (const key of required)
       if (data[key] === undefined)
         throw new Error(`Campo obrigatório no JSON: ${key}.`);
-    if (inputOptions) inputOptions.validate(data);
-    else
-      for (const key of ["expected_version", "version", "expected_revision"])
-        if (
-          data[key] !== undefined &&
-          (!Number.isInteger(data[key]) ||
-            Number(data[key]) < (signature.startsWith("stage-rule") ? 0 : 1))
-        )
-          throw new Error(`${key} deve ser inteiro positivo.`);
+    if (options.validate) options.validate(data);
+    else validateCas(data, signature);
     const { client, format } = context(command);
+    if (options.confirm)
+      await confirmDestructive(options.confirm, opts.yes as boolean | undefined);
     const id = signature.includes("<id>") ? String(args[0]) : undefined;
     display(await run(client, id, data), format);
   });
@@ -146,6 +159,7 @@ export function registerAttendance(program: Command) {
     (c, id, p) =>
       c.savedReplies.delete(id!, p as { expected_updated_at: string }),
     ["expected_updated_at"],
+    { confirm: "Isto exclui a resposta pronta." },
   );
   const inbox = program
     .command("inbox-tools")
@@ -340,6 +354,7 @@ export function registerAttendance(program: Command) {
     "Arquiva régua com CAS version (preserva histórico)",
     (c, id, p) => c.journeys.delete(id!, Number(p.version)),
     ["version"],
+    { confirm: "Isto arquiva a régua (o histórico fica)." },
   );
   operation(
     journey,

@@ -1,5 +1,5 @@
 import { Command } from "commander";
-import { collect, context, toInt } from "./shared.js";
+import { YES_FLAG, YES_HELP, collect, confirmDestructive, context, toInt } from "./shared.js";
 import type { UpdateCustomerParams } from "@botozap/sdk";
 import {
   printJson,
@@ -7,6 +7,7 @@ import {
   printDetail,
   printOffsetFooter,
   printLine,
+  printSuccess,
 } from "../output.js";
 
 export function registerCustomers(program: Command): void {
@@ -110,10 +111,12 @@ export function registerCustomers(program: Command): void {
   customers
     .command("delete <id>")
     .description("Remove um cliente")
-    .action(async (id: string, _opts, cmd: Command) => {
+    .option(YES_FLAG, YES_HELP)
+    .action(async (id: string, opts, cmd: Command) => {
       const { client, format } = context(cmd);
+      await confirmDestructive(`Isto remove o cliente ${id}.`, opts.yes as boolean | undefined);
       await client.customers.delete(id);
-      if (format === "json") return printJson({ deleted: true });
+      if (format === "json") return printSuccess("deleted");
       printLine("Cliente removido.");
     });
 }

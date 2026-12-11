@@ -5,11 +5,31 @@ import { resolveAuth } from "./config.js";
 // não tem mais cliente HTTP próprio. Re-exporta para o handler central de erro.
 export { BotoZapError } from "@botozap/sdk";
 
-/** Erro de configuração local (ex.: falta de API key). Não sai do SDK. */
-export class ConfigError extends Error {
-  constructor(message: string) {
+/**
+ * Erro local da CLI, que nunca chegou à API: sai com o próprio `code` e
+ * `status: 0` no `-o json`. Não sai do SDK.
+ */
+export class CliError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
     super(message);
-    this.name = "ConfigError";
+    this.name = new.target.name;
+  }
+}
+
+/** Erro de configuração local (ex.: falta de API key). */
+export class ConfigError extends CliError {
+  constructor(message: string) {
+    super("config_error", message);
+  }
+}
+
+/** Operação que apaga recusada por falta de confirmação (`--yes` ou "sim"). */
+export class ConfirmationError extends CliError {
+  constructor(message: string) {
+    super("confirmation_required", message);
   }
 }
 

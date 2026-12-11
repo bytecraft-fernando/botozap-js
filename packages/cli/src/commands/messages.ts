@@ -1,7 +1,7 @@
 import { Command } from "commander";
 import { readFileSync } from "node:fs";
 import type { InteractivePayload, Message, QuickReply, SendMediaParams, SendResult } from "@botozap/sdk";
-import { context, toInt } from "./shared.js";
+import { context, inputFileOptions, inputFilePath, toInt } from "./shared.js";
 import {
   printJson,
   printTable,
@@ -10,8 +10,9 @@ import {
   printLine,
 } from "../output.js";
 
-/** Lê JSON cru de um arquivo (--input) ou do stdin (--stdin). */
+/** Lê JSON cru de um arquivo (--input-file) ou do stdin (--stdin), nunca dos dois. */
 function readRawBody(file?: string, fromStdin?: boolean): unknown {
+  if (file && fromStdin) throw new Error("Use uma fonte só: --input-file ou --stdin.");
   let raw: string;
   if (file) {
     raw = readFileSync(file, "utf8");
@@ -92,7 +93,7 @@ export function registerMessages(program: Command): void {
     .command("messages")
     .description("Enviar e consultar mensagens de WhatsApp e Instagram");
 
-  messages
+  const send = messages
     .command("send")
     .description("Envia uma mensagem (texto simples ou payload completo) pelo WhatsApp ou Instagram")
     .option(
@@ -112,8 +113,8 @@ export function registerMessages(program: Command): void {
     .option(
       "--quick-replies-json <json>",
       "lista completa de opções de resposta no formato da API (aceita content_type user_phone_number/user_email)",
-    )
-    .option("--input <arquivo>", "arquivo JSON com o corpo bruto da mensagem")
+    );
+  inputFileOptions(send, "arquivo JSON com o corpo bruto da mensagem")
     .option("--stdin", "lê o corpo bruto da mensagem do stdin")
     .option(REPLY_TO_FLAG, REPLY_TO_HELP)
     .option(IDEMPOTENCY_FLAG, IDEMPOTENCY_HELP)
@@ -130,20 +131,21 @@ export function registerMessages(program: Command): void {
       // POST /messages responde o objeto DIRETO (sem envelope `data`); ambos os
       // caminhos devolvem o mesmo shape { id, wamid|external_id, to, status }.
       let result: SendResult;
-      if (opts.input || opts.stdin) {
+      const file = inputFilePath(opts, format);
+      if (file || opts.stdin) {
         if (quickReplies) {
-          throw new Error("Com --input/--stdin, inclua quick_replies no próprio JSON.");
+          throw new Error("Com --input-file/--stdin, inclua quick_replies no próprio JSON.");
         }
         if (opts.replyTo !== undefined) {
-          throw new Error("Com --input/--stdin, inclua reply_to no próprio JSON.");
+          throw new Error("Com --input-file/--stdin, inclua reply_to no próprio JSON.");
         }
         // Payload cru: contrato de baixo nível do SDK (`request`), sem montar o corpo.
-        const body = readRawBody(opts.input, opts.stdin);
+        const body = readRawBody(file, opts.stdin);
         result = await client.request<SendResult>("POST", "/messages", { body, idempotencyKey });
       } else {
         if (!opts.to || !opts.text) {
           throw new Error(
-            "Informe --to e --text, ou use --input <arquivo.json> / --stdin para payload completo.",
+            "Informe --to e --text, ou use --input-file <arquivo.json> / --stdin para payload completo.",
           );
         }
         result = await client.messages.send({
@@ -222,12 +224,12 @@ export function registerMessages(program: Command): void {
       printSent(await client.messages.sendMedia(params, { idempotencyKey: opts.idempotencyKey }), format);
     });
 
-  messages
+  const sendInteractive = messages
     .command("send-interactive")
     .description("Envia interactive: WhatsApp button/list/cta_url; Instagram button (web_url/postback) ou generic (1–10 cards)")
     .requiredOption("--to <destinatario>", "telefone/BSUID (WhatsApp) ou IGSID (Instagram)")
-    .option("--from <origem>", "ID Meta/UUID do Número ou da Conta de canal")
-    .option("--input <arquivo>", "arquivo JSON com o objeto interactive")
+    .option("--from <origem>", "ID Meta/UUID do Número ou da Conta de canal");
+  inputFileOptions(sendInteractive, "arquivo JSON com o objeto interactive")
     .option("--tag <tag>", "human_agent (Instagram; sujeito à flag e janela da API)")
     .option("--stdin", "lê o objeto interactive do stdin")
     .option("--json <interactive>", "objeto interactive inline")
@@ -236,9 +238,13 @@ export function registerMessages(program: Command): void {
     .action(async (opts, cmd: Command) => {
       const { client, format } = context(cmd);
       if (opts.tag !== undefined && opts.tag !== "human_agent") throw new Error("--tag deve ser human_agent.");
-      const interactive = (opts.json
+      const file = inputFilePath(opts, format);
+      if ([opts.json !== undefined, file !== undefined, Boolean(opts.stdin)].filter(Boolean).length > 1) {
+        throw new Error("Use uma fonte só: --json, --input-file ou --stdin.");
+      }
+      const interactive = (opts.json !== undefined
         ? parseInline(opts.json)
-        : readRawBody(opts.input, opts.stdin)) as InteractivePayload;
+        : readRawBody(file, opts.stdin)) as InteractivePayload;
       const result = await client.messages.sendInteractive({
         to: opts.to,
         interactive,

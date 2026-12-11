@@ -7,7 +7,7 @@
  * code/message/status/headers-de-resposta).
  */
 import { describe, expect, it } from "vitest";
-import { BotoZapError, ConfigError } from "../src/client.js";
+import { BotoZapError, ConfigError, ConfirmationError } from "../src/client.js";
 import {
   renderErrorText,
   renderErrorJson,
@@ -45,6 +45,12 @@ describe("renderErrorText", () => {
   it("ConfigError → `Erro: message` (sem colchetes de code)", () => {
     expect(renderErrorText(new ConfigError("Nenhuma API key."))).toBe(
       "Erro: Nenhuma API key.",
+    );
+  });
+
+  it("ConfirmationError → `Erro: message` (sem colchetes de code)", () => {
+    expect(renderErrorText(new ConfirmationError("Confirme com --yes."))).toBe(
+      "Erro: Confirme com --yes.",
     );
   });
 
@@ -158,15 +164,28 @@ describe("renderErrorJson", () => {
     expect("rate_limit" in json.error).toBe(false);
   });
 
-  it("ConfigError → code config_error", () => {
+  // Erro local nunca teve resposta HTTP: `status: 0`, como o network_error do SDK.
+  it("ConfigError → code config_error, status 0", () => {
     expect(renderErrorJson(new ConfigError("sem chave"))).toEqual({
-      error: { code: "config_error", message: "sem chave" },
+      error: { code: "config_error", message: "sem chave", status: 0 },
     });
   });
 
-  it("Error genérico → code error", () => {
+  it("ConfirmationError → code confirmation_required, status 0", () => {
+    expect(renderErrorJson(new ConfirmationError("Confirme com --yes."))).toEqual({
+      error: { code: "confirmation_required", message: "Confirme com --yes.", status: 0 },
+    });
+  });
+
+  it("Error genérico → code error, status 0", () => {
     expect(renderErrorJson(new Error("boom"))).toEqual({
-      error: { code: "error", message: "boom" },
+      error: { code: "error", message: "boom", status: 0 },
+    });
+  });
+
+  it("valor não-Error → code error, status 0", () => {
+    expect(renderErrorJson("x")).toEqual({
+      error: { code: "error", message: "x", status: 0 },
     });
   });
 

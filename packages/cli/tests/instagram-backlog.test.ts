@@ -12,7 +12,7 @@ const connection = { status: "active", health: "conectado", diagnostic: { next_s
 beforeEach(() => { fetch.mockReset().mockResolvedValue(Response.json({ data: connection })); vi.stubGlobal("fetch", fetch); });
 afterEach(() => vi.unstubAllGlobals());
 it.each([["get", "GET", ""], ["resubscribe", "POST", "/resubscribe"], ["disconnect", "DELETE", ""]])("connection %s chama a API e imprime diagnóstico", async (op, method, suffix) => {
-  const result = await run(registerChannelAccounts, [...base, "channel-accounts", "connection", op!, "account"]);
+  const result = await run(registerChannelAccounts, [...base, "channel-accounts", "connection", op!, "account", ...(op === "disconnect" ? ["--yes"] : [])]);
   expect(result.error).toBeUndefined(); expect(JSON.parse(result.stdout)).toEqual(connection);
   expect(fetch).toHaveBeenCalledWith(`https://api.test/v1/channel_accounts/account/connection${suffix}`, expect.objectContaining({ method }));
 });

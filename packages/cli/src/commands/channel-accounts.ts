@@ -1,8 +1,9 @@
 import { Command, Option } from "commander";
 import { readFileSync, writeFileSync } from "node:fs";
 import type { UpdateCommentAiParams, CreateCommentRuleParams, UpdateCommentRuleParams, UpdateMessengerProfileParams, CreateMessageRuleParams, UpdateMessageRuleParams } from "@botozap/sdk";
-import { context, toInt } from "./shared.js";
+import { YES_FLAG, YES_HELP, confirmDestructive, context, inputFileOptions, inputFilePath, toInt } from "./shared.js";
 import {
+  type OutputFormat,
   printJson,
   printTable,
   printDetail,
@@ -75,23 +76,35 @@ function followFields(opts: { requireFollow?: string; nonFollowerText?: string; 
   };
 }
 
+/** Fonte do JSON: `--json`, arquivo (`--input-file` ou o `--input` descontinuado) ou `--stdin`. */
+interface JsonSource { json?: string; file?: string; stdin?: boolean }
+
+/** Lê a fonte uma vez por comando (o aviso do `--input` sai uma vez só). */
+function jsonSource(opts: { json?: string; inputFile?: string; input?: string; stdin?: boolean }, format: OutputFormat): JsonSource {
+  return { json: opts.json, file: inputFilePath(opts, format), stdin: opts.stdin };
+}
+
+function hasJsonSource(source: JsonSource): boolean {
+  return source.json !== undefined || source.file !== undefined || Boolean(source.stdin);
+}
+
 /** JSON carrega os campos principais; flags explícitas complementam o objeto. */
-function messagePayload(opts: { json?: string; input?: string; stdin?: boolean; requireFollow?: string; nonFollowerText?: string; clearNonFollowerText?: boolean }) {
+function messagePayload(source: JsonSource, opts: { requireFollow?: string; nonFollowerText?: string; clearNonFollowerText?: boolean }) {
   const fields = followFields(opts);
-  const hasSource = opts.json !== undefined || opts.input !== undefined || opts.stdin;
-  if (!hasSource && !Object.keys(fields).length) throw new Error("Informe uma fonte: --json, --input ou --stdin, ou flags de campos.");
-  const body = hasSource ? jsonObject(opts) : {};
+  const hasSource = hasJsonSource(source);
+  if (!hasSource && !Object.keys(fields).length) throw new Error("Informe uma fonte: --json, --input-file ou --stdin, ou flags de campos.");
+  const body = hasSource ? jsonObject(source) : {};
   for (const key of Object.keys(fields)) {
     if (key in body) throw new Error(`Campo ${key} informado no JSON e na flag.`);
   }
   return { ...body, ...fields };
 }
 
-function jsonObject(opts: { json?: string; input?: string; stdin?: boolean }): Record<string, unknown> {
-  if ([opts.json !== undefined, opts.input !== undefined, Boolean(opts.stdin)].filter(Boolean).length !== 1) {
-    throw new Error("Informe uma fonte: --json, --input ou --stdin.");
+function jsonObject(source: JsonSource): Record<string, unknown> {
+  if ([source.json !== undefined, source.file !== undefined, Boolean(source.stdin)].filter(Boolean).length !== 1) {
+    throw new Error("Informe uma fonte: --json, --input-file ou --stdin.");
   }
-  const raw = opts.json ?? readFileSync(opts.input ?? 0, "utf8");
+  const raw = source.json ?? readFileSync(source.file ?? 0, "utf8");
   let value: unknown;
   try { value = JSON.parse(raw); }
   catch { throw new Error("O payload informado não é um JSON válido."); }
@@ -102,10 +115,10 @@ function jsonObject(opts: { json?: string; input?: string; stdin?: boolean }): R
 }
 
 /** Fonte JSON exclusiva com flags; ausências/null são preservadas. */
-function commentPayload(opts: Record<string, unknown>, flags: UpdateCommentRuleParams): UpdateCommentRuleParams {
-  if (opts.json !== undefined || opts.input !== undefined || opts.stdin) {
+function commentPayload(source: JsonSource, flags: UpdateCommentRuleParams): UpdateCommentRuleParams {
+  if (hasJsonSource(source)) {
     if (Object.keys(flags).length) throw new Error("Use uma fonte JSON OU flags de campos, não as duas.");
-    return jsonObject(opts as { json?: string; input?: string; stdin?: boolean }) as UpdateCommentRuleParams;
+    return jsonObject(source) as UpdateCommentRuleParams;
   }
   return flags;
 }
@@ -160,16 +173,20 @@ export function registerChannelAccounts(program: Command): void {
 
   const connection = accounts.command("connection").description("Estado e operações da conexão Instagram (sem sandbox)");
   for (const operation of ["get", "resubscribe", "disconnect"] as const) {
-    connection.command(`${operation} <channel_account_id>`)
-      .description({ get: "Lê estado e diagnóstico", resubscribe: "Refaz a assinatura com a autorização existente", disconnect: "Desconecta a conta (chave de API; OAuth somente painel)" }[operation])
-      .action(async (id: string, _opts, cmd: Command) => {
-        const { client, format } = context(cmd);
-        const data = operation === "get" ? await client.channelAccounts.getConnection(id)
-          : operation === "resubscribe" ? await client.channelAccounts.resubscribeConnection(id)
-          : await client.channelAccounts.disconnect(id);
-        if (format === "json") return printJson(data);
-        printDetail({ ...data });
-      });
+    const command = connection.command(`${operation} <channel_account_id>`)
+      .description({ get: "Lê estado e diagnóstico", resubscribe: "Refaz a assinatura com a autorização existente", disconnect: "Desconecta a conta (chave de API; OAuth somente painel)" }[operation]);
+    if (operation === "disconnect") command.option(YES_FLAG, YES_HELP);
+    command.action(async (id: string, opts: { yes?: boolean }, cmd: Command) => {
+      const { client, format } = context(cmd);
+      if (operation === "disconnect") {
+        await confirmDestructive("Isto desconecta a conta do Instagram; para voltar, conecte de novo no painel.", opts.yes);
+      }
+      const data = operation === "get" ? await client.channelAccounts.getConnection(id)
+        : operation === "resubscribe" ? await client.channelAccounts.resubscribeConnection(id)
+        : await client.channelAccounts.disconnect(id);
+      if (format === "json") return printJson(data);
+      printDetail({ ...data });
+    });
   }
 
   const commentAi = accounts.command("comment-ai").description("IA de comentários do Instagram (sem sandbox)");
@@ -249,7 +266,7 @@ export function registerChannelAccounts(program: Command): void {
       printDetail(data as Record<string, unknown>);
     });
 
-  rules
+  const createRule = rules
     .command("create <channel_account_id>")
     .description("Cria uma Regra de comentário (exige plano com Regras de comentário)")
     .option("--dm-text <texto>", "abertura (1000 bytes sem botão; 640 caracteres com botão)")
@@ -266,14 +283,14 @@ export function registerChannelAccounts(program: Command): void {
     .option("--next-post <bool>", "true | false; aguarda o próximo post")
     .option("--dm-button-title <texto>", "título do botão (20 caracteres)")
     .option("--delivery-text <texto>", "texto entregue após toque (1000 bytes)")
-    .option("--delivery-media <url>", "imagem HTTPS pública entregue após toque")
-    .option("--input <arquivo>", "objeto JSON da regra")
+    .option("--delivery-media <url>", "imagem HTTPS pública entregue após toque");
+  inputFileOptions(createRule, "objeto JSON da regra")
     .option("--json <objeto>", "objeto JSON inline")
     .option("--stdin", "lê objeto JSON do stdin")
     .option("--inactive", "cria a regra desligada")
     .action(async (channelAccountId: string, opts, cmd: Command) => {
       const { client, format } = context(cmd);
-      const params = commentPayload(opts, {
+      const params = commentPayload(jsonSource(opts, format), {
         ...ruleExtensions(opts),
         ...(opts.dmText !== undefined ? { dm_text: opts.dmText } : {}),
         ...(opts.keyword !== undefined ? { keyword: opts.keyword } : {}),
@@ -289,7 +306,7 @@ export function registerChannelAccounts(program: Command): void {
       printDetail(data as Record<string, unknown>);
     });
 
-  rules
+  const updateRule = rules
     .command("update <channel_account_id> <rule_id>")
     .description("Altera uma Regra de comentário (só os campos informados; desative com --active false)")
     .option("--dm-text <texto>", "direct enviado a quem comentou")
@@ -313,8 +330,8 @@ export function registerChannelAccounts(program: Command): void {
     .option("--delivery-text <texto>", "texto entregue após toque")
     .option("--clear-delivery-text", "remove o texto de entrega")
     .option("--delivery-media <url>", "imagem HTTPS pública")
-    .option("--clear-delivery-media", "remove a imagem de entrega")
-    .option("--input <arquivo>", "patch JSON da regra")
+    .option("--clear-delivery-media", "remove a imagem de entrega");
+  inputFileOptions(updateRule, "patch JSON da regra")
     .option("--json <objeto>", "patch JSON inline")
     .option("--stdin", "lê patch JSON do stdin")
     .action(async (channelAccountId: string, ruleId: string, opts, cmd: Command) => {
@@ -323,7 +340,7 @@ export function registerChannelAccounts(program: Command): void {
       const replyText = nullable(opts.replyText, opts.clearReplyText, "reply-text");
       const mediaId = nullable(opts.mediaId, opts.clearMediaId, "media-id");
       const active = parseActive(opts.active);
-      const params = commentPayload(opts, {
+      const params = commentPayload(jsonSource(opts, format), {
         ...ruleExtensions(opts),
         ...(opts.dmText !== undefined ? { dm_text: opts.dmText } : {}),
         ...(keyword !== undefined ? { keyword } : {}),
@@ -344,8 +361,10 @@ export function registerChannelAccounts(program: Command): void {
   rules
     .command("delete <channel_account_id> <rule_id>")
     .description("Exclui uma Regra de comentário")
-    .action(async (channelAccountId: string, ruleId: string, _opts, cmd: Command) => {
+    .option(YES_FLAG, YES_HELP)
+    .action(async (channelAccountId: string, ruleId: string, opts: { yes?: boolean }, cmd: Command) => {
       const { client, format } = context(cmd);
+      await confirmDestructive(`Isto exclui a Regra de comentário ${ruleId}.`, opts.yes);
       const data = await client.channelAccounts.deleteCommentRule(channelAccountId, ruleId);
       if (format === "json") return printJson(data);
       printLine("Regra de comentário excluída.");
@@ -389,22 +408,23 @@ export function registerChannelAccounts(program: Command): void {
   for (const operation of ["get", "create", "update", "delete"] as const) {
     const command = messageRules.command(`${operation} <channel_account_id>${operation === "create" ? "" : " <rule_id>"}`)
       .description({ get: "Detalha a Regra", create: "Cria a Regra por JSON", update: "Altera campos por patch JSON", delete: "Exclui a Regra" }[operation]);
-    if (operation === "create" || operation === "update") command
-      .option("--input <arquivo>", "objeto JSON")
+    if (operation === "create" || operation === "update") inputFileOptions(command, "objeto JSON")
       .option("--json <objeto>", "objeto JSON inline")
       .option("--stdin", "lê objeto JSON do stdin")
       .option("--require-follow <bool>", "true | false")
       .option("--non-follower-text <texto>", "resposta para quem não segue")
       .option("--clear-non-follower-text", "remove a resposta para quem não segue");
+    if (operation === "delete") command.option(YES_FLAG, YES_HELP);
     command.action(async (...args: unknown[]) => {
       const id = args[0] as string;
       const ruleId = operation === "create" ? undefined : args[1] as string;
-      const opts = args[args.length - 2] as Parameters<typeof messagePayload>[0];
+      const opts = args[args.length - 2] as Parameters<typeof jsonSource>[0] & Parameters<typeof messagePayload>[1] & { yes?: boolean };
       const { client, format } = context(args[args.length - 1] as Command);
+      if (operation === "delete") await confirmDestructive(`Isto exclui a Regra de mensagem ${ruleId}.`, opts.yes);
       const data = operation === "get" ? await client.channelAccounts.getMessageRule(id, ruleId!)
         : operation === "delete" ? await client.channelAccounts.deleteMessageRule(id, ruleId!)
-        : operation === "create" ? await client.channelAccounts.createMessageRule(id, messagePayload(opts) as unknown as CreateMessageRuleParams)
-        : await client.channelAccounts.updateMessageRule(id, ruleId!, messagePayload(opts) as UpdateMessageRuleParams);
+        : operation === "create" ? await client.channelAccounts.createMessageRule(id, messagePayload(jsonSource(opts, format), opts) as unknown as CreateMessageRuleParams)
+        : await client.channelAccounts.updateMessageRule(id, ruleId!, messagePayload(jsonSource(opts, format), opts) as UpdateMessageRuleParams);
       if (format === "json") return printJson(data);
       printDetail(data as unknown as Record<string, unknown>);
     });
@@ -417,15 +437,16 @@ export function registerChannelAccounts(program: Command): void {
       .description({ get: "Lê o espelho salvo", update: "Salva/aplica o patch (ausente preserva; null remove)",
         delete: "Remove perguntas e menu", sync: "Verifica/reaplica a configuração salva" }[operation])
       .requiredOption("--channel-account-id <id>", "UUID da Conta do Instagram");
-    if (operation === "update") command
-      .option("--input <arquivo>", "arquivo JSON com o patch")
+    if (operation === "update") inputFileOptions(command, "arquivo JSON com o patch")
       .option("--stdin", "lê o patch JSON do stdin")
       .option("--json <patch>", "patch JSON inline");
+    if (operation === "delete") command.option(YES_FLAG, YES_HELP);
     command.action(async (opts, cmd: Command) => {
       const { client, format } = context(cmd);
       const id = opts.channelAccountId;
+      if (operation === "delete") await confirmDestructive("Isto remove as perguntas e o menu do Instagram.", opts.yes);
       const data = operation === "get" ? await client.channelAccounts.getMessengerProfile(id)
-        : operation === "update" ? await client.channelAccounts.updateMessengerProfile(id, jsonObject(opts) as UpdateMessengerProfileParams)
+        : operation === "update" ? await client.channelAccounts.updateMessengerProfile(id, jsonObject(jsonSource(opts, format)) as UpdateMessengerProfileParams)
         : operation === "delete" ? await client.channelAccounts.deleteMessengerProfile(id)
         : await client.channelAccounts.syncMessengerProfile(id);
       if (format === "json") return printJson(data);

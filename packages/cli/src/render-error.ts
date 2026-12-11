@@ -1,4 +1,4 @@
-import { BotoZapError, ConfigError } from "./client.js";
+import { BotoZapError, CliError } from "./client.js";
 
 /**
  * Formatação central de erros da CLI. Fica num módulo próprio (sem side effects
@@ -67,7 +67,7 @@ function rateLimitSuffix(info: RateLimitInfo): string {
 /**
  * Texto humano de um erro. Base preservada:
  *   - `BotoZapError` → `Erro [code]: message`
- *   - `ConfigError`/genérico → `Erro: message`
+ *   - erro local (`CliError`)/genérico → `Erro: message`
  * Quando a Meta recusou com código, ACRESCENTA ` — código da Meta: N`. Num 429,
  * ACRESCENTA (não reformata) o sufixo de rate-limit ao fim.
  */
@@ -79,7 +79,6 @@ export function renderErrorText(err: unknown): string {
       err.status === 429 ? rateLimitSuffix(rateLimitInfo(err)) : "";
     return `Erro [${err.code}]: ${err.message}${meta}${suffix}`;
   }
-  if (err instanceof ConfigError) return `Erro: ${err.message}`;
   const message = err instanceof Error ? err.message : String(err);
   return `Erro: ${message}`;
 }
@@ -87,7 +86,8 @@ export function renderErrorText(err: unknown): string {
 /**
  * Objeto de erro estruturado para `-o json` (envelope `{ error: {...} }`, o
  * mesmo shape da API). Inclui `meta_code` quando a Meta informou o código e,
- * num 429, `rate_limit` com os campos presentes.
+ * num 429, `rate_limit` com os campos presentes. Erro sem resposta HTTP (local
+ * da CLI ou genérico) sai com `status: 0`, como o `network_error` do SDK.
  */
 export function renderErrorJson(err: unknown): {
   error: Record<string, unknown>;
@@ -117,9 +117,7 @@ export function renderErrorJson(err: unknown): {
       },
     };
   }
-  if (err instanceof ConfigError) {
-    return { error: { code: "config_error", message: err.message } };
-  }
+  const code = err instanceof CliError ? err.code : "error";
   const message = err instanceof Error ? err.message : String(err);
-  return { error: { code: "error", message } };
+  return { error: { code, message, status: 0 } };
 }

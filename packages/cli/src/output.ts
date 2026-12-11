@@ -1,7 +1,19 @@
+import { InvalidArgumentError } from "commander";
 import pc from "picocolors";
 import type { CursorPaging, OffsetMeta } from "@botozap/sdk";
 
 export type OutputFormat = "human" | "json";
+
+/**
+ * Lê o valor de `-o/--output` na linha de comando. Aceita maiúsculas (`JSON`)
+ * e recusa formato desconhecido como erro de uso, em vez de cair calado no
+ * formato humano.
+ */
+export function parseFormat(value: string): OutputFormat {
+  const format = value.trim().toLowerCase();
+  if (format === "human" || format === "json") return format;
+  throw new InvalidArgumentError("Use human ou json.");
+}
 
 /** Resolve o formato a partir do valor da flag `-o/--output`. */
 export function resolveFormat(value: string | undefined): OutputFormat {
@@ -11,6 +23,15 @@ export function resolveFormat(value: string | undefined): OutputFormat {
 /** Imprime JSON cru (indentado) — modo `--output json` para scripting. */
 export function printJson(value: unknown): void {
   process.stdout.write(JSON.stringify(value, null, 2) + "\n");
+}
+
+/**
+ * JSON de operação sem corpo de resposta (204): `{ "success": true }`, como no
+ * MCP. `field` mantém o campo que o comando já imprimia (`deleted`,
+ * `canceled`), que continua valendo.
+ */
+export function printSuccess(field?: "deleted" | "canceled"): void {
+  printJson(field ? { success: true, [field]: true } : { success: true });
 }
 
 /** Mensagem informativa simples (stderr não; vai pro stdout). */

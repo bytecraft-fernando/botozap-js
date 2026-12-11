@@ -96,17 +96,17 @@ describe("billing slots", () => {
 
   it("cancel faz DELETE /billing/slots/:id e aceita 204", async () => {
     fetch.mockImplementation(async () => new Response(null, { status: 204 }));
-    const result = await run(registerBilling, ["billing", "slots", "cancel", slotId, ...json]);
+    const result = await run(registerBilling, ["billing", "slots", "cancel", slotId, "--yes", ...json]);
     expect(result.error).toBeUndefined();
     expect(request()).toMatchObject({ method: "DELETE", path: `/billing/slots/${slotId}` });
-    expect(JSON.parse(result.stdout)).toEqual({ canceled: true });
+    expect(JSON.parse(result.stdout)).toEqual({ success: true, canceled: true });
   });
 
   it("cancel de slot ocupado propaga slot_in_use", async () => {
     fetch.mockImplementation(async () =>
       Response.json({ error: { code: "slot_in_use", message: "Desconecte o negócio antes." } }, { status: 409 }),
     );
-    const result = await run(registerBilling, ["billing", "slots", "cancel", slotId, ...json]);
+    const result = await run(registerBilling, ["billing", "slots", "cancel", slotId, "--yes", ...json]);
     expect(result.error).toMatchObject({ code: "slot_in_use", status: 409 });
   });
 });

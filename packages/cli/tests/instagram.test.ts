@@ -192,7 +192,7 @@ const extensionFlags = ["--keywords", JSON.stringify(extendedFields.keywords), "
 const profileCases = [
   ["get", "GET", "", []],
   ["update", "PATCH", "", ["--json", '{"ice_breakers":null}']],
-  ["delete", "DELETE", "", []],
+  ["delete", "DELETE", "", ["--yes"]],
   ["sync", "POST", "/sync", []],
 ] as const;
 
@@ -242,7 +242,7 @@ describe("CLI — paridade Instagram onda 1", () => {
     fetch.mockImplementationOnce(async () => Response.json({ data: { id: RULE, deleted: true } }));
     const prefix = ["channel-accounts", "comment-rules"];
     const args = [["list", ACCOUNT], ["get", ACCOUNT, RULE], ["create", ACCOUNT, "--dm-text", "Oi!", ...extensionFlags],
-      ["update", ACCOUNT, RULE, ...extensionFlags], ["delete", ACCOUNT, RULE]];
+      ["update", ACCOUNT, RULE, ...extensionFlags], ["delete", ACCOUNT, RULE, "--yes"]];
     for (const [i, argv] of args.entries()) {
       const result = await run(registerChannelAccounts, [...prefix, ...argv, ...json]);
       expect(result.error).toBeUndefined();
@@ -302,7 +302,7 @@ describe("CLI — paridade Instagram onda 1", () => {
   const errorCommands = [
     [registerMessages, ["messages", "send-interactive", "--to", IGSID, "--json", JSON.stringify(igInteractiveCases[0])]],
     ...[["list", ACCOUNT], ["get", ACCOUNT, RULE], ["create", ACCOUNT, "--dm-text", "Oi!", ...extensionFlags],
-      ["update", ACCOUNT, RULE, ...extensionFlags], ["delete", ACCOUNT, RULE]]
+      ["update", ACCOUNT, RULE, ...extensionFlags], ["delete", ACCOUNT, RULE, "--yes"]]
       .map((args) => [registerChannelAccounts, ["channel-accounts", "comment-rules", ...args]] as const),
     ...profileCases.map(([operation, , , flags]) => [registerChannelAccounts,
       ["channel-accounts", "messenger-profile", operation, "--channel-account-id", ACCOUNT, ...flags]] as const),
@@ -337,7 +337,7 @@ const waveTwoCommands = [
   ["message-rules", "get", ACCOUNT, RULE],
   ["message-rules", "create", ACCOUNT, "--json", JSON.stringify(waveTwoMessageInput)],
   ["message-rules", "update", ACCOUNT, RULE, "--json", '{"is_active":false,"ref":null,"keywords":[]}'],
-  ["message-rules", "delete", ACCOUNT, RULE],
+  ["message-rules", "delete", ACCOUNT, RULE, "--yes"],
   ["comment-rules", "metrics", ACCOUNT, RULE, "--from", waveTwoPeriod.from, "--to", waveTwoPeriod.to],
   ["comment-rules", "create", ACCOUNT, "--dm-text", "Toque", ...waveTwoCommentFlags],
   ["comment-rules", "update", ACCOUNT, RULE, ...waveTwoCommentFlags],

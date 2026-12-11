@@ -72,7 +72,7 @@ describe("conversations request-consent e delete", () => {
     const result = await run(registerConversations, ["conversations", "delete", "cv1", "--yes", ...json]);
     expect(result.error).toBeUndefined();
     expect(request()).toMatchObject({ method: "DELETE", path: "/conversations/cv1" });
-    expect(JSON.parse(result.stdout)).toEqual({ deleted: true });
+    expect(JSON.parse(result.stdout)).toEqual({ success: true, deleted: true });
   });
 });
 

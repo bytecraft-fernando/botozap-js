@@ -1,6 +1,6 @@
 import { Command } from "commander";
 import type { Webhook } from "@botozap/sdk";
-import { context, toInt, toBool } from "./shared.js";
+import { YES_FLAG, YES_HELP, confirmDestructive, context, toInt, toBool } from "./shared.js";
 import {
   printJson,
   printTable,
@@ -8,6 +8,7 @@ import {
   printCursorFooter,
   printLine,
   dim,
+  printSuccess,
 } from "../output.js";
 
 /** Acumula `--channel-account-id` repetido; cada valor aceita lista por vírgula. */
@@ -201,10 +202,15 @@ export function registerWebhooks(program: Command): void {
   webhooks
     .command("delete <id>")
     .description("Remove um webhook")
-    .action(async (id: string, _opts, cmd: Command) => {
+    .option(YES_FLAG, YES_HELP)
+    .action(async (id: string, opts, cmd: Command) => {
       const { client, format } = context(cmd);
+      await confirmDestructive(
+        `Isto remove o webhook ${id}: as entregas para ele param.`,
+        opts.yes as boolean | undefined,
+      );
       await client.webhooks.delete(id);
-      if (format === "json") return printJson({ deleted: true });
+      if (format === "json") return printSuccess("deleted");
       printLine("Webhook removido.");
     });
 

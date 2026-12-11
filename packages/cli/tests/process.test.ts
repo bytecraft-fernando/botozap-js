@@ -9,7 +9,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { createServer, type Server } from "node:http";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -162,6 +162,70 @@ describe("exit 1 em erros", () => {
   it("comando desconhecido sai não-zero", async () => {
     const r = await cli(["comando-que-nao-existe"], home);
     expect(r.status).not.toBe(0);
+  });
+});
+
+describe("-o json nos erros locais e no valor da flag", () => {
+  it("-o JSON em maiúsculas vale como json (antes imprimia texto)", async () => {
+    const r = await cli(["config", "path", "-o", "JSON"], home);
+    expect(r.status).toBe(0);
+    expect(JSON.parse(r.stdout)).toEqual({ path: join(home, ".botozap", "cli", "config.json") });
+  });
+
+  it("-o com formato desconhecido é erro de uso: sai 1, em texto, sem rodar", async () => {
+    const r = await cli(["config", "set", "baseUrl", "http://127.0.0.1:9", "-o", "xml"], home);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toBe("");
+    expect(r.stderr).toContain("Use human ou json.");
+    expect(existsSync(join(home, ".botozap", "cli", "config.json"))).toBe(false);
+  });
+
+  it("config_error sai com status 0", async () => {
+    const r = await cli(["messages", "list", "-o", "json"], home);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toBe("");
+    expect(JSON.parse(r.stderr).error).toMatchObject({ code: "config_error", status: 0 });
+  });
+
+  it("recusa por falta de --yes sai como confirmation_required, status 0, sem tocar a rede", async () => {
+    let calls = 0;
+    responder = () => {
+      calls++;
+      return { status: 204, json: {} };
+    };
+    const r = await cli(
+      ["templates", "delete", "tpl_1", "-o", "json", "--api-url", baseUrl, "--api-key", "bz_live_test"],
+      home,
+    );
+    expect(r.status).toBe(1);
+    expect(r.stdout).toBe("");
+    const { error } = JSON.parse(r.stderr);
+    expect(error).toMatchObject({ code: "confirmation_required", status: 0 });
+    expect(error.message).toContain("--yes");
+    expect(calls).toBe(0);
+  });
+
+  it("--input descontinuada com -o json: o erro da API é o único conteúdo do stderr", async () => {
+    responder = () => ({ status: 401, json: { error: { code: "unauthorized", message: "chave inválida" } } });
+    const payload = join(home, "mensagem.json");
+    writeFileSync(payload, JSON.stringify({ to: "5511999999999", type: "text", text: { body: "Oi" } }));
+    const r = await cli(
+      ["messages", "send", "--input", payload, "-o", "json", "--api-url", baseUrl, "--api-key", "bz_live_test"],
+      home,
+    );
+    expect(r.status).toBe(1);
+    expect(r.stdout).toBe("");
+    expect(JSON.parse(r.stderr).error).toMatchObject({ code: "unauthorized", status: 401 });
+  });
+
+  it("erro genérico sai com code error e status 0", async () => {
+    const r = await cli(["config", "set", "token", "x", "-o", "json"], home);
+    expect(r.status).toBe(1);
+    expect(JSON.parse(r.stderr).error).toEqual({
+      code: "error",
+      message: 'Chave inválida: "token". Use uma de: apiKey, baseUrl.',
+      status: 0,
+    });
   });
 });
 

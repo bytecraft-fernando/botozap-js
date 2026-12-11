@@ -1,7 +1,7 @@
 import { Command } from "commander";
 import type { Billing, BusinessSlot } from "@botozap/sdk";
-import { context } from "./shared.js";
-import { dim, printDetail, printJson, printLine, printTable } from "../output.js";
+import { YES_FLAG, YES_HELP, confirmDestructive, context } from "./shared.js";
+import { dim, printDetail, printJson, printLine, printSuccess, printTable } from "../output.js";
 
 const PLAN_LABEL: Record<string, string> = {
   paid: "pago",
@@ -108,10 +108,15 @@ export function registerBilling(program: Command): void {
     .description(
       "Cancela um slot vazio, sem reembolso. Slot ocupado responde slot_in_use: desconecte o negócio antes",
     )
-    .action(async (id: string, _opts, cmd: Command) => {
+    .option(YES_FLAG, YES_HELP)
+    .action(async (id: string, opts, cmd: Command) => {
       const { client, format } = context(cmd);
+      await confirmDestructive(
+        `Isto cancela o slot ${id}, sem reembolso do que já foi cobrado.`,
+        opts.yes as boolean | undefined,
+      );
       await client.billing.slots.cancel(id);
-      if (format === "json") return printJson({ canceled: true });
+      if (format === "json") return printSuccess("canceled");
       printLine("Slot cancelado.");
     });
 }

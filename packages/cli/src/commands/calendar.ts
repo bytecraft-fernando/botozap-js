@@ -17,6 +17,11 @@ export function registerCalendar(program: Command) {
     "disconnect <id>",
     "Desconecta conta Google e seus calendários",
     (c, id) => c.calendar.disconnect(id!),
+    [],
+    {
+      confirm:
+        "Isto desconecta a conta Google e para a sincronização dos calendários dela; para voltar, autorize de novo em /calendarios no Painel.",
+    },
   );
   operation(group, "calendars <id>", "Lista calendários da conexão", (c, id) =>
     c.calendar.calendars(id!),
