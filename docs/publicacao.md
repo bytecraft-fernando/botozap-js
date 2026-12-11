@@ -78,6 +78,13 @@ do MCP, espera aparecer no registro o SDK de que cada um depende, com o conteúd
 cada `npm publish`, confere o arquivo outra vez. Depois, lê o `dist.integrity` do registro e o compara
 com o arquivo.
 
+A última recusa antes do `npm publish` é a trava do canal. Ela roda depois da confirmação, pacote a
+pacote, nos argumentos que vão para o npm: a dist-tag tem de ser a que a versão do próprio tarball pede,
+a `next` para o rc e a `latest` para a versão estável. Ela não usa a regra do canal que gravou o
+`publicacao.json`, e por isso pega um defeito nessa regra. Se a dist-tag não bate, o publicar para com
+"o npm publish não rodou", e aquele pacote não sai. Os de antes, que passaram pela trava, já estão no
+registro com a dist-tag certa.
+
 O pnpm empacota e o npm publica. O `pnpm pack` troca o `workspace:^` da CLI e do MCP pela faixa
 `^<versão do SDK>` no tarball. Uma pasta publicada direto pelo npm levaria o `workspace:^`, como levou o
 `workspace:*` na 0.2.5 do MCP. O `npm publish` de um `.tgz` sobe os bytes do arquivo e não roda o
@@ -141,12 +148,13 @@ Ele trabalha numa cópia do commit atual, e o seu checkout não muda. Publica po
 
 Depois de cada caminho, ele lê as dist-tags do Verdaccio e confere a versão estável na `latest` e o rc
 na `next`, sem mudar a `latest`. Confere também que cada passo do gate deixou a sua marca no log, na
-conta certa (os tarballs validados, os exports, os clientes da CLI, os tipos do SDK, a instalação pelo
-consumidor do registro, a leitura do registro): um passo que sai sem conferir nada reprova o ensaio. Antes de publicar, prova que a guarda
-de rede barra o npm e que o publicar recusa um registro que não é da máquina. Ele termina com "Ensaio
-aprovado" e lista os pedidos de publicação que o Verdaccio aceitou, um por pacote em cada caminho. O
-`NODE_ENV` e a cor do terminal de quem roda não mudam o resultado. Se reprovar, não siga: o defeito é
-do fluxo ou do pacote, e se corrige num PR.
+conta certa (os tarballs validados, os exports, os clientes da CLI, o cliente MCP tools-only, os tipos
+do SDK, a instalação pelo consumidor do registro, a leitura do registro). Um passo que sai sem conferir
+nada reprova o ensaio, e a mensagem diz que a conta não bate e em qual passo. Antes de publicar, prova
+que a guarda de rede barra o npm e que o publicar recusa um registro que não é da máquina. Ele termina
+com "Ensaio aprovado" e lista os pedidos de publicação que o Verdaccio aceitou, um por pacote em cada
+caminho. O `NODE_ENV` e a cor do terminal de quem roda não mudam o resultado. Se reprovar, não siga: o
+defeito é do fluxo ou do pacote, e se corrige num PR.
 
 O CI roda o mesmo ensaio, no Node 24 e sem segredo nenhum, em todo PR e na `main`.
 

@@ -70,5 +70,7 @@ if (ehPrincipal(import.meta.url)) {
     }
     process.exit(1);
   }
+  // Marca do ensaio: o scripts/ensaio-publicacao.sh conta as linhas com ": todo export de valor dos tipos
+  // existe no JS" para saber que este passo conferiu. Quem mudar a frase muda também a linha dela no MARCAS de lá.
   console.log(`${packageName}: todo export de valor dos tipos existe no JS (ESM e CJS)`);
 }

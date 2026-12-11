@@ -225,6 +225,8 @@ if (ehPrincipal(import.meta.url)) {
   if (!archive || !source || !sdk) throw new Error("Uso: verify-package.mjs tarball package.json sdk/package.json");
   try {
     const manifest = verifyTarball(archive, expectedFromCheckout(source, sdk));
+    // Marca do ensaio: o scripts/ensaio-publicacao.sh conta as linhas com "tarball validado: @botozap/"
+    // para saber que este passo conferiu. Quem mudar a frase muda também a linha dela no MARCAS de lá.
     console.log(`tarball validado: ${manifest.name}@${manifest.version}`);
   } catch (erro) {
     console.error(`tarball recusado: ${archive}\n  ${erro.message}`);
