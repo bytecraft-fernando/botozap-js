@@ -364,9 +364,10 @@ mas nenhuma chamada passava. Com a chave de produção, nada muda. **O que fazer
 
 `ai_memory_create_entry` passa a anunciar `destructiveHint: true`, como
 `ai_memory_update_entry`, `ai_memory_approve_entry`, `ai_memory_reactivate_entry` e
-`ai_memory_publish`. A entrada criada nasce ativa, sem aprovação nem publicação, e entra na
-hora nas instruções do agente; a descrição da ferramenta passa a dizer isso. As outras três
-dicas não mudam. **O que fazer:** nada no código. O app cliente que pede confirmação antes
+`ai_memory_publish`. A entrada criada nasce ativa, sem aprovação nem publicação, e vale na
+hora se a memória estiver ligada: sem `contact_id`, entra nas instruções do agente em todos os
+atendimentos do Cliente; com `contact_id`, entra só nas conversas desse contato, como dado do
+contato. A descrição da ferramenta passa a dizer isso. As outras três dicas não mudam. **O que fazer:** nada no código. O app cliente que pede confirmação antes
 de uma ferramenta destrutiva pode passar a pedir nessa também; numa automação sem ninguém
 olhando, libere a ferramenta na configuração do app.
 

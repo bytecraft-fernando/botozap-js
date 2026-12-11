@@ -63,7 +63,7 @@ const MUDANCAS_DE_PROPOSITO = [
   {
     quebra: "ai_memory_create_entry dica: destructiveHint: false → true",
     motivo:
-      "A entrada manual nasce ativa, sem aprovação nem publicação, e entra na hora nas instruções do agente: pela regra de ai-tool-effects.ts, que já punha editar, aprovar, reativar e publicar entre as destrutivas.",
+      "A entrada manual nasce ativa, sem aprovação nem publicação, e vale na hora: sem contact_id, nas instruções do agente; com contact_id, como dado do contato. É a regra de ai-tool-effects.ts, que já punha editar, aprovar, reativar e publicar entre as destrutivas.",
     onde:
       "docs/migracao-1.0.md (MCP: Criar entrada de memória passa a ser destrutiva) e .changeset/mcp-memoria-destrutiva-e-orientacao.md (botozap#423)",
   },

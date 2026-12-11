@@ -512,7 +512,7 @@ export function aiToolInput(op: AiOperation): { input: Record<string, ZodTypeAny
  */
 const AI_TOOL_EFFECT_NOTES: Readonly<Record<string, string>> = {
   "memory.createEntry":
-    "A entrada nasce ativa, sem aprovação nem publicação. Com a memória ligada, ela entra na hora nas instruções do agente em todos os atendimentos do Cliente; com contact_id, só nas conversas desse contato. Crie só a pedido de quem opera.",
+    "A entrada nasce ativa, sem aprovação nem publicação, e vale na hora se a memória estiver ligada. Sem contact_id, entra nas instruções do agente em todos os atendimentos do Cliente. Com contact_id, entra só nas conversas desse contato, como dado do contato, e não nas instruções. Crie só a pedido de quem opera.",
 };
 
 /** Descrição da ferramenta de uma operação de IA: rota, escopo, o que faz e paginação. */

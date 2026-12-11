@@ -110,13 +110,15 @@ describe("orientação do servidor no initialize", () => {
 });
 
 describe("ai_memory_create_entry", () => {
-  it("a descrição diz que a entrada nasce ativa e vale na hora nas instruções do agente", async () => {
+  it("a descrição diz que a entrada nasce ativa, vale na hora e, com contact_id, entra como dado do contato", async () => {
     const { client } = await conectar(fullAccessIdentity);
     const tools = (await client.listTools()).tools;
     const descricao = tools.find((tool) => tool.name === "ai_memory_create_entry")?.description;
-    expect(descricao).toContain("A entrada nasce ativa, sem aprovação nem publicação.");
-    expect(descricao).toContain("ela entra na hora nas instruções do agente em todos os atendimentos do Cliente");
-    expect(descricao).toContain("com contact_id, só nas conversas desse contato");
+    expect(descricao).toContain("A entrada nasce ativa, sem aprovação nem publicação, e vale na hora se a memória estiver ligada.");
+    expect(descricao).toContain("Sem contact_id, entra nas instruções do agente em todos os atendimentos do Cliente.");
+    expect(descricao).toContain(
+      "Com contact_id, entra só nas conversas desse contato, como dado do contato, e não nas instruções.",
+    );
     expect(descricao).not.toContain("Operação createEntry sobre recursos do grupo memory");
     // A nota é só desta ferramenta.
     expect(tools.filter((tool) => tool.description?.includes("A entrada nasce ativa"))).toHaveLength(1);
