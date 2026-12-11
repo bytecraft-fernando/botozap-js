@@ -22,9 +22,27 @@ responde `201` com `sandbox: true` e `wamid.sandbox.<...>`, e os eventos
 simulados percorrem o pipeline real (webhook assinado com retry). Números
 mágicos: `+5500000000001` (sent→delivered→read, janela de 24h sempre aberta),
 `+5500000000002` (falha `131026`), `+5500000000003` (delivered + resposta
-inbound que abre a janela real). A chave sandbox só acessa `POST /messages`,
-`GET /messages`, `GET /messages/:id` e `GET /events` — as demais rotas respondem
-`403 sandbox_forbidden`.
+inbound que abre a janela real).
+
+A chave sandbox só vê os dados do sandbox, e usa:
+
+- mensagens: os envios, `messages.list`, `messages.get`, `media.get` e
+  `events.list`;
+- conversas: `conversations.list`, `get`, `update`, `markRead`, `reply` e as
+  atribuições, as ferramentas do inbox (`inbox.get` e `inbox.mutate`) e a lista
+  de contatos (`contacts.list`);
+- templates: `templates.list`, `get`, `create` e `update` (marcar os botões de
+  saída vale; editar o conteúdo responde `422 sandbox_not_supported`);
+- números e Contas de canal: `phoneNumbers.list`, `phoneNumbers.get`,
+  `channelAccounts.list` e `channelAccounts.get`, que só acham os do sandbox;
+- Regras de comentário e de mensagem do Instagram;
+- CRM: `opportunities`, `demands`, `radar.list` e `radar.stageRules`;
+- `me.get`.
+
+O resto responde `403 sandbox_forbidden`. Com a chave de produção, o número do
+sandbox não aparece: `phoneNumbers.get`, `update`, `delete`, `health`, as
+configurações do número, as conversas antigas e a reinscrição respondem
+`404 not_found`, como a um número que não existe.
 
 ## Garantias de entrega (leia antes de ir a produção)
 
