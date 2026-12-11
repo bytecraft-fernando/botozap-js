@@ -375,9 +375,15 @@ pelo menos 6 meses depois do aviso.
   esperar uma versão própria. Para isso funcionar, CLI e MCP usam só o contrato público do SDK,
   nunca o que é `@internal`.
 - Os comandos `ai` da CLI e as ferramentas de IA do MCP são montados a partir do catálogo de
-  operações do SDK instalado (`AI_OPERATIONS`). Por isso eles podem crescer com uma minor do
-  SDK, sem versão própria da CLI e do MCP. Uma operação ou um tipo de campo que o MCP não conhece
-  fica de fora, com aviso, e não derruba o servidor.
+  operações do SDK instalado (`AI_OPERATIONS`). A CLI ganha os comandos de uma operação nova com
+  uma minor do SDK, sem versão própria. O MCP só expõe as operações que já classificou: uma
+  operação nova fica de fora até uma versão do MCP. Um argumento opcional de um tipo que o MCP
+  não conhece sai da ferramenta, que continua no catálogo. Nos dois casos, o MCP avisa no stderr
+  e não cai.
+- No `AI_OPERATIONS`, operações e campos só entram na 1.x. Nada sai, e o que já existe não muda:
+  nem o nome, o método e o caminho da operação, nem o nome e o tipo do campo. Trocar o tipo de um
+  campo (de `string` para `text`, por exemplo) mudaria a validação da CLI e tiraria o argumento do
+  MCP já publicado, sem nenhuma mudança na API.
 - Para fixar tudo, fixe os três pacotes no lockfile. O `npx @botozap/mcp@1.2.0` não usa lockfile
   e resolve o SDK mais novo da série: para fixar, instale o MCP num projeto com lockfile (com
   `overrides` para o SDK, se precisar) e aponte o app para o `node_modules/.bin/botozap-mcp`
