@@ -1,21 +1,32 @@
 #!/usr/bin/env bash
 # Ensaio da publicação num registro local (botozap#423, fase 4). Roda o
 # preparar, o publicar e o verificar do scripts/publicar.mjs, os mesmos do
-# docs/publicacao.md, contra um Verdaccio só desta rodada:
+# docs/publicacao.md, contra um Verdaccio só desta rodada, por dois caminhos:
 #
-#   - ele trabalha numa cópia do commit atual, uma worktree na pasta da rodada,
-#     e o checkout de quem roda não muda. Se houver changeset pendente, a cópia
-#     roda o `pnpm changeset version` e grava o resultado num commit local, como
-#     o PR chore(release) vai fazer: o ensaio publica as versões que vão sair;
+#   - latest: as versões que a main vai publicar. O ensaio trabalha numa cópia do
+#     commit atual, uma worktree na pasta da rodada, e o checkout de quem roda não
+#     muda. Se houver changeset pendente, a cópia roda o `pnpm changeset version`
+#     e grava o resultado num commit local, como o PR chore(release) vai fazer;
+#   - next: um rc sintético, feito na mesma cópia depois do caminho latest, pelo
+#     modo pre do Changesets (`pre enter rc`, um changeset major dos três e o
+#     `version`), como o roteiro manda fazer para a 1.0. O pre.json, o changeset
+#     e as versões existem só num commit local da cópia. Com a main já no modo
+#     pre, o caminho latest publica o rc dela, e o next, o rc seguinte;
+#   - depois de cada caminho, o ensaio lê as dist-tags do Verdaccio e confere, por
+#     fora do publicar, que a versão estável está na latest e o rc na next, sem
+#     mudar a latest;
 #   - o Verdaccio escuta só em 127.0.0.1, sem uplink: o @botozap/* existe só
 #     nele, e ele não fala com nenhum outro registro;
 #   - o npm e o pnpm usam um npmrc da rodada (NPM_CONFIG_USERCONFIG), com o
 #     escopo @botozap apontando para o Verdaccio e o token de um usuário de teste
 #     criado na hora. O npmrc de quem roda não é lido, então nenhuma credencial
 #     de outro registro entra no ensaio;
-#   - o publicar roda com a guarda de rede do cliente de referência da CLI
-#     (scripts/cliente-cli-rede.cjs), que barra no npm qualquer conexão para fora
-#     da máquina; uma conexão barrada reprova o ensaio;
+#   - o publicar e as leituras das dist-tags rodam com a guarda de rede do
+#     cliente de referência da CLI (scripts/cliente-cli-rede.cjs), que barra no
+#     npm qualquer conexão para fora da máquina; uma conexão barrada reprova o
+#     ensaio. Antes, o ensaio prova que a guarda pega o npm e que o publicar
+#     recusa um registro que não é da máquina sem tentar conexão nenhuma. O
+#     registro de fora é um domínio .invalid, que não existe;
 #   - no fim, ou se o ensaio for interrompido (Ctrl-C, SIGTERM, SIGHUP), o
 #     Verdaccio e o passo em andamento param, com os processos filhos, e a
 #     cópia e a pasta da rodada são apagadas.
@@ -40,6 +51,10 @@ ENSAIO="$(mktemp -d "${TMPDIR:-/tmp}/botozap-ensaio.XXXXXX")"
 COPIA="$ENSAIO/copia"
 PORTA="$(node -e 'const s = require("node:net").createServer(); s.listen(0, "127.0.0.1", () => { console.log(s.address().port); s.close(); })')"
 REGISTRO="http://127.0.0.1:$PORTA/"
+# O registro que não é da máquina, para a prova da guarda e da recusa. O .invalid
+# é reservado (RFC 2606): mesmo sem a guarda, o pedido não chegaria a registro
+# nenhum.
+EXTERNO="https://registro-externo.invalid/"
 
 VERDACCIO_PID=""
 PASSO_PID=""
@@ -73,6 +88,90 @@ passo() {
   PASSO_PID=""
 }
 
+# Roda um comando com a guarda de rede: a conexão para fora da máquina é
+# barrada, e o destino vai para o arquivo do primeiro argumento.
+com_guarda() {
+  local log="$1"
+  shift
+  env CLIENTE_CLI_REDE="$log" NODE_OPTIONS="--require $COPIA/scripts/cliente-cli-rede.cjs" "$@"
+}
+
+# Grava na cópia o que o Changesets mudou, num commit que só existe nela.
+commit_na_copia() {
+  passo git add --all
+  passo git -c user.name=ensaio -c user.email=ensaio@127.0.0.1 -c commit.gpgsign=false \
+    commit --quiet --message "$1"
+}
+
+# As dist-tags dos três no Verdaccio, num objeto por pacote, lidas com a guarda.
+dist_tags() {
+  com_guarda "$ENSAIO/rede.log" node - <<'JS'
+const { execFileSync } = require("node:child_process");
+const tags = {};
+for (const nome of ["@botozap/sdk", "@botozap/cli", "@botozap/mcp"]) {
+  tags[nome] = JSON.parse(execFileSync("npm", ["view", nome, "dist-tags", "--json"], { encoding: "utf8" }));
+}
+console.log(JSON.stringify(tags));
+JS
+}
+
+# Confere, pelas dist-tags lidas antes ($1) e depois ($2) de um caminho, que cada
+# pacote da cópia está no canal da versão dele: a estável na latest; o rc na next,
+# sem mudar a latest. Com "rc" no terceiro argumento, os três têm de ser rc, e a
+# latest de antes tem de existir.
+conferir_canais() {
+  node - "$1" "$2" "${3:-}" <<'JS'
+const { readFileSync } = require("node:fs");
+const [antes, depois] = [process.argv[2], process.argv[3]].map((arquivo) => JSON.parse(readFileSync(arquivo, "utf8")));
+const soRc = process.argv[4] === "rc";
+const falhas = [];
+for (const chave of ["sdk", "cli", "mcp"]) {
+  const { name, version } = JSON.parse(readFileSync(`packages/${chave}/package.json`, "utf8"));
+  const [a, d] = [antes[name] ?? {}, depois[name] ?? {}];
+  const rc = /-rc\.\d+$/.test(version);
+  console.log(`  ${name}@${version}: latest ${d.latest ?? "nenhuma"}, next ${d.next ?? "nenhuma"} (antes: latest ${a.latest ?? "nenhuma"})`);
+  if (soRc && !rc) falhas.push(`${name}@${version} não é um rc`);
+  if (soRc && a.latest === undefined) falhas.push(`${name} não tinha latest antes do rc: o ensaio não prova que ela fica`);
+  if (!rc && d.latest !== version) falhas.push(`${name}@${version} é estável, e a latest aponta para ${d.latest}`);
+  if (rc && d.next !== version) falhas.push(`${name}@${version} é rc, e a next aponta para ${d.next}`);
+  if (rc && a.latest !== undefined && d.latest !== a.latest) falhas.push(`${name}: o rc mudou a latest de ${a.latest} para ${d.latest}`);
+}
+if (falhas.length > 0) {
+  console.error(`as dist-tags do Verdaccio não batem com as versões:\n  - ${falhas.join("\n  - ")}`);
+  process.exit(1);
+}
+JS
+}
+
+# O publicar recusa um registro que não é da máquina antes de qualquer conexão:
+# com o @botozap apontando para o EXTERNO, sem credencial, ele sai com erro, sem
+# tentar conexão e sem gravar nada na pasta.
+recusa_externo() {
+  local pasta="$1" saida
+  printf '@botozap:registry=%s\n' "$EXTERNO" >"$ENSAIO/npmrc-externo"
+  cp "$pasta/publicacao.json" "$ENSAIO/publicacao-antes-da-recusa.json"
+  if saida="$(com_guarda "$ENSAIO/rede-recusa.log" env NPM_CONFIG_USERCONFIG="$ENSAIO/npmrc-externo" \
+    node scripts/publicar.mjs publicar "$pasta" </dev/null 2>&1)"; then
+    printf 'o publicar aceitou o registro %s:\n%s\n' "$EXTERNO" "$saida" >&2
+    exit 1
+  fi
+  if [[ "$saida" != *"só se publica num registro da própria máquina"* ]]; then
+    printf 'o publicar falhou em %s por outro motivo:\n%s\n' "$EXTERNO" "$saida" >&2
+    exit 1
+  fi
+  if [[ -s "$ENSAIO/rede-recusa.log" ]] || ! cmp -s "$pasta/publicacao.json" "$ENSAIO/publicacao-antes-da-recusa.json"; then
+    echo "o publicar recusou $EXTERNO, mas tentou conexão ou mexeu na pasta" >&2
+    exit 1
+  fi
+  echo "O publicar recusou $EXTERNO sem tentar conexão:${saida}"
+}
+
+# Publica a pasta no Verdaccio, com a guarda, e instala de volta pelo verificar.
+publicar_e_verificar() {
+  passo com_guarda "$ENSAIO/rede.log" node scripts/publicar.mjs publicar "$1"
+  passo node scripts/publicar.mjs verificar "$1"
+}
+
 # Caminhos absolutos: o Verdaccio lê o do log a partir da pasta de quem o roda.
 VERDACCIO_DIR="$ENSAIO/verdaccio"
 mkdir -p "$VERDACCIO_DIR"
@@ -90,6 +189,7 @@ packages:
 log: { type: file, path: $VERDACCIO_DIR/verdaccio.log, level: http }
 YAML
 
+inicio=$SECONDS
 pnpm dlx "verdaccio@$VERDACCIO" --config "$VERDACCIO_DIR/config.yaml" --listen "127.0.0.1:$PORTA" \
   >"$VERDACCIO_DIR/saida.log" 2>&1 </dev/null &
 VERDACCIO_PID=$!
@@ -102,6 +202,7 @@ if ! curl -fsS "${REGISTRO}-/ping" >/dev/null 2>&1; then
   tail -20 "$VERDACCIO_DIR/saida.log" >&2
   exit 1
 fi
+echo "Verdaccio $VERDACCIO no ar em $REGISTRO em $((SECONDS - inicio)) s, com o download pelo pnpm dlx."
 
 # Usuário de teste com senha da rodada; o Verdaccio devolve o token.
 SENHA="$(node -p 'require("node:crypto").randomBytes(16).toString("hex")')"
@@ -114,33 +215,68 @@ export NPM_CONFIG_USERCONFIG="$ENSAIO/npmrc"
 # uma conexão barrada sem relação com a publicação.
 export NPM_CONFIG_UPDATE_NOTIFIER=false
 
-# A cópia do commit atual. Com changeset pendente, ela faz o que o PR
-# chore(release) vai fazer, num commit que só existe nela.
+# A cópia do commit atual.
 passo git -C "$RAIZ" worktree add --quiet --detach "$COPIA" HEAD
 cd "$COPIA"
 passo pnpm install --frozen-lockfile --prefer-offline
+
+# A guarda pega o npm: uma leitura no registro de fora, com a mesma guarda do
+# publicar, é barrada antes de sair da máquina. Sem isso, a guarda vazia no fim
+# não provaria nada.
+com_guarda "$ENSAIO/rede-sentinela.log" npm view @botozap/sdk version "--@botozap:registry=$EXTERNO" \
+  --fetch-retries=0 >/dev/null 2>&1 || true
+if [[ ! -s "$ENSAIO/rede-sentinela.log" ]]; then
+  echo "a guarda de rede não barrou o npm: o ensaio não provaria que o publicar fica na máquina" >&2
+  exit 1
+fi
+echo "A guarda de rede pega o npm: barrou $(cut -d' ' -f1 "$ENSAIO/rede-sentinela.log")."
+
+echo
+echo "== Caminho latest: as versões da main =="
+inicio=$SECONDS
+# Com changeset pendente, a cópia faz o que o PR chore(release) vai fazer.
 passo pnpm changeset version
 if [[ -n "$(git status --porcelain)" ]]; then
   echo "Changesets pendentes: a cópia rodou o pnpm changeset version, como o PR chore(release) vai fazer."
-  passo git add --all
-  passo git -c user.name=ensaio -c user.email=ensaio@127.0.0.1 -c commit.gpgsign=false \
-    commit --quiet --message "ensaio: pnpm changeset version"
+  commit_na_copia "ensaio: pnpm changeset version"
 fi
+passo node scripts/publicar.mjs preparar --saida "$ENSAIO/latest"
+recusa_externo "$ENSAIO/latest"
+# O Verdaccio da rodada começa vazio.
+echo '{}' >"$ENSAIO/tags-inicio.json"
+publicar_e_verificar "$ENSAIO/latest"
+dist_tags >"$ENSAIO/tags-latest.json"
+echo "Dist-tags no Verdaccio depois do caminho latest:"
+conferir_canais "$ENSAIO/tags-inicio.json" "$ENSAIO/tags-latest.json"
+echo "Caminho latest aprovado em $((SECONDS - inicio)) s."
 
-passo node scripts/publicar.mjs preparar --saida "$ENSAIO/pacotes"
-passo env CLIENTE_CLI_REDE="$ENSAIO/rede.log" NODE_OPTIONS="--require $COPIA/scripts/cliente-cli-rede.cjs" \
-  node scripts/publicar.mjs publicar "$ENSAIO/pacotes"
-passo node scripts/publicar.mjs verificar "$ENSAIO/pacotes"
+echo
+echo "== Caminho next: rc sintético pelo modo pre do Changesets =="
+inicio=$SECONDS
+[[ -f .changeset/pre.json ]] || passo pnpm changeset pre enter rc
+printf '%s\n' '---' '"@botozap/sdk": major' '"@botozap/cli": major' '"@botozap/mcp": major' '---' '' \
+  'Ensaio da publicação: rc sintético, só na cópia do ensaio.' >.changeset/ensaio-rc-sintetico.md
+passo pnpm changeset version
+commit_na_copia "ensaio: rc sintético pelo modo pre"
+passo node scripts/publicar.mjs preparar --saida "$ENSAIO/next"
+publicar_e_verificar "$ENSAIO/next"
+dist_tags >"$ENSAIO/tags-next.json"
+echo "Dist-tags no Verdaccio depois do caminho next:"
+conferir_canais "$ENSAIO/tags-latest.json" "$ENSAIO/tags-next.json" rc
+echo "Caminho next aprovado em $((SECONDS - inicio)) s."
 
 if [[ -s "$ENSAIO/rede.log" ]]; then
-  echo "O publicar tentou conexões para fora da máquina:" >&2
+  echo "O publicar ou a leitura das dist-tags tentou conexões para fora da máquina:" >&2
   cat "$ENSAIO/rede.log" >&2
   exit 1
 fi
 echo
 echo "Pedidos de publicação que o Verdaccio recebeu:"
 grep -E "<-- 201.*'PUT /@botozap" "$VERDACCIO_DIR/verdaccio.log" || true
+for caminho in latest next; do
+  echo
+  echo "publicacao.json do caminho $caminho:"
+  cat "$ENSAIO/$caminho/publicacao.json"
+done
 echo
-cat "$ENSAIO/pacotes/publicacao.json"
-echo
-echo "Ensaio aprovado em $REGISTRO: nenhuma conexão para fora da máquina no publicar."
+echo "Ensaio aprovado em $REGISTRO, nos caminhos latest e next, em $SECONDS s: nenhuma conexão para fora da máquina no publicar."
