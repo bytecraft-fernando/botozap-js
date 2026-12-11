@@ -367,6 +367,12 @@ export class PhoneNumbers {
     );
   }
 
+  /**
+   * Um número da conta pelo UUID interno ou pelo `phone_number_id` da Meta.
+   * Cada chave só acha os números do próprio ambiente: a chave sandbox, o
+   * número do sandbox; a de produção, os números reais. O do outro ambiente
+   * responde 404 `not_found`, como um que não existe. Scope `numbers:read`.
+   */
   get(id: string): Promise<PhoneNumber> {
     return this.client.requestItem<PhoneNumber>(
       "GET",
@@ -412,10 +418,11 @@ export class PhoneNumbers {
   /**
    * Perfil do WhatsApp do número, lido na Meta: Sobre, descrição, endereço,
    * e-mail, sites, categoria e foto. `editable: false` em coexistência.
-   * Recusas comuns às configurações do número: `sandbox_not_supported`,
-   * `connection_inactive`, `reconnect_required` (409), `meta_rate_limited`
-   * (429), `meta_permission_denied` (403), `meta_unavailable` (504) e
-   * `meta_error` (502). Scope `numbers:read`.
+   * Recusas comuns às configurações do número: `connection_inactive`,
+   * `reconnect_required` (409), `meta_rate_limited` (429),
+   * `meta_permission_denied` (403), `meta_unavailable` (504) e `meta_error`
+   * (502). O número do sandbox responde `not_found` (404), e a chave sandbox
+   * recebe `sandbox_forbidden` (403). Scope `numbers:read`.
    */
   getProfile(id: string): Promise<WhatsAppBusinessProfile> {
     return this.client.requestItem<WhatsAppBusinessProfile>("GET", `/phone_numbers/${enc(id)}/profile`);

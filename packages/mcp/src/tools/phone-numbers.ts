@@ -85,7 +85,7 @@ export function registerPhoneNumberTools(register: Register): void {
 
   register(
     "resubscribe_phone_number_webhooks",
-    "Inscreve o BotoZap de novo para receber as mensagens do número na Meta, com a autorização já guardada, sem refazer a conexão. Use quando phone_number_health mostrar checks.webhook_subscription missing ou a prontidão webhooks_lost (mensagens pararam de chegar com o token valendo). Devolve webhook_subscription (subscribed, missing ou unknown). Se devolver missing, a reinscrição não basta (por exemplo, a conta do WhatsApp mudou de portfólio na Meta): não repita, só o link de setup resolve. Se devolver unknown, a Meta não confirmou agora: confira com phone_number_health em instantes. Autorização recusada pela Meta responde 409 reconnect_required: aí também só o link de setup resolve. Sandbox e conexão inativa respondem 409 (sandbox_not_supported, connection_inactive). Exige scope numbers:write. Retorna { data }.",
+    "Inscreve o BotoZap de novo para receber as mensagens do número na Meta, com a autorização já guardada, sem refazer a conexão. Use quando phone_number_health mostrar checks.webhook_subscription missing ou a prontidão webhooks_lost (mensagens pararam de chegar com o token valendo). Devolve webhook_subscription (subscribed, missing ou unknown). Se devolver missing, a reinscrição não basta (por exemplo, a conta do WhatsApp mudou de portfólio na Meta): não repita, só o link de setup resolve. Se devolver unknown, a Meta não confirmou agora: confira com phone_number_health em instantes. Autorização recusada pela Meta responde 409 reconnect_required: aí também só o link de setup resolve. Conexão inativa responde 409 connection_inactive; o número do sandbox, 404 not_found; a chave sandbox, 403 sandbox_forbidden. Exige scope numbers:write. Retorna { data }.",
     { id: numberId },
     webhookSubscriptionResultSchema,
     async (client, args) => ({ data: await client.phoneNumbers.resubscribeWebhooks(String(args.id)) }),
@@ -93,7 +93,7 @@ export function registerPhoneNumberTools(register: Register): void {
 
   register(
     "get_phone_number_history_import",
-    "Conversas antigas do app WhatsApp Business que o número traz ao conectar (só número em coexistência, que continua no app do celular). Mostra status (awaiting_choice: esperando a escolha; queued: escolhida e o pedido à Meta ainda vai sair; requested, declined, failed, expired, unconfirmed ou skipped), window_days (0, 30 ou 180), window_source (customer ou default), can_choose (se ainda dá para escolher), default_at (quando o último mês vale sozinho) e deadline_at (fim do prazo). Número sem importação responde 404 history_import_not_available; sandbox e conexão inativa respondem 409 (sandbox_not_supported, connection_inactive). Exige scope numbers:read. Retorna { data }.",
+    "Conversas antigas do app WhatsApp Business que o número traz ao conectar (só número em coexistência, que continua no app do celular). Mostra status (awaiting_choice: esperando a escolha; queued: escolhida e o pedido à Meta ainda vai sair; requested, declined, failed, expired, unconfirmed ou skipped), window_days (0, 30 ou 180), window_source (customer ou default), can_choose (se ainda dá para escolher), default_at (quando o último mês vale sozinho) e deadline_at (fim do prazo). Número sem importação responde 404 history_import_not_available; conexão inativa, 409 connection_inactive; o número do sandbox, 404 not_found; a chave sandbox, 403 sandbox_forbidden. Exige scope numbers:read. Retorna { data }.",
     { id: numberId },
     historyImportResultSchema,
     async (client, args) => ({ data: await client.phoneNumbers.getHistoryImport(String(args.id)) }),
@@ -101,7 +101,7 @@ export function registerPhoneNumberTools(register: Register): void {
 
   register(
     "set_phone_number_history_import",
-    "Escolhe quanto das conversas antigas do app WhatsApp Business o número traz: window_days 0 (nada), 30 ou 180 dias. Vale uma vez por conexão, enquanto can_choose: depois não dá para mudar (409 history_import_locked; só conectando o número de novo). Repetir a mesma escolha devolve 200 sem mudar nada. 30 e 180 pedem à Meta na hora; 0 encerra sem trazer nada. Sem escolha, o último mês vale sozinho em default_at. Pergunte a quem opera antes de escolher; não decida sozinho. Número sem importação responde 404 history_import_not_available; sandbox e conexão inativa respondem 409 (sandbox_not_supported, connection_inactive). Exige scope numbers:write. Retorna { data }.",
+    "Escolhe quanto das conversas antigas do app WhatsApp Business o número traz: window_days 0 (nada), 30 ou 180 dias. Vale uma vez por conexão, enquanto can_choose: depois não dá para mudar (409 history_import_locked; só conectando o número de novo). Repetir a mesma escolha devolve 200 sem mudar nada. 30 e 180 pedem à Meta na hora; 0 encerra sem trazer nada. Sem escolha, o último mês vale sozinho em default_at. Pergunte a quem opera antes de escolher; não decida sozinho. Número sem importação responde 404 history_import_not_available; conexão inativa, 409 connection_inactive; o número do sandbox, 404 not_found; a chave sandbox, 403 sandbox_forbidden. Exige scope numbers:write. Retorna { data }.",
     {
       id: numberId,
       window_days: z
@@ -126,7 +126,7 @@ const VERTICALS = [
 const numberId = z.string().min(1).max(64).describe("UUID interno do número ou `phone_number_id` da Meta.");
 const qrCode = z.string().regex(/^[A-Za-z0-9]{6,32}$/).describe("Código do QR (ex.: 4O4YGZEG3RIVE1), de list_qr_codes.");
 const COMMON =
-  "Lido e gravado direto na Meta (o BotoZap não guarda cópia); o número de teste do sandbox não tem (409 sandbox_not_supported). Outras recusas: connection_inactive e reconnect_required (409, reconecte em Canais), meta_rate_limited (429), meta_permission_denied (403), meta_error (502).";
+  "Lido e gravado direto na Meta (o BotoZap não guarda cópia); o número de teste do sandbox não tem: ele responde 404 not_found, e a chave sandbox, 403 sandbox_forbidden. Outras recusas: connection_inactive e reconnect_required (409, reconecte em Canais), meta_rate_limited (429), meta_permission_denied (403), meta_error (502).";
 const command = z
   .object({
     command_name: z.string().min(1).max(33).describe("Uma palavra sem espaço nem emoji, até 32 caracteres (a / inicial é opcional)."),

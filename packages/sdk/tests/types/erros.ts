@@ -2,6 +2,7 @@
 import { expectTypeOf } from "vitest";
 import {
   BotoZapError,
+  type BotoZapErrorCode,
   isBusinessPaymentRequired,
   isConsentOptedOut,
   isConsentRevoked,
@@ -36,3 +37,12 @@ export function ramoVerdadeiroTrazOCodigo(error: unknown) {
   if (isFreeCap(error)) expectTypeOf(error.code).toEqualTypeOf<"free_cap">();
   if (isNotConnected(error)) expectTypeOf(error.status).toEqualTypeOf<number>();
 }
+
+/** Os valores conhecidos de `BotoZapErrorCode`, sem o `string & {}` que deixa a união aberta. */
+type CodigoConhecido<T = BotoZapErrorCode> = T extends string ? (string extends T ? never : T) : never;
+
+// botozap#847: as rotas do número deixaram de devolver `sandbox_not_supported`, mas o valor continua
+// na lista conhecida: a edição de template no sandbox ainda o devolve, e a política de
+// compatibilidade não tira valor de enum numa minor.
+expectTypeOf<"sandbox_not_supported">().toExtend<CodigoConhecido>();
+expectTypeOf<"codigo_que_nao_existe">().not.toExtend<CodigoConhecido>();
