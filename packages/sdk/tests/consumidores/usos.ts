@@ -44,24 +44,22 @@ const opcoes: BotoZapOptions = {
 };
 export const configurado = new BotoZap(opcoes);
 
-// Envio com chave de idempotência e o recibo direto (sem `{ data }`).
+// Envio com uma chave de idempotência por intenção e o recibo direto (sem `{ data }`).
 export async function avisarPedidoPronto(boto: BotoZap, pedidoId: string): Promise<string | null> {
-  const options: SendOptions = { idempotencyKey: `pedido-pronto-${pedidoId}` };
+  const chave = (intencao: string): SendOptions => ({ idempotencyKey: `${intencao}-${pedidoId}` });
   const recibo: SendResult = await boto.messages.send(
     { to: "+5500000000001", text: "Seu pedido está pronto." },
-    options,
+    chave("pedido-pronto"),
   );
   await boto.messages.sendTemplate(
     { to: "+5500000000001", template: { name: "boas_vindas", language: { code: "pt_BR" } } },
-    options,
+    chave("boas-vindas"),
   );
-  await boto.messages.sendMedia({
-    to: "+5500000000001",
-    type: "image",
-    link: "https://exemplo.com/pedido.jpg",
-    caption: "Seu pedido",
-  });
-  const resposta = await boto.conversations.reply("conversa", { text: "Já separamos." }, options);
+  await boto.messages.sendMedia(
+    { to: "+5500000000001", type: "image", link: "https://exemplo.com/pedido.jpg", caption: "Seu pedido" },
+    chave("foto-do-pedido"),
+  );
+  const resposta = await boto.conversations.reply("conversa", { text: "Já separamos." }, chave("resposta"));
   if (resposta.channel === "instagram") return resposta.external_id ?? null;
   return recibo.external_id ?? recibo.wamid;
 }
@@ -91,24 +89,30 @@ export async function conversaEMensagens(boto: BotoZap, id: string): Promise<[Co
 }
 
 // Eventos: ordem crescente pelo cursor, deduplicação por `id` e cancelamento.
-export async function lerEventos(boto: BotoZap, cursor: string, vistos: Set<string>): Promise<string> {
+// Guarde o cursor depois de processar a página; numa queda, releia a partir dele.
+export async function lerEventos(
+  boto: BotoZap,
+  cursor: string,
+  vistos: Set<string>,
+): Promise<{ cursor: string; haMais: boolean; descricoes: string[] }> {
   const page: EventList = await boto.events.list({
     after: cursor,
     limit: 100,
     signal: AbortSignal.timeout(10_000),
   });
+  const descricoes: string[] = [];
   for (const evento of page.data) {
     if (vistos.has(evento.id)) continue;
     vistos.add(evento.id);
-    registrar(evento);
+    descricoes.push(descrever(evento));
   }
-  return page.paging.has_more ? page.paging.cursor : cursor;
+  return { cursor: page.paging.cursor, haMais: page.paging.has_more, descricoes };
 }
 
-function registrar(evento: BotoZapEvent): string {
+function descrever(evento: BotoZapEvent): string {
   switch (evento.type) {
     case "whatsapp.message.received":
-      return evento.external_id ?? evento.id;
+      return `mensagem ${evento.external_id ?? evento.id}`;
     default:
       return `${evento.type} em ${evento.occurred_at}`;
   }
@@ -165,10 +169,11 @@ export function servicoDeEnvio(messages: Messages): Messages {
 }
 export const ehMessages: boolean = comChave.messages instanceof Messages;
 
-// Rota sem método: `client.request` com o tipo do corpo e cancelamento.
-type Saude = { status: string };
-export function saude(boto: BotoZap): Promise<Saude> {
-  return boto.request<Saude>("GET", "/health", { signal: AbortSignal.timeout(5_000) });
+// `client.request`: o corpo volta como a API mandou, aqui com o envelope `{ data }`.
+export function conversaCrua(boto: BotoZap, id: string): Promise<{ data: Conversation }> {
+  return boto.request<{ data: Conversation }>("GET", `/conversations/${id}`, {
+    signal: AbortSignal.timeout(5_000),
+  });
 }
 
 // Webhooks, escopos da chave e o catálogo de operações de IA.
@@ -180,9 +185,8 @@ export async function escopos(boto: BotoZap): Promise<Me["scopes"]> {
   return (await boto.me.get()).scopes;
 }
 export const leiturasDeIa: AiOperation[] = AI_OPERATIONS.filter((op) => op.method === "GET");
-export async function agentes(boto: BotoZap, customerId: string): Promise<number> {
-  const { data, meta } = await boto.ai.agents.list({ customer_id: customerId, page: 1 });
-  return data.length + meta.total_count;
+export async function totalDeAgentes(boto: BotoZap, customerId: string): Promise<number> {
+  return (await boto.ai.agents.list({ customer_id: customerId, page: 1 })).meta.total_count;
 }
 
 // Biblioteca que repassa o que o SDK devolve sem anotar o tipo. Os consumidores
