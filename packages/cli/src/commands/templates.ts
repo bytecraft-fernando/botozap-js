@@ -105,7 +105,9 @@ export function registerTemplates(program: Command): void {
     .command("update <id>")
     .description(
       "Com --components, edita o template e o reenvia à análise da Meta (fica PENDING). " +
-        "Só com os botões de saída, marca quais são de saída (anotação do BotoZap, não altera na Meta)",
+        "Só com os botões de saída, marca quais são de saída (anotação do BotoZap, não altera na Meta). " +
+        "Na edição, reconnect_required (409) pede reconectar o número em Configurações › Canais; not_found (404) " +
+        "pode ser o template que saiu da Meta: rode botozap templates sync",
     )
     .option("--components <arquivo>", "arquivo JSON com o array de componentes novos (edita e reenvia à Meta)")
     .option("--category <categoria>", "categoria nova, junto com --components")
@@ -133,7 +135,11 @@ export function registerTemplates(program: Command): void {
 
   templates
     .command("delete <id>")
-    .description("Exclui o template na Meta e no BotoZap SEM VOLTA. Scope templates:write")
+    .description(
+      "Exclui o template na Meta e no BotoZap SEM VOLTA. Quando a Meta recusa, nada é apagado aqui: " +
+        "reconnect_required (409) pede reconectar o número em Configurações › Canais; se o template já saiu da " +
+        "Meta, vem not_found (404), e botozap templates sync o tira daqui também. Scope templates:write",
+    )
     .option(YES_FLAG, YES_HELP)
     .action(async (id: string, opts, cmd: Command) => {
       const { client, format } = context(cmd);

@@ -36,16 +36,15 @@ describe("phoneNumbers.sync", () => {
     expectTypeOf<SyncPhoneNumbersParams>().toEqualTypeOf<{ customer_id?: string }>();
   });
 
-  it("nenhuma conexão sincronizou: o 409 reconnect_required chega como BotoZapError", async () => {
-    const { client } = setup(() =>
-      Response.json(
-        { error: { code: "reconnect_required", message: "A autorização do número na Meta não vale mais. Reconecte o número em Canais." } },
-        { status: 409 },
-      ),
-    );
+  // Todas as falhas por acesso (sem autorização, 190, 100/33 ou 404): 409; alguma por outro erro da Meta: 502 (botozap#2075).
+  it.each([
+    [409, "reconnect_required"],
+    [502, "meta_error"],
+  ])("nenhuma conexão sincronizou: o %i %s chega como BotoZapError", async (status, code) => {
+    const { client } = setup(() => Response.json({ error: { code, message: "recusa" } }, { status }));
     const error = await client.phoneNumbers.sync().catch((e: unknown) => e);
     expect(error).toBeInstanceOf(BotoZapError);
-    expect((error as BotoZapError).status).toBe(409);
-    expect((error as BotoZapError).code).toBe("reconnect_required");
+    expect((error as BotoZapError).status).toBe(status);
+    expect((error as BotoZapError).code).toBe(code);
   });
 });
