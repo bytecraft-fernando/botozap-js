@@ -86,11 +86,14 @@ classify([
   "operator.metrics", "operator.promises", "evolution.get",
   "styleAdjustments.list",
   "files.list", "files.get",
+  "voice.get",
 ], READ);
 
 // Reads that contact a configured provider or execute a remote inference/query.
 classify([
   "providers.models",
+  // #2101: lista as vozes na ElevenLabs com a chave do Cliente.
+  "voice.voices",
 ], READ_EXTERNAL);
 
 // Additive changes confined to BotoZap's account-scoped state.
@@ -119,6 +122,7 @@ classify([
   "providers.syncCatalog",
   "proposals.analyze", "knowledge.search", "knowledge.searchDiagnostics",
   "uploads.prepare", "uploads.complete",
+  "voice.revalidate",
 ], WRITE_EXTERNAL);
 
 // Account state whose replacement, deletion, approval, activation, or commit can
@@ -141,6 +145,8 @@ classify([
   "knowledge.conversationPermission", "knowledge.syncCatalog", "styleAdjustments.save",
   // Arquivos do agente (#1447): a edição vale na hora para os agentes publicados; apagar é de vez.
   "files.update", "files.remove",
+  // Voz das respostas (#2101): trocar a chave apaga a anterior, e o modelo vale para as próximas falas.
+  "voice.saveKey", "voice.setModel", "voice.remove",
 ], DESTRUCTIVE);
 
 // Irreversible effects crossing the account boundary: sending messages/notices,
@@ -179,6 +185,7 @@ const IDEMPOTENT_WRITES = new Set<string>([
   "eligibility.saveSettings", "eligibility.saveChannel", "eligibility.revokeAuthorization",
   "styleAdjustments.save",
   "files.update", "files.remove",
+  "voice.saveKey", "voice.setModel", "voice.remove",
 ]);
 
 /**

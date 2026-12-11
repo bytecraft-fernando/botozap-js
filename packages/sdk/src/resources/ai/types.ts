@@ -96,6 +96,26 @@ export type AiCredential = {
   usage_count: number;
   usages: { kind: string; id: string; label: string }[];
 };
+/** Os modelos de voz da ElevenLabs que a API aceita (#2101). */
+export const AI_VOICE_MODELS = ["eleven_flash_v2_5", "eleven_multilingual_v2", "eleven_v4_turbo", "eleven_v4"] as const;
+export type AiVoiceModel = (typeof AI_VOICE_MODELS)[number];
+/** A voz das respostas do Cliente (#2101): a chave da ElevenLabs dele nunca volta, só `last4`. */
+export type AiVoiceSettings = {
+  customer_id: string;
+  provider: "elevenlabs" | (string & {});
+  model: AiVoiceModel | (string & {});
+  last4: string;
+  revision: string;
+  validation_status: "pending" | "valid" | "invalid" | (string & {});
+  validated_at: string | null;
+  /** `auth_failed`, `missing_permissions`, `quota_exceeded`, `rate_limited`, `provider_unavailable`… */
+  last_error: string | null;
+  /** A mesma frase do painel, para mostrar a quem opera. */
+  last_error_message: string | null;
+  updated_at: string;
+};
+/** Uma voz da conta ElevenLabs do Cliente. */
+export type AiVoice = { voice_id: string; name: string; category: string | null; preview_url: string | null };
 export type AiWindow = { start: string; end: string; weekdays: number[] };
 export type AiToolId =
   | "contacts.read"

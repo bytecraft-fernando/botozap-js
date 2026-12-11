@@ -80,6 +80,27 @@ antes por `proposal`). `agent_turn` e `agent_operator` são configurados na
 versão do agente; `router`, no roteador. Fallback exige outra credencial própria
 explícita. Não há fallback para uma chave de plataforma.
 
+## Voz das respostas
+
+`voice` guarda a chave da conta ElevenLabs do Cliente, para o agente responder em
+áudio (#2101). A ElevenLabs cobra o uso direto na conta dela. Uma configuração por
+Cliente: `get` (ou `null`), `saveKey` (grava ou troca a chave e valida na hora),
+`setModel`, `revalidate`, `remove` e `voices` (as vozes da conta, lidas com a chave
+dele). As respostas trazem só `last4`, o estado da validação (`pending`, `valid`,
+`invalid`), `last_error` e `last_error_message`, nunca a chave. `pending` quer dizer
+que a ElevenLabs não respondeu: valide de novo com `revalidate`. Modelos:
+`eleven_flash_v2_5` (padrão), `eleven_multilingual_v2`, `eleven_v4_turbo` e
+`eleven_v4` (`AI_VOICE_MODELS`). Gravar e remover a chave não passam pelo OAuth: só
+pelo painel ou por chave de API. A chave precisa da fala (Text to Speech) e da
+leitura das vozes (Voices) liberadas na ElevenLabs.
+
+```ts
+const voz = await boto.ai.voice.saveKey({ customer_id, key: process.env.ELEVENLABS_KEY! });
+if (voz.validation_status !== "valid") console.log(voz.last_error_message);
+await boto.ai.voice.setModel({ customer_id, model: "eleven_v4" });
+const vozes = await boto.ai.voice.voices({ customer_id });
+```
+
 ## Concorrência, tentativas e paginação
 
 - Preserve `expected_revision` opaco como string integral. Não use `Number` em
@@ -172,6 +193,12 @@ publicadas após os gates de release; nenhum comando abaixo publica pacotes.
 | `agents.operation` | POST | `/ai/agents/:id/operation` |
 | `agents.archive` | POST | `/ai/agents/:id/archive` |
 | `agents.preview` | POST | `/ai/agents/:id/preview` |
+| `voice.get` | GET | `/ai/voice` |
+| `voice.saveKey` | PUT | `/ai/voice` |
+| `voice.setModel` | PATCH | `/ai/voice` |
+| `voice.revalidate` | POST | `/ai/voice/revalidate` |
+| `voice.remove` | DELETE | `/ai/voice` |
+| `voice.voices` | GET | `/ai/voice/voices` |
 | `credentials.list` | GET | `/ai/credentials` |
 | `credentials.get` | GET | `/ai/credentials/:id` |
 | `credentials.create` | POST | `/ai/credentials` |

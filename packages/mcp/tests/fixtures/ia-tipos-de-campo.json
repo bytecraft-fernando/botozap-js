@@ -848,5 +848,25 @@
     "model": "string",
     "output_usd_per_million": "number",
     "provider": "provider"
+  },
+  "voice.get": {
+    "customer_id": "uuid"
+  },
+  "voice.remove": {
+    "customer_id": "uuid"
+  },
+  "voice.revalidate": {
+    "customer_id": "uuid"
+  },
+  "voice.saveKey": {
+    "customer_id": "uuid",
+    "key": "secret"
+  },
+  "voice.setModel": {
+    "customer_id": "uuid",
+    "model": "voiceModel"
+  },
+  "voice.voices": {
+    "customer_id": "uuid"
   }
 }
