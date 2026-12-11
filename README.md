@@ -49,11 +49,20 @@ pnpm typecheck
 pnpm test
 pnpm build
 pnpm gate:tarballs
+pnpm gate:tipos-sdk
 ```
 
 `gate:tarballs` empacota SDK, CLI e MCP, instala os três em um projeto temporário
 limpo e prova imports ESM/CJS, tipos, bins e um cliente MCP tools-only real. O
 diretório temporário é removido ao final e nenhuma credencial live é usada.
+
+`gate:tipos-sdk` instala o SDK empacotado em três projetos consumidores (ESM
+`nodenext`, CJS `node16` e `bundler`) e compila os usos típicos de
+`packages/sdk/tests/consumidores` com o TypeScript mínimo da política e com o
+atual. Nos projetos ESM e CJS, também executa os contratos de runtime (erros,
+`{ data }`, paginação, rede, cancelamento e prazo) contra o `dist/index.js` e o
+`dist/index.cjs`, com `fetch` falso e sem rede. Os dois gates usam o `dist`:
+rode depois do `pnpm build`.
 
 Versionamento com [Changesets](./.changeset) — tudo `0.x`, sem promessa de
 estabilidade prematura. A publicação continua sendo uma ação manual posterior
