@@ -65,6 +65,16 @@ Os itens de menu, os ice breakers e as ações de regra do Instagram eram valida
 objetos fechados na saída: um campo novo na API virava `isError`. Agora o campo novo é
 removido, como nas demais saídas tipadas. **O que fazer:** nada.
 
+### Operação de IA nova no SDK não derruba o MCP
+
+As ferramentas `ai_*` vêm do catálogo de operações de IA do SDK instalado. Antes, se esse SDK
+trouxesse uma operação que o MCP não tinha classificado, ou um campo de um tipo que ele não
+conhecia, o MCP não subia. Isso acontece quando o SDK é mais novo que o MCP, por exemplo com
+`npx`, que resolve as dependências sem lockfile. Agora a operação não classificada fica sem
+ferramenta, e o campo de tipo desconhecido sai da entrada; se o campo for obrigatório, a
+ferramenta fica de fora. Cada caso gera um aviso no stderr, e as demais ferramentas seguem
+iguais. **O que fazer:** nada. Para ter a ferramenta nova, atualize o MCP.
+
 ### O pacote publicado leva o `CHANGELOG.md`
 
 O `CHANGELOG.md` passa a ir no pacote do npm, ao lado do `README.md` e da `LICENSE`.

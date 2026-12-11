@@ -411,6 +411,13 @@ inferências, promessas do operador, catálogo de modelos, execuções e uso. Sc
 owner/admin ainda autorizado. Prévia não envia WhatsApp. Não há carteira, créditos
 ou compra de vagas de IA. `ai_agents_diagnostic` devolve o diagnóstico do agente, o mesmo do painel (só lê, sem custo). O catálogo de provedores é só `openai` e `anthropic`: as entradas `ai_*` aceitam só esses dois (outro provedor responde `provider_not_enabled`). [Contratos e exemplos IA](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/ai.md).
 
+As ferramentas `ai_*` vêm das operações de IA do SDK instalado que esta versão do
+MCP classificou. Se o SDK for mais novo que o MCP, uma operação que o MCP ainda não
+classificou fica sem ferramenta, e um campo de tipo que ele não conhece sai da
+entrada (se o campo for obrigatório, a ferramenta fica de fora). Cada caso gera um
+aviso no stderr, e o servidor sobe com as demais ferramentas. Para ter a ferramenta
+nova, atualize o MCP.
+
 ### Tamanho e contrato dos retornos
 
 O texto de cada resposta usa JSON compacto. Nas entidades com schema tipado,

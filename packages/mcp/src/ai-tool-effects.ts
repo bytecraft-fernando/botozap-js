@@ -3,8 +3,10 @@
  *
  * Every SDK operation is named here on purpose. Do not derive these values from
  * HTTP verbs or API scopes: some POSTs only read, and some GETs call a provider.
- * When AI_OPERATIONS gains an entry, tool registration must call
- * getAiToolEffects and fail until that entry is reviewed and classified.
+ * Uma operação que o SDK instalado traz e que não está aqui fica sem ferramenta
+ * (ai-operations.ts), em vez de derrubar o MCP: com o SDK em `^1`, um SDK mais
+ * novo pode trazer operação que esta versão não revisou. No monorepo,
+ * tests/ia-catalogo-do-sdk.test.ts falha até a operação nova ser classificada.
  */
 export type AiToolEffects = {
   readOnlyHint: boolean;
@@ -180,13 +182,13 @@ const IDEMPOTENT_WRITES = new Set<string>([
 ]);
 
 /**
- * Returns the reviewed effect classification for a concrete SDK operation name.
- * An unlisted operation throws so new tools cannot silently receive weak hints.
+ * Classificação revisada de uma operação do SDK (`grupo.nome`), ou `undefined`
+ * quando ela não foi revisada. Operação sem classificação não ganha dicas
+ * fracas por padrão: ela fica sem ferramenta.
  */
-export function getAiToolEffects(name: string): AiToolEffects {
+export function aiToolEffects(name: string): AiToolEffects | undefined {
   const value = effects.get(name);
-  if (!value) throw new Error(`Operação de IA sem classificação de efeitos: ${name}`);
-  return { ...value, idempotentHint: value.readOnlyHint || IDEMPOTENT_WRITES.has(name) };
+  return value && { ...value, idempotentHint: value.readOnlyHint || IDEMPOTENT_WRITES.has(name) };
 }
 
 /** Every idempotent write must name a classified, non-read operation. */

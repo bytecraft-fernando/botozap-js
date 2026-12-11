@@ -1,8 +1,7 @@
-import { AI_OPERATIONS } from "@botozap/sdk";
 import { TOOL_ROUTES } from "./tool-routes.js";
 import { routeAllowed } from "./auth-context.js";
 import type { ApiIdentity } from "./server.js";
-import { getAiToolEffects } from "./ai-tool-effects.js";
+import { AI_TOOL_OPERATIONS, aiToolName } from "./ai-operations.js";
 
 /**
  * The four MCP behavior hints, always explicit booleans (never omitted/null).
@@ -309,16 +308,13 @@ write(["ai_files_upload"], "agents:write", false,
 write(["control_conversation_agent"], "agents:write", false,
   { destructiveHint: true, idempotentHint: true, openWorldHint: true });
 
-// AI endpoint effects are maintained as an explicit catalog. A new operation
-// without an entry fails startup rather than inheriting defaults.
-for (const op of AI_OPERATIONS) {
-  const snake = (s: string) => s.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
-  const name = `ai_${snake(op.group)}_${snake(op.name)}`;
+// AI endpoint effects are maintained as an explicit catalog. Uma operação sem
+// classificação não herda dicas padrão: fica sem política e sem ferramenta.
+for (const { op, effects } of AI_TOOL_OPERATIONS) {
   const scope = op.scope ?? (op.method === "GET" ? "agents:read" : "agents:write");
-  const effect = getAiToolEffects(`${op.group}.${op.name}`);
-  registerPolicy(name, {
+  registerPolicy(aiToolName(op), {
     requiredScopes: [scope], requiredRoutes: [`${op.method} /v1${op.path}`], sandbox: false,
-    ...toolAnnotations(effect),
+    ...toolAnnotations(effects),
   });
 }
 
