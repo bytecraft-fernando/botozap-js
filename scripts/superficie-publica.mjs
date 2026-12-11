@@ -410,8 +410,6 @@ const COMO_QUEBRAR = [
 
 /** Os modos da trava. Devolve o texto e o código de saída. */
 function trava(modo, surface) {
-  const atrasado = distAtrasado();
-  if (atrasado.length) return { texto: lista("Rode `pnpm build` antes:", atrasado), codigo: 1 };
   const { incoerencias, semBase, falhas, novidades, gravar } = conferir(surface);
   if (incoerencias.length) return { texto: lista("A superfície de hoje não fecha:", incoerencias), codigo: 1 };
   if (semBase && modo !== "--regerar") {
@@ -438,14 +436,27 @@ function trava(modo, surface) {
   return { texto: "Superfície congelada: nada saiu nem mudou, e a base e o docs/superficie-publica.md estão em dia.\n", codigo: 0 };
 }
 
-const surface = { sdk: sdkSurface(), cli: await cliSurface(), mcp: await mcpSurface() };
-if (!surface.sdk.resources.length || !surface.cli.commands.length || !surface.mcp.tools.length) {
-  throw new Error("inventário vazio: rode `pnpm build` antes");
+async function inventario() {
+  const surface = { sdk: sdkSurface(), cli: await cliSurface(), mcp: await mcpSurface() };
+  if (!surface.sdk.resources.length || !surface.cli.commands.length || !surface.mcp.tools.length) {
+    throw new Error("inventário vazio: rode `pnpm build` antes");
+  }
+  return surface;
 }
-const modo = ["--conferir", "--acrescentar", "--regerar"].find((opcao) => process.argv.includes(opcao));
-const { texto, codigo } = modo
-  ? trava(modo, surface)
-  : { texto: process.argv.includes("--json") ? JSON.stringify(surface, null, 2) + "\n" : markdown(surface), codigo: 0 };
+
+async function principal() {
+  const modo = ["--conferir", "--acrescentar", "--regerar"].find((opcao) => process.argv.includes(opcao));
+  if (!modo) {
+    const surface = await inventario();
+    return { texto: process.argv.includes("--json") ? JSON.stringify(surface, null, 2) + "\n" : markdown(surface), codigo: 0 };
+  }
+  // Antes do inventário, que lê o dist: sem build, ele cairia com outro erro.
+  const atrasado = distAtrasado();
+  if (atrasado.length) return { texto: lista("Rode `pnpm build` antes:", atrasado), codigo: 1 };
+  return trava(modo, await inventario());
+}
+
+const { texto, codigo } = await principal();
 // O servidor MCP deixa timers da sessão em memória, então o processo sai à força,
 // mas só depois de a saída esvaziar: num pipe a escrita é assíncrona.
 const saida = codigo === 0 ? process.stdout : process.stderr;
