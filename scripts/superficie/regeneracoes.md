@@ -33,7 +33,7 @@ Saiu ou mudou:
 
 ## 2026-12-11
 
-O --active de webhooks create e update e o --has-customer de contacts list só tinham efeito com true ou false: outro valor, como --active ture, era ignorado e o comando seguia como se a flag não existisse, saindo com 0 (botozap#423). Agora o valor fora da lista é erro de uso no formato pedido, como nas outras flags booleanas da CLI, e o gate congela a lista. Nenhum valor que tinha efeito deixou de ser aceito.
+O --active de webhooks create e update e o --has-customer de contacts list só tinham efeito com true ou false: a CLI descartava outro valor, como --active ture, sem avisar (botozap#423). O webhooks update com --active ture sozinho mandava a atualização sem campo e voltava 422 no_fields da API; com outra flag, saía com 0 sem mudar o active. O webhooks create saía com 0 e criava com o padrão da API, e o contacts list saía com 0 e listava sem o filtro. Agora o valor fora da lista é recusa local no formato pedido, como nas outras flags booleanas da CLI, e o gate congela a lista. Nenhum valor que tinha efeito deixou de ser aceito.
 
 Saiu ou mudou:
 

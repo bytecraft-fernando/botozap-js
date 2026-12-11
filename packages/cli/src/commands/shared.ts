@@ -46,8 +46,8 @@ export const BOOLEANOS = ["true", "false"] as const;
 
 /**
  * Booleano a partir de "true"/"false" (ou undefined, sem a flag). Outro valor é
- * erro de uso, no formato pedido: antes, `--active ture` virava `undefined` e o
- * comando seguia como se a flag não existisse.
+ * recusa local, no formato pedido, sem chamar a API: antes, `--active ture` virava
+ * `undefined` e sumia do pedido sem aviso.
  */
 export function toBool(value: string | undefined, flag: string): boolean | undefined {
   if (value === undefined) return undefined;
