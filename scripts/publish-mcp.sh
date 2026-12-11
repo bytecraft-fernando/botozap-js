@@ -50,7 +50,7 @@ Se já aparecer, rode a prova pós-registry manualmente:
   pnpm add "@botozap/sdk@${SDK_VERSION:-<versão do SDK publicada junto>}" --ignore-scripts
   pnpm add -D @modelcontextprotocol/sdk@1.32.2 --ignore-scripts
   cp "$RELEASE_ROOT/scripts/packed-tools-only.mjs" ./packed-tools-only.mjs
-  cp "$RELEASE_ROOT/packages/mcp/tests/fixtures/release-0.6.0-tools.json" ./release-0.6.0-tools.json
+  cp "$RELEASE_ROOT/packages/mcp/tests/fixtures/mcp-publicado.json" ./mcp-publicado.json
   node ./packed-tools-only.mjs
 EOF
       exit 1
@@ -82,6 +82,6 @@ if [[ $# -eq 0 ]]; then
   pnpm add "@botozap/sdk@$SDK_VERSION" --ignore-scripts
   pnpm add -D @modelcontextprotocol/sdk@1.32.2 --ignore-scripts
   cp "$RELEASE_ROOT/scripts/packed-tools-only.mjs" ./packed-tools-only.mjs
-  cp "$RELEASE_ROOT/packages/mcp/tests/fixtures/release-0.6.0-tools.json" ./release-0.6.0-tools.json
+  cp "$RELEASE_ROOT/packages/mcp/tests/fixtures/mcp-publicado.json" ./mcp-publicado.json
   node ./packed-tools-only.mjs
 fi
