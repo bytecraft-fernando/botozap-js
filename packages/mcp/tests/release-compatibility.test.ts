@@ -118,6 +118,8 @@ describe(`@botozap/mcp publicado (${PUBLICADA.version}) contra o de hoje`, () =>
       expect(tool.perfis, tool.name).toContain("completo_com_telas");
       expect(perfis, tool.name).toEqual(expect.arrayContaining(tool.perfis));
     }
+    // Nenhum perfil vazio: a comparação de cada um tem o que comparar.
+    for (const perfil of perfis) expect(base.tools.some((tool) => tool.perfis.includes(perfil)), perfil).toBe(true);
   });
 
   it("toda entrada que a versão publicada aceitava continua aceita", () => {
