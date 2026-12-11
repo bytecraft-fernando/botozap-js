@@ -71,7 +71,21 @@ describe("numbers history-import", () => {
     expect(result.stdout).not.toContain("Dá para escolher");
   });
 
-  it.each(["7", "30.0", "abc", "-30", ""])("set --days %j fora de 0/30/180 recusa sem chamar a API", async (arg) => {
+  // A base da superfície congela 0, 30 e 180; a ação também aceita a escrita com
+  // zero à esquerda e com espaço em volta, e isso não pode sumir calado.
+  it.each([
+    ["030", 30],
+    [" 30 ", 30],
+    ["00", 0],
+    ["0180", 180],
+  ] as const)("set --days %j vale como %i", async (arg, days) => {
+    fetch.mockImplementation(async () => Response.json({ data: { ...item, status: days === 0 ? "skipped" : "queued", window_days: days } }));
+    const result = await run(registerNumbers, ["numbers", "history-import", "set", PHONE, "--days", arg, ...base]);
+    expect(result.error).toBeUndefined();
+    expect(request()).toEqual({ method: "PUT", path: `/phone_numbers/${PHONE}/history-import`, body: { window_days: days } });
+  });
+
+  it.each(["7", "30.0", "abc", "-30", "", "-0", "1e1", "+30"])("set --days %j fora de 0/30/180 recusa sem chamar a API", async (arg) => {
     const result = await run(registerNumbers, ["numbers", "history-import", "set", PHONE, "--days", arg, ...base]);
     expect(String((result.error as Error)?.message)).toContain("--days deve ser 0, 30 ou 180");
     expect(fetch).not.toHaveBeenCalled();
