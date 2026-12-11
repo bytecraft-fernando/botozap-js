@@ -2397,8 +2397,21 @@ exports[`MCP — output schemas e structured content > anuncia schemas não vazi
           "type": "string",
         },
         "status": {
+          "anyOf": [
+            {
+              "enum": [
+                "sent",
+                "delivered",
+                "read",
+                "failed",
+              ],
+              "type": "string",
+            },
+            {
+              "type": "string",
+            },
+          ],
           "description": "Status inicial do envio.",
-          "type": "string",
         },
         "to": {
           "description": "Destinatário solicitado pelo cliente.",

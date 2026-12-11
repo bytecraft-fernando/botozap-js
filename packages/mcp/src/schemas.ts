@@ -280,6 +280,7 @@ const REACTION_ACTIONS = ["react", "unreact"] as const;
 const REACTION_DESCRIPTION = "Só em type='reaction': alvo e ação.";
 const SEND_CHANNEL_DESCRIPTION = "Canal do envio; ausente no WhatsApp.";
 const SEND_TYPE_DESCRIPTION = "WhatsApp: só em reação. Instagram: text, interactive ou o tipo da mídia.";
+const SEND_STATUS_DESCRIPTION = "Status inicial do envio.";
 
 export const sendMessageResultSchema = z
   .object({
@@ -301,7 +302,7 @@ export const sendMessageResultSchema = z
       .string()
       .optional()
       .describe("Destinatário efetivamente usado após normalização de identidade."),
-    status: z.string().describe("Status inicial do envio."),
+    status: z.string().describe(SEND_STATUS_DESCRIPTION),
     sandbox: z.boolean().optional(),
     warnings: z.array(z.object({ code: z.string(), message: z.string() }).strip()).optional(),
     type: z.string().optional().describe(SEND_TYPE_DESCRIPTION),
@@ -315,12 +316,14 @@ export const sendMessageResultSchema = z
 
 /**
  * Recibo de envio no catálogo completo: acrescenta `reply_to` (resposta
- * citando) e aceita ação de reação nova. O perfil assistant segue com
+ * citando) e anuncia os valores conhecidos de `channel`, `status`, `type` e
+ * da ação de reação, aceitando valor novo. O perfil assistant segue com
  * {@link sendMessageResultSchema} (ver `catalog-profile.ts`).
  */
 export const fullSendMessageResultSchema = sendMessageResultSchema
   .extend({
     channel: openEnum(["whatsapp", "instagram"]).optional().describe(SEND_CHANNEL_DESCRIPTION),
+    status: openEnum(["sent", "delivered", "read", "failed"]).describe(SEND_STATUS_DESCRIPTION),
     type: openEnum(["reaction", "interactive", "text", "image", "video", "audio", "document"]).optional().describe(SEND_TYPE_DESCRIPTION),
     reaction: z
       .object({ ...reactionShape, action: openEnum(REACTION_ACTIONS) })
