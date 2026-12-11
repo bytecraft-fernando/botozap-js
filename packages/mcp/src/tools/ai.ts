@@ -145,6 +145,15 @@ const agentConfig = z
     skill_ids: z.array(uuid).max(100).optional(),
     // Arquivos da biblioteca que o agente pode mandar (#1447), com conversations.attach_files em tool_ids.
     file_ids: z.array(uuid).max(40).optional(),
+    voice_reply: z
+      .object({
+        mode: z.enum(["off", "when_audio", "always"]),
+        voice_id: z.string().regex(/^[A-Za-z0-9]{1,64}$/).nullable().optional(),
+        voice_name: text.max(100).nullable().optional(),
+      })
+      .strict()
+      .optional()
+      .describe("Resposta em áudio no WhatsApp com uma voz da ElevenLabs do Cliente (#2101): when_audio quando a última mensagem do contato é áudio, always em toda resposta. voice_id vem de ai_voice_voices; voice_name é só para mostrar. Precisa da chave em ai_voice_save_key. Ligado sem voice_id, o rascunho salva, mas a publicação pede a voz. O que se copia (link, telefone, código) sai por escrito."),
     platform_skills: z.enum(["none", "all"]).optional(),
     memory_enabled: z.boolean().optional(),
     data_access: z

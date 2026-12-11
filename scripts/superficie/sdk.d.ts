@@ -525,6 +525,11 @@ interface AiAgentConfig<V extends string = never> {
     knowledge_source_ids?: string[];
     skill_ids?: string[];
     file_ids?: string[];
+    voice_reply?: {
+        mode: "off" | "when_audio" | "always" | V;
+        voice_id?: string | null;
+        voice_name?: string | null;
+    };
     platform_skills?: "none" | "all" | V;
     memory_enabled?: boolean;
     data_access?: {
