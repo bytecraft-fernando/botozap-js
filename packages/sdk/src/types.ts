@@ -249,7 +249,7 @@ export interface Message {
    * primeira vez. O status continua `read`.
    */
   played_at?: string | null;
-  /** Áudio recebido: transcrição que a IA já fez; `null` quando não há. */
+  /** Áudio recebido: transcrição que a IA já fez; resposta em áudio do agente: o texto que ele falou. `null` quando não há. */
   transcription?: string | null;
   [key: string]: unknown;
 }
