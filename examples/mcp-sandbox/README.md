@@ -42,8 +42,8 @@ Cursor e Codex usam o mesmo shape (`command`/`args`/`env`).
 A chave sandbox só vê os dados do sandbox, e o servidor tem uma lista do que ela
 pode usar: mensagens (`send_message`, `send_media_message`, `list_messages`,
 `get_message`), conversas, a lista de contatos, templates, os números e as Contas
-de canal do sandbox, as Regras do Instagram e o CRM. O catálogo do MCP traz só
-essas ferramentas; a lista completa está em
+de canal do sandbox, as Regras do Instagram, oportunidades, demandas e a leitura
+do Radar. O catálogo do MCP traz só essas ferramentas; a lista completa está em
 [Chaves de sandbox](../../packages/mcp/README.md#chaves-de-sandbox), no README do
 pacote. O resto, como clientes, webhooks e as configurações do número, fica fora:
 a API recusa a chave sandbox com `403 sandbox_forbidden`, e o MCP nem mostra a

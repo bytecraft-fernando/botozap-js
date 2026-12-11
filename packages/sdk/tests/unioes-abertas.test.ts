@@ -7,7 +7,8 @@
  * (`ConsentState`) é a lista conhecida, e o campo da resposta acrescenta
  * `(string & {})`; num enum de números (`HistoryImportWindowDays`),
  * `(number & {})`. Na entrada, o campo aceita só os valores conhecidos: o tipo
- * com nome, `Known<…>` quando reaproveita o tipo de um campo da resposta, ou
+ * com nome, `Known<…>` quando reaproveita o tipo de um campo da resposta (só
+ * enum de string: com número, `Known` não fecha), ou
  * `never` no parâmetro `V` das estruturas usadas nos dois lados. Erro de
  * digitação aparece na compilação, e abrir a entrada depois não quebra ninguém,
  * ao contrário de fechá-la.

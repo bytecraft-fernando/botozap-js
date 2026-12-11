@@ -24,7 +24,9 @@ export interface ReplyToParam {
  * Só os valores conhecidos de um campo de enum: tira o `(string & {})` que deixa
  * a resposta aceitar valor novo. Usado na entrada que reaproveita o tipo de um
  * campo da resposta (`Known<AiCase["status"]>`): a lista fechada pega erro de
- * digitação antes da API.
+ * digitação antes da API. Vale só para enum de string: num enum de número,
+ * `Known<HistoryImport["window_days"]>` continua com o `(number & {})`, e a
+ * entrada usa o tipo com nome (`HistoryImportWindowDays`).
  */
 export type Known<T> = T extends string ? (string extends T ? never : T) : T;
 

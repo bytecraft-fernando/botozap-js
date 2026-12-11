@@ -32,7 +32,11 @@ export class BotoZapError extends Error {
   readonly outcome?: SendFailureDetails["outcome"];
   readonly retry?: SendFailureDetails["retry"];
   readonly metaCode?: SendFailureDetails["metaCode"];
-  /** Headers da resposta de erro da API. Ausente nos erros que o próprio SDK cria. */
+  /**
+   * Headers da resposta, só quando a API respondeu com erro, inclusive no
+   * `http_error`. Ausente nas outras falhas: rede, cancelamento, validação
+   * local, resposta fora do formato e recusa do armazenamento num upload.
+   */
   readonly headers?: Record<string, string>;
 
   constructor(
