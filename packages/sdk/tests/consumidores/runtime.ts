@@ -6,12 +6,28 @@
 //
 // Todo cliente recebe um `fetch` falso, e o global é trocado por um que recusa:
 // nada vai à rede. Os contratos são os do COMPATIBILITY.md para o SDK em runtime:
-// o `BotoZapError` e seus campos, o item desembrulhado de `{ data }`, as listas
-// por cursor e por página, e as falhas sem resposta HTTP (rede, cancelamento,
-// prazo, resposta fora do formato, credencial inválida e a recusa local, que
-// rejeita a promessa).
+// o `BotoZapError` e os campos `code`, `status`, `headers`, `outcome`, `retry` e
+// `metaCode`, o item desembrulhado de `{ data }`, as listas por cursor e por
+// página, o recibo direto do envio, `client.request` e as falhas sem resposta
+// HTTP (rede, cancelamento, prazo, resposta fora do formato, credencial inválida
+// e provider de `accessToken`).
+//
+// Algumas asserções conferem também detalhes do SDK que a política não promete.
+// Uma minor pode mudá-los, e o contrato aqui muda junto, sem que seja quebra:
+//   - o arquivo que o Node carrega (`dist/index.js` ou `dist/index.cjs`): a
+//     política promete a entrada pelo `import` e pelo `require`, não o caminho;
+//   - a URL base exata e o pedido HTTP (caminho, método e corpo): é o protocolo
+//     entre o SDK e a API, que a matriz do core confere contra os handlers;
+//   - `erro.name`, o `status: 0` do `malformed_response`, o `network_error` sem
+//     `headers` e a recusa local como promessa rejeitada, que o JSDoc do SDK
+//     descreve e a política não.
 import { deepStrictEqual, ok, strictEqual } from "node:assert";
 import { BotoZap, BotoZapError } from "@botozap/sdk";
+
+// O primeiro contrato lê o arquivo do SDK na pilha de um erro. Com
+// `--enable-source-maps` no `NODE_OPTIONS`, o Node trocaria o `dist` pelo `src`
+// dos `.map` que vão no tarball, e o contrato cairia sem quebra nenhuma.
+process.setSourceMapsEnabled(false);
 
 const DIST = process.env.BOTOZAP_SDK_DIST ?? "";
 const CHAVE = "bz_sandbox_consumidor";
@@ -257,15 +273,28 @@ const contratos: [string, () => Promise<void>][] = [
   }],
 ];
 
-// Começa falhando: se o processo terminar antes de conferir tudo (uma promessa que
-// nada segura), a saída não é 0.
+// Começa falhando: se o processo terminar antes de conferir tudo, a saída não é 0.
 process.exitCode = 1;
+
+/**
+ * Cada contrato tem prazo. O timer segura o processo: um contrato que fica
+ * pendente cai com o próprio nome, em vez de o processo sair calado ou prender o
+ * passo até o limite do job.
+ */
+const PRAZO_MS = 10_000;
+function noPrazo(conferir: () => Promise<void>): Promise<void> {
+  let prazo: ReturnType<typeof setTimeout> | undefined;
+  const vence = new Promise<never>((_, rejeita) => {
+    prazo = setTimeout(() => rejeita(new Error(`não terminou em ${PRAZO_MS / 1000} s`)), PRAZO_MS);
+  });
+  return Promise.race([conferir(), vence]).finally(() => clearTimeout(prazo));
+}
 
 async function conferirTudo(): Promise<void> {
   const falhas: string[] = [];
   for (const [nome, conferir] of contratos) {
     try {
-      await conferir();
+      await noPrazo(conferir);
     } catch (e) {
       falhas.push(`${nome}: ${e instanceof Error ? e.message : String(e)}`);
     }
