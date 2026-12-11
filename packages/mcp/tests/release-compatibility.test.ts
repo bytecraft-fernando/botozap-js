@@ -1,89 +1,144 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { buildServer } from "../src/server.js";
+import { buildServer, type ApiIdentity } from "../src/server.js";
+import { EVENT_RESOURCE_POLICY, MCP_TOOL_POLICIES } from "../src/permissions.js";
+import { escoposERotas, listarFerramentas, listarPorPerfil } from "../scripts/catalogo-por-perfil.mjs";
+import { quebrasDeDicas, quebrasDeEntrada, quebrasDeSaida } from "./helpers/compatibilidade-de-schema.js";
 import { MESSAGE_ID, CONVERSATION_ID, PHONE_ID } from "./contract-fixtures.js";
 import { fullAccessIdentity } from "./helpers/identity.js";
 
 type Schema = Record<string, any>;
-const published = JSON.parse(readFileSync(new URL("./fixtures/release-0.6.0-tools.json", import.meta.url), "utf8")) as {
-  provenance: Record<string, unknown>; tools: Array<{ name: string; inputSchema: Schema }>;
+type Ferramenta = { name: string; inputSchema: Schema; outputSchema?: Schema; annotations?: Record<string, unknown> };
+type Perfil = { identidade: ApiIdentity; telas: boolean; env?: Record<string, string> };
+type Base = {
+  provenance: Record<string, unknown>;
+  perfis: Record<string, Perfil>;
+  tools: Array<Ferramenta & { perfis: string[] }>;
 };
-function resolve(schema: Schema, root: Schema): Schema {
-  if (!schema.$ref) return schema;
-  if (!schema.$ref.startsWith("#/")) throw new Error(`Unsupported reference: ${schema.$ref}`);
-  return schema.$ref.slice(2).split("/").reduce((node: Schema, key: string) => node[key.replace(/~1/g, "/").replace(/~0/g, "~")], root);
-}
-/** Conservative inclusion check: every input accepted by the release must still
- * be accepted. Unchanged constraints are allowed; unproved restrictions fail. */
-function incompatibilities(previous: Schema, next: Schema, previousRoot: Schema, nextRoot: Schema, path = "$", depth = 0): string[] {
-  if (depth > 100) throw new Error(`Schema reference recursion at ${path}`);
-  const a = resolve(previous, previousRoot), b = resolve(next, nextRoot);
-  const issues: string[] = [];
-  const problem = (message: string) => issues.push(`${path}: ${message}`);
-  if (a.anyOf || b.anyOf) {
-    for (const [index, branch] of (a.anyOf ?? [a]).entries()) {
-      const candidates = b.anyOf ?? [b];
-      if (!candidates.some((candidate: Schema) => incompatibilities(branch, candidate, previousRoot, nextRoot, path, depth + 1).length === 0)) problem(`union branch ${index} no longer accepted`);
-    }
-    return issues;
-  }
-  const oldTypes = Array.isArray(a.type) ? a.type : a.type ? [a.type] : [];
-  const newTypes = Array.isArray(b.type) ? b.type : b.type ? [b.type] : [];
-  if (newTypes.length && (!oldTypes.length || oldTypes.some((type: string) => !newTypes.includes(type) && !(type === "integer" && newTypes.includes("number"))))) problem("type narrowed");
-  if (b.enum && (!a.enum || a.enum.some((value: unknown) => !b.enum.some((candidate: unknown) => JSON.stringify(candidate) === JSON.stringify(value))))) problem("enum narrowed");
-  if (b.const !== undefined && JSON.stringify(a.const) !== JSON.stringify(b.const)) problem("const added or changed");
-  for (const key of ["format", "pattern", "multipleOf"]) if (b[key] !== undefined && b[key] !== a[key]) problem(`${key} added or changed`);
-  for (const key of ["minimum", "exclusiveMinimum", "minLength", "minItems", "minProperties"]) if (b[key] !== undefined && (a[key] === undefined || b[key] > a[key])) problem(`${key} increased`);
-  for (const key of ["maximum", "exclusiveMaximum", "maxLength", "maxItems", "maxProperties"]) if (b[key] !== undefined && (a[key] === undefined || b[key] < a[key])) problem(`${key} decreased`);
-  if (b.uniqueItems && !a.uniqueItems) problem("uniqueItems added");
-  for (const key of b.required ?? []) if (!(a.required ?? []).includes(key)) problem(`new required property ${key}`);
-  for (const [key, schema] of Object.entries(a.properties ?? {})) {
-    if (!b.properties?.[key]) problem(`property ${key} removed`);
-    else issues.push(...incompatibilities(schema as Schema, b.properties[key], previousRoot, nextRoot, `${path}.${key}`, depth + 1));
-  }
-  if (b.additionalProperties === false && a.additionalProperties !== false) problem("additional properties forbidden");
-  if (typeof b.additionalProperties === "object") {
-    if (typeof a.additionalProperties !== "object") problem("additional properties constrained");
-    else issues.push(...incompatibilities(a.additionalProperties, b.additionalProperties, previousRoot, nextRoot, `${path}.*`, depth + 1));
-  }
-  for (const key of ["items", "propertyNames"]) if (b[key]) {
-    if (!a[key]) problem(`${key} restriction added`);
-    else issues.push(...incompatibilities(a[key], b[key], previousRoot, nextRoot, `${path}.${key}`, depth + 1));
-  }
-  for (const key of ["allOf", "oneOf", "not", "if", "then", "else", "dependentRequired", "contains"]) if (b[key] && JSON.stringify(a[key]) !== JSON.stringify(b[key])) problem(`${key} changed without compatibility proof`);
-  return issues;
-}
 
 /**
- * Estreitamento INTENCIONAL (out/2026, botozap#787): o catálogo de IA tem só
- * `openai` e `anthropic`. Os outros quatro provedores que o 0.6.0 aceitava na
- * entrada (`google`, `openrouter`, `deepseek`, `xai`) já eram recusados pela API
- * com 422 `provider_not_enabled`; a entrada do MCP agora os recusa antes. Só vale
- * para as tools `ai_*` e só para campos de provedor; qualquer outro estreitamento
- * continua falhando.
+ * A versão publicada que a base guarda, em tests/fixtures/mcp-publicado.json.
+ * Sobe para a 1.0.0 quando ela for publicada: o README da pasta diz como.
  */
-const RETIRED_PROVIDER_NARROWING = /^ai_\w+ \$(?:\.\w+)*\.(?:provider: enum narrowed|provider: union branch \d+ no longer accepted|fallback: union branch \d+ no longer accepted)$/;
+const PUBLICADA = {
+  version: "0.28.0",
+  sha256: "de72497531aa33d61acc34a72230d94ef2a12dcd68bf1ad01d587d3897061945",
+};
 
-describe("published @botozap/mcp@0.6.0 input compatibility", () => {
-  it("keeps every published tool and accepts its input contract for full live access", async () => {
-    expect(published.provenance).toMatchObject({ version: "0.6.0", sha256: "6906fefc8a822619c5131b0eb0938de3f94274886ca74a83480110d0a0ca96b7", apiCalls: 0 });
-    const server = await buildServer({ apiKey: "bz_live_compatibility", fetch: async () => { throw new Error("Catalogue collection must not call the API"); } }, fullAccessIdentity);
-    const [ct, st] = InMemoryTransport.createLinkedPair();
-    const client = new Client({ name: "release-compatibility", version: "1" });
-    try {
-      await Promise.all([server.connect(st), client.connect(ct)]);
-      const current = new Map((await client.listTools()).tools.map(tool => [tool.name, tool]));
-      const issues: string[] = [];
-      for (const tool of published.tools) {
-        const next = current.get(tool.name);
-        if (!next) issues.push(`${tool.name}: published tool missing`);
-        else issues.push(...incompatibilities(tool.inputSchema, next.inputSchema, tool.inputSchema, next.inputSchema).map(issue => `${tool.name} ${issue}`));
-      }
-      expect(issues.filter(issue => !RETIRED_PROVIDER_NARROWING.test(issue))).toEqual([]);
-    } finally { await client.close(); await server.close(); }
+/**
+ * Diferenças de propósito entre a versão publicada e a de hoje, uma por linha,
+ * com o motivo e onde estão escritas. Qualquer outra diferença derruba o teste,
+ * e cada uma desta lista tem de continuar acontecendo, para não sobrar exceção
+ * velha. Quando a base sobe de versão, sai daqui o que a versão nova já publicou.
+ */
+const MUDANCAS_DE_PROPOSITO = [
+  {
+    quebra: "configure_radar_stage_rule perfil: saiu de sandbox",
+    motivo:
+      "A API sempre recusou a chave sandbox nessa rota (403 sandbox_forbidden): a ferramenta deixou de aparecer para quem nunca pôde usá-la.",
+    onde: ".changeset/menores-revisoes-118-119.md (fase 2 da botozap#423, menores da revisão do #118 e do #119)",
+  },
+  {
+    quebra: "configure_radar_stage_rule perfil: saiu de sandbox_com_telas",
+    motivo: "A mesma mudança, no catálogo da chave sandbox com as telas negociadas.",
+    onde: ".changeset/menores-revisoes-118-119.md",
+  },
+];
+
+const base = JSON.parse(readFileSync(new URL("./fixtures/mcp-publicado.json", import.meta.url), "utf8")) as Base;
+const mcp = { buildServer, Client, InMemoryTransport };
+
+type Tipo = "entrada" | "saída" | "dica" | "perfil";
+type Quebra = { tipo: Tipo; texto: string };
+
+/**
+ * O catálogo mais largo de hoje (chave de produção, telas negociadas), com os
+ * escopos da versão publicada mais os de hoje: diz que ferramentas existem nas
+ * duas versões e traz o contrato de cada uma.
+ */
+async function catalogoMaisLargo(): Promise<Map<string, Ferramenta>> {
+  const perfil = base.perfis.completo_com_telas!;
+  const escopos = [...new Set([...perfil.identidade.scopes, ...escoposERotas({ MCP_TOOL_POLICIES, EVENT_RESOURCE_POLICY }).escopos])];
+  const tools: Ferramenta[] = await listarFerramentas(mcp, { ...perfil, identidade: { ...perfil.identidade, scopes: escopos } });
+  return new Map(tools.map((tool) => [tool.name, tool]));
+}
+
+/** Compara as ferramentas que existem nas duas versões; a que sumiu cai na base da superfície congelada. */
+function comparar(hoje: Map<string, Ferramenta>, perfisDeHoje: Record<string, Ferramenta[]>): Quebra[] {
+  const quebras: Quebra[] = [];
+  const anotar = (tipo: Tipo, nome: string, detalhes: string[]) =>
+    quebras.push(...detalhes.map((detalhe) => ({ tipo, texto: `${nome} ${tipo}: ${detalhe}` })));
+  const nomesPorPerfil = Object.fromEntries(
+    Object.entries(perfisDeHoje).map(([perfil, tools]) => [perfil, new Set(tools.map((tool) => tool.name))]),
+  );
+  for (const publicada of base.tools) {
+    const atual = hoje.get(publicada.name);
+    if (!atual) continue;
+    anotar("entrada", publicada.name, quebrasDeEntrada(publicada.inputSchema, atual.inputSchema));
+    if (publicada.outputSchema) {
+      anotar(
+        "saída",
+        publicada.name,
+        atual.outputSchema ? quebrasDeSaida(publicada.outputSchema, atual.outputSchema) : ["o outputSchema saiu"],
+      );
+    }
+    anotar("dica", publicada.name, quebrasDeDicas(publicada.annotations, atual.annotations));
+    anotar(
+      "perfil",
+      publicada.name,
+      publicada.perfis.filter((perfil) => !nomesPorPerfil[perfil]?.has(publicada.name)).map((perfil) => `saiu de ${perfil}`),
+    );
+  }
+  return quebras;
+}
+
+describe(`@botozap/mcp publicado (${PUBLICADA.version}) contra o de hoje`, () => {
+  let quebras: Quebra[] = [];
+  const deProposito = new Set(MUDANCAS_DE_PROPOSITO.map((mudanca) => mudanca.quebra));
+  const inesperadas = (tipo: Tipo) =>
+    quebras.filter((quebra) => quebra.tipo === tipo && !deProposito.has(quebra.texto)).map((quebra) => quebra.texto);
+
+  beforeAll(async () => {
+    quebras = comparar(await catalogoMaisLargo(), await listarPorPerfil(mcp, base.perfis));
+  }, 60_000);
+
+  it("a base é o tarball publicado da versão fixada, coletado sem chamar a API", () => {
+    expect(base.provenance).toMatchObject({ package: "@botozap/mcp", ...PUBLICADA, apiCalls: 0 });
+    const perfis = Object.keys(base.perfis);
+    for (const tool of base.tools) {
+      expect(tool.perfis, tool.name).toContain("completo_com_telas");
+      expect(perfis, tool.name).toEqual(expect.arrayContaining(tool.perfis));
+    }
   });
+
+  it("toda entrada que a versão publicada aceitava continua aceita", () => {
+    expect(inesperadas("entrada")).toEqual([]);
+  });
+
+  it("todo campo e tipo da saída publicada continua, e a saída pode crescer", () => {
+    expect(inesperadas("saída")).toEqual([]);
+  });
+
+  it("as quatro dicas continuam as mesmas", () => {
+    expect(inesperadas("dica")).toEqual([]);
+  });
+
+  it("a ferramenta continua em cada perfil em que estava", () => {
+    expect(inesperadas("perfil")).toEqual([]);
+  });
+
+  it("cada mudança de propósito da lista ainda acontece e diz o motivo e onde está escrita", () => {
+    for (const mudanca of MUDANCAS_DE_PROPOSITO) {
+      expect(quebras.map((quebra) => quebra.texto)).toContain(mudanca.quebra);
+      expect(mudanca.motivo.trim()).not.toBe("");
+      expect(mudanca.onde.trim()).not.toBe("");
+    }
+  });
+});
+
+describe("compatibilidade das ferramentas de envio antigas", () => {
   it("executes all three legacy send tools without an idempotency key", async () => {
     const calls: Array<{ method: string; path: string; headers: Headers }> = [];
     const server = await buildServer({ apiKey: "bz_live_compatibility", baseUrl: "https://api.test/v1", fetch: async (input, init) => {
@@ -110,11 +165,49 @@ describe("published @botozap/mcp@0.6.0 input compatibility", () => {
       expect(calls.every(call => !call.headers.has("idempotency-key"))).toBe(true);
     } finally { await client.close(); await server.close(); }
   });
-  it("detects nested required additions, narrowing enums and string constraints", () => {
-    for (const [a, b] of [
-      [{ type: "object", properties: { x: { type: "object", properties: { y: { type: "string" } } } } }, { type: "object", properties: { x: { type: "object", required: ["y"], properties: { y: { type: "string" } } } } }],
+});
+
+describe("as regras da comparação", () => {
+  const objeto = (properties: Schema, required: string[] = []) => ({ type: "object", properties, required });
+  const texto = { type: "string" };
+
+  it("entrada: recusa obrigatório novo no fundo, enum que encolhe e restrição nova de texto", () => {
+    for (const [antes, depois] of [
+      [objeto({ x: objeto({ y: texto }) }), objeto({ x: objeto({ y: texto }, ["y"]) })],
       [{ type: "string", enum: ["a", "b"] }, { type: "string", enum: ["a"] }],
-      [{ type: "string" }, { type: "string", minLength: 1 }],
-    ]) expect(incompatibilities(a, b, a, b).length).toBeGreaterThan(0);
+      [texto, { type: "string", minLength: 1 }],
+    ]) expect(quebrasDeEntrada(antes!, depois!)).not.toEqual([]);
+  });
+
+  it("saída: recusa campo que sai, tipo trocado, null novo, valor de enum que sai e obrigatório que vira opcional", () => {
+    const status = { type: "string", enum: ["active", "ended"] };
+    expect(quebrasDeSaida(objeto({ id: texto, nome: texto }), objeto({ id: texto }))).toEqual(["$.nome: o campo saiu"]);
+    expect(quebrasDeSaida(objeto({ id: texto }), objeto({ id: { type: "number" } }))).toEqual(["$.id: tipo novo: number"]);
+    expect(quebrasDeSaida(objeto({ id: texto }), objeto({ id: { type: ["string", "null"] } }))).toEqual(["$.id: tipo novo: null"]);
+    expect(quebrasDeSaida(objeto({ status }), objeto({ status: { type: "string", enum: ["active"] } }))).toEqual([
+      '$.status: o valor "ended" saiu',
+    ]);
+    expect(quebrasDeSaida(objeto({ id: texto }, ["id"]), objeto({ id: texto }))).toEqual(["$.id: deixou de ser obrigatório"]);
+  });
+
+  it("saída: aceita campo novo, valor novo, enum aberto da fase 2, formato novo numa união e schema recursivo", () => {
+    const status = { type: "string", enum: ["active", "ended"] };
+    const json = { anyOf: [texto, { type: "null" }, { type: "array", items: { $ref: "#/properties/meta" } }] };
+    for (const [antes, depois] of [
+      [objeto({ id: texto }, ["id"]), objeto({ id: texto, novo: texto }, ["id"])],
+      [objeto({ status }), objeto({ status: { type: "string", enum: ["active", "ended", "paused"] } })],
+      [objeto({ status }), objeto({ status: { anyOf: [status, texto] } })],
+      [
+        { type: "array", items: { anyOf: [objeto({ type: { const: "a" }, x: texto })] } },
+        { type: "array", items: { anyOf: [objeto({ type: { const: "a" }, x: texto }), objeto({ type: texto })] } },
+      ],
+      [objeto({ meta: json }), objeto({ meta: json })],
+    ]) expect(quebrasDeSaida(antes!, depois!)).toEqual([]);
+  });
+
+  it("dicas: qualquer troca das quatro aparece", () => {
+    const dicas = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+    expect(quebrasDeDicas(dicas, { ...dicas, openWorldHint: true })).toEqual(["openWorldHint: false → true"]);
+    expect(quebrasDeDicas(dicas, { ...dicas })).toEqual([]);
   });
 });
