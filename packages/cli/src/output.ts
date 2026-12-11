@@ -23,9 +23,22 @@ export function resolveFormat(value: string | undefined): OutputFormat {
   return value === "json" ? "json" : "human";
 }
 
-/** Imprime JSON cru (indentado) — modo `--output json` para scripting. */
+/**
+ * O JSON indentado da CLI. O `JSON.stringify` escapa o C0 (U+0000 a U+001F);
+ * aqui o DEL e o C1 (U+007F a U+009F) também saem escapados, como `\u009b`. Eles
+ * só aparecem dentro de string, então o JSON continua válido, e o `JSON.parse`
+ * devolve o mesmo valor.
+ */
+export function jsonText(value: unknown): string {
+  const text = JSON.stringify(value, null, 2);
+  return text === undefined
+    ? String(text)
+    : text.replace(/[\u007f-\u009f]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`);
+}
+
+/** Imprime JSON (indentado) — modo `--output json` para scripting. */
 export function printJson(value: unknown): void {
-  process.stdout.write(JSON.stringify(value, null, 2) + "\n");
+  process.stdout.write(jsonText(value) + "\n");
 }
 
 /**

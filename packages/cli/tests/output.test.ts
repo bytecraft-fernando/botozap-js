@@ -21,9 +21,10 @@ import {
   it,
   vi,
 } from "vitest";
+import { registerAttendance } from "../src/commands/attendance.js";
 import { registerContacts } from "../src/commands/contacts.js";
 import { registerCustomers } from "../src/commands/customers.js";
-import { printLine, visibleText } from "../src/output.js";
+import { jsonText, printLine, visibleText } from "../src/output.js";
 import { run } from "./helpers.js";
 
 // Cliente falso mutável, injetado no lugar do `new BotoZap(...)`.
@@ -395,11 +396,37 @@ describe("saída de texto com controle vindo da API", () => {
     expect(linhas(stdout)).toEqual(["id            ct_1", "profile_name  Fulano", 'tags          ["a","b"]']);
   });
 
-  it("-o json não muda: o JSON devolve o texto da API como veio", async () => {
-    const item = { id: "ct_1", profile_name: "Fulano\u001b[2J\n\u009b\u007f\tfim" };
+  it("-o json: o C0, o DEL e o C1 saem escapados, e o JSON.parse devolve o texto da API como veio", async () => {
+    const item = { id: "ct_1", profile_name: "Fulano\u001b[2J\n\u009b\u0085\u009d\u007f\tfim", "chave\u009c": "ok" };
     hoisted.client = { contacts: { get: vi.fn().mockResolvedValue(item) } };
-    const { stdout } = await run(registerContacts, ["contacts", "get", "ct_1", "-o", "json"]);
-    expect(stdout).toBe(`${JSON.stringify(item, null, 2)}\n`);
+    const { stdout, error } = await run(registerContacts, ["contacts", "get", "ct_1", "-o", "json"]);
+    expect(error).toBeUndefined();
+    expect(stdout).not.toMatch(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/);
+    expect(stdout).toContain('"profile_name": "Fulano\\u001b[2J\\n\\u009b\\u0085\\u009d\\u007f\\tfim"');
+    expect(stdout).toContain('"chave\\u009c": "ok"');
     expect(JSON.parse(stdout)).toEqual(item);
+  });
+
+  it("modo texto: um item que não é objeto sai pelo JSON, com o C1 e o DEL escapados", async () => {
+    hoisted.client = { savedReplies: { get: vi.fn().mockResolvedValue("resposta \u009b2J \u007f fim") } };
+    const { stdout, error } = await run(registerAttendance, ["saved-replies", "get", "sr_1"]);
+    expect(error).toBeUndefined();
+    expect(stdout).toBe('"resposta \\u009b2J \\u007f fim"\n');
+  });
+});
+
+describe("jsonText: o JSON da CLI escapa também o DEL e o C1", () => {
+  it("de U+007F a U+009F sai como \\u00XX, e o JSON.parse devolve o caractere", () => {
+    for (let code = 0x7f; code <= 0x9f; code++) {
+      const caractere = String.fromCharCode(code);
+      expect(jsonText(caractere)).toBe(`"\\u${code.toString(16).padStart(4, "0")}"`);
+      expect(JSON.parse(jsonText(caractere))).toBe(caractere);
+    }
+  });
+
+  it("fora dessa faixa, sai como o JSON.stringify indentado", () => {
+    const comum = { texto: "~\u00a0¡ Ação 👍🏽 \u001b\n\t", numero: 1.5, lista: [true, null], vazio: {} };
+    expect(jsonText(comum)).toBe(JSON.stringify(comum, null, 2));
+    expect(jsonText(undefined)).toBe("undefined");
   });
 });
