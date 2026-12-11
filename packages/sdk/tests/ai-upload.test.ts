@@ -1,5 +1,5 @@
-import { expect, it, vi } from "vitest";
-import { BotoZap } from "../src/index.js";
+import { describe, expect, it, vi } from "vitest";
+import { BotoZap, BotoZapError } from "../src/index.js";
 const id = "11111111-1111-4111-8111-111111111111",
   url = "https://bucket.example.test/signed?signature=secret";
 const prepared = {
@@ -182,4 +182,42 @@ it("allows explicit completion of durable receipt without putting bytes again", 
   expect(String(fetch.mock.calls[0]![0])).toContain(
     `/ai/uploads/${id}/complete`,
   );
+});
+/**
+ * O preparo fora do formato sai como `malformed_response`, status 0, nos três uploads
+ * (COMPATIBILITY.md): sem o `headers`, o upload caía com `TypeError`; sem o `upload_id`,
+ * o arquivo subia e o `complete` recusava como se o erro fosse de quem chamou.
+ * Nada sobe ao armazenamento, e nada se completa.
+ */
+const preparosForaDoFormato: [string, unknown][] = [
+  ["sem headers", { ...prepared, headers: undefined }],
+  ["headers null", { ...prepared, headers: null }],
+  ["headers sem Content-Type", { ...prepared, headers: {} }],
+  ["Content-Type que não é texto", { ...prepared, headers: { "Content-Type": 1 } }],
+  ["sem upload_id", { ...prepared, upload_id: undefined }],
+  ["upload_id vazio", { ...prepared, upload_id: "" }],
+  ["sem upload_url", { ...prepared, upload_url: undefined }],
+  ["sem expires_at", { ...prepared, expires_at: undefined }],
+  ["expires_at que não é data", { ...prepared, expires_at: "amanhã" }],
+  ["data null", null],
+];
+type Recibo = (receipt: { upload_id: string }) => void;
+const uploads: [string, (client: BotoZap, onUploadPrepared: Recibo) => Promise<unknown>][] = [
+  ["ai.files.upload", (client, onUploadPrepared) =>
+    client.ai.files.upload({ customer_id: id, file: input.file, file_name: "foto.png", name: "Foto", description: "Quando pedirem", onUploadPrepared })],
+  ["ai.knowledge.upload", (client, onUploadPrepared) =>
+    client.ai.knowledge.upload({ customer_id: id, name: "Manual", file_name: "manual.txt", file: input.file, onUploadPrepared })],
+  ["ai.skills.importZip", (client, onUploadPrepared) => client.ai.skills.importZip({ ...input, onUploadPrepared })],
+];
+describe.each(uploads)("%s com preparo fora do formato", (_nome, upload) => {
+  it.each(preparosForaDoFormato)("%s: malformed_response, status 0, sem PUT nem complete", async (_caso, data) => {
+    const onUploadPrepared = vi.fn<Recibo>();
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({ data }));
+    const client = new BotoZap({ apiKey: "bz_live_fake", baseUrl: "https://api.example.test/v1", fetch });
+    const error = await upload(client, onUploadPrepared).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(BotoZapError);
+    expect(error).toMatchObject({ code: "malformed_response", status: 0, message: expect.not.stringContaining("signature") });
+    expect(fetch.mock.calls.map((c) => String(c[0]))).toEqual(["https://api.example.test/v1/ai/uploads"]);
+    expect(onUploadPrepared).not.toHaveBeenCalled();
+  });
 });

@@ -19,6 +19,31 @@ async function readBlob(file: Blob): Promise<ArrayBuffer> {
     );
   }
 }
+/**
+ * Confere o preparo antes de usá-lo. O upload lê os quatro campos: `upload_id` vai ao
+ * callback e ao `complete`, `upload_url` e `headers["Content-Type"]` vão ao PUT, e
+ * `expires_at` decide se um preparo guardado ainda serve. Fora do formato, sai como
+ * `malformed_response`, status 0 (COMPATIBILITY.md), antes de subir qualquer byte. A
+ * mensagem não leva os valores: a URL assinada não vai para o erro.
+ */
+function assertPreparedUpload(value: unknown): AiPreparedUpload {
+  const { upload_id, upload_url, headers, expires_at } = (value ?? {}) as Record<string, unknown>;
+  const contentType = (headers as Record<string, unknown> | null | undefined)?.["Content-Type"];
+  if (
+    typeof upload_id !== "string" ||
+    !upload_id ||
+    typeof upload_url !== "string" ||
+    typeof contentType !== "string" ||
+    typeof expires_at !== "string" ||
+    Number.isNaN(Date.parse(expires_at))
+  )
+    throw new BotoZapError(
+      "malformed_response",
+      'preparo de upload sem upload_id, upload_url, headers["Content-Type"] ou expires_at válidos',
+      0,
+    );
+  return value as AiPreparedUpload;
+}
 /** Retry of identical bytes/intent reuses the receipt; completion never starts another import. */
 export async function uploadArtifact<T>(
   client: BotoZap,
@@ -93,7 +118,7 @@ export async function uploadArtifact<T>(
     !receipt ||
     (!receipt.uploaded && Date.parse(receipt.prepared.expires_at) <= Date.now())
   ) {
-    const prepared = await client.ai.uploads.prepare(metadata);
+    const prepared = assertPreparedUpload(await client.ai.uploads.prepare(metadata));
     receipt = { prepared, uploaded: false };
     map.set(key, receipt);
     if (map.size > 20) map.delete(map.keys().next().value!);
