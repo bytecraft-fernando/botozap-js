@@ -57,6 +57,13 @@ export function normalizarDts(ts, texto) {
   return ts.createPrinter({ removeComments: true, newLine: ts.NewLineKind.LineFeed }).printFile(limpo);
 }
 
+/**
+ * As libs do TypeScript, lidas uma vez por processo: cada conferência monta dois
+ * programas com as mesmas opções, e ler e ligar a lib do DOM a cada um é a maior
+ * parte do tempo dos testes. O TypeScript reaproveita o arquivo já ligado.
+ */
+const libsLidas = new Map();
+
 /** Programa com os arquivos virtuais em memória e a lib do ES2022 com DOM, como o SDK compila. */
 function programa(ts, arquivos, anterior) {
   const options = {
@@ -71,10 +78,12 @@ function programa(ts, arquivos, anterior) {
   };
   const host = ts.createCompilerHost(options, true);
   const ler = host.getSourceFile.bind(host);
-  host.getSourceFile = (nome, versao, ...resto) =>
-    Object.hasOwn(arquivos, nome)
-      ? ts.createSourceFile(nome, arquivos[nome], versao, true, ts.ScriptKind.TS)
-      : ler(nome, versao, ...resto);
+  host.getSourceFile = (nome, versao, ...resto) => {
+    if (Object.hasOwn(arquivos, nome)) return ts.createSourceFile(nome, arquivos[nome], versao, true, ts.ScriptKind.TS);
+    const chave = `${ts.version}:${nome}:${JSON.stringify(versao)}`;
+    if (!libsLidas.has(chave)) libsLidas.set(chave, ler(nome, versao, ...resto));
+    return libsLidas.get(chave);
+  };
   const existe = host.fileExists.bind(host);
   host.fileExists = (nome) => Object.hasOwn(arquivos, nome) || existe(nome);
   const conteudo = host.readFile.bind(host);
