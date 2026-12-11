@@ -54,6 +54,7 @@ test("a leitura tem de sair com 0, e só os comandos locais ficam sem chamar a A
   assert.deepEqual(problemasDaVarredura("contacts create", recusada, [POST]), []);
   assert.match(problemasDaVarredura("contacts update", recusada, [])[0], /^não chegou à API/);
   assert.deepEqual(problemasDaVarredura("config path", { status: 0, stdout: "{}", stderr: "" }, []), []);
+  assert.deepEqual(problemasDaVarredura("config set", recusada, []), ["o comando local não saiu com 0"]);
   assert.deepEqual(problemasDaVarredura("login", { status: 0, stdout: "{}", stderr: "" }, [GET]), [
     "está em LOCAIS e chamou a API",
   ]);
@@ -86,6 +87,7 @@ test("o JSON de entrada recusado volta com o campo corrigido, sem repetir a mesm
   assert.equal(corrigirEntrada({ expected_revision: 1 }, recusa("expected_revision deve ser número.")), null);
   assert.equal(corrigirEntrada({}, recusa("Esta finalidade é configurada na versão do agente.")), null);
   assert.equal(corrigirEntrada({}, "Erro: texto"), null);
+  assert.deepEqual(corrigirEntrada({}, recusa("seq deve ser número. (detalhe)")), { seq: 1 });
 });
 
 test("a varredura lê os comandos e os argumentos obrigatórios da árvore da CLI", () => {
@@ -113,7 +115,13 @@ test("a varredura lê os comandos e os argumentos obrigatórios da árvore da CL
 test("os exemplos completam os comandos que não chegam à API só com o automático", () => {
   const programa = new Command("botozap");
   programa.command("messages").command("send").option("--to <destino>").option("--text <texto>").action(() => {});
-  assert.deepEqual(argumentos(comandos(programa)[0]).argv, [
-    "messages", "send", "--to", "+5500000000001", "--text", "Olá",
+  const media = programa.commands[0].command("send-media").requiredOption("--to <destino>").requiredOption("--type <tipo>");
+  media.option("--link <url>").action(() => {});
+  programa.command("config").command("set <chave> <valor>").action(() => {});
+  const [send, sendMedia, configSet] = comandos(programa).map((item) => argumentos(item).argv);
+  assert.deepEqual(send, ["messages", "send", "--to", "+5500000000001", "--text", "Olá"]);
+  assert.deepEqual(sendMedia, [
+    "messages", "send-media", "--to", "+5500000000001", "--type", "image", "--link", "https://exemplo.invalid/foto.jpg",
   ]);
+  assert.deepEqual(configSet, ["config", "set", "baseUrl", "https://exemplo.invalid/api/v1"]);
 });

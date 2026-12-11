@@ -9,6 +9,8 @@
 //     Qualquer comando, com 0, só JSON no stdout; com 1, stdout vazio e o erro em
 //     `{ "error": { "code", "message", "status" } }` no stderr.
 //   - Erros: 401 e 422 da API, rede, configuração, confirmação recusada e uso.
+//     O erro de uso que o commander acha antes de executar sai em texto, como a
+//     política diz.
 //   - `BOTOZAP_CONFIG_DIR`: o `config.json` sai com 0600, e a chave gravada nele
 //     serve à chamada seguinte.
 //   - A chave não aparece em nenhum stdout nem stderr da rodada.
@@ -23,7 +25,7 @@ import { availableParallelism, tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-/** Comandos que não chamam a API. Os demais têm de chegar a ela. */
+/** Comandos que não chamam a API: saem com 0, como a leitura. Os demais têm de chegar a ela. */
 export const LOCAIS = new Set(["config get", "config path", "config set", "login"]);
 
 /**
@@ -42,7 +44,7 @@ export const EXEMPLOS = {
   "channel-accounts message-rules create": { args: ["--input-file", "regra.json"] },
   "channel-accounts message-rules update": { args: ["--json", '{"name":"Preço"}'] },
   "channel-accounts messenger-profile update": { args: ["--json", '{"ice_breakers":null}'] },
-  "config set": { args: ["baseUrl", "https://exemplo.invalid/api/v1"] },
+  "config set": { posicionais: ["baseUrl", "https://exemplo.invalid/api/v1"] },
   "contacts update": { args: ["--profile-name", "Contato"] },
   "conversations mark-send": { args: ["--outcome", "sent"] },
   "customers update": { args: ["--name", "Cliente"] },
@@ -95,10 +97,10 @@ export function valorDoCampo(campo) {
 export function corrigirEntrada(entrada, stderr) {
   const mensagem = json(stderr)?.valor?.error?.message ?? "";
   const regras = [
-    [/^Campo obrigatório no JSON: (\w+)\.$/, valorDoCampo],
-    [/^(\w+) deve ser (?:número|inteiro positivo)\.$/, () => 1],
-    [/^(\w+) deve ser a string de revisão recebida da API\.$/, () => "1"],
-    [/^(\w+) exige confirmação true\.$/, () => true],
+    [/^Campo obrigatório no JSON: (\w+)\./, valorDoCampo],
+    [/^(\w+) deve ser (?:número|inteiro positivo)\./, () => 1],
+    [/^(\w+) deve ser a string de revisão recebida da API\./, () => "1"],
+    [/^(\w+) exige confirmação true\./, () => true],
   ];
   for (const [regra, valor] of regras) {
     const campo = mensagem.match(regra)?.[1];
@@ -140,7 +142,9 @@ export function argumentos({ palavras, nome, comando }) {
     comando.registeredArguments.filter((a) => a.required).map((a) => a.argChoices?.[0] ?? `ref-${a.name()}`);
   const argv = [...palavras, ...posicionais];
   for (const opcao of comando.options) {
-    if (opcao.mandatory) argv.push(opcao.long, opcao.argChoices?.[0] ?? `ref-${opcao.attributeName()}`);
+    if (opcao.mandatory && !exemplo.args?.includes(opcao.long)) {
+      argv.push(opcao.long, opcao.argChoices?.[0] ?? `ref-${opcao.attributeName()}`);
+    }
   }
   if (comando.options.some((opcao) => opcao.long === "--yes")) argv.push("--yes");
   const campos = ajuda(comando).match(/Campos obrigatórios no JSON: ([^.]+)\./)?.[1].split(", ") ?? [];
@@ -187,11 +191,16 @@ export function tipo(pedidos) {
   return pedidos.every((pedido) => pedido.metodo === "GET") ? "leitura" : "escrita";
 }
 
-/** O que a varredura reprova num comando, pelo tipo dele. Vazio quando passa. */
+/**
+ * O que a varredura reprova num comando, pelo tipo dele: a leitura e o comando
+ * local saem com 0; a escrita pode sair com 1, porque a resposta genérica da API
+ * falsa não serve a todo método (o recibo do envio, o upload). Vazio quando passa.
+ */
 export function problemasDaVarredura(nome, execucao, pedidos) {
   const problemas = problemasDoJson(execucao);
   const visto = tipo(pedidos);
   if (visto === "leitura" && execucao.status !== 0) problemas.unshift("a leitura não saiu com 0");
+  if (visto === "local" && LOCAIS.has(nome) && execucao.status !== 0) problemas.unshift("o comando local não saiu com 0");
   if (visto === "local" && !LOCAIS.has(nome)) {
     problemas.unshift("não chegou à API: acrescente em EXEMPLOS os argumentos que a fazem chegar");
   }
