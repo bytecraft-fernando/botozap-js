@@ -2,6 +2,7 @@ import { Command, Option } from "commander";
 import { readFileSync, writeFileSync } from "node:fs";
 import type { UpdateCommentAiParams, CreateCommentRuleParams, UpdateCommentRuleParams, UpdateMessengerProfileParams, CreateMessageRuleParams, UpdateMessageRuleParams } from "@botozap/sdk";
 import { YES_FLAG, YES_HELP, confirmDestructive, context, inputFileOptions, inputFilePath, toInt } from "./shared.js";
+import { comValores } from "../valores.js";
 import {
   type OutputFormat,
   printJson,
@@ -26,11 +27,12 @@ function nullable(value: string | undefined, clear: boolean | undefined, flag: s
   return value;
 }
 
+const BOOLEANOS = ["true", "false"] as const;
+
 function parseActive(raw: string | undefined, flag = "active"): boolean | undefined {
   if (raw === undefined) return undefined;
-  if (raw === "true") return true;
-  if (raw === "false") return false;
-  throw new Error(`--${flag} deve ser true ou false.`);
+  if (!(BOOLEANOS as readonly string[]).includes(raw)) throw new Error(`--${flag} deve ser true ou false.`);
+  return raw === "true";
 }
 
 function stringList(raw: string | undefined, flag: string): string[] | undefined {
@@ -200,7 +202,7 @@ export function registerChannelAccounts(program: Command): void {
     });
   commentAi.command("set <channel_account_id>")
     .description("Configura respostas públicas e DMs automáticas (agents:write e plano IA; OAuth somente painel)")
-    .option("--enabled <bool>", "true | false; ativa/desativa a automação pública")
+    .addOption(comValores(new Option("--enabled <bool>", "true | false; ativa/desativa a automação pública"), BOOLEANOS))
     .option("--agent <id>", "UUID do agente publicado; null limpa a seleção")
     .option("--daily-limit <n>", "limite diário de 1 a 200 (America/Sao_Paulo)")
     .action(async (id: string, opts, cmd: Command) => {
@@ -276,11 +278,11 @@ export function registerChannelAccounts(program: Command): void {
     .option("--keywords <json>", "lista JSON de expressões; [] = qualquer comentário")
     .option("--excluded-keywords <json>", "lista JSON de expressões excluídas")
     .option("--reply-variations <json>", "lista JSON de respostas públicas")
-    .option("--live <bool>", "true | false; durante lives (422 feature_unavailable sem suporte no servidor)")
-    .option("--require-follow <bool>", "true | false; entrega só para seguidores")
+    .addOption(comValores(new Option("--live <bool>", "true | false; durante lives (422 feature_unavailable sem suporte no servidor)"), BOOLEANOS))
+    .addOption(comValores(new Option("--require-follow <bool>", "true | false; entrega só para seguidores"), BOOLEANOS))
     .option("--non-follower-text <texto>", "resposta para quem não segue")
     .option("--clear-non-follower-text", "remove o texto para quem não segue")
-    .option("--next-post <bool>", "true | false; aguarda o próximo post")
+    .addOption(comValores(new Option("--next-post <bool>", "true | false; aguarda o próximo post"), BOOLEANOS))
     .option("--dm-button-title <texto>", "título do botão (20 caracteres)")
     .option("--delivery-text <texto>", "texto entregue após toque (1000 bytes)")
     .option("--delivery-media <url>", "imagem HTTPS pública entregue após toque");
@@ -319,12 +321,12 @@ export function registerChannelAccounts(program: Command): void {
     .option("--keywords <json>", "lista JSON de expressões; [] limpa")
     .option("--excluded-keywords <json>", "lista JSON de exclusões; [] limpa")
     .option("--reply-variations <json>", "lista JSON de respostas públicas; [] limpa")
-    .option("--live <bool>", "true | false; durante lives (422 feature_unavailable sem suporte no servidor)")
-    .option("--require-follow <bool>", "true | false; entrega só para seguidores")
+    .addOption(comValores(new Option("--live <bool>", "true | false; durante lives (422 feature_unavailable sem suporte no servidor)"), BOOLEANOS))
+    .addOption(comValores(new Option("--require-follow <bool>", "true | false; entrega só para seguidores"), BOOLEANOS))
     .option("--non-follower-text <texto>", "resposta para quem não segue")
     .option("--clear-non-follower-text", "remove o texto para quem não segue")
-    .option("--next-post <bool>", "true | false")
-    .option("--active <bool>", "true | false")
+    .addOption(comValores(new Option("--next-post <bool>", "true | false"), BOOLEANOS))
+    .addOption(comValores(new Option("--active <bool>", "true | false"), BOOLEANOS))
     .option("--dm-button-title <texto>", "título do botão (20 caracteres)")
     .option("--clear-dm-button-title", "remove o botão")
     .option("--delivery-text <texto>", "texto entregue após toque")
@@ -411,7 +413,7 @@ export function registerChannelAccounts(program: Command): void {
     if (operation === "create" || operation === "update") inputFileOptions(command, "objeto JSON")
       .option("--json <objeto>", "objeto JSON inline")
       .option("--stdin", "lê objeto JSON do stdin")
-      .option("--require-follow <bool>", "true | false")
+      .addOption(comValores(new Option("--require-follow <bool>", "true | false"), BOOLEANOS))
       .option("--non-follower-text <texto>", "resposta para quem não segue")
       .option("--clear-non-follower-text", "remove a resposta para quem não segue");
     if (operation === "delete") command.option(YES_FLAG, YES_HELP);

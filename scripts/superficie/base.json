@@ -967,7 +967,11 @@
       "--output": {
         "curta": "-o",
         "valor": "obrigatório",
-        "padrao": "human"
+        "padrao": "human",
+        "valores": [
+          "human",
+          "json"
+        ]
       },
       "--version": {
         "curta": "-v"
@@ -2554,7 +2558,11 @@
             "valor": "obrigatório"
           },
           "--enabled": {
-            "valor": "obrigatório"
+            "valor": "obrigatório",
+            "valores": [
+              "true",
+              "false"
+            ]
           }
         }
       },
@@ -2596,13 +2604,21 @@
             "valor": "obrigatório"
           },
           "--live": {
-            "valor": "obrigatório"
+            "valor": "obrigatório",
+            "valores": [
+              "true",
+              "false"
+            ]
           },
           "--media-id": {
             "valor": "obrigatório"
           },
           "--next-post": {
-            "valor": "obrigatório"
+            "valor": "obrigatório",
+            "valores": [
+              "true",
+              "false"
+            ]
           },
           "--non-follower-text": {
             "valor": "obrigatório"
@@ -2614,7 +2630,11 @@
             "valor": "obrigatório"
           },
           "--require-follow": {
-            "valor": "obrigatório"
+            "valor": "obrigatório",
+            "valores": [
+              "true",
+              "false"
+            ]
           },
           "--stdin": {}
         }
@@ -2671,7 +2691,11 @@
         ],
         "opcoes": {
           "--active": {
-            "valor": "obrigatório"
+            "valor": "obrigatório",
+            "valores": [
+              "true",
+              "false"
+            ]
           },
           "--clear-delivery-media": {},
           "--clear-delivery-text": {},
@@ -2711,13 +2735,21 @@
             "valor": "obrigatório"
           },
           "--live": {
-            "valor": "obrigatório"
+            "valor": "obrigatório",
+            "valores": [
+              "true",
+              "false"
+            ]
           },
           "--media-id": {
             "valor": "obrigatório"
           },
           "--next-post": {
-            "valor": "obrigatório"
+            "valor": "obrigatório",
+            "valores": [
+              "true",
+              "false"
+            ]
           },
           "--non-follower-text": {
             "valor": "obrigatório"
@@ -2729,7 +2761,11 @@
             "valor": "obrigatório"
           },
           "--require-follow": {
-            "valor": "obrigatório"
+            "valor": "obrigatório",
+            "valores": [
+              "true",
+              "false"
+            ]
           },
           "--stdin": {}
         }
@@ -2796,7 +2832,11 @@
             "valor": "obrigatório"
           },
           "--require-follow": {
-            "valor": "obrigatório"
+            "valor": "obrigatório",
+            "valores": [
+              "true",
+              "false"
+            ]
           },
           "--stdin": {}
         }
@@ -2870,7 +2910,11 @@
             "valor": "obrigatório"
           },
           "--require-follow": {
-            "valor": "obrigatório"
+            "valor": "obrigatório",
+            "valores": [
+              "true",
+              "false"
+            ]
           },
           "--stdin": {}
         }
@@ -3229,6 +3273,10 @@
         "opcoes": {
           "--outcome": {
             "valor": "obrigatório",
+            "valores": [
+              "sent",
+              "not_sent"
+            ],
             "exigida": true
           }
         }
@@ -3254,7 +3302,11 @@
             "valor": "obrigatório"
           },
           "--purpose": {
-            "valor": "obrigatório"
+            "valor": "obrigatório",
+            "valores": [
+              "marketing",
+              "utility"
+            ]
           }
         }
       },
@@ -3722,7 +3774,11 @@
             "valor": "obrigatório"
           },
           "--sort": {
-            "valor": "obrigatório"
+            "valor": "obrigatório",
+            "valores": [
+              "created_at",
+              "event_at"
+            ]
           },
           "--status": {
             "valor": "obrigatório"
@@ -3808,7 +3864,10 @@
           },
           "--stdin": {},
           "--tag": {
-            "valor": "obrigatório"
+            "valor": "obrigatório",
+            "valores": [
+              "human_agent"
+            ]
           },
           "--to": {
             "valor": "obrigatório",
@@ -3878,6 +3937,12 @@
           },
           "--type": {
             "valor": "obrigatório",
+            "valores": [
+              "image",
+              "video",
+              "audio",
+              "document"
+            ],
             "exigida": true
           },
           "--voice": {}
@@ -3938,6 +4003,11 @@
         "opcoes": {
           "--days": {
             "valor": "obrigatório",
+            "valores": [
+              "0",
+              "30",
+              "180"
+            ],
             "exigida": true
           }
         }
@@ -4030,7 +4100,11 @@
         ],
         "opcoes": {
           "--format": {
-            "valor": "obrigatório"
+            "valor": "obrigatório",
+            "valores": [
+              "PNG",
+              "SVG"
+            ]
           },
           "--message": {
             "valor": "obrigatório",
@@ -4054,7 +4128,11 @@
         ],
         "opcoes": {
           "--format": {
-            "valor": "obrigatório"
+            "valor": "obrigatório",
+            "valores": [
+              "PNG",
+              "SVG"
+            ]
           }
         }
       },
@@ -4553,7 +4631,8 @@
           }
         }
       }
-    }
+    },
+    "apelidosDeGrupo": {}
   },
   "mcp": {
     "binarios": [
