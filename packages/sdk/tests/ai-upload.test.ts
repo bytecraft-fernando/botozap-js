@@ -15,7 +15,7 @@ const input = {
   file: new Blob([new Uint8Array([80, 75, 0, 255])]),
   file_name: "skill.zip",
 };
-function setup(fail: "put" | "complete" | "expired" | null = null) {
+function setup(fail: "put" | "put-refused" | "complete" | "expired" | null = null) {
   let failed = false;
   const fetch = vi.fn<typeof globalThis.fetch>(async (target, options) => {
     if (String(target).endsWith("/ai/uploads"))
@@ -24,6 +24,10 @@ function setup(fail: "put" | "complete" | "expired" | null = null) {
       if (fail === "put" && !failed) {
         failed = true;
         throw new Error(url);
+      }
+      if (fail === "put-refused" && !failed) {
+        failed = true;
+        return new Response(null, { status: 403, headers: { "x-amz-request-id": "req" } });
       }
       return new Response(null, { status: 200 });
     }
@@ -98,6 +102,7 @@ it("retries PUT using same receipt after ambiguous transport, without leaking si
   const { client, fetch } = setup("put");
   await expect(client.ai.skills.importZip(input)).rejects.toMatchObject({
     code: "upload_transport_error",
+    status: 0,
     message: expect.not.stringContaining("signature"),
   });
   await client.ai.skills.importZip(input);
@@ -106,6 +111,20 @@ it("retries PUT using same receipt after ambiguous transport, without leaking si
     url,
     url,
     `https://api.example.test/v1/ai/uploads/${id}/complete`,
+  ]);
+});
+it("storage that refuses the PUT: upload_transport_error with its status and no headers (COMPATIBILITY.md)", async () => {
+  const { client, fetch } = setup("put-refused");
+  const error = await client.ai.skills.importZip(input).catch((e: unknown) => e);
+  expect(error).toMatchObject({
+    code: "upload_transport_error",
+    status: 403,
+    message: expect.not.stringContaining("signature"),
+  });
+  expect((error as { headers?: unknown }).headers).toBeUndefined();
+  expect(fetch.mock.calls.map((c) => String(c[0]))).toEqual([
+    "https://api.example.test/v1/ai/uploads",
+    url,
   ]);
 });
 it("prepares again only after explicit expired response, not merely expired URL after PUT", async () => {
