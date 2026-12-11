@@ -156,27 +156,29 @@ test("o arquivo das linhas congeladas tem uma linha por comando, em ordem, e vol
   const entradas = { "grupo ler": { argv: ["ref-id"] }, "grupo apagar": { argv: ["--yes"], json: { versao: 1 } } };
   const texto = textoDasEntradas(entradas);
   assert.equal(texto, '{\n  "grupo apagar": {"argv":["--yes"],"json":{"versao":1}},\n  "grupo ler": {"argv":["ref-id"]}\n}\n');
-  assert.deepEqual(lerEntradas(texto), { entradas, repetidas: [] });
+  assert.deepEqual(lerEntradas(texto), { entradas, repetidas: [], foraDoFormato: false });
   // O do repositório também: uma linha nova de um comando que já existia apareceria aqui.
   const doRepositorio = readFileSync(path.join(ROOT, "scripts/cliente-cli-entradas.json"), "utf8");
   const lido = lerEntradas(doRepositorio);
   assert.deepEqual(lido.repetidas, []);
-  assert.equal(textoDasEntradas(lido.entradas), doRepositorio);
+  assert.equal(lido.foraDoFormato, false);
 });
 
 test("comando novo pede o --acrescentar, e a linha que saiu ou se repete reprova", () => {
   const lista = [{ nome: "grupo ler" }, { nome: "grupo novo" }];
   // A segunda linha do mesmo comando: o JSON.parse fica só com a última, e o diff a mostra como acréscimo.
-  const texto = '{\n  "grupo ler": {"argv":["ref-id"]},\n  "grupo saiu": {"argv":[]},\n  "grupo ler": {"argv":["1"]}\n}\n';
+  // Com outra indentação, a repetição também aparece, e o texto sai do formato.
+  const texto = '{\n  "grupo ler": {"argv":["ref-id"]},\n  "grupo saiu": {"argv":[]},\n"grupo ler" : {"argv":["1"]}\n}\n';
   const lido = lerEntradas(texto);
   assert.deepEqual(lido.entradas["grupo ler"], { argv: ["1"] });
   const conferido = conferirEntradas(lido, lista);
-  assert.deepEqual(conferido, { novos: ["grupo novo"], sairam: ["grupo saiu"], repetidas: ["grupo ler"] });
+  assert.deepEqual(conferido, { novos: ["grupo novo"], sairam: ["grupo saiu"], repetidas: ["grupo ler"], foraDoFormato: true });
   const falhas = falhasDasEntradas(conferido);
-  assert.equal(falhas.length, 3);
+  assert.equal(falhas.length, 4);
   assert.match(falhas[0], /^grupo novo: comando sem linha em scripts\/cliente-cli-entradas\.json; .*--acrescentar/);
   assert.match(falhas[1], /congela "grupo saiu", que não é mais comando da CLI: tirar comando é quebra$/);
   assert.match(falhas[2], /mais de uma linha de "grupo ler": a linha de um comando que já existia muda no lugar/);
+  assert.match(falhas[3], /saiu do formato do --acrescentar/);
 });
 
 test("a guarda de rede barra a conexão para fora da máquina e deixa a local", async () => {

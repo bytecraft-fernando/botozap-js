@@ -119,17 +119,6 @@ export function linhaAutomatica({ comando }) {
   return { argv, json: Object.fromEntries(campos.map((campo) => [campo, valorDoCampo(campo)])) };
 }
 
-/**
- * As linhas congeladas do texto do arquivo e os comandos com mais de uma linha:
- * o `JSON.parse` ficaria só com a última, e uma linha nova de um comando que já
- * existia passaria por comando novo no diff.
- */
-export function lerEntradas(texto) {
-  const nomes = [...texto.matchAll(/^ {2}("(?:[^"\\]|\\.)*"):/gm)].map(([, nome]) => JSON.parse(nome));
-  const repetidas = [...new Set(nomes.filter((nome, indice) => nomes.indexOf(nome) !== indice))];
-  return { entradas: JSON.parse(texto), repetidas };
-}
-
 /** O arquivo das linhas congeladas: uma linha por comando, em ordem. */
 export function textoDasEntradas(entradas) {
   const linhas = Object.keys(entradas)
@@ -139,21 +128,35 @@ export function textoDasEntradas(entradas) {
 }
 
 /**
+ * As linhas congeladas do texto do arquivo, os comandos com mais de uma linha (o
+ * `JSON.parse` ficaria só com a última, e uma linha nova de um comando que já
+ * existia passaria por comando novo no diff) e se o texto saiu do formato de
+ * `textoDasEntradas`, onde a repetição sempre aparece.
+ */
+export function lerEntradas(texto) {
+  const nomes = [...texto.matchAll(/^[ \t]{0,2}("(?:[^"\\]|\\.)*")[ \t]*:/gm)].map(([, nome]) => JSON.parse(nome));
+  const repetidas = [...new Set(nomes.filter((nome, indice) => nomes.indexOf(nome) !== indice))];
+  const entradas = JSON.parse(texto);
+  return { entradas, repetidas, foraDoFormato: textoDasEntradas(entradas) !== texto };
+}
+
+/**
  * O que não fecha entre as linhas congeladas e os comandos da CLI: comando sem
  * linha (novo, que entra pelo `--acrescentar`), linha de comando que saiu e
  * comando com mais de uma linha.
  */
-export function conferirEntradas({ entradas, repetidas }, lista) {
+export function conferirEntradas({ entradas, repetidas, foraDoFormato }, lista) {
   const nomes = new Set(lista.map((item) => item.nome));
   return {
     novos: lista.filter((item) => !Object.hasOwn(entradas, item.nome)).map((item) => item.nome),
     sairam: Object.keys(entradas).filter((nome) => !nomes.has(nome)),
     repetidas,
+    foraDoFormato,
   };
 }
 
 /** As falhas de `conferirEntradas`, com o caminho de cada uma. */
-export function falhasDasEntradas({ novos, sairam, repetidas }) {
+export function falhasDasEntradas({ novos, sairam, repetidas, foraDoFormato }) {
   return [
     ...novos.map(
       (nome) =>
@@ -166,6 +169,9 @@ export function falhasDasEntradas({ novos, sairam, repetidas }) {
         `${ARQUIVO_DAS_ENTRADAS} tem mais de uma linha de "${nome}": a linha de um comando que já existia ` +
         "muda no lugar, e não ganha outra",
     ),
+    ...(foraDoFormato
+      ? [`${ARQUIVO_DAS_ENTRADAS} saiu do formato do --acrescentar: uma linha por comando, em ordem, com o JSON compacto`]
+      : []),
   ];
 }
 
@@ -671,7 +677,7 @@ async function acrescentar() {
   const lidas = lerEntradas(readFileSync(ENTRADAS, "utf8"));
   const { novos, sairam, repetidas } = conferirEntradas(lidas, lista);
   if (sairam.length > 0 || repetidas.length > 0) {
-    console.error(`Nada foi gravado:\n${falhasDasEntradas({ novos: [], sairam, repetidas }).map((falha) => `  - ${falha}`).join("\n")}`);
+    console.error(`Nada foi gravado:\n${falhasDasEntradas({ novos: [], sairam, repetidas, foraDoFormato: false }).map((falha) => `  - ${falha}`).join("\n")}`);
     process.exitCode = 1;
     return;
   }
