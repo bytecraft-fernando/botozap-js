@@ -14,7 +14,8 @@
 #     pre, o caminho latest publica o rc dela, e o next, o rc seguinte;
 #   - depois de cada caminho, o ensaio lê as dist-tags do Verdaccio e confere, por
 #     fora do publicar, que a versão estável está na latest e o rc na next, sem
-#     mudar a latest;
+#     mudar a latest. Confere também que cada passo do gate deixou a marca dele
+#     no log: um passo que sai com 0 sem conferir reprova o ensaio;
 #   - o Verdaccio escuta só em 127.0.0.1, sem uplink: o @botozap/* existe só
 #     nele, e ele não fala com nenhum outro registro;
 #   - o npm e o pnpm usam um npmrc da rodada (NPM_CONFIG_USERCONFIG), com o
@@ -27,6 +28,9 @@
 #     ensaio. Antes, o ensaio prova que a guarda pega o npm e que o publicar
 #     recusa um registro que não é da máquina sem tentar conexão nenhuma. O
 #     registro de fora é um domínio .invalid, que não existe;
+#   - o NODE_ENV e a cor do ambiente de quem roda não mudam o resultado: o
+#     ensaio tira o NODE_ENV, lê a porta sem cor e tira os códigos de cor antes
+#     de contar no log;
 #   - no fim, ou se o ensaio for interrompido (Ctrl-C, SIGTERM, SIGHUP), o
 #     Verdaccio e o passo em andamento param, com os processos filhos, e a
 #     cópia e a pasta da rodada são apagadas.
@@ -40,6 +44,9 @@ set -euo pipefail
 # grupo inteiro (o pnpm e o Verdaccio; o publicar e o build, os gates e o npm
 # que ele chama), sem depender de o pai repassar o sinal.
 set -m
+# Com NODE_ENV=production, o logger do Verdaccio grava o log em JSON, e a lista
+# dos pedidos de publicação sairia vazia.
+unset NODE_ENV
 
 VERDACCIO=7.1.3
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -49,8 +56,6 @@ if [[ -n "$(git -C "$RAIZ" status --porcelain)" ]]; then
 fi
 ENSAIO="$(mktemp -d "${TMPDIR:-/tmp}/botozap-ensaio.XXXXXX")"
 COPIA="$ENSAIO/copia"
-PORTA="$(node -e 'const s = require("node:net").createServer(); s.listen(0, "127.0.0.1", () => { console.log(s.address().port); s.close(); })')"
-REGISTRO="http://127.0.0.1:$PORTA/"
 # O registro que não é da máquina, para a prova da guarda e da recusa. O .invalid
 # é reservado (RFC 2606): mesmo sem a guarda, o pedido não chegaria a registro
 # nenhum.
@@ -78,6 +83,15 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
 
+# A porta vai pelo stdout cru: com FORCE_COLOR, o console.log colore o número, e
+# o Verdaccio recusaria o endereço.
+PORTA="$(node -e 'const s = require("node:net").createServer(); s.listen(0, "127.0.0.1", () => { process.stdout.write(String(s.address().port)); s.close(); })')"
+if [[ ! "$PORTA" =~ ^[0-9]+$ ]]; then
+  echo "porta inválida para o Verdaccio: $PORTA" >&2
+  exit 1
+fi
+REGISTRO="http://127.0.0.1:$PORTA/"
+
 # Roda um passo em segundo plano e espera por ele: o bash só atende um sinal
 # depois que o comando em primeiro plano termina, e o `wait` é interrompido na
 # hora. A entrada vem do /dev/null: o ensaio não pergunta nada.
@@ -86,6 +100,48 @@ passo() {
   PASSO_PID=$!
   wait "$PASSO_PID"
   PASSO_PID=""
+}
+
+# O preparar e o verificar, com a saída também no log do caminho, de onde saem as
+# marcas dos passos do gate. O bash de fora é o líder do grupo do passo: o
+# encerrar derruba o pipe inteiro, e o wait só volta depois que o tee gravou
+# tudo.
+passo_do_gate() {
+  local log="$1"
+  shift
+  # shellcheck disable=SC2016 # o "$@" e o "$0" são do bash de dentro
+  passo bash -o pipefail -c '"$@" 2>&1 | tee -a "$0"' "$log" "$@"
+}
+
+# O texto sem os códigos de cor (ANSI), para nenhuma contagem depender do ambiente.
+sem_cor() {
+  sed $'s/\x1b\\[[0-9;]*[A-Za-z]//g' "$@"
+}
+
+# Cada passo do gate deixa uma marca no log quando confere; o que sai com 0 sem
+# conferir não deixa (foi o que a guarda de módulo principal fez numa pasta com
+# link no caminho, como o TMPDIR do macOS). Por caminho, o preparar valida os
+# três tarballs e roda o gate:tarballs e o gate:tipos-sdk, e o verificar roda o
+# gate:tarballs no registro.
+conferir_gate() {
+  local caminho="$1" esperado marca achado falhou=""
+  echo "Passos do gate no caminho $caminho:"
+  while IFS='|' read -r esperado marca; do
+    achado="$(sem_cor "$ENSAIO/gate-$caminho.log" | grep -cF -- "$marca" || true)"
+    echo "  $achado de $esperado: $marca"
+    [[ "$achado" == "$esperado" ]] || falhou=1
+  done <<'MARCAS'
+3|tarball validado: @botozap/
+2|: todo export de valor dos tipos existe no JS
+2|Cliente de referência da CLI:
+2|clean tarball tools-only: ok
+1|Tipos do SDK compilam em
+1|Verificado no registro.
+MARCAS
+  if [[ -n "$falhou" ]]; then
+    echo "algum passo do gate não deixou a marca no caminho $caminho: ele saiu sem conferir" >&2
+    exit 1
+  fi
 }
 
 # Roda um comando com a guarda de rede: a conexão para fora da máquina é
@@ -166,15 +222,17 @@ recusa_externo() {
   echo "O publicar recusou $EXTERNO sem tentar conexão:${saida}"
 }
 
-# Publica a pasta no Verdaccio, com a guarda, e instala de volta pelo verificar.
+# Publica a pasta do caminho no Verdaccio, com a guarda, e instala de volta pelo
+# verificar.
 publicar_e_verificar() {
-  passo com_guarda "$ENSAIO/rede.log" node scripts/publicar.mjs publicar "$1"
-  passo node scripts/publicar.mjs verificar "$1"
+  passo com_guarda "$ENSAIO/rede.log" node scripts/publicar.mjs publicar "$ENSAIO/$1"
+  passo_do_gate "$ENSAIO/gate-$1.log" node scripts/publicar.mjs verificar "$ENSAIO/$1"
 }
 
 # Caminhos absolutos: o Verdaccio lê o do log a partir da pasta de quem o roda.
-# O log sai sem cor: com CI no ambiente, o Verdaccio colore, e a contagem dos
-# pedidos de publicação no fim não acharia as linhas.
+# O log sai sem cor, pela config e pelo ambiente do processo: com CI ou
+# FORCE_COLOR, o Verdaccio colore, e a contagem dos pedidos de publicação no fim
+# não acharia as linhas.
 VERDACCIO_DIR="$ENSAIO/verdaccio"
 mkdir -p "$VERDACCIO_DIR"
 cat >"$VERDACCIO_DIR/config.yaml" <<YAML
@@ -192,11 +250,13 @@ log: { type: file, path: $VERDACCIO_DIR/verdaccio.log, level: http, colors: fals
 YAML
 
 inicio=$SECONDS
-pnpm dlx "verdaccio@$VERDACCIO" --config "$VERDACCIO_DIR/config.yaml" --listen "127.0.0.1:$PORTA" \
+env -u FORCE_COLOR NO_COLOR=1 pnpm dlx "verdaccio@$VERDACCIO" --config "$VERDACCIO_DIR/config.yaml" --listen "127.0.0.1:$PORTA" \
   >"$VERDACCIO_DIR/saida.log" 2>&1 </dev/null &
 VERDACCIO_PID=$!
 for _ in $(seq 1 120); do
   curl -fsS "${REGISTRO}-/ping" >/dev/null 2>&1 && break
+  # O Verdaccio que já parou não sobe mais: reprova na hora, com o log dele.
+  kill -0 "$VERDACCIO_PID" 2>/dev/null || break
   sleep 1
 done
 if ! curl -fsS "${REGISTRO}-/ping" >/dev/null 2>&1; then
@@ -242,14 +302,15 @@ if [[ -n "$(git status --porcelain)" ]]; then
   echo "Changesets pendentes: a cópia rodou o pnpm changeset version, como o PR chore(release) vai fazer."
   commit_na_copia "ensaio: pnpm changeset version"
 fi
-passo node scripts/publicar.mjs preparar --saida "$ENSAIO/latest"
+passo_do_gate "$ENSAIO/gate-latest.log" node scripts/publicar.mjs preparar --saida "$ENSAIO/latest"
 recusa_externo "$ENSAIO/latest"
 # O Verdaccio da rodada começa vazio.
 echo '{}' >"$ENSAIO/tags-inicio.json"
-publicar_e_verificar "$ENSAIO/latest"
+publicar_e_verificar latest
 dist_tags >"$ENSAIO/tags-latest.json"
 echo "Dist-tags no Verdaccio depois do caminho latest:"
 conferir_canais "$ENSAIO/tags-inicio.json" "$ENSAIO/tags-latest.json"
+conferir_gate latest
 echo "Caminho latest aprovado em $((SECONDS - inicio)) s."
 
 echo
@@ -260,11 +321,12 @@ printf '%s\n' '---' '"@botozap/sdk": major' '"@botozap/cli": major' '"@botozap/m
   'Ensaio da publicação: rc sintético, só na cópia do ensaio.' >.changeset/ensaio-rc-sintetico.md
 passo pnpm changeset version
 commit_na_copia "ensaio: rc sintético pelo modo pre"
-passo node scripts/publicar.mjs preparar --saida "$ENSAIO/next"
-publicar_e_verificar "$ENSAIO/next"
+passo_do_gate "$ENSAIO/gate-next.log" node scripts/publicar.mjs preparar --saida "$ENSAIO/next"
+publicar_e_verificar next
 dist_tags >"$ENSAIO/tags-next.json"
 echo "Dist-tags no Verdaccio depois do caminho next:"
 conferir_canais "$ENSAIO/tags-latest.json" "$ENSAIO/tags-next.json" rc
+conferir_gate next
 echo "Caminho next aprovado em $((SECONDS - inicio)) s."
 
 if [[ -s "$ENSAIO/rede.log" ]]; then
@@ -273,7 +335,7 @@ if [[ -s "$ENSAIO/rede.log" ]]; then
   exit 1
 fi
 # Cada caminho publica os três: o Verdaccio aceitou seis pedidos de publicação.
-PUTS="$(grep -E "<-- 201, .*'PUT /@botozap%2f(sdk|cli|mcp)'" "$VERDACCIO_DIR/verdaccio.log" || true)"
+PUTS="$(sem_cor "$VERDACCIO_DIR/verdaccio.log" | grep -E "<-- 201, .*'PUT /@botozap%2f(sdk|cli|mcp)'" || true)"
 echo
 echo "Pedidos de publicação que o Verdaccio aceitou:"
 echo "$PUTS"
