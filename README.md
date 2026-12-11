@@ -96,6 +96,37 @@ levou de 3,9 a 7,4 s por perna. O que entra vai para a base com
 propósito, nos casos do cabeçalho do script, e pede `--motivo`, que fica em
 `scripts/superficie/regeneracoes.md`.
 
+### Apps MCP contra uma API local
+
+Para ver o que um app faz com o MCP stdio (se assina o recurso de Eventos, se relê depois do
+aviso, quantas ferramentas mostra) sem nenhuma Conta do BotoZap, rode depois do `pnpm build`:
+
+```bash
+node packages/mcp/scripts/api-local.mjs --pasta "$(mktemp -d)"
+```
+
+A API local escuta só em `127.0.0.1:4319` (`--porta` troca) e responde o `/v1/me` e o
+`/v1/events` com valores fictícios. A chave `bz_live_api_local` abre o catálogo de produção, e a
+`bz_sandbox_api_local`, o do sandbox. O `curl -X POST http://127.0.0.1:4319/local/eventos`
+acrescenta um Evento, e o MCP com a assinatura avisa o app. Com um Evento acrescentado antes,
+o app que assina `botozap://events?after=0` recebe o aviso já no primeiro probe.
+
+Na pasta, a API grava a configuração do MCP de cada app e imprime o comando inteiro de cada um.
+O MCP é configurado ali, e não nos arquivos de quem roda:
+
+| App | Comando |
+| --- | --- |
+| Cliente de referência | `pnpm --filter @botozap/mcp exec vitest run tests/api-local.test.ts` |
+| Claude Code | `claude -p --no-session-persistence --strict-mcp-config --mcp-config <pasta>/claude-code.json '<pedido>'` |
+| Codex CLI | `codex exec --ephemeral --ignore-user-config --skip-git-repo-check --sandbox read-only -c 'mcp_servers.botozap.command=…' -c 'mcp_servers.botozap.args=…' -c 'mcp_servers.botozap.env=…' '<pedido>'` |
+| Cursor | `cd <pasta>/cursor && cursor-agent -p --approve-mcps '<pedido>'` (o `.cursor/mcp.json` está nessa pasta) |
+
+Cada app sobe o `packages/mcp/scripts/registro-stdio.mjs` no lugar do bin. Ele repassa os bytes
+sem mudar nada e grava em `<pasta>/registro/<app>/`, um arquivo por processo, só quem mandou
+cada mensagem, o nome do método e, no `initialize`, a versão do protocolo e as capacidades dos
+dois lados. Nunca grava argumento, resultado, chave nem conteúdo. Para medir o pacote do npm, o
+comando vai depois do `--`: `registro-stdio.mjs --pasta <pasta> -- npx -y @botozap/mcp@<versão>`.
+
 ## Licença
 
 [MIT](./LICENSE)
