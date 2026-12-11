@@ -2,9 +2,10 @@
  * `/v1/phone_numbers/{id}` por ambiente (botozap#847). A chave sandbox lê o
  * número do sandbox em `phoneNumbers.get`; o número do outro ambiente responde
  * 404 `not_found`. As configurações do número, as conversas antigas, a
- * reinscrição e a saúde recusam a chave sandbox com 403 `sandbox_forbidden`, e
- * o número do sandbox, com a chave de produção, com 404 `not_found` (antes, 409
- * `sandbox_not_supported`).
+ * reinscrição, a saúde, o rótulo e a remoção recusam a chave sandbox com 403
+ * `sandbox_forbidden`, e o número do sandbox, com a chave de produção, com 404
+ * `not_found` (antes, 409 `sandbox_not_supported`; no rótulo e na remoção, 200
+ * e 204).
  */
 import { describe, expect, it, vi } from "vitest";
 import { BotoZap, BotoZapError, type PhoneNumber } from "../src/index.js";
@@ -60,6 +61,8 @@ describe("rotas do número fora do sandbox", () => {
     ["getHistoryImport", (client) => client.phoneNumbers.getHistoryImport(PHONE)],
     ["resubscribeWebhooks", (client) => client.phoneNumbers.resubscribeWebhooks(PHONE)],
     ["health", (client) => client.phoneNumbers.health(PHONE)],
+    ["update", (client) => client.phoneNumbers.update(PHONE, { label: "Loja" })],
+    ["delete", (client) => client.phoneNumbers.delete(PHONE)],
   ];
 
   it.each(calls)("%s: o número do sandbox, com a chave de produção, é 404 not_found", async (_name, run) => {

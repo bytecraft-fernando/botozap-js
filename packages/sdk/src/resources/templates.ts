@@ -146,10 +146,14 @@ export class Templates {
    * conteúdo e `rejection_reason` dos templates das conexões ativas (ou de um
    * Cliente), importa os criados no WhatsApp Manager e tira daqui os excluídos
    * lá. Use quando um status parecer parado. Autorização recusada pela Meta
-   * responde 409 `reconnect_required`; sem número conectado (na conta ou no
-   * Cliente), 422 `no_phone`: reconecte o número antes de chamar de novo;
-   * `customer_id` que não é da conta, 422 `invalid_customer`. Scope
-   * `templates:write`.
+   * (erro 190), ou conta do WhatsApp que a Meta não deixa mais o app ler ou não
+   * acha (100/33 ou 404, como depois de desligar a conta no painel da Meta),
+   * responde 409 `reconnect_required`: em Configurações › Canais, clique em
+   * Reconectar (ou Conectar de novo) na linha do número e sincronize de novo.
+   * Outra falha da Meta responde 502 `meta_error`: tente de novo em instantes.
+   * Sem número conectado (na conta ou no Cliente), 422 `no_phone`: reconecte o
+   * número antes de chamar de novo; `customer_id` que não é da conta, 422
+   * `invalid_customer`. Scope `templates:write`.
    */
   sync(params: SyncTemplatesParams = {}): Promise<TemplateSyncResult> {
     return this.client.requestItem<TemplateSyncResult>("POST", "/templates/sync", { body: params });

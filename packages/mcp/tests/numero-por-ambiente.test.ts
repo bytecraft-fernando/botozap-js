@@ -55,10 +55,8 @@ const FORA_DO_SANDBOX = [
   "unblock_contact",
 ];
 
-/** Recusam o número do sandbox; a descrição conta como. */
-const RECUSAM_O_NUMERO_DO_SANDBOX = FORA_DO_SANDBOX.filter(
-  (name) => !["update_phone_number", "phone_number_health", "sync_phone_numbers"].includes(name),
-);
+/** Recusam o número do sandbox; a descrição conta como. A sincronização não recebe número. */
+const RECUSAM_O_NUMERO_DO_SANDBOX = FORA_DO_SANDBOX.filter((name) => name !== "sync_phone_numbers");
 
 describe("catálogo com a chave sandbox", () => {
   it("mostra a lista e o GET de um número, e nenhuma rota que a API recusa ao sandbox", async () => {

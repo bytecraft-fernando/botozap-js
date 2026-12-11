@@ -36,6 +36,26 @@ describe("sync_templates", () => {
     ]);
   });
 
+  it("a descrição diz o que fazer com as recusas da Meta (botozap#408)", async () => {
+    const { client } = await connectWithFakeApi(() => Response.json({ data: RESULT }));
+    const description = (await client.listTools()).tools.find((t) => t.name === "sync_templates")?.description ?? "";
+    for (const trecho of ["erro 190", "100/33 ou 404", "409 reconnect_required", "Configurações › Canais", "502 meta_error"]) {
+      expect(description).toContain(trecho);
+    }
+  });
+
+  it("conta que a Meta não deixa mais ler: o 409 reconnect_required da API vira erro estruturado", async () => {
+    const { client } = await connectWithFakeApi(() =>
+      Response.json(
+        { error: { code: "reconnect_required", message: "A Meta não deixa mais o BotoZap ler os templates de um número." } },
+        { status: 409 },
+      ),
+    );
+    const result = await client.callTool({ name: "sync_templates", arguments: {} });
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent).toMatchObject({ error: { code: "reconnect_required", status: 409 } });
+  });
+
   it("customer_id que não é uuid é recusado sem chamar a API", async () => {
     const { client, captured } = await connectWithFakeApi(() => Response.json({ data: RESULT }));
     const result = await client.callTool({ name: "sync_templates", arguments: { customer_id: "x" } });

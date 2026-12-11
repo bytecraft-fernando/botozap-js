@@ -98,10 +98,14 @@ Faz parte do contrato:
   (`onUploadPrepared` em `client.ai.files.upload`, `client.ai.knowledge.upload` e
   `client.ai.skills.importZip`): ele interrompe a chamada e chega como você o lançou. Nesses três
   uploads, a falha ao mandar o arquivo para o armazenamento tem `code: "upload_transport_error"`
-  em vez de `network_error`. A chave ou o token com espaço ou com vírgula, e o token vazio que
-  o provider de `accessToken` devolve, passam pelo construtor: a chamada falha sem ir à API, com
-  `code: "invalid_credential"` e `status: 401`, o mesmo status da credencial que a API recusa. É
-  a única falha sem resposta HTTP com `status` diferente de 0.
+  em vez de `network_error`, com `status: 0` se o armazenamento não respondeu, ou o status que
+  ele devolveu ao recusar o arquivo. A chave ou o token com espaço ou com vírgula, e o token
+  vazio que o provider de `accessToken` devolve, passam pelo construtor: a chamada falha sem ir à
+  API, com `code: "invalid_credential"` e `status: 401`, o mesmo status da credencial que a API
+  recusa. E `client.conversations.reply` lê a conversa antes de enviar: se o Contato não tem
+  `wa_id` nem `phone` (o `wa_id` é o telefone, o BSUID ou, no Instagram, o IGSID), a chamada
+  falha sem enviar, com `code: "conversation_recipient_unavailable"` e `status: 422`. `headers` só vem quando a API respondeu com erro; em todos os casos acima, ele
+  falta.
 - O `AbortSignal` em `signal`, aceito por `events.list` e `client.request()`, cancela a
   requisição.
 - `client.request()`, para chamar uma rota da API que ainda não tem método. Erro HTTP e
@@ -145,7 +149,9 @@ Faz parte do contrato:
 - Os erros de execução (API, rede, configuração, confirmação recusada) vão para o stderr. Com
   `-o json`, saem como `{ "error": { "code", "message", "status" } }`, com `meta_code` e
   `rate_limit` quando houver. Erro sem resposta HTTP tem `status: 0`, exceto a chave com espaço
-  ou com vírgula, que sai com `invalid_credential` e `status: 401`, como no SDK. Erro de uso,
+  ou com vírgula, que sai com `invalid_credential` e `status: 401`, como no SDK. O arquivo que o
+  armazenamento recusa num upload da IA sai com `upload_transport_error` e o status que o
+  armazenamento devolveu. Erro de uso,
   encontrado antes de executar (flag desconhecida, argumento faltando), sai em texto.
 - Com `-o json`, o stdout traz só o JSON do resultado, e o stderr só o JSON do erro, quando
   houver. Nenhum aviso (de descontinuação ou qualquer outro) sai em texto nesse modo. São três
@@ -217,8 +223,10 @@ erro e afins) podem ganhar valores numa minor, ou direto pela API, sem versão n
 Trate o valor desconhecido: um `default` no `switch`, um texto genérico na tela.
 
 - No SDK, todo campo de enum de uma resposta, mesmo o que hoje tem um valor só, aceita qualquer
-  `string` além dos valores conhecidos, para o compilador não prometer uma lista fechada. O
-  padrão é `ConsentState | (string & {})`, que mantém o autocompletar dos valores conhecidos.
+  `string` além dos valores conhecidos (no enum de números, qualquer `number`), para o
+  compilador não prometer uma lista fechada. O padrão é `ConsentState | (string & {})`, que
+  mantém o autocompletar dos valores conhecidos; no enum de números,
+  `HistoryImportWindowDays | (number & {})`.
   Em regra, o tipo com nome (`ConsentState`) é a
   lista conhecida, e é ela que a entrada aceita: abrir uma entrada numa minor não quebra
   ninguém, fechá-la quebraria. Há entradas abertas de propósito. Os tipos com nome publicados
@@ -228,7 +236,8 @@ Trate o valor desconhecido: um `default` no `switch`, um texto genérico na tela
   `webhookDeliveries.list`, `tool_ids` em `ai.knowledge.coverage` e `type` em
   `contactFields.create`. Ficam fechados na resposta, de propósito:
   - o campo que escolhe o formato do objeto numa união (como `JourneyCatalogTrigger.kind`),
-    para o estreitamento por `if (x.kind === …)` funcionar. O formato novo chega numa minor do
+    mesmo quando ela tem hoje um formato só (o `default_action.type` do Instagram), para o
+    estreitamento por `if (x.kind === …)` funcionar. O formato novo chega numa minor do
     SDK, com o ramo novo. Um `switch` que confere com `never` que cobriu todos os ramos deixa de
     compilar nessa minor; isso não conta como quebra. Até lá, a API pode mandar o formato novo,
     então trate o caso desconhecido também nesses campos;
@@ -300,8 +309,8 @@ Estas mudanças podem sair numa patch ou minor, sempre com o motivo no CHANGELOG
 - **Meta.** Quando a Meta tira um recurso do ar, a API passa a responder com erro documentado,
   e o método e a ferramenta continuam existindo até a próxima major. Um campo que perde o dado
   continua na resposta, passa a vir `null` e é descontinuado. Se o tipo não aceitava `null`,
-  passa a aceitar nessa mesma versão. É a única mudança na resposta da API que, fora de uma
-  major, muda o tipo de um campo que já existia, porque a alternativa seria o dado sumir sem
+  passa a aceitar nessa mesma versão. É a única mudança na resposta da API em que, fora de uma
+  major, um campo que já existia passa a vir `null`, porque a alternativa seria o dado sumir sem
   aviso.
 
 ## Runtimes
@@ -383,9 +392,14 @@ pelo menos 6 meses depois do aviso.
   não conhece sai da ferramenta, que continua no catálogo. Nos dois casos, o MCP avisa no stderr
   e não cai.
 - No `AI_OPERATIONS`, operações e campos só entram na 1.x. Nada sai, e o que já existe não muda:
-  nem o nome, o método e o caminho da operação, nem o nome e o tipo do campo. Trocar o tipo de um
-  campo (de `string` para `text`, por exemplo) mudaria a validação da CLI e tiraria o argumento do
-  MCP já publicado, sem nenhuma mudança na API.
+  nem o nome, o método, o caminho, o `shape` e o `scope` da operação (a falta de `scope`, que vale
+  o padrão do método, também conta), nem o nome e o tipo do campo. No que já existe, só vale um
+  campo obrigatório passar a opcional, como nos tipos de entrada. A CLI e o MCP já publicados
+  montam os comandos e as ferramentas com esses valores, então qualquer outra troca mudaria o que
+  eles fazem sem nenhuma mudança na API. Trocar o tipo de um campo (de `string` para `text`, por
+  exemplo) mudaria a validação da CLI e tiraria o argumento do MCP. Trocar o `shape` mudaria a
+  saída da ferramenta (`{ data, meta }`, `{ success: true }` ou `{ data }`) e o upload da CLI.
+  Trocar o `scope` mudaria quem vê a ferramenta no catálogo.
 - Para fixar tudo, fixe os três pacotes no lockfile. O `npx @botozap/mcp@1.2.0` não usa lockfile
   e resolve o SDK mais novo da série: para fixar, instale o MCP num projeto com lockfile (com
   `overrides` para o SDK, se precisar) e aponte o app para o `node_modules/.bin/botozap-mcp`

@@ -4,8 +4,9 @@ Envio sandbox **tipado**, leitura **paginada por cursor** e erro estruturado
 (`BotoZapError`) com `@botozap/sdk`.
 
 O SDK está publicado no npm; este checkout usa o mesmo pacote pelo workspace.
-A chave sandbox (`bz_sandbox_`) só tem acesso às
-> rotas de mensagens (allow-list do sandbox) — exatamente o que este exemplo usa.
+A chave sandbox (`bz_sandbox_`) usa as rotas de mensagens, que são as deste
+exemplo. O que mais ela acessa está em
+[Sandbox](../../packages/sdk/README.md#sandbox), no README do SDK.
 
 ## Rodar
 

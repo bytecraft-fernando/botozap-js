@@ -308,11 +308,29 @@ código vai só no texto.
 
 ## Chaves de sandbox
 
-Uma chave de **sandbox** (prefixo `bz_sandbox_`) habilita as ferramentas de
-mensagem (`send_message`, `send_media_message`, `list_messages` e `get_message`) e o resource de
-Eventos do próprio Sandbox. Qualquer outra ferramenta responde
-`403 sandbox_forbidden` (vindo da API) — útil para testar a integração sem tocar
-dados reais.
+Uma chave de **sandbox** (prefixo `bz_sandbox_`) testa a integração sem tocar
+dados reais: ela só vê os dados do sandbox. Com ela, o catálogo traz só as
+ferramentas que a API aceita no sandbox:
+
+- mensagens: `send_message`, `send_media_message`, `prepare_send_intent`,
+  `list_messages`, `get_message` e o resource de Eventos;
+- conversas: `list_conversations`, `get_conversation`, `reply_to_conversation`,
+  `update_conversation`, `mark_conversation_read`, as atribuições,
+  `get_inbox_tools`, `mutate_inbox_tools`, `list_contacts` e, com as telas
+  ligadas, `open_live_conversation`;
+- templates: `list_templates`, `get_template`, `create_template` e
+  `update_template` (marcar os botões de saída vale; editar o conteúdo responde
+  `422 sandbox_not_supported`);
+- `list_phone_numbers`, `get_phone_number` e `list_channel_accounts`, que só
+  acham os do sandbox;
+- Regras de comentário e de mensagem do Instagram;
+- CRM: oportunidades, demandas, `list_radar` e `list_radar_stage_rules`.
+
+As outras ferramentas não aparecem no catálogo dessa chave. Com a chave de
+produção, o número do sandbox não aparece: `get_phone_number`,
+`update_phone_number`, `phone_number_health`, as configurações do número, as
+conversas antigas e a reinscrição respondem `404 not_found`, como a um número
+que não existe.
 
 **Números mágicos** (destinatários simulados, sem custo, sem número real):
 

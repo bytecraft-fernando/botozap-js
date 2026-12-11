@@ -5,8 +5,10 @@
  * conhecidos, como `MessageStatus`: a API pode acrescentar valor numa minor, e
  * o compilador não pode prometer uma lista fechada. O tipo com nome
  * (`ConsentState`) é a lista conhecida, e o campo da resposta acrescenta
- * `(string & {})`. Na entrada, o campo aceita só os valores conhecidos: o tipo
- * com nome, `Known<…>` quando reaproveita o tipo de um campo da resposta, ou
+ * `(string & {})`; num enum de números (`HistoryImportWindowDays`),
+ * `(number & {})`. Na entrada, o campo aceita só os valores conhecidos: o tipo
+ * com nome, `Known<…>` quando reaproveita o tipo de um campo da resposta (só
+ * enum de string: com número, `Known` não fecha), ou
  * `never` no parâmetro `V` das estruturas usadas nos dois lados. Erro de
  * digitação aparece na compilação, e abrir a entrada depois não quebra ninguém,
  * ao contrário de fechá-la.
@@ -31,9 +33,9 @@ import { expect, it } from "vitest";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 /**
- * Fechados na resposta de propósito: discriminante de união. Abrir o campo que
- * escolhe o formato do objeto tira o estreitamento (`if (x.type === "image")
- * x.campoDeImagem`). Formato novo chega numa minor do SDK, com o ramo novo.
+ * Fechados na resposta de propósito: discriminante de união, mesmo a que tem
+ * hoje um formato só. Abrir o campo que escolhe o formato do objeto tira o
+ * estreitamento (`if (x.type === "image") x.campoDeImagem`). Formato novo chega numa minor do SDK, com o ramo novo.
  * `InstagramGenericElement.type` é o `default_action.type`, que por ora tem um
  * formato só (`web_url`); o MCP já o trata como união.
  */
@@ -99,14 +101,17 @@ function violations(): { closedInResponse: string[]; openInInput: string[]; clos
   const checker = program.getTypeChecker();
   const src = path.join(ROOT, "src");
 
-  /** Se há o `(string & {})` que aceita valor novo; null se não é enum (nenhuma literal de string). */
+  /**
+   * Se há o `(string & {})` (ou o `(number & {})`) que aceita valor novo; null se
+   * não é enum (nenhuma literal de string ou de número).
+   */
   function shape(type: ts.Type): { open: boolean } | null {
     if (checker.isArrayType(type)) return shape(checker.getTypeArguments(type as ts.TypeReference)[0]!);
     let literal = false;
     let open = false;
     for (const part of type.isUnion() ? type.types : [type]) {
-      if (part.flags & ts.TypeFlags.StringLiteral) literal = true;
-      else if (part.isIntersection() && part.types.some((t) => t.flags & ts.TypeFlags.String)) open = true;
+      if (part.flags & (ts.TypeFlags.StringLiteral | ts.TypeFlags.NumberLiteral)) literal = true;
+      else if (part.isIntersection() && part.types.some((t) => t.flags & (ts.TypeFlags.String | ts.TypeFlags.Number))) open = true;
       else if (checker.isArrayType(part)) {
         // Campo opcional: `X[] | undefined`.
         const element = shape(part);
@@ -219,21 +224,22 @@ it("campo de enum aceita valor novo na resposta e só os conhecidos na entrada",
 /**
  * `"a" | "b" | string` vira `string` para o compilador: some a lista no
  * autocompletar, e a varredura acima não vê o campo. O aberto é
- * `(string & {})`. Um id com valor especial (`string | "unassigned"`) não é
+ * `(string & {})`; com números, `0 | 30 | number` vira `number`, e o aberto é
+ * `(number & {})`. Um id com valor especial (`string | "unassigned"`) não é
  * enum e fica de fora: só conta a união com duas ou mais literais.
  */
-it("enum aberto usa (string & {}), não | string", () => {
+it("enum aberto usa (string & {}) ou (number & {}), não | string ou | number", () => {
   const src = path.join(ROOT, "src");
   const found: string[] = [];
   for (const file of fs.readdirSync(src, { recursive: true, encoding: "utf8" })) {
     if (!file.endsWith(".ts")) continue;
     const source = ts.createSourceFile(file, fs.readFileSync(path.join(src, file), "utf8"), ts.ScriptTarget.Latest, true);
     const visit = (node: ts.Node): void => {
-      if (
+      const widened = (keyword: ts.SyntaxKind, isLiteral: (literal: ts.LiteralTypeNode["literal"]) => boolean) =>
         ts.isUnionTypeNode(node) &&
-        node.types.some((t) => t.kind === ts.SyntaxKind.StringKeyword) &&
-        node.types.filter((t) => ts.isLiteralTypeNode(t) && ts.isStringLiteral(t.literal)).length >= 2
-      ) {
+        node.types.some((t) => t.kind === keyword) &&
+        node.types.filter((t) => ts.isLiteralTypeNode(t) && isLiteral(t.literal)).length >= 2;
+      if (widened(ts.SyntaxKind.StringKeyword, ts.isStringLiteral) || widened(ts.SyntaxKind.NumberKeyword, ts.isNumericLiteral)) {
         found.push(`${file}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`);
       }
       ts.forEachChild(node, visit);

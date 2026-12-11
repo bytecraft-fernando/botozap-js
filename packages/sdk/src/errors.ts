@@ -18,8 +18,13 @@ export type SendFailureDetails = {
  * Toda falha de uma chamada do SDK. Da API, carrega o envelope de erro
  * `{ error: { code, message } }`, o status HTTP e os headers da resposta (úteis
  * num 429 para ler `Retry-After` / `X-RateLimit-*`; nenhum header do request,
- * que carrega a chave, entra aqui). Sem resposta HTTP (rede, cancelamento,
- * validação local), `status` é 0 e não há headers. Ramifique pelo `code`.
+ * que carrega a chave, entra aqui). Nas falhas que o próprio SDK cria (rede,
+ * cancelamento, validação local, resposta fora do formato), não há headers e
+ * `status` é 0, com três exceções: `invalid_credential` (401, credencial
+ * malformada, sem ir à API), `conversation_recipient_unavailable` (422,
+ * `conversations.reply` numa conversa cujo Contato não tem `wa_id` nem
+ * `phone`, sem enviar) e `upload_transport_error` quando o armazenamento recusa o arquivo de
+ * um upload da IA (com o status que ele devolveu). Ramifique pelo `code`.
  */
 export class BotoZapError extends Error {
   readonly code: string;
@@ -27,7 +32,11 @@ export class BotoZapError extends Error {
   readonly outcome?: SendFailureDetails["outcome"];
   readonly retry?: SendFailureDetails["retry"];
   readonly metaCode?: SendFailureDetails["metaCode"];
-  /** Headers da resposta HTTP. Ausente em erros sem resposta (status 0). */
+  /**
+   * Headers da resposta, só quando a API respondeu com erro, inclusive no
+   * `http_error`. Ausente nas outras falhas: rede, cancelamento, validação
+   * local, resposta fora do formato e recusa do armazenamento num upload.
+   */
   readonly headers?: Record<string, string>;
 
   constructor(
@@ -107,28 +116,36 @@ export function invalidRequest(message: string): BotoZapError {
  * (`phoneNumbers.getHistoryImport`/`setHistoryImport`):
  * `history_import_not_available` (404, número sem importação),
  * `history_import_locked` (409, a escolha já foi feita ou o prazo acabou).
- * Nas configurações do número, nas conversas antigas e na saúde
- * (`phoneNumbers.health`), o número do sandbox responde `not_found` (404) à
- * chave de produção, e a chave sandbox recebe `sandbox_forbidden` (403).
- * Template: `sandbox_not_supported` (422, editar template no sandbox). Recusa
- * da Meta no envio e no pedido de consentimento: `meta_error`, com o
- * código da Meta em {@link BotoZapError.metaCode} quando houver. Reenvio de
+ * Nas configurações do número, nas conversas antigas, na saúde
+ * (`phoneNumbers.health`), no rótulo e na remoção (`phoneNumbers.update` e
+ * `delete`), o número do sandbox responde `not_found` (404) à chave de
+ * produção, e a chave sandbox recebe `sandbox_forbidden` (403).
+ * Template: `sandbox_not_supported` (422, editar template no sandbox); no
+ * `templates.sync`, `reconnect_required` (409, a Meta recusou a autorização ou
+ * não deixa mais ler a conta: reconecte o número) e `meta_error` (502, outra
+ * falha da Meta). Recusa da Meta no envio e no pedido de consentimento:
+ * `meta_error`, com o código da Meta em {@link BotoZapError.metaCode} quando
+ * houver. Reenvio de
  * entrega (`webhookDeliveries.replay`): `delivery_not_replayable` (409, a
  * entrega não está `exhausted` nem `limited`), `forward_limit_reached` (409,
  * entrega `limited` e o limite de repasse do mês acabou),
  * `replay_rate_limited` (429, muitos reenvios seguidos).
  *
- * Do próprio SDK, sempre com `status` 0 (não houve resposta HTTP), exceto
- * `http_error` e `invalid_credential`: `network_error` (falha de rede, também
- * no meio da leitura da resposta), `timeout` (o `signal` do chamador venceu o
- * prazo, como `AbortSignal.timeout`; pode repetir), `aborted` (o `signal` do
- * chamador cancelou por outro motivo; não repita),
- * `malformed_response` (resposta fora do formato que o método espera),
+ * Do próprio SDK, com `status` 0 salvo onde se diz outro: `network_error`
+ * (falha de rede, também no meio da leitura da resposta), `timeout` (o
+ * `signal` do chamador venceu o prazo, como `AbortSignal.timeout`; pode
+ * repetir), `aborted` (o `signal` do chamador cancelou por outro motivo; não
+ * repita), `malformed_response` (resposta fora do formato que o método espera),
  * `http_error` (resposta de erro sem o envelope `{ error }`, com o status
  * HTTP), `invalid_request` (parâmetro recusado antes de chamar a API; da API,
- * vem com o status HTTP), `invalid_credential` (status 401, a chave ou o token
- * vazio ou com espaço), `access_token_error` (o provider de `accessToken`
- * falhou), `invalid_upload_url` e `upload_transport_error` (upload direto da IA).
+ * vem com o status HTTP), `invalid_credential` (status 401, sem ir à API: a
+ * chave ou o token com espaço ou com vírgula, ou o token vazio que o provider de
+ * `accessToken` devolve), `access_token_error` (o provider de `accessToken`
+ * falhou), `invalid_upload_url` e `upload_transport_error` (upload direto da IA;
+ * com o status do armazenamento quando ele recusa o arquivo). O
+ * `conversations.reply` também falha sem enviar, com
+ * `conversation_recipient_unavailable` (422), quando o Contato da conversa não
+ * tem `wa_id` (o telefone, o BSUID ou, no Instagram, o IGSID) nem `phone`.
  */
 export type BotoZapErrorCode =
   | "network_error"

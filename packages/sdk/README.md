@@ -22,9 +22,27 @@ responde `201` com `sandbox: true` e `wamid.sandbox.<...>`, e os eventos
 simulados percorrem o pipeline real (webhook assinado com retry). Números
 mágicos: `+5500000000001` (sent→delivered→read, janela de 24h sempre aberta),
 `+5500000000002` (falha `131026`), `+5500000000003` (delivered + resposta
-inbound que abre a janela real). A chave sandbox só acessa `POST /messages`,
-`GET /messages`, `GET /messages/:id` e `GET /events` — as demais rotas respondem
-`403 sandbox_forbidden`.
+inbound que abre a janela real).
+
+A chave sandbox só vê os dados do sandbox, e usa:
+
+- mensagens: os envios, `messages.list`, `messages.get`, `media.get` e
+  `events.list`;
+- conversas: `conversations.list`, `get`, `update`, `markRead`, `reply` e as
+  atribuições, as ferramentas do inbox (`inbox.get` e `inbox.mutate`) e a lista
+  de contatos (`contacts.list`);
+- templates: `templates.list`, `get`, `create` e `update` (marcar os botões de
+  saída vale; editar o conteúdo responde `422 sandbox_not_supported`);
+- números e Contas de canal: `phoneNumbers.list`, `phoneNumbers.get`,
+  `channelAccounts.list` e `channelAccounts.get`, que só acham os do sandbox;
+- Regras de comentário e de mensagem do Instagram;
+- CRM: `opportunities`, `demands`, `radar.list` e `radar.stageRules`;
+- `me.get`.
+
+O resto responde `403 sandbox_forbidden`. Com a chave de produção, o número do
+sandbox não aparece: `phoneNumbers.get`, `update`, `delete`, `health`, as
+configurações do número, as conversas antigas e a reinscrição respondem
+`404 not_found`, como a um número que não existe.
 
 ## Garantias de entrega (leia antes de ir a produção)
 
@@ -66,6 +84,14 @@ Meta em `external_id`. Para correlacionar envios de qualquer canal, use
 `result.external_id ?? result.wamid`.
 
 A conta é derivada da chave de API. Você nunca passa um id de conta: o isolamento multi-tenant é garantido no servidor.
+
+## Primeiro envio pelo seu número
+
+O exemplo acima manda texto para um contato que escreveu para o seu número nas últimas 24 horas.
+O caminho inteiro, do número conectado à mensagem entregue, está no guia
+[Primeiro envio pela API](https://botozap.com.br/docs/quickstart/negocio?utm_source=github&utm_medium=referral&utm_campaign=guia-primeiro-envio-api-r1&utm_content=readme-sdk):
+chave de produção, envio por template para quem não escreveu e os erros mais comuns do primeiro
+envio. Funciona no plano Free.
 
 ## Mensagens
 
@@ -351,8 +377,9 @@ console.log(meta.total_count, meta.total_pages);
 Campo de enum da resposta (`status`, `channel`, `provider`…) aceita valor novo
 além dos conhecidos: a API pode acrescentar um sem esperar versão do SDK. O tipo
 com nome (`ConsentState`) é a lista conhecida, e o campo da resposta é
-`ConsentState | (string & {})`; trate o caso desconhecido num `default`. Na
-entrada vale só a lista conhecida.
+`ConsentState | (string & {})`; trate o caso desconhecido num `default`. O
+enum de números segue a mesma regra: a janela das conversas antigas é
+`HistoryImportWindowDays | (number & {})`. Na entrada vale só a lista conhecida.
 
 ## Tratamento de erro
 
@@ -380,13 +407,23 @@ cancelado por outro motivo; não repita),
 nem `file_id`) e `malformed_response` (resposta fora do formato que o método
 espera). Ramifique pelo `code`, nunca pela `message`. Opção inválida no
 construtor, como uma `baseUrl` que não é URL http(s), lança `Error` comum na
-criação do cliente. A exceção ao `status` 0 é a credencial malformada: a chave
-ou o token com espaço ou com vírgula, e o token vazio que o provider de
-`accessToken` devolve, passam pelo construtor, e a chamada falha sem ir à API,
-com `invalid_credential` e `status` 401, o mesmo da credencial que a API recusa,
-sem `headers`.
+criação do cliente.
 
-Quando houve resposta HTTP (`status > 0`), o erro expõe também `err.headers` (os headers da resposta). Útil num `429`, para ler `Retry-After` / `X-RateLimit-*` e decidir quando reenviar:
+Três falhas que não são resposta da API saem com `status` diferente de 0:
+
+- a credencial malformada: a chave ou o token com espaço ou com vírgula, e o
+  token vazio que o provider de `accessToken` devolve, passam pelo construtor, e
+  a chamada falha sem ir à API, com `invalid_credential` e `status` 401, o mesmo
+  da credencial que a API recusa;
+- `conversations.reply` numa conversa cujo Contato não tem `wa_id` nem `phone`
+  (o `wa_id` é o telefone, o BSUID ou, no Instagram, o IGSID): o SDK lê a
+  conversa e falha sem enviar, com `conversation_recipient_unavailable` e
+  `status` 422;
+- o arquivo que o armazenamento recusa num upload da IA (`ai.files.upload`,
+  `ai.knowledge.upload` e `ai.skills.importZip`): `upload_transport_error`, com
+  o status que o armazenamento devolveu.
+
+Quando a API respondeu com erro, e só nesse caso, o erro expõe também `err.headers` (os headers da resposta). Útil num `429`, para ler `Retry-After` / `X-RateLimit-*` e decidir quando reenviar:
 
 ```ts
 catch (err) {

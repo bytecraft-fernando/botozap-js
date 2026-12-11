@@ -39,10 +39,15 @@ Cursor e Codex usam o mesmo shape (`command`/`args`/`env`).
 
 ## 3. O que uma chave sandbox pode fazer
 
-O sandbox tem allow-list no servidor: só as operações de **mensagens**
-funcionam (`send_message`, `send_media_message`, `list_messages`, `get_message`). Qualquer outra
-tool responde `403 sandbox_forbidden` — comportamento esperado, imposto pela
-API, não pelo MCP.
+A chave sandbox só vê os dados do sandbox, e o servidor tem uma lista do que ela
+pode usar: mensagens (`send_message`, `send_media_message`, `list_messages`,
+`get_message`), conversas, a lista de contatos, templates, os números e as Contas
+de canal do sandbox, as Regras do Instagram, oportunidades, demandas e a leitura
+do Radar. O catálogo do MCP traz só essas ferramentas; a lista completa está em
+[Chaves de sandbox](../../packages/mcp/README.md#chaves-de-sandbox), no README do
+pacote. O resto, como clientes, webhooks e as configurações do número, fica fora:
+a API recusa a chave sandbox com `403 sandbox_forbidden`, e o MCP nem mostra a
+ferramenta.
 
 Números mágicos para testar `send_message`:
 
