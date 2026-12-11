@@ -11,7 +11,8 @@ serviço e o app que roda o MCP). A lista completa do que os pacotes expõem hoj
 
 ## Resumo
 
-- Dentro da 1.x, atualizar não exige mudar código que segue o contrato descrito aqui.
+- Dentro da 1.x, atualizar não exige mudar código que segue o contrato descrito aqui, exceto a
+  correção de tipo descrita nas [regras do SDK](#sdk-botozapsdk).
 - Patch corrige, minor acrescenta, major quebra. Quebra, só numa 2.0.
 - Node: as linhas LTS dentro do suporte oficial. Em dezembro de 2026, 22 (a partir da 22.12),
   24 e 26.
@@ -38,9 +39,12 @@ de cada série usa, durante toda a série atual e por 12 meses depois da major s
 API a qualquer momento, e os pacotes de uma série tratam isso sem quebrar (veja
 [Valores novos nas respostas](#valores-novos-nas-respostas)).
 
-O MCP remoto do BotoZap roda sempre a série atual, e quem o usa não escolhe versão. Por isso uma
-2.0 só chega ao remoto depois do prazo de [descontinuação](#descontinuação): o que sai foi
-anunciado pelo menos 6 meses antes.
+O MCP remoto do BotoZap roda sempre a série atual, e quem o usa não escolhe versão. Ele passa
+para a 2.0 junto com o pacote e não recebe as correções da 1.x. O que a 2.0 remove foi
+descontinuado pelo menos 6 meses antes, com o aviso de sempre (veja
+[Descontinuação](#descontinuação)). Uma quebra que não é remoção, como mudar o formato da
+paginação, não passa por descontinuação: ela aparece no CHANGELOG da 2.0. Quem precisa ficar na
+1.x roda o `@botozap/mcp` na própria máquina, com a versão fixada.
 
 ### Entrega de eventos e envios
 
@@ -85,9 +89,16 @@ Faz parte do contrato:
   lista por página `{ data, meta }` e o recibo direto de `messages.send` e afins.
 - O comportamento nos erros. Opção inválida no construtor lança `Error` comum, na criação do
   cliente. Depois disso, toda falha de uma chamada sai como `BotoZapError`, inclusive validação
-  local dos parâmetros, cancelamento e erro do provider de `accessToken`. Falha de rede, mesmo
-  no meio da leitura da resposta, tem `code: "network_error"` e `status: 0`; resposta fora do
-  formato que o método espera tem `code: "malformed_response"`.
+  local dos parâmetros (`code: "invalid_request"`, `status: 0`) e erro do provider de
+  `accessToken` (`code: "access_token_error"`, `status: 0`). Falha de rede, mesmo no meio da
+  leitura da resposta, tem `code: "network_error"` e `status: 0`; o `signal` cancelado tem
+  `code: "aborted"`, e o que venceu o prazo (`AbortSignal.timeout`), `code: "timeout"`, os dois
+  com `status: 0`; resposta fora do formato que o método espera tem
+  `code: "malformed_response"`. A exceção é o erro lançado pelo seu próprio callback
+  (`onUploadPrepared` em `client.ai.files.upload`, `client.ai.knowledge.upload` e
+  `client.ai.skills.importZip`): ele interrompe a chamada e chega como você o lançou. Nesses três
+  uploads, a falha ao mandar o arquivo para o armazenamento tem `code: "upload_transport_error"`
+  em vez de `network_error`.
 - O `AbortSignal` em `signal`, aceito por `events.list` e `client.request()`, cancela a
   requisição.
 - `client.request()`, para chamar uma rota da API que ainda não tem método. Erro HTTP e
@@ -98,7 +109,7 @@ Fica fora do contrato:
 
 - Caminhos internos do pacote (`@botozap/sdk/dist/...`) e o que estiver marcado `@internal`.
 - Criar à mão as classes de recurso exportadas (`new Calendar(client)`, por exemplo). Elas são
-  exportadas para tipar; use os recursos que o `BotoZap` já monta.
+  exportadas para tipar e para `instanceof`; use os recursos que o `BotoZap` já monta.
 - O texto de `message` nos erros. Ramifique por `code`, nunca pela mensagem.
 
 Regras para os tipos:
@@ -133,12 +144,16 @@ Faz parte do contrato:
   `rate_limit` quando houver. Erro sem resposta HTTP tem `status: 0`. Erro de uso, encontrado
   antes de executar (flag desconhecida, argumento faltando), sai em texto.
 - Com `-o json`, o stdout traz só o JSON do resultado, e o stderr só o JSON do erro, quando
-  houver. Nenhum aviso (de descontinuação ou qualquer outro) sai em texto nesse modo. A única
-  exceção é o erro de uso, descrito acima.
+  houver. Nenhum aviso (de descontinuação ou qualquer outro) sai em texto nesse modo. São três
+  as exceções: o erro de uso, descrito acima; `--help` e `--version`, que imprimem texto; e a
+  pergunta feita num terminal (a confirmação de um comando que apaga, sem `--yes`, e a chave no
+  `botozap login`), que sai em texto no stderr porque alguém precisa lê-la para responder. Fora
+  de um terminal, a CLI não pergunta nada.
 - O código de saída: `0` no sucesso e `1` em qualquer falha.
 - A chave de API nunca aparece na saída; `botozap config get` mostra a chave mascarada.
 - A confirmação de comandos que apagam: o que hoje pede confirmação continua pedindo, `--yes`
-  confirma sem perguntar e, fora de um terminal, a falta de `--yes` recusa a operação.
+  confirma sem perguntar e, fora de um terminal, a falta de `--yes` recusa a operação. No
+  terminal, `sim` confirma; outra resposta, ou o fim da entrada (Ctrl+D), recusa, com código `1`.
 
 Fica fora do contrato a **saída para leitura humana**, que é o padrão (`-o human`): tabelas,
 colunas, cores, textos, rodapés de paginação, ajuda (`--help`) e mensagens de progresso. Ela
@@ -164,9 +179,11 @@ Faz parte do contrato:
   em `structuredContent`.
 - O resource de Eventos: o template `botozap://events{?after,limit}`, a assinatura por
   `resources/subscribe` e o aviso `notifications/resources/updated`.
-- As versões do protocolo MCP aceitas hoje, que são as do SDK oficial do MCP: `2025-11-25`,
-  `2025-06-18`, `2025-03-26` e `2024-11-05`, mais a `2024-10-07`, anterior à primeira revisão
-  publicada da especificação.
+- As versões do protocolo MCP que o SDK oficial do MCP instalado junto aceita
+  (`@modelcontextprotocol/sdk`, na faixa `^1`). Hoje são cinco: `2025-11-25`, `2025-06-18`,
+  `2025-03-26`, `2024-11-05` e `2024-10-07`, esta anterior à primeira revisão publicada da
+  especificação. Uma minor do SDK oficial pode tirar uma versão sem versão nova do
+  `@botozap/mcp`.
 - Com a mesma credencial e os mesmos escopos, uma ferramenta que aparece no catálogo continua
   aparecendo em toda a 1.x.
 
@@ -194,8 +211,17 @@ Vale para os três pacotes. Campos de enum nas respostas (`status`, `kind`, `out
 erro e afins) podem ganhar valores numa minor, ou direto pela API, sem versão nova dos pacotes.
 Trate o valor desconhecido: um `default` no `switch`, um texto genérico na tela.
 
-- No SDK, essas uniões aceitam qualquer `string` além dos valores conhecidos, como já fazem
-  `BotoZapErrorCode` e `MessageStatus`, para o compilador não prometer uma lista fechada.
+- No SDK, todo campo de enum de uma resposta aceita qualquer `string` além dos valores
+  conhecidos (`ConsentState | (string & {})`), como já fazem `BotoZapErrorCode` e
+  `MessageStatus`, para o compilador não prometer uma lista fechada. O tipo com nome
+  (`ConsentState`) é a lista conhecida, e é ela que a entrada aceita: abrir uma entrada numa
+  minor não quebra ninguém, fechá-la quebraria. Ficam fechados na resposta, de propósito:
+  - o campo que escolhe o formato do objeto numa união (como `JourneyCatalogTrigger.kind`),
+    para o estreitamento por `if (x.kind === …)` funcionar. O formato novo chega numa minor do
+    SDK, com o ramo novo; até lá, a API pode mandá-lo, então trate o caso desconhecido também
+    nesses campos;
+  - `outcome` e `retry` do `BotoZapError`, que decidem se repetir um envio é seguro: valor que o
+    SDK não conhece chega como `undefined`, e se trata como `unknown`.
 - Na CLI, o JSON repassa o valor que a API mandou.
 - No MCP, a saída das ferramentas aceita o valor novo em vez de responder com erro.
 
@@ -226,8 +252,9 @@ Acrescenta sem quebrar.
 - CLI: comando novo (como `botozap numbers sync`), flag opcional nova, campo novo no JSON.
 - MCP: ferramenta nova (como `sync_phone_numbers`), argumento opcional novo, campo novo na
   saída, resource novo, versão nova do protocolo.
-- MCP: deixa de aceitar uma versão do protocolo que a especificação ou o SDK oficial do MCP
-  abandonou, com 60 dias de aviso.
+- MCP: deixa de aceitar uma versão do protocolo que a especificação abandonou, com 60 dias de
+  aviso. Quando é o SDK oficial do MCP que tira a versão, ela sai sem aviso nosso (veja o
+  [contrato do MCP](#mcp-botozapmcp)).
 - Todos: algo passa a ser descontinuado e continua funcionando (veja
   [Descontinuação](#descontinuação)); uma linha nova do Node entra; uma linha que chegou ao fim
   do suporte oficial sai (veja [Runtimes](#runtimes)).
@@ -261,8 +288,8 @@ Estas mudanças podem sair numa patch ou minor, sempre com o motivo no CHANGELOG
 - **Meta.** Quando a Meta tira um recurso do ar, a API passa a responder com erro documentado,
   e o método e a ferramenta continuam existindo até a próxima major. Um campo que perde o dado
   continua na resposta, passa a vir `null` e é descontinuado. Se o tipo não aceitava `null`,
-  passa a aceitar nessa mesma versão. É a única mudança de tipo de resposta fora de uma major,
-  porque a alternativa seria o dado sumir sem aviso.
+  passa a aceitar nessa mesma versão. É a única mudança na resposta da API que muda um tipo fora
+  de uma major, porque a alternativa seria o dado sumir sem aviso.
 
 ## Runtimes
 
@@ -287,7 +314,8 @@ Em 10/12/2026:
   CHANGELOG e no README pelo menos 60 dias antes. A saída acontece nos três pacotes ao mesmo
   tempo. Exemplo: o Node 22 sai de suporte em 30/04/2027; a primeira minor depois dessa data
   pode exigir o Node 24. Quem precisa continuar no 22 fixa no lockfile a versão dos três
-  pacotes, inclusive o SDK que a CLI e o MCP trazem, porque eles aceitam qualquer SDK `^1`.
+  pacotes, inclusive o SDK que a CLI e o MCP trazem, porque eles aceitam qualquer SDK `^1` (com
+  `npx`, veja [Versões entre os pacotes](#versões-entre-os-pacotes)).
 - Deixar uma linha que ainda tem suporte oficial, só numa major.
 - Bun, Deno, navegador e runtimes de borda não são testados. O SDK só depende de `fetch` e
   aceita um `fetch` injetado, mas isso não é garantia.
@@ -335,12 +363,20 @@ pelo menos 6 meses depois do aviso.
 - CLI e MCP dependem do SDK por faixa compatível (`^1.x`) e recebem as correções do SDK sem
   esperar uma versão própria. Para isso funcionar, CLI e MCP usam só o contrato público do SDK,
   nunca o que é `@internal`.
+- Os comandos `ai` da CLI e as ferramentas de IA do MCP são montados a partir do catálogo de
+  operações do SDK instalado (`AI_OPERATIONS`). Por isso eles podem crescer com uma minor do
+  SDK, sem versão própria da CLI e do MCP. Uma operação ou um tipo de campo que o MCP não conhece
+  fica de fora, com aviso, e não derruba o servidor.
+- Para fixar tudo, fixe os três pacotes no lockfile. O `npx @botozap/mcp@1.2.0` não usa lockfile
+  e resolve o SDK mais novo da série: para fixar, instale o MCP num projeto com lockfile (com
+  `overrides` para o SDK, se precisar) e aponte o app para o `node_modules/.bin/botozap-mcp`
+  desse projeto.
 - O número dos pacotes não acompanha a versão da API. A API é a `/api/v1` e evolui como
   descrito em [Três coisas diferentes](#três-coisas-diferentes).
 
 ## Quando uma atualização quebrar
 
 Se uma atualização dentro da 1.x quebrou uma integração que segue este contrato, o defeito é
-nosso. Abra uma [issue](https://github.com/bytecraft-fernando/botozap-js/issues) com a versão
-anterior e a nova (nunca inclua a chave de API). A correção sai numa patch que devolve o
-comportamento anterior.
+nosso, exceto a correção de tipo descrita nas [regras do SDK](#sdk-botozapsdk). Abra uma
+[issue](https://github.com/bytecraft-fernando/botozap-js/issues) com a versão anterior e a nova
+(nunca inclua a chave de API). A correção sai numa patch que devolve o comportamento anterior.
