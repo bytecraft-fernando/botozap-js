@@ -238,6 +238,14 @@ describe("as regras da comparação", () => {
     expect(quebrasDeEntrada(objeto({}), { ...objeto({}), patternProperties: { "^x": texto } })).toEqual([
       "$: patternProperties mudou sem prova de compatibilidade",
     ]);
+    const anulavel = { anyOf: [texto, { type: "null" }] };
+    expect(quebrasDeEntrada(anulavel, { ...anulavel, minLength: 5 })).toEqual([
+      "$: minLength ao lado da união mudou sem prova de compatibilidade",
+    ]);
+    expect(quebrasDeEntrada({ anyOf: [texto] }, { anyOf: [texto], not: { const: "x" } })).toEqual([
+      "$: not ao lado da união mudou sem prova de compatibilidade",
+    ]);
+    expect(quebrasDeEntrada({ ...anulavel, description: "antes" }, { ...anulavel, description: "depois" })).toEqual([]);
   });
 
   it("saída: recusa campo que sai, tipo trocado, null novo, valor de enum que sai e obrigatório que vira opcional", () => {

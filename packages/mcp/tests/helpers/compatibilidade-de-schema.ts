@@ -82,6 +82,15 @@ function entrada(antes: Schema, depois: Schema, contexto: Contexto, caminho: str
         if (a.anyOf) quebras.push(...entrada(irmaos(a), irmaos(b), contexto, caminho, profundidade + 1));
         else quebra("restrição nova ao lado da união");
       }
+      // As outras palavras-chave ao lado da união (`minLength`, `pattern`, `allOf`, `not`...) só passam iguais.
+      if (b.anyOf) {
+        for (const chave of Object.keys(b)) {
+          if (FORA_DA_RESTRICAO.has(chave) || IRMAOS_DA_UNIAO.includes(chave)) continue;
+          if (JSON.stringify(a[chave]) !== JSON.stringify(b[chave])) {
+            quebra(`${chave} ao lado da união mudou sem prova de compatibilidade`);
+          }
+        }
+      }
       return quebras;
     }
     const tiposAntes = tipos(a);
@@ -155,6 +164,9 @@ const SEM_PROVA = [
   "unevaluatedProperties",
   "unevaluatedItems",
 ];
+
+/** Palavras-chave que não restringem o valor: descrição, exemplos e a própria união. */
+const FORA_DA_RESTRICAO = new Set(["anyOf", "description", "title", "default", "examples", "$comment", "$schema", "$id"]);
 
 /** Restrições que valem para todos os ramos quando ficam ao lado de uma união. */
 const IRMAOS_DA_UNIAO = ["type", "enum", "const", "properties", "required", "additionalProperties", "items"];
