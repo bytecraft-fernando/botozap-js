@@ -3,10 +3,24 @@
  * (`POST /v1/phone_numbers/sync`).
  */
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
-import { BotoZap, BotoZapError, type PhoneNumberSyncResult, type SyncPhoneNumbersParams } from "../src/index.js";
+import {
+  BotoZap,
+  BotoZapError,
+  type PhoneNumberSyncFailure,
+  type PhoneNumberSyncResult,
+  type SyncPhoneNumbersParams,
+} from "../src/index.js";
 
 const CUSTOMER = "c1000000-0000-4000-8000-0000000000c1";
-const RESULT: PhoneNumberSyncResult = { connections: 2, synced: 1, failed: 1, updated: 3 };
+const CONNECTION = "c2000000-0000-4000-8000-0000000000c2";
+const RESULT: PhoneNumberSyncResult = { connections: 2, synced: 2, failed: 0, updated: 3, failures: [] };
+const FAILURE: PhoneNumberSyncFailure = {
+  waba_connection_id: CONNECTION,
+  customer_id: CUSTOMER,
+  code: "reconnect_required",
+  message: "O BotoZap não tem mais acesso aos números na Meta. Reconecte em Canais.",
+};
+const PARTIAL: PhoneNumberSyncResult = { connections: 2, synced: 1, failed: 1, updated: 1, failures: [FAILURE] };
 
 function setup(response: () => Response) {
   const fetch = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => response());
@@ -34,6 +48,29 @@ describe("phoneNumbers.sync", () => {
     await client.phoneNumbers.sync({ customer_id: CUSTOMER });
     expect(call().body).toEqual({ customer_id: CUSTOMER });
     expectTypeOf<SyncPhoneNumbersParams>().toEqualTypeOf<{ customer_id?: string }>();
+  });
+
+  // Resposta parcial (botozap#2173): continua 200, e failures diz qual conexão falhou e por quê.
+  it("resposta parcial: failures traz a conexão, o Cliente, o código e a mensagem", async () => {
+    const { client } = setup(() => Response.json({ data: PARTIAL }));
+    const result = await client.phoneNumbers.sync();
+    expect(result).toEqual(PARTIAL);
+    expect(result.failed).toBe(result.failures.length);
+    expectTypeOf(result.failures).toEqualTypeOf<PhoneNumberSyncFailure[]>();
+  });
+
+  it("o code da falha é a lista conhecida aberta: um código novo da API não quebra a compilação", async () => {
+    const novo = { ...FAILURE, code: "meta_rate_limited" };
+    const { client } = setup(() => Response.json({ data: { ...PARTIAL, failures: [novo] } }));
+    const [failure] = (await client.phoneNumbers.sync()).failures;
+    expect(failure?.code).toBe("meta_rate_limited");
+    expectTypeOf<PhoneNumberSyncFailure["code"]>().toEqualTypeOf<"reconnect_required" | "meta_error" | (string & {})>();
+    expectTypeOf<PhoneNumberSyncFailure>().toEqualTypeOf<{
+      waba_connection_id: string;
+      customer_id: string;
+      code: "reconnect_required" | "meta_error" | (string & {});
+      message: string;
+    }>();
   });
 
   // Todas as falhas por acesso (sem autorização, 190, 100/33 ou 404): 409; alguma por outro erro da Meta: 502 (botozap#2075).
