@@ -1452,7 +1452,7 @@ function readBodyBytes(request: IncomingMessage): Promise<Buffer | undefined> {
     request.on("data", (chunk: Buffer) => {
       size += chunk.length;
       if (size > MAX_BODY_BYTES) {
-        // O que já foi lido não serve mais: a memória volta antes do fim do corpo.
+        // O que já foi lido não serve mais: sai antes do fim do corpo.
         chunks.length = 0;
         resolve(undefined);
       } else {
