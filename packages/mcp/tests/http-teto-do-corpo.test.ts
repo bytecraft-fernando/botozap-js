@@ -7,6 +7,7 @@
  * da sessão nova é recusado antes do transporte, e o texto de erro da resposta a
  * um `POST` tem teto.
  */
+import { Agent, request as httpRequest } from "node:http";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MAX_BODY_ELEMENTS, startStreamableHttpServer } from "../src/http.js";
 import { MAX_TOOL_INPUT_ELEMENTS } from "../src/server.js";
@@ -25,6 +26,7 @@ const REFUSAL = {
 const openServers: Array<{ close(): Promise<void> }> = [];
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await Promise.allSettled(openServers.splice(0).map((server) => server.close()));
 });
 
@@ -48,16 +50,49 @@ async function startRemote(identity: object = fullAccessIdentity) {
   return { remote, api };
 }
 
+function headers(session?: string): Record<string, string> {
+  return {
+    Authorization: `Bearer ${TOKEN}`,
+    "Content-Type": "application/json",
+    Accept: "application/json, text/event-stream",
+    ...(session ? { "Mcp-Session-Id": session, "Mcp-Protocol-Version": PROTOCOL_VERSION } : {}),
+  };
+}
+
 function post(url: URL, body: string, session?: string): Promise<Response> {
-  return fetch(url, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${TOKEN}`,
-      "Content-Type": "application/json",
-      Accept: "application/json, text/event-stream",
-      ...(session ? { "Mcp-Session-Id": session, "Mcp-Protocol-Version": PROTOCOL_VERSION } : {}),
-    },
-    body,
+  return fetch(url, { method: "POST", headers: headers(session), body });
+}
+
+type BodyMode = "Content-Length" | "chunked";
+
+/**
+ * `POST` pelo `http.request`, no agente dado: com o `Content-Length` do corpo ou
+ * chunked. `sent` manda só o começo do corpo, sem terminar o envio.
+ */
+function rawPost(
+  agent: Agent,
+  url: URL,
+  body: string,
+  mode: BodyMode,
+  { session, sent }: { session?: string; sent?: string } = {},
+): Promise<{ status: number; reused: boolean; text: string }> {
+  return new Promise((resolve, reject) => {
+    const framing = mode === "chunked" ? { "Transfer-Encoding": "chunked" } : { "Content-Length": String(Buffer.byteLength(body)) };
+    const request = httpRequest(url, { method: "POST", agent, headers: { ...headers(session), ...framing } }, (response) => {
+      let text = "";
+      const read = () => {
+        response.setEncoding("utf8");
+        response.on("data", (chunk: string) => (text += chunk));
+        response.on("end", () => resolve({ status: response.statusCode!, reused: request.reusedSocket, text }));
+      };
+      // O agente do Node só devolve o socket ao pool se o envio terminou antes
+      // do fim da resposta: a leitura espera o envio, e o reuso depende só do servidor.
+      if (sent !== undefined || request.writableFinished) read();
+      else request.once("finish", read);
+    });
+    request.on("error", reject);
+    if (sent !== undefined) request.write(sent);
+    else request.end(body);
   });
 }
 
@@ -189,25 +224,63 @@ describe("teto de bytes do corpo", () => {
     const body = initialize();
     return body + " ".repeat(size - Buffer.byteLength(body));
   };
+  const keepAlive = () => new Agent({ keepAlive: true, maxSockets: 1 });
 
-  it("acima de 1 MiB responde 413, e não erro interno, na sessão nova e na aberta", async () => {
+  it.each<BodyMode>(["Content-Length", "chunked"])("acima de 1 MiB responde 413, e não erro interno, na sessão nova e na aberta (%s)", async (mode) => {
     const { remote, api } = await startRemote();
-    await expectRefused(await post(remote.url, padded(MAX_BODY_BYTES + 1)));
+    const agent = keepAlive();
+    for (const size of [MAX_BODY_BYTES + 1, 4 * MAX_BODY_BYTES]) {
+      const refused = await rawPost(agent, remote.url, padded(size), mode);
+      expect(refused.status).toBe(413);
+      expect(JSON.parse(refused.text)).toEqual(REFUSAL);
+    }
     expect(api).not.toHaveBeenCalled();
-    // Bem acima do teto, o cliente ainda recebe o 413 e a conexão segue.
-    await expectRefused(await post(remote.url, padded(4 * MAX_BODY_BYTES)));
 
     const session = await openSession(remote.url);
-    await expectRefused(await post(remote.url, padded(MAX_BODY_BYTES + 1), session));
+    const refused = await rawPost(agent, remote.url, padded(MAX_BODY_BYTES + 1), mode, { session });
+    expect(refused.status).toBe(413);
+    agent.destroy();
     await expectServing(remote.url);
   });
 
-  it("com exatamente 1 MiB, o corpo segue aceito", async () => {
+  it.each<BodyMode>(["Content-Length", "chunked"])("com exatamente 1 MiB, o corpo segue aceito (%s)", async (mode) => {
     const { remote } = await startRemote();
-    const response = await post(remote.url, padded(MAX_BODY_BYTES));
-    await response.text();
-    expect(response.status).toBe(200);
-    expect(response.headers.get("mcp-session-id")).toBeTruthy();
+    const agent = keepAlive();
+    const accepted = await rawPost(agent, remote.url, padded(MAX_BODY_BYTES), mode);
+    agent.destroy();
+    expect(accepted.status).toBe(200);
+    expect(accepted.text).toContain('"protocolVersion"');
+  });
+
+  it.each<BodyMode>(["Content-Length", "chunked"])("o 413 não fecha a conexão: o pedido seguinte vai pelo mesmo socket e é atendido (%s)", async (mode) => {
+    const { remote } = await startRemote();
+    const agent = keepAlive();
+    const refused = await rawPost(agent, remote.url, padded(4 * MAX_BODY_BYTES), mode);
+    expect(refused.status).toBe(413);
+    const next = await rawPost(agent, remote.url, initialize(), mode);
+    agent.destroy();
+    expect(next).toMatchObject({ status: 200, reused: true });
+  });
+
+  it("o Content-Length acima de 1 MiB recebe 413 antes de o corpo chegar", async () => {
+    const { remote } = await startRemote();
+    const agent = keepAlive();
+    const refused = await rawPost(agent, remote.url, padded(4 * MAX_BODY_BYTES), "Content-Length", { sent: initialize() });
+    agent.destroy();
+    expect(refused.status).toBe(413);
+    expect(JSON.parse(refused.text)).toEqual(REFUSAL);
+  });
+
+  it("no estouro do corpo chunked, o que já foi lido é solto: o fim do envio não junta os pedaços", async () => {
+    const { remote } = await startRemote();
+    const concat = vi.spyOn(Buffer, "concat");
+    const agent = keepAlive();
+    expect((await rawPost(agent, remote.url, padded(4 * MAX_BODY_BYTES), "chunked")).status).toBe(413);
+    // O pedido seguinte no mesmo socket só é lido depois do fim do anterior.
+    expect((await rawPost(agent, remote.url, initialize(), "chunked")).reused).toBe(true);
+    agent.destroy();
+    const joined = concat.mock.calls.map(([list]) => list.reduce((total, part) => total + part.length, 0));
+    expect(Math.max(...joined)).toBeLessThan(MAX_BODY_BYTES / 2);
   });
 });
 

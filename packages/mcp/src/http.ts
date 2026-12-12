@@ -1435,20 +1435,29 @@ async function readJsonBody(request: IncomingMessage): Promise<unknown> {
 }
 
 /**
- * Os bytes do corpo, ou `undefined` assim que passam de `MAX_BODY_BYTES`. O resto
- * do corpo segue lido e descartado, sem fechar a conexão: assim o cliente recebe
- * o `413`, e não a conexão derrubada no meio do envio. O `finished` também vê o
- * pedido que o cliente abandonou antes da leitura, como durante a validação da
- * credencial: a leitura falha em vez de esperar para sempre.
+ * Os bytes do corpo, ou `undefined` quando passam de `MAX_BODY_BYTES`: o
+ * `Content-Length` declarado acima do teto recusa antes da leitura, e o corpo sem
+ * ele (chunked) recusa assim que a leitura passa do teto. O resto do corpo segue
+ * lido e descartado, sem fechar a conexão: assim o cliente recebe o `413`, e não a
+ * conexão fechada no meio do envio. O `finished` também vê o pedido que o cliente
+ * abandonou antes da leitura, como durante a validação da credencial: a leitura
+ * falha em vez de esperar para sempre.
  */
 function readBodyBytes(request: IncomingMessage): Promise<Buffer | undefined> {
   return new Promise((resolve, reject) => {
+    // Sem ninguém lendo, o Node descarta o corpo depois da resposta.
+    if (Number(request.headers["content-length"]) > MAX_BODY_BYTES) return resolve(undefined);
     const chunks: Buffer[] = [];
     let size = 0;
     request.on("data", (chunk: Buffer) => {
       size += chunk.length;
-      if (size > MAX_BODY_BYTES) resolve(undefined);
-      else chunks.push(chunk);
+      if (size > MAX_BODY_BYTES) {
+        // O que já foi lido não serve mais: a memória volta antes do fim do corpo.
+        chunks.length = 0;
+        resolve(undefined);
+      } else {
+        chunks.push(chunk);
+      }
     });
     finished(request, (error) => (error ? reject(error) : resolve(Buffer.concat(chunks))));
   });
