@@ -331,16 +331,38 @@ export interface SyncPhoneNumbersParams {
   customer_id?: string;
 }
 
+/**
+ * Conexão que não sincronizou em `phoneNumbers.sync()`, com o motivo.
+ * `code`: `reconnect_required` (reconecte o número em Configurações › Canais,
+ * ou mande ao Cliente um link de setup com `customers.createSetupLink`) ou
+ * `meta_error` (a Meta falhou: sincronize de novo depois). Um código que o SDK
+ * ainda não conhece pode chegar: trate como falha genérica e mostre `message`.
+ */
+export interface PhoneNumberSyncFailure {
+  /** A conexão que falhou: o mesmo `waba_connection_id` de `phoneNumbers.list`. */
+  waba_connection_id: string;
+  /** O Cliente da conexão: o mesmo `customer_id` de `phoneNumbers.list`. */
+  customer_id: string;
+  code: "reconnect_required" | "meta_error" | (string & {});
+  /** O motivo e o que fazer, em português, para mostrar a quem opera. */
+  message: string;
+}
+
 /** Resultado de `phoneNumbers.sync()`. */
 export interface PhoneNumberSyncResult {
   /** Conexões ativas do WhatsApp percorridas. */
   connections: number;
   /** Conexões que a Meta respondeu. */
   synced: number;
-  /** Conexões que não sincronizaram (Meta fora ou autorização recusada). */
+  /** Conexões que não sincronizaram: o mesmo que `failures.length`. */
   failed: number;
   /** Números atualizados com o que a Meta devolveu. */
   updated: number;
+  /**
+   * Uma linha por conexão que não sincronizou, da mais antiga para a mais
+   * nova; vazia quando todas sincronizaram.
+   */
+  failures: PhoneNumberSyncFailure[];
 }
 
 /** Números conectados de cada cliente. */
@@ -389,16 +411,19 @@ export class PhoneNumbers {
    * traz da Meta o número exibido, o nome verificado e `quality_rating`, aplica
    * o nome de exibição aprovado nos números que o BotoZap registrou (a
    * coexistência fica de fora), tira o bloqueio de pagamento que a Meta já
-   * liberou e confere o token e a inscrição do app. Quando nenhuma conexão
-   * sincroniza, a resposta é 409 `reconnect_required` se todas falharam por
-   * acesso (sem autorização guardada, autorização recusada pela Meta, erro
-   * 190, ou conta do WhatsApp que ela não deixa mais o app ler ou não acha,
-   * erro 100/33 ou 404): reconecte o número em Configurações › Canais e
-   * sincronize de novo. Se alguma falhou por outro erro da Meta, 502
-   * `meta_error`: tente de novo em instantes. Sem número conectado (na conta ou
-   * no Cliente), 422 `no_phone`; `customer_id` que não é da conta, 422
-   * `invalid_customer`. O limite é o do botão de Canais, somado a ele: 5 por
-   * minuto por conta (429 `rate_limited`). Scope `numbers:write`.
+   * liberou e confere o token e a inscrição do app. Quando só parte das
+   * conexões falha, a resposta continua de sucesso, e `failures` diz quais
+   * falharam e por quê: reconecte as que vierem com `code`
+   * `reconnect_required`. Quando nenhuma conexão sincroniza, a resposta é 409
+   * `reconnect_required` se todas falharam por acesso (sem autorização
+   * guardada, autorização recusada pela Meta, erro 190, ou conta do WhatsApp
+   * que ela não deixa mais o app ler ou não acha, erro 100/33 ou 404):
+   * reconecte o número em Configurações › Canais e sincronize de novo. Se
+   * alguma falhou por outro erro da Meta, 502 `meta_error`: tente de novo em
+   * instantes. Sem número conectado (na conta ou no Cliente), 422 `no_phone`;
+   * `customer_id` que não é da conta, 422 `invalid_customer`. O limite é o do
+   * botão de Canais, somado a ele: 5 por minuto por conta (429
+   * `rate_limited`). Scope `numbers:write`.
    */
   sync(params: SyncPhoneNumbersParams = {}): Promise<PhoneNumberSyncResult> {
     return this.client.requestItem<PhoneNumberSyncResult>("POST", "/phone_numbers/sync", { body: params });

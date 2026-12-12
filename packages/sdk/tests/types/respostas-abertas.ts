@@ -29,6 +29,7 @@ import type {
   JourneyConfig,
   MessageStatus,
   Opportunity,
+  PhoneNumberSyncFailure,
   RecordConsentParams,
   SetHistoryImportParams,
   SetupLink,
@@ -58,11 +59,12 @@ export const valoresNovos: [
   ConsentRequestResult["type"],
   NonNullable<AiCatalogModel["pricing"]>["source"],
   InstagramCommentAiRepliedEvent["data"]["channel"],
+  PhoneNumberSyncFailure["code"],
 ] = [
   "valor_novo", "valor_novo", "valor_novo", "valor_novo", "valor_novo",
   "valor_novo", "valor_novo", "valor_novo", "valor_novo", "valor_novo",
   "valor_novo", "valor_novo", "valor_novo", "valor_novo", "valor_novo",
-  "valor_novo", "valor_novo", "valor_novo", "valor_novo",
+  "valor_novo", "valor_novo", "valor_novo", "valor_novo", "valor_novo",
 ];
 
 // Enum de números: a janela das conversas antigas aceita um número novo na

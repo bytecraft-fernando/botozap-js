@@ -505,8 +505,6 @@ import { isFreeCap, isFreeNumberCap } from "@botozap/sdk";
 
 const numeros = await boto.phoneNumbers.list();
 const ativos = numeros.data.filter((n) => !n.plan_suspended);
-// O Sincronizar de Canais: traz da Meta número, nome verificado e qualidade.
-const { updated, failed } = await boto.phoneNumbers.sync(); // { customer_id } limita a um Cliente
 
 catch (err) {
   if (isFreeNumberCap(err)) avisar("Número suspenso no Free: assine ou desconecte o outro número.");
@@ -635,6 +633,39 @@ escolha devolve 200 e outra responde 409 `history_import_locked`. Sem escolha,
 o último mês (30 dias) vale 20 h depois da conexão. Número sem importação
 responde 404 `history_import_not_available`.
 
+### Sincronizar os números com a Meta
+
+O Sincronizar da tela de Canais: traz da Meta o número exibido, o nome verificado
+e a qualidade de cada conexão ativa (ou só de um Cliente, com `customer_id`).
+Quando só parte das conexões falha, a resposta continua de sucesso, e `failures`
+traz uma linha por conexão que falhou, da mais antiga para a mais nova, com os
+mesmos `waba_connection_id` e `customer_id` de `phoneNumbers.list`; vem vazia
+quando todas sincronizam, e `failed` é o mesmo que `failures.length`.
+
+```ts
+const resultado = await boto.phoneNumbers.sync(); // { customer_id } limita a um Cliente
+// {
+//   connections: 2, synced: 1, failed: 1, updated: 1,
+//   failures: [{
+//     waba_connection_id: "c41f7b2e-9a3d-4e8b-b5f1-2d6a8e0c3f97",
+//     customer_id: "7e2d9c4a-1b6f-4a3e-9d8c-5f0b2a7e6c14",
+//     code: "reconnect_required",
+//     message: "O BotoZap não tem mais acesso aos números na Meta. Em Configurações › Canais, …",
+//   }],
+// }
+for (const falha of resultado.failures) {
+  if (falha.code === "reconnect_required") reconectar(falha.customer_id, falha.waba_connection_id);
+  else avisar(falha.message); // meta_error, ou um código que o SDK ainda não conhece
+}
+```
+
+`reconnect_required` se resolve reconectando o número em Configurações › Canais,
+ou com um link de setup para o Cliente (`customers.createSetupLink`);
+`meta_error`, sincronizando de novo depois. O `code` pode ganhar valor novo:
+trate o desconhecido como falha genérica e mostre `message`. Quando nenhuma
+conexão sincroniza, a chamada lança `BotoZapError`: 409 `reconnect_required` se
+todas pedem reconexão, 502 `meta_error` se alguma falhou por erro da Meta.
+
 ### Configurações do número do WhatsApp
 
 Perfil, perguntas prontas e comandos, QR codes e bloqueados, direto na Meta (sem
@@ -753,7 +784,7 @@ contrato.
 - `conversations` — **`typing`** ("digitando…") e **`markRead`** (marcar como lida); **`requestConsent`** e **`delete`**; `reply` aceita `reply_to`; listar (filtros `channel` e `channel_account_id`), buscar, atualizar, responder, atribuições; leituras trazem `entry_point` (`ctwa`/`organic`/`null`), `referral` do último clique em anúncio Click-to-WhatsApp, `fep_expires_at` (fim da janela grátis informado pela Meta) e `fep_reply_by` (estimativa do prazo para responder)
 - `webhooks` — CRUD e teste; `customer_id` opcional limita as entregas a um Cliente da Conta (`null` no update remove o filtro); `channel_account_ids` limita a alguns canais (`null` = todos) e `channels_health` traz a saúde por canal
 - `channelAccounts` — listar e buscar Contas de canal (WhatsApp e Instagram); **Regras de comentário** do Instagram (listar, buscar, criar, atualizar, excluir) e **Perguntas e menu** (ler, salvar/aplicar, remover, verificar/reaplicar)
-- `phoneNumbers` — listar, buscar, **atualizar o `label`** (nome local, até 100 caracteres; `null` limpa), remover, saúde; configurações do número do WhatsApp: `getProfile`/`updateProfile`/`uploadProfilePhoto`, `get`/`update`/`clearConversationalAutomation` (perguntas prontas e comandos), `qrCodes.list`/`create`/`get`/`update`/`delete` e `blockedUsers.list`/`block`/`unblock`; conversas antigas do app WhatsApp Business (coexistência): `getHistoryImport`/`setHistoryImport`
+- `phoneNumbers` — listar, buscar, **atualizar o `label`** (nome local, até 100 caracteres; `null` limpa), remover, saúde; `sync` (o Sincronizar de Canais, com `failures` quando parte das conexões falha); configurações do número do WhatsApp: `getProfile`/`updateProfile`/`uploadProfilePhoto`, `get`/`update`/`clearConversationalAutomation` (perguntas prontas e comandos), `qrCodes.list`/`create`/`get`/`update`/`delete` e `blockedUsers.list`/`block`/`unblock`; conversas antigas do app WhatsApp Business (coexistência): `getHistoryImport`/`setHistoryImport`
 - `media` — subir arquivo (obter um media_id) e **buscar metadados + URL de download** de uma mídia recebida
 - `events` — reler inbound e mudanças de status pelo cursor durável da Conta/ambiente
 - `usage` — `metaCosts`: custo aproximado da Meta por dia, categoria e moeda (Pricing Analytics), com estimativa por tarifa publicada onde a Meta não devolveu custo
