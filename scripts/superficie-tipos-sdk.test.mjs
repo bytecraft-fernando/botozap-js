@@ -16,8 +16,10 @@ const ts = createRequire(path.join(ROOT, "packages/sdk/package.json"))("typescri
 // em `Gatilho`, valores de texto em `canal`, de número em `prioridade`, tipos com
 // nome escolhidos por `tipo` em `Anexo`) e cinco campos de resposta que não podem
 // ganhar ramo (`codigo`, `fep_expires_at`, `responsavel` e os booleanos `seguidor`
-// e `arquivada`). E uma tupla de valores (`AI_PURPOSES`) com uma função que estreita
-// para os valores dela (`isPurpose`), como o `PLAN_ERROR_CODES` e o `isPlanError`.
+// e `arquivada`). E uma tupla de valores (`AI_PURPOSES`) com o alias dela
+// (`AiPurpose`), como as quatro tuplas do SDK que têm um, e uma função que estreita
+// para os valores dela (`isPurpose`), como o `isPlanError`; e uma classe de erro
+// (`Falha`), como o `BotoZapError`.
 const BASE = `
 type MessageStatus = "sent" | "read" | (string & {});
 type ExportFormat = "json" | "csv";
@@ -59,21 +61,30 @@ declare class BotoZap {
   /** @internal Usado pelos recursos. */
   requestItem(path: string): Promise<unknown>;
 }
+declare class Falha extends Error {
+  readonly code: string;
+  readonly status: number;
+}
 declare const AI_PURPOSES: readonly ["default", "router"];
+type AiPurpose = (typeof AI_PURPOSES)[number];
 declare function isPurpose(valor: unknown): valor is (typeof AI_PURPOSES)[number];
-export { AI_PURPOSES, BotoZap, Conversations, Exports, type Anexo, type Conversation, type CursorList, type ExportFormat, type Gatilho, type Imagem, type ListConversationsParams, type MessageStatus, type Pessoa, type Video, isPurpose };
+export { AI_PURPOSES, BotoZap, Conversations, Exports, Falha, type AiPurpose, type Anexo, type Conversation, type CursorList, type ExportFormat, type Gatilho, type Imagem, type ListConversationsParams, type MessageStatus, type Pessoa, type Video, isPurpose };
 `;
 
-/** A base normalizada e o atual com as trocas aplicadas, em ordem. */
-function conferir(...trocas) {
-  const base = normalizarDts(ts, BASE);
-  let atual = BASE;
-  for (const [de, para] of trocas) {
+/** O texto com as trocas aplicadas, em ordem: cada uma tem de achar o que troca. */
+function trocar(texto, ...trocas) {
+  return trocas.reduce((atual, [de, para]) => {
     assert.ok(atual.includes(de), `a troca não acha: ${de}`);
-    atual = atual.replace(de, para);
-  }
-  return conferirTiposSdk(ts, { base, atual: normalizarDts(ts, atual) });
+    return atual.replace(de, para);
+  }, texto);
 }
+
+/** A base normalizada e o atual com as trocas aplicadas sobre ela. */
+function conferirSobre(base, ...trocas) {
+  return conferirTiposSdk(ts, { base: normalizarDts(ts, base), atual: normalizarDts(ts, trocar(base, ...trocas)) });
+}
+
+const conferir = (...trocas) => conferirSobre(BASE, ...trocas);
 
 const cabecalhos = (falhas) => falhas.map((falha) => falha.split("\n")[0]);
 
@@ -245,41 +256,100 @@ test("tupla de valores que ganha valor no meio, muda a ordem, perde valor ou dei
   assert.deepEqual(cabecalhos(meio), [tupla, funcao]);
   assert.equal(meio[0], `${tupla}\n    base: ["default", "router"]\n    atual: ["default", "guard", "router"]`);
   assert.deepEqual(cabecalhos(conferir(['readonly ["default", "router"]', 'readonly ["router", "default"]'])), [tupla]);
-  // O valor que sai da tupla sai também do tipo que a função estreita.
+  // O valor que sai da tupla sai também do alias e do tipo que a função estreita.
   assert.deepEqual(cabecalhos(conferir(['readonly ["default", "router"]', 'readonly ["default"]'])), [
+    'AiPurpose: o valor "router" saiu',
     'isPurpose() is: o valor "router" saiu',
     tupla,
+    "AiPurpose (lista de valores: nenhum valor sai)",
   ]);
   const lista = conferir(['readonly ["default", "router"]', "readonly string[]"]);
   assert.deepEqual(cabecalhos(lista), [
+    'AiPurpose: o valor "default" saiu',
+    'AiPurpose: o valor "router" saiu',
     'isPurpose() is: o valor "default" saiu',
     'isPurpose() is: o valor "router" saiu',
     tupla,
     funcao,
   ]);
-  assert.match(lista[2], /atual: readonly string\[\]$/);
+  assert.match(lista[4], /atual: readonly string\[\]$/);
 });
 
 test("a função que passa a estreitar para menos valores da tupla cai, mesmo com a tupla intacta", () => {
   // Estreitar para menos cabe no tipo antigo, e a atribuição não pega; um `case "router"`
-  // depois de `isPurpose` deixaria de compilar. Quem pega é a presença do tipo estreitado.
+  // depois de `isPurpose` deixaria de compilar. Quem pega é a presença do tipo estreitado,
+  // que conta os valores mesmo quando a união é igual a um alias exportado (`AiPurpose`).
   assert.deepEqual(conferir(["valor is (typeof AI_PURPOSES)[number]", 'valor is "default"']), [
     'isPurpose() is: o valor "router" saiu',
   ]);
-  // Como o `isPlanError`: a interseção com um tipo exportado, e o valor num campo dela.
-  const comPessoa = (base, ...trocas) =>
-    conferirTiposSdk(ts, { base: normalizarDts(ts, base), atual: normalizarDts(ts, trocas.reduce((texto, [de, para]) => texto.replace(de, para), base)) });
-  const base = BASE.replace("valor is (typeof AI_PURPOSES)[number]", "valor is Pessoa & { readonly papel: (typeof AI_PURPOSES)[number] }");
-  assert.deepEqual(comPessoa(base, ["readonly papel: (typeof AI_PURPOSES)[number]", 'readonly papel: "default"']), [
-    'isPurpose() is.papel: o valor "router" saiu',
+  const peloAlias = trocar(BASE, ["valor is (typeof AI_PURPOSES)[number]", "valor is AiPurpose"]);
+  assert.deepEqual(conferirSobre(peloAlias, ["valor is AiPurpose", 'valor is "default"']), [
+    'isPurpose() is: o valor "router" saiu',
+  ]);
+  // O campo sem declaração, de um tipo mapeado como o `Record`, também conta.
+  const mapeado = trocar(BASE, ["valor is (typeof AI_PURPOSES)[number]", 'valor is Record<"code", (typeof AI_PURPOSES)[number]>']);
+  assert.deepEqual(conferirSobre(mapeado, ['Record<"code", (typeof AI_PURPOSES)[number]>', 'Record<"code", "default">']), [
+    'isPurpose() is.code: o valor "router" saiu',
+  ]);
+});
+
+test("como o isPlanError, o valor que sai do campo da interseção cai, e o tipo exportado dela fica na conferência dele", () => {
+  const base = trocar(BASE, ["valor is (typeof AI_PURPOSES)[number]", "valor is Falha & { readonly code: (typeof AI_PURPOSES)[number] }"]);
+  assert.deepEqual(conferirSobre(base, ["readonly code: (typeof AI_PURPOSES)[number]", 'readonly code: "default"']), [
+    'isPurpose() is.code: o valor "router" saiu',
   ]);
   // O valor novo no fim da tupla, com o tipo acompanhando, passa.
-  assert.deepEqual(comPessoa(base, ['readonly ["default", "router"]', 'readonly ["default", "router", "guard"]']), []);
-  // O tipo exportado da interseção para no nome: o campo que sai dele cai em `Pessoa`, sem se
-  // repetir na função.
-  const semNome = cabecalhos(comPessoa(base, ["interface Pessoa { id: string; nome: string }", "interface Pessoa { id: string }"]));
-  assert.ok(semNome.includes("Pessoa.nome: o campo saiu"), semNome.join("\n"));
-  assert.ok(!semNome.some((falha) => falha.startsWith("isPurpose() is.")), semNome.join("\n"));
+  assert.deepEqual(conferirSobre(base, ['readonly ["default", "router"]', 'readonly ["default", "router", "guard"]']), []);
+  // A classe da interseção fica na conferência dela: o campo que sai dela cai em `Falha`, sem
+  // se repetir na função.
+  const semCampo = cabecalhos(conferirSobre(base, ["  readonly status: number;\n", ""]));
+  assert.ok(semCampo.includes("Falha (campos públicos: o novo tem de caber no antigo)"), semCampo.join("\n"));
+  assert.ok(!semCampo.some((falha) => falha.startsWith("isPurpose() is.")), semCampo.join("\n"));
+  // O mesmo com um tipo de objeto exportado na interseção, em interface ou em alias.
+  for (const pessoa of ["interface Pessoa { id: string; nome: string }", "type Pessoa = { id: string; nome: string };"]) {
+    const comPessoa = trocar(BASE, ["interface Pessoa { id: string; nome: string }", pessoa],
+      ["valor is (typeof AI_PURPOSES)[number]", "valor is Pessoa & { readonly code: (typeof AI_PURPOSES)[number] }"]);
+    const semNome = cabecalhos(conferirSobre(comPessoa, ["; nome: string }", " }"]));
+    assert.ok(semNome.includes("Pessoa.nome: o campo saiu"), semNome.join("\n"));
+    assert.ok(!semNome.some((falha) => falha.startsWith("isPurpose() is.")), semNome.join("\n"));
+  }
+});
+
+test("o alias novo igual ao tipo estreitado e a interface com a mesma forma passam, e a interface que estreita para menos cai", () => {
+  // Como o `PLAN_ERROR_CODES`, que ainda não tem alias: a base sem o `AiPurpose`, e o
+  // `isPurpose` como o `isPlanError`. Exportar o alias não tira valor nenhum.
+  const semAlias = trocar(BASE,
+    ["type AiPurpose = (typeof AI_PURPOSES)[number];\n", ""],
+    [" type AiPurpose,", ""],
+    ["valor is (typeof AI_PURPOSES)[number]", "valor is Falha & { readonly code: (typeof AI_PURPOSES)[number] }"]);
+  const comAlias = ["declare function isPurpose", "type AiPurpose = (typeof AI_PURPOSES)[number];\ndeclare function isPurpose"];
+  const exportado = (...nomes) => ["export { AI_PURPOSES,", `export { AI_PURPOSES, ${nomes.join(", ")},`];
+  assert.deepEqual(conferirSobre(semAlias, comAlias, exportado("type AiPurpose")), []);
+  const usaAlias = ["readonly code: (typeof AI_PURPOSES)[number]", "readonly code: AiPurpose"];
+  assert.deepEqual(conferirSobre(semAlias, comAlias, exportado("type AiPurpose"), usaAlias), []);
+  // A interface que estende a classe, com o mesmo `code`: a raiz se abre, e o que vem da
+  // classe fica nela, como na interseção. Nos dois sentidos.
+  const interfaceNova = (codigo) => [
+    ["valor is Falha & { readonly code: (typeof AI_PURPOSES)[number] }", "valor is ErroDePlano"],
+    ["declare function isPurpose", `interface ErroDePlano extends Falha { readonly code: ${codigo} }\ndeclare function isPurpose`],
+  ];
+  const comInterface = [...interfaceNova("AiPurpose"), comAlias, exportado("type AiPurpose", "type ErroDePlano")];
+  assert.deepEqual(conferirSobre(semAlias, ...comInterface), []);
+  assert.deepEqual(conferirSobre(trocar(semAlias, ...comInterface),
+    ["valor is ErroDePlano", "valor is Falha & { readonly code: AiPurpose }"]), []);
+  // Estreitar pela interface para menos continua caindo.
+  assert.deepEqual(conferirSobre(semAlias, ...interfaceNova('"default"'), exportado("type ErroDePlano")), [
+    'isPurpose() is.code: o valor "router" saiu',
+  ]);
+});
+
+test("o predicado numa constante, como o tsup emite um export const, conta como o da função", () => {
+  const funcao = "declare function isPurpose(valor: unknown): valor is (typeof AI_PURPOSES)[number];";
+  const constante = "declare const isPurpose: (valor: unknown) => valor is AiPurpose;";
+  assert.deepEqual(conferir([funcao, constante]), []);
+  assert.deepEqual(conferirSobre(trocar(BASE, [funcao, constante]), ["valor is AiPurpose", 'valor is "default"']), [
+    'isPurpose() is: o valor "router" saiu',
+  ]);
 });
 
 test("tupla de números segue a mesma regra: fora de ordem cai", () => {

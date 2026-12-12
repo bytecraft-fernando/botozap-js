@@ -265,8 +265,8 @@ function sentidos(ts, arquivo) {
  * estreita: `Conversation.fep_expires_at`, `Message.status="read"`,
  * `InteractivePayload|ButtonPayload`, `client.ai.agents.list(0).status`,
  * `isPlanError() is.code="free_cap"`. Tipo exportado dentro de outro para no nome:
- * ele tem os próprios caminhos. Devolve caminho → dono (o tipo, o método ou a
- * função).
+ * ele tem os próprios caminhos. No tipo estreitado é diferente (veja o fim).
+ * Devolve caminho → dono (o tipo, o método ou a função).
  */
 function presenca(ts, program, checker, simbolos, metodos) {
   const nomes = new Map([...simbolos].map(([nome, simbolo]) => [simbolo, nome]));
@@ -282,10 +282,13 @@ function presenca(ts, program, checker, simbolos, metodos) {
     const membros = semNulos(ts, tipo);
     return unioes.some((uniao) => uniao.size === membros.length && membros.every((membro) => uniao.has(membro)));
   };
+  const noNome = (tipo) => nomeExportado(nomes, tipo) || uniaoExportada(tipo);
+  const todos = (tipo) => publicas(ts, checker, tipo);
   const caminhos = new Map();
-  const andar = (tipo, caminho, dono, profundidade) => {
-    if (profundidade > 8 || profundidade > 0 && (nomeExportado(nomes, tipo) || uniaoExportada(tipo))) return;
-    const seguir = (filho, aqui) => andar(filho, aqui, dono, profundidade + 1);
+  /** `para` diz onde parar abaixo da raiz; `campos`, que campos da raiz contam. */
+  const andar = (tipo, caminho, dono, profundidade, para = noNome, campos = todos) => {
+    if (profundidade > 8 || profundidade > 0 && para(tipo)) return;
+    const seguir = (filho, aqui) => andar(filho, aqui, dono, profundidade + 1, para);
     if (tipo.isStringLiteral() || tipo.isNumberLiteral()) {
       caminhos.set(`${caminho}=${JSON.stringify(tipo.value)}`, dono);
       return;
@@ -309,7 +312,7 @@ function presenca(ts, program, checker, simbolos, metodos) {
       for (const argumento of argumentos) seguir(argumento, caminho);
       return;
     }
-    for (const propriedade of publicas(ts, checker, tipo)) {
+    for (const propriedade of campos(tipo)) {
       const aqui = `${caminho}.${propriedade.name}`;
       caminhos.set(aqui, dono);
       seguir(checker.getTypeOfSymbol(propriedade), aqui);
@@ -331,16 +334,38 @@ function presenca(ts, program, checker, simbolos, metodos) {
       andar(assinatura.getReturnType(), `${dono}()`, dono, 1);
     }
   }
-  // O tipo que uma função exportada estreita (`isPlanError`): perder um valor quebra
-  // o `case "free_cap"` depois dela, e a atribuição não pega, porque estreitar para
-  // menos cabe no tipo antigo. A classe da interseção (`BotoZapError & { … }`) para
-  // no nome, como em todo lugar.
+  // O tipo que uma função exportada estreita (`isPlanError`), declarada como função ou
+  // como constante (é assim que o tsup emite um `export const isX = (v): v is … =>`).
+  // Perder um valor quebra o `case "free_cap"` depois dela, e a atribuição não pega,
+  // porque estreitar para menos cabe no tipo antigo. Por isso, aqui, a união de
+  // literais conta mesmo quando tem nome: exportar um `PlanErrorCode` igual não tira
+  // valor nenhum, e estreitar de `AiPurpose` para `"default"` tira. Abaixo da raiz, a
+  // andança só para num tipo de objeto ou numa classe exportada. A raiz se abre, com
+  // nome ou sem (`BotoZapError & { … }` ou `interface PlanError extends BotoZapError`),
+  // sem os campos que vêm de outro tipo de objeto ou classe exportada: esses ficam
+  // na conferência dele.
+  const noObjeto = (tipo) =>
+    (tipo.flags & (ts.TypeFlags.Object | ts.TypeFlags.Intersection)) !== 0 && nomeExportado(nomes, tipo);
+  /** O tipo com nome que declara o campo: a classe, a interface ou o alias de `{ … }`. */
+  const declarante = (declaracao) => {
+    const pai = declaracao.parent;
+    const tipo = ts.isTypeLiteralNode(pai) && ts.isTypeAliasDeclaration(pai.parent) ? pai.parent : pai;
+    const nomeado = ts.isClassDeclaration(tipo) || ts.isInterfaceDeclaration(tipo) || ts.isTypeAliasDeclaration(tipo);
+    return nomeado && tipo.name ? checker.getSymbolAtLocation(tipo.name) : undefined;
+  };
+  // O campo sem declaração, de um tipo mapeado (`Record<"code", …>`), é da raiz.
+  const deOutroTipo = (propriedade, raiz) => propriedade.declarations?.every((declaracao) => {
+    const tipo = declarante(declaracao);
+    return nomes.has(tipo) && !raiz.has(tipo);
+  }) ?? false;
   for (const [nome, simbolo] of simbolos) {
-    if (!(simbolo.flags & ts.SymbolFlags.Function)) continue;
+    if (!(simbolo.flags & (ts.SymbolFlags.Function | ts.SymbolFlags.Variable))) continue;
     for (const assinatura of checker.getTypeOfSymbol(simbolo).getCallSignatures()) {
       const estreitado = checker.getTypePredicateOfSignature(assinatura)?.type;
-      const partes = estreitado?.isIntersection() ? estreitado.types : estreitado ? [estreitado] : [];
-      for (const parte of partes) andar(parte, `${nome}() is`, nome, 1);
+      if (!estreitado) continue;
+      const raiz = new Set([estreitado.aliasSymbol, estreitado.getSymbol()]);
+      const proprios = (tipo) => todos(tipo).filter((propriedade) => !deOutroTipo(propriedade, raiz));
+      andar(estreitado, `${nome}() is`, nome, 0, noObjeto, proprios);
     }
   }
   return caminhos;
