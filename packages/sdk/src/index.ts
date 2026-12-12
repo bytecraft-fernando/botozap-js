@@ -93,6 +93,7 @@ export type {
   UpdatePhoneNumberParams,
   SyncPhoneNumbersParams,
   PhoneNumberSyncResult,
+  PhoneNumberSyncFailure,
   WhatsAppBusinessVertical,
   WhatsAppBusinessProfile,
   UpdateWhatsAppProfileParams,
