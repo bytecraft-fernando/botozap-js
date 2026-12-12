@@ -1497,11 +1497,19 @@ function withShortErrors(transport: StreamableHTTPServerTransport): StreamableHT
   return transport;
 }
 
-function shortenError(message: JSONRPCMessage, budget: { remaining: number }): JSONRPCMessage {
-  if ("error" in message) return { ...message, error: { ...message.error, message: shorten(message.error.message, budget) } };
-  if (!("result" in message) || message.result.isError !== true || !Array.isArray(message.result.content)) return message;
-  const content = message.result.content.map((item: { text?: unknown }) =>
-    typeof item.text === "string" ? { ...item, text: shorten(item.text, budget) } : item);
+/**
+ * A mensagem com o texto de erro cortado no que resta do teto. A que não tem a
+ * forma esperada segue como veio, para que uma mudança no SDK nunca troque o
+ * corte por uma resposta perdida.
+ */
+export function shortenError(message: JSONRPCMessage, budget: { remaining: number }): JSONRPCMessage {
+  if ("error" in message) {
+    if (typeof message.error?.message !== "string") return message;
+    return { ...message, error: { ...message.error, message: shorten(message.error.message, budget) } };
+  }
+  if (!("result" in message) || message.result?.isError !== true || !Array.isArray(message.result.content)) return message;
+  const content = message.result.content.map((item: { text?: unknown } | null) =>
+    typeof item?.text === "string" ? { ...item, text: shorten(item.text, budget) } : item);
   return { ...message, result: { ...message.result, content } };
 }
 

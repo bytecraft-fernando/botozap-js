@@ -8,8 +8,9 @@
  * um `POST` tem teto.
  */
 import { Agent, request as httpRequest } from "node:http";
+import type { JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MAX_BODY_ELEMENTS, startStreamableHttpServer } from "../src/http.js";
+import { MAX_BODY_ELEMENTS, shortenError, startStreamableHttpServer } from "../src/http.js";
 import { MAX_TOOL_INPUT_ELEMENTS } from "../src/server.js";
 import { fullAccessIdentity } from "./helpers/identity.js";
 
@@ -356,5 +357,22 @@ describe("um corpo dentro do teto recebe um erro pequeno", () => {
     const [message] = await rpcMessages(await post(remote.url, JSON.stringify({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "get_profile", arguments: {} } }), session));
     expect(message?.result?.isError).toBeUndefined();
     expect(message!.result!.content[0]!.text).toContain(`${accountName} — produção`);
+  });
+});
+
+describe("o corte do texto de erro", () => {
+  const rpcError = (message: unknown) => ({ jsonrpc: "2.0", id: 1, error: { code: -32603, message } }) as JSONRPCMessage;
+
+  it.each([
+    ["o erro com a message que não é texto", rpcError(42)],
+    ["o erro nulo", { jsonrpc: "2.0", id: 1, error: null }],
+    ["o resultado nulo", { jsonrpc: "2.0", id: 1, result: null }],
+  ])("%s segue como veio, sem lançar", (_, message) => {
+    expect(shortenError(message as JSONRPCMessage, { remaining: 0 })).toBe(message);
+  });
+
+  it("no erro de uma ferramenta, o item nulo do conteúdo segue como veio, e o texto ao lado é cortado", () => {
+    const toolError = (text: string) => ({ jsonrpc: "2.0", id: 1, result: { isError: true, content: [null, { type: "text", text }] } }) as unknown as JSONRPCMessage;
+    expect(shortenError(toolError("abc"), { remaining: 0 })).toEqual(toolError("…"));
   });
 });
