@@ -303,6 +303,7 @@ test("como o isPlanError, o valor que sai do campo da interseção cai, e o tipo
   // A classe da interseção fica na conferência dela: o campo que sai dela cai em `Falha`, sem
   // se repetir na função.
   const semCampo = cabecalhos(conferirSobre(base, ["  readonly status: number;\n", ""]));
+  assert.ok(semCampo.includes("Falha.status: o campo saiu"), semCampo.join("\n"));
   assert.ok(semCampo.includes("Falha (campos públicos: o novo tem de caber no antigo)"), semCampo.join("\n"));
   assert.ok(!semCampo.some((falha) => falha.startsWith("isPurpose() is.")), semCampo.join("\n"));
   // O mesmo com um tipo de objeto exportado na interseção, em interface ou em alias.
@@ -341,6 +342,78 @@ test("o alias novo igual ao tipo estreitado e a interface com a mesma forma pass
   assert.deepEqual(conferirSobre(semAlias, ...interfaceNova('"default"'), exportado("type ErroDePlano")), [
     'isPurpose() is.code: o valor "router" saiu',
   ]);
+});
+
+test("o código num tipo exportado novo de mesma forma passa, e estreitar através dele para menos cai", () => {
+  // O `code` que duas partes trazem (a classe e o tipo de campos) é a raiz que o refina: conta
+  // nos dois lados, com o tipo de campos exportado ou não. Revisão do #152, achado 1.
+  const base = trocar(BASE, ["valor is (typeof AI_PURPOSES)[number]", "valor is Falha & { readonly code: (typeof AI_PURPOSES)[number] }"]);
+  const soPadrao = 'isPurpose() is.code: o valor "router" saiu';
+  for (const campos of [
+    "interface CamposDoErro { readonly code: (typeof AI_PURPOSES)[number] }",
+    "type CamposDoErro = { readonly code: (typeof AI_PURPOSES)[number] };",
+  ]) {
+    const comCampos = [["declare function isPurpose", `${campos}\ndeclare function isPurpose`], ["export { AI_PURPOSES,", "export { AI_PURPOSES, type CamposDoErro,"]];
+    // Nas duas ordens: a parte que vem primeiro não decide o campo que as duas trazem.
+    for (const raiz of ["Falha & CamposDoErro", "CamposDoErro & Falha"]) {
+      const extraido = ["valor is Falha & { readonly code: (typeof AI_PURPOSES)[number] }", `valor is ${raiz}`];
+      assert.deepEqual(conferirSobre(base, ...comCampos, extraido), [], `${campos} ${raiz}`);
+      // Da forma extraída, estreitar para menos cai, por um literal ou por outro tipo exportado.
+      const naBase = trocar(base, ...comCampos, extraido);
+      assert.deepEqual(conferirSobre(naBase, [`valor is ${raiz}`, 'valor is Falha & { readonly code: "default" }']), [soPadrao], `${campos} ${raiz}`);
+      assert.deepEqual(conferirSobre(naBase,
+        [`valor is ${raiz}`, "valor is Falha & SoPadrao"],
+        ["declare function isPurpose", 'type SoPadrao = { readonly code: "default" };\ndeclare function isPurpose'],
+        ["export { AI_PURPOSES,", "export { AI_PURPOSES, type SoPadrao,"]), [soPadrao], `${campos} ${raiz}`);
+    }
+  }
+});
+
+test("o campo que a raiz refina conta inteiro, e o que vem da classe sem mudar fica nela", () => {
+  // A interface sem export que estende a classe e estreita o `status`: o campo vem de uma
+  // parte só (a classe), mas com outro tipo, e os valores dele contam na função.
+  const http = trocar(BASE,
+    ["declare function isPurpose", "interface ErroHttp extends Falha { readonly status: 404 | 500 }\ndeclare function isPurpose"],
+    ["valor is (typeof AI_PURPOSES)[number]", "valor is ErroHttp"]);
+  assert.deepEqual(conferirSobre(http, ["readonly status: 404 | 500", "readonly status: 404"]), ["isPurpose() is.status: o valor 500 saiu"]);
+  // O `code` vem da base da interface sem mudar: o que sai dele cai em `Falha`, sem se repetir na função.
+  const semCodigo = cabecalhos(conferirSobre(http, ["  readonly code: string;\n", ""]));
+  assert.ok(semCodigo.includes("Falha.code: o campo saiu"), semCodigo.join("\n"));
+  assert.ok(!semCodigo.some((falha) => falha.startsWith("isPurpose() is.")), semCodigo.join("\n"));
+});
+
+test("a classe fora do cliente confere os campos pela presença, e os do Error da lib ficam nela, uma vez", () => {
+  // Revisão do #152, achado 4: sem isso, cada função que estreita para a classe repetiria a
+  // falta dos campos do `Error`, numa versão em que ela deixasse de estendê-lo. A classe tem
+  // construtor próprio, como o `BotoZapError`: sem o `extends`, o construtor não muda.
+  const base = trocar(BASE,
+    ["  readonly status: number;\n}", "  readonly status: number;\n  readonly detalhe?: string;\n  constructor(code: string);\n}"],
+    ["valor is (typeof AI_PURPOSES)[number]", "valor is Falha & { readonly code: (typeof AI_PURPOSES)[number] }"]);
+  assert.deepEqual(conferirSobre(base, ["declare class Falha extends Error {", "declare class Falha {\n  message: string;\n  name: string;"]), [
+    "Falha.cause: o campo saiu",
+    "Falha.stack: o campo saiu",
+  ]);
+  // O opcional da própria classe também: a atribuição dos campos públicos não o pega.
+  assert.deepEqual(conferirSobre(base, ["  readonly detalhe?: string;\n", ""]), ["Falha.detalhe: o campo saiu"]);
+  // O valor que sai de um campo da classe cai nela, sem se repetir na função.
+  const comNivel = trocar(base, ["  readonly detalhe?: string;\n", '  readonly detalhe?: string;\n  readonly nivel?: "baixo" | "alto";\n']);
+  assert.deepEqual(conferirSobre(comNivel, ['nivel?: "baixo" | "alto"', 'nivel?: "baixo"']), ['Falha.nivel: o valor "alto" saiu']);
+  // A função que troca a classe por uma cópia sem os opcionais cai pelo nome de cada um.
+  const copia = "valor is { readonly code: (typeof AI_PURPOSES)[number]; readonly status: number; message: string; name: string }";
+  assert.deepEqual(conferirSobre(base, ["valor is Falha & { readonly code: (typeof AI_PURPOSES)[number] }", copia]), [
+    "isPurpose() is.cause: o campo saiu",
+    "isPurpose() is.detalhe: o campo saiu",
+    "isPurpose() is.stack: o campo saiu",
+  ]);
+  // Com o `Error` direto na raiz, sem classe nossa, os campos dele contam na função.
+  const comErro = trocar(BASE, ["valor is (typeof AI_PURPOSES)[number]", "valor is Error & { readonly code: (typeof AI_PURPOSES)[number] }"]);
+  assert.deepEqual(conferirSobre(comErro, ["valor is Error & {", "valor is { message: string; name: string;"]), [
+    "isPurpose() is.cause: o campo saiu",
+    "isPurpose() is.stack: o campo saiu",
+  ]);
+  // A classe do cliente numa interseção não leva os campos: ela não tem os próprios caminhos.
+  const comCliente = trocar(BASE, ["valor is (typeof AI_PURPOSES)[number]", "valor is Exports & { readonly code: (typeof AI_PURPOSES)[number] }"]);
+  assert.ok(conferirSobre(comCliente, ["  create(input", "  criar(input"]).includes("isPurpose() is.create: o campo saiu"));
 });
 
 test("o predicado numa constante, como o tsup emite um export const, conta como o da função", () => {
