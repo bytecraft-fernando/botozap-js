@@ -1513,11 +1513,24 @@ export function shortenError(message: JSONRPCMessage, budget: { remaining: numbe
   return { ...message, result: { ...message.result, content } };
 }
 
-/** O texto até o que resta do teto, que ele consome; o corte termina em `…`. */
+/**
+ * O texto até o que resta do teto, que ele consome. O corte termina num
+ * marcador que conta no teto; o erro que chega com o teto gasto sai só com ele.
+ */
 function shorten(text: string, budget: { remaining: number }): string {
-  const kept = text.slice(0, budget.remaining);
-  budget.remaining -= kept.length;
-  return kept.length < text.length ? `${kept}…` : text;
+  if (text.length <= budget.remaining) {
+    budget.remaining -= text.length;
+    return text;
+  }
+  // O marcador com o texto inteiro omitido é o mais longo que o corte pode pedir.
+  const kept = text.slice(0, Math.max(0, budget.remaining - cutMarker(text.length).length));
+  budget.remaining = 0;
+  return `${kept}${cutMarker(text.length - kept.length)}`;
+}
+
+/** O fim do texto de erro cortado, numa forma que vale para qualquer número. */
+function cutMarker(omitted: number): string {
+  return `… [texto de erro cortado; caracteres omitidos: ${omitted}]`;
 }
 
 /** Conta como o `maxToolInputElements` do SDK: cada item de array e cada membro de objeto. */

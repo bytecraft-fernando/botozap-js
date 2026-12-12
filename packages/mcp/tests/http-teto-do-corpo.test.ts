@@ -18,6 +18,8 @@ const TOKEN = "bz_live_teto_do_corpo";
 const MAX_BODY_BYTES = 1_048_576;
 const MAX_ERROR_TEXT = 8_192;
 const PROTOCOL_VERSION = "2025-11-25";
+/** O fim de um texto de erro cortado, com os caracteres que ficaram de fora. */
+const CUT = /… \[texto de erro cortado; caracteres omitidos: (\d+)\]$/;
 const REFUSAL = {
   jsonrpc: "2.0",
   error: { code: -32000, message: "Corpo da requisição MCP grande demais." },
@@ -153,6 +155,13 @@ async function rpcResult(response: Response): Promise<string> {
 }
 
 /** Cada mensagem JSON-RPC de uma resposta em SSE. */
+/** O que sobrou de um texto de erro cortado e quantos caracteres ficaram de fora. */
+function cutParts(text: string): { kept: string; omitted: number } {
+  const match = CUT.exec(text);
+  expect(match).not.toBeNull();
+  return { kept: text.slice(0, match!.index), omitted: Number(match![1]) };
+}
+
 async function rpcMessages(response: Response): Promise<Array<{ result?: { isError?: boolean; content: Array<{ text: string }> }; error?: { message: string } }>> {
   const text = await response.text();
   return text.split("\n").filter((line) => line.startsWith("data: {")).map((line) => JSON.parse(line.slice("data: ".length)));
@@ -322,9 +331,10 @@ describe("um corpo dentro do teto recebe um erro pequeno", () => {
       const [message] = await rpcMessages(await post(remote.url, createWebhook(MAX_TOOL_INPUT_ELEMENTS - 2, 0), id));
       expect(message?.result?.isError).toBe(true);
       const text = message!.result!.content[0]!.text;
-      expect(text).toMatch(/^MCP error -32602: Input validation error/);
-      expect(text).toHaveLength(MAX_ERROR_TEXT + 1);
-      expect(text.endsWith("…")).toBe(true);
+      expect(text).toHaveLength(MAX_ERROR_TEXT);
+      const { kept, omitted } = cutParts(text);
+      expect(kept).toMatch(/^MCP error -32602: Input validation error/);
+      expect(omitted).toBeGreaterThan(MAX_TOOL_INPUT_ELEMENTS);
     }
     expect(api.mock.calls.some(([input]) => new URL(String(input)).pathname === "/v1/webhooks")).toBe(false);
   });
@@ -332,22 +342,31 @@ describe("um corpo dentro do teto recebe um erro pequeno", () => {
   it("num lote, o teto vale para o texto de erro da resposta inteira, e o erro que cabe sai inteiro", async () => {
     const { remote } = await startRemote();
     const session = await openSession(remote.url);
-    const batch = Array.from({ length: 100 }, (_, i) => JSON.parse(createWebhook(150, 0, i + 1)));
-    const messages = await rpcMessages(await post(remote.url, JSON.stringify(batch), session));
+    const batch = JSON.stringify(Array.from({ length: 100 }, (_, i) => JSON.parse(createWebhook(150, 0, i + 1))));
+    const messages = await rpcMessages(await post(remote.url, batch, session));
     expect(messages).toHaveLength(100);
-    const texts = messages.map((message) => message.result!.content[0]!.text);
-    expect(texts.join("").replaceAll("…", "")).toHaveLength(MAX_ERROR_TEXT);
-    expect(texts.filter((text) => text.length > 1 && !text.endsWith("…"))).toHaveLength(1);
+    // Os 100 erros têm o mesmo texto: o primeiro cabe inteiro, o segundo leva o resto do teto.
+    const [whole, cut, ...spent] = messages.map((message) => message.result!.content[0]!.text).sort((a, b) => b.length - a.length);
+    expect(whole).not.toMatch(CUT);
+    expect(whole!.length + cut!.length).toBe(MAX_ERROR_TEXT);
+    const { kept, omitted } = cutParts(cut!);
+    expect(whole!.startsWith(kept)).toBe(true);
+    expect(kept.length + omitted).toBe(whole!.length);
+    expect(spent).toEqual(Array(98).fill(`… [texto de erro cortado; caracteres omitidos: ${whole!.length}]`));
   });
 
   it("a mensagem longa de um erro JSON-RPC também sai cortada, e a curta sai inteira", async () => {
     const { remote } = await startRemote();
     const session = await openSession(remote.url);
-    const [long] = await rpcMessages(await post(remote.url, readResource(`botozap://x/${"a".repeat(2 * MAX_ERROR_TEXT)}`), session));
-    expect(long?.error?.message).toHaveLength(MAX_ERROR_TEXT + 1);
-    expect(long?.error?.message.endsWith("…")).toBe(true);
     const [short] = await rpcMessages(await post(remote.url, readResource("botozap://x/curta"), session));
     expect(short?.error?.message).toMatch(/botozap:\/\/x\/curta not found$/);
+    const uri = `botozap://x/${"a".repeat(20 * MAX_ERROR_TEXT)}`;
+    const [long] = await rpcMessages(await post(remote.url, readResource(uri), session));
+    expect(long?.error?.message).toHaveLength(MAX_ERROR_TEXT);
+    const { kept, omitted } = cutParts(long!.error!.message);
+    const full = short!.error!.message.replace("botozap://x/curta", uri);
+    expect(full.startsWith(kept)).toBe(true);
+    expect(kept.length + omitted).toBe(full.length);
   });
 
   it("o resultado longo de uma ferramenta que deu certo segue inteiro", async () => {
@@ -363,6 +382,12 @@ describe("um corpo dentro do teto recebe um erro pequeno", () => {
 describe("o corte do texto de erro", () => {
   const rpcError = (message: unknown) => ({ jsonrpc: "2.0", id: 1, error: { code: -32603, message } }) as JSONRPCMessage;
 
+  it("o texto que cabe no que resta sai inteiro, e o seguinte, com o teto gasto, sai só com o marcador", () => {
+    const budget = { remaining: 5 };
+    expect(shortenError(rpcError("abcde"), budget)).toEqual(rpcError("abcde"));
+    expect(shortenError(rpcError("f"), budget)).toEqual(rpcError("… [texto de erro cortado; caracteres omitidos: 1]"));
+  });
+
   it.each([
     ["o erro com a message que não é texto", rpcError(42)],
     ["o erro nulo", { jsonrpc: "2.0", id: 1, error: null }],
@@ -373,6 +398,6 @@ describe("o corte do texto de erro", () => {
 
   it("no erro de uma ferramenta, o item nulo do conteúdo segue como veio, e o texto ao lado é cortado", () => {
     const toolError = (text: string) => ({ jsonrpc: "2.0", id: 1, result: { isError: true, content: [null, { type: "text", text }] } }) as unknown as JSONRPCMessage;
-    expect(shortenError(toolError("abc"), { remaining: 0 })).toEqual(toolError("…"));
+    expect(shortenError(toolError("abc"), { remaining: 0 })).toEqual(toolError("… [texto de erro cortado; caracteres omitidos: 3]"));
   });
 });
