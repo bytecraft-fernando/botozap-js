@@ -177,6 +177,7 @@ export type {
   ReplyToParam,
   MessageContent,
   MessageEdit,
+  MessageVersion,
   Broadcast,
   BroadcastRecipient,
   Contact,

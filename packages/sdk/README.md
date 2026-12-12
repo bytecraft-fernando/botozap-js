@@ -252,10 +252,12 @@ na criação, leitura e atualização. `keywords` prevalece sobre `keyword`, e
 aguarda o próximo post e não deve ser combinado com `media_id` explícito.
 
 Com `token_status` `expired`, `invalid` ou `revoked`, os envios pela conta
-falham até reconectá-la em Canais. Mensagens do Instagram editadas pelo contato
-trazem o conteúdo atualizado com `content.edited` (`{ count, at }`); as apagadas,
-`revoked_at`. Os Eventos `instagram.message.edited` e `instagram.message.revoked`
-chegam pelo webhook e por `events.list`.
+falham até reconectá-la em Canais. Mensagens editadas (no Instagram e no
+WhatsApp) trazem o conteúdo atualizado com `content.edited` (`{ count, at }`), e
+`messages.get` traz em `versions` o que a mensagem dizia antes de cada edição; as
+apagadas trazem `revoked_at`. Os Eventos `instagram.message.edited` e
+`instagram.message.revoked` (e, no WhatsApp, `whatsapp.message.contact_edited` e
+`whatsapp.message.contact_revoked`) chegam pelo webhook e por `events.list`.
 
 ### Perguntas e menu do Instagram
 

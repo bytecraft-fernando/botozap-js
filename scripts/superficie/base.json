@@ -385,6 +385,7 @@
         "MessageSort",
         "MessageSource",
         "MessageStatus",
+        "MessageVersion",
         "MessengerProfile",
         "MessengerProfileConfig",
         "MetaCostCategory",

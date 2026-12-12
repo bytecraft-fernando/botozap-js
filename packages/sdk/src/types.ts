@@ -202,12 +202,27 @@ export interface Customer {
  */
 export type MessageSource = "api" | "app" | "history" | "broadcast" | (string & {});
 
-/** Marca de edição gravada em `content.edited` (hoje, mensagens do Instagram). */
+/** Marca de edição gravada em `content.edited`, no WhatsApp e no Instagram. */
 export interface MessageEdit {
   /** Quantas vezes a mensagem foi editada. */
   count: number;
   /** Quando foi a última edição (ISO 8601). */
   at: string;
+}
+
+/**
+ * Versão anterior de uma Mensagem editada: o que ela dizia antes de uma edição.
+ * Vem em `versions`, só em `messages.get`.
+ */
+export interface MessageVersion {
+  /** Tipo da Mensagem nesta versão (`text`, `image`...). */
+  type: string;
+  /** Conteúdo nesta versão, na mesma forma de `content`. */
+  content: MessageContent;
+  /** Quando esta versão foi substituída pela edição seguinte (ISO 8601). */
+  replaced_at: string;
+  /** Quem editou: `contact` (o contato) ou `team` (a equipe, no app do WhatsApp Business ou do Instagram). */
+  edited_by: "contact" | "team" | (string & {});
 }
 
 /**
@@ -217,7 +232,7 @@ export interface MessageEdit {
 export interface MessageContent {
   /** Texto (forma do Instagram); no WhatsApp o texto vem em `text.body`. */
   body?: string;
-  /** Presente quando o contato editou a mensagem: o conteúdo já é o editado. */
+  /** Presente quando a mensagem foi editada (pelo contato ou pela equipe no app): o conteúdo já é o editado. */
   edited?: MessageEdit;
   /** Private Reply gerada pela IA de comentários do Instagram. */
   source?: string;
@@ -236,6 +251,12 @@ export interface Message {
   content?: MessageContent;
   /** Quando o remetente apagou a mensagem; `null` quando não apagada. */
   revoked_at?: string | null;
+  /**
+   * Só em `messages.get`: o que a mensagem dizia antes de cada edição, da mais
+   * antiga à mais nova; vazia quando nunca foi editada. Com `content.edited.count`
+   * maior que o tamanho da lista, as versões mais antigas não ficaram guardadas.
+   */
+  versions?: MessageVersion[];
   /** Origem da mensagem (ver `MessageSource`). */
   source?: MessageSource;
   /** Chegada à BotoZap (ISO 8601); chave de `sort=created_at`. */
@@ -436,7 +457,7 @@ export interface Conversation {
    * + 24h); `null` sem clique recente. Não altera a regra da janela de 24h.
    */
   fep_reply_by?: string | null;
-  /** Última mensagem da Conversa (inclui `source`); `null` sem mensagens. */
+  /** Última mensagem da Conversa (inclui `source` e `revoked_at`); `null` sem mensagens. */
   last_message?: (Partial<Message> & { source?: MessageSource }) | null;
   [key: string]: unknown;
 }
@@ -573,7 +594,11 @@ export interface BotoZapEvent {
   cursor: string;
   /**
    * Tipo do Evento (ex.: `whatsapp.message.received`,
-   * `instagram.message.received`). No Instagram, `instagram.message.edited`
+   * `instagram.message.received`). No WhatsApp, a edição e a remoção feitas
+   * pelo contato chegam como `whatsapp.message.contact_edited` (o conteúdo
+   * novo em `data.edit.content`, o anterior em `data.edit.previous_content`
+   * quando a BotoZap já tinha a mensagem) e `whatsapp.message.contact_revoked`
+   * (`data.message.revoked_at`, sem o conteúdo apagado). No Instagram, `instagram.message.edited`
    * traz o texto novo em `data.edit` e o conteúdo atualizado (com
    * `content.edited`) em `data.message`; `instagram.message.revoked` traz
    * `data.message.revoked_at`, sem o conteúdo apagado.

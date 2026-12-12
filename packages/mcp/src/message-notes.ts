@@ -12,6 +12,10 @@ export const REPLY_TO_NOTE =
 export const MESSAGE_FIELDS_NOTE =
   "Cada mensagem traz reply_to (a citada: message_id, ou null fora do histórico, e external_id), played_at (mensagem de voz enviada que o contato ouviu; o status continua read) e transcription (áudio recebido já transcrito pela IA, ou o texto que o agente falou na resposta em áudio; null quando não há).";
 
+/** As versões da mensagem editada, só em get_message. */
+export const MESSAGE_VERSIONS_NOTE =
+  "Na mensagem editada, versions traz o que ela dizia antes de cada edição (type, content, replaced_at, edited_by: contact ou team), da mais antiga à mais nova; vazia quando nunca foi editada.";
+
 /** Responder uma conversa citando uma mensagem dela. */
 export const REPLY_CONVERSATION_NOTE =
   "reply_to_message_id (opcional) responde citando uma mensagem desta conversa: UUID interno ou wamid/mid da citada (422 reply_target_not_found fora da conversa; 422 reply_target_unavailable para reação, apagada ou envio que não saiu).";

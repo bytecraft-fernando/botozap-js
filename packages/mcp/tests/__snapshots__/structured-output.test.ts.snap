@@ -457,6 +457,36 @@ exports[`MCP — output schemas e structured content > anuncia schemas não vazi
               "description": "Tipo da Mensagem: text, image, template etc.",
               "type": "string",
             },
+            "versions": {
+              "description": "O que a mensagem dizia antes de cada edição, da mais antiga à mais nova; vazia quando nunca foi editada.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "content": {
+                    "$ref": "#/properties/data/properties/content",
+                  },
+                  "edited_by": {
+                    "description": "contact (o contato) ou team (a equipe, no app do WhatsApp Business ou do Instagram).",
+                    "type": "string",
+                  },
+                  "replaced_at": {
+                    "description": "Quando esta versão foi substituída pela edição seguinte.",
+                    "type": "string",
+                  },
+                  "type": {
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "type",
+                  "content",
+                  "replaced_at",
+                  "edited_by",
+                ],
+                "type": "object",
+              },
+              "type": "array",
+            },
             "wa_timestamp": {
               "type": [
                 "string",

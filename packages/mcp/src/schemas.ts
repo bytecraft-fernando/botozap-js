@@ -413,7 +413,24 @@ export const fullMessageSchema = messageSchema
 
 export const listFullMessagesResultSchema = cursorListResultSchemaFor(fullMessageSchema);
 
-export const getFullMessageResultSchema = itemResultSchemaFor(fullMessageSchema);
+/** Versão anterior de uma mensagem editada (`versions` de get_message). */
+const messageVersionSchema = z
+  .object({
+    type: z.string(),
+    content: jsonValueSchema,
+    replaced_at: z.string().describe("Quando esta versão foi substituída pela edição seguinte."),
+    edited_by: z.string().describe("contact (o contato) ou team (a equipe, no app do WhatsApp Business ou do Instagram)."),
+  })
+  .strip();
+
+export const getFullMessageResultSchema = itemResultSchemaFor(
+  fullMessageSchema.extend({
+    versions: z
+      .array(messageVersionSchema)
+      .optional()
+      .describe("O que a mensagem dizia antes de cada edição, da mais antiga à mais nova; vazia quando nunca foi editada."),
+  }),
+);
 
 export const instagramConnectionResultSchema = itemResultSchemaFor(z.object({
   status: z.string(), username: z.string().nullable(), subscribed_at: z.string().nullable(),
@@ -659,7 +676,11 @@ export const conversationResultSchema = itemResultSchemaFor(conversationSchema);
  */
 export const fullConversationSchema = conversationSchema
   .extend({
-    last_message: fullMessageSchema.pick(LAST_MESSAGE_FIELDS).nullable().optional(),
+    last_message: fullMessageSchema
+      .pick(LAST_MESSAGE_FIELDS)
+      .extend({ revoked_at: z.string().nullable().optional().describe("Quando a última mensagem foi apagada para todos; null se não foi.") })
+      .nullable()
+      .optional(),
     status: openEnum(CONVERSATION_STATUSES),
     entry_point: openEnum(ENTRY_POINTS).nullable().optional().describe(ENTRY_POINT_DESCRIPTION),
   })

@@ -3,7 +3,7 @@ import type {ApiIdentity} from './server.js';
 import {toolAnnotations,type ToolPolicy} from './permissions.js';
 import {FREE_CUSTOMER_NOTE,FREE_NUMBER_NOTE,FREE_SEND_NOTE} from './free-plan-notes.js';
 import {CONSENT_SEND_NOTE} from './consent-notes.js';
-import {CLOSED_CONVERSATION_SEND_NOTE,MESSAGE_FIELDS_NOTE,REPLY_CONVERSATION_NOTE,REPLY_TO_NOTE} from './message-notes.js';
+import {CLOSED_CONVERSATION_SEND_NOTE,MESSAGE_FIELDS_NOTE,MESSAGE_VERSIONS_NOTE,REPLY_CONVERSATION_NOTE,REPLY_TO_NOTE} from './message-notes.js';
 import {conversationResultSchema,customerResultSchema,getMessageResultSchema,getPhoneNumberResultSchema,listConversationsResultSchema,listCustomersResultSchema,listMessagesResultSchema,listPhoneNumbersResultSchema,listTemplatesResultSchema,listUsersResultSchema,sendMessageResultSchema,stageReviewReplyResultSchema,templateResultSchema} from './schemas.js';
 
 export type CatalogProfile = 'assistant' | 'full';
@@ -73,7 +73,7 @@ const fullCatalogNotes: Record<string,string> = {
   send_message: `${FREE_SEND_NOTE} ${CONSENT_SEND_NOTE} ${REPLY_TO_NOTE} ${CLOSED_CONVERSATION_SEND_NOTE}`,
   reply_to_conversation: `${FREE_SEND_NOTE} ${REPLY_CONVERSATION_NOTE} ${CLOSED_CONVERSATION_SEND_NOTE}`,
   list_messages: MESSAGE_FIELDS_NOTE,
-  get_message: MESSAGE_FIELDS_NOTE,
+  get_message: `${MESSAGE_FIELDS_NOTE} ${MESSAGE_VERSIONS_NOTE}`,
 };
 export function fullCatalogDescription(name: string, original: string): string {
   const note=fullCatalogNotes[name];
