@@ -480,6 +480,19 @@ test("o campo que a parte herda de um tipo sem export e que a raiz estreita cai,
     ["valor is Botao &", "valor is BotaoDeTexto &"]), soTexto);
 });
 
+test("na parte genérica exportada, o campo se compara com o tipo declarado dela", () => {
+  // Revisão do #154, achado 3: no `CursorList<T>`, o `data` é `T[]`. No `CursorList<AiPurpose>` da
+  // raiz ele é outro tipo, conta inteiro na função, e estreitar o argumento cai.
+  const base = trocar(BASE, ["valor is (typeof AI_PURPOSES)[number]", "valor is CursorList<AiPurpose> & { readonly origem: string }"]);
+  assert.deepEqual(conferirSobre(base, ["CursorList<AiPurpose> &", 'CursorList<"default"> &']), ['isPurpose() is.data: o valor "router" saiu']);
+});
+
+test("a classe fora do cliente que o cliente passa a montar continua na presença", () => {
+  // Revisão do #154, achado 4: as classes do cliente são as da base nos dois lados. O campo
+  // obrigatório é o que conta: o opcional vira união e não leva a classe para o cliente.
+  assert.deepEqual(conferir(["  readonly exports: Exports;\n", "  readonly exports: Exports;\n  readonly ultimoErro: Falha;\n"]), []);
+});
+
 test("o predicado numa constante, como o tsup emite um export const, conta como o da função", () => {
   const funcao = "declare function isPurpose(valor: unknown): valor is (typeof AI_PURPOSES)[number];";
   const constante = "declare const isPurpose: (valor: unknown) => valor is AiPurpose;";

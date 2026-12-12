@@ -369,7 +369,9 @@ function presenca(ts, program, checker, simbolos, metodos, doCliente) {
   // lá (veja `ausentes`). O campo que duas partes trazem é a raiz que o refina, e conta
   // inteiro: o `code` de `BotoZapError & PlanErrorFields`, mesmo com o `PlanErrorFields`
   // exportado. O que nenhuma parte traz (o declarado só na raiz, ou o de um tipo mapeado
-  // como `Record<"code", …>`) também conta inteiro. Devolve o caminho do campo na parte.
+  // como `Record<"code", …>`) também conta inteiro. O tipo do campo na parte é o declarado
+  // do dono: no `CursorList<AiPurpose>`, o `data` é `T[]` lá e conta inteiro, e estreitar
+  // para `CursorList<"default">` cai. Devolve o caminho do campo na parte.
   const deOutroTipo = (propriedade, donasDaRaiz) => {
     const donas = donasDaRaiz.filter((parte) => checker.getPropertyOfType(parte, propriedade.name));
     const [unica] = donas.length === 1 ? donas : [];
@@ -779,10 +781,11 @@ export function conferirTiposSdk(ts, { base, atual }) {
   const metodosAtuais = new Set(metodosNovos.map(([caminho, nome]) => ["client", ...caminho, nome].join(".")));
 
   const donosAtuais = new Set([...atuais.keys(), ...metodosAtuais]);
+  // As classes do cliente são as da base nos dois lados: a classe que o cliente passa a
+  // montar (`readonly ultimoErro: BotoZapError`) não perde a presença no atual.
   const doCliente = classesDoCliente(ts, checker, simbolos.get("BotoZap"), simbolos);
-  const doClienteAtual = classesDoCliente(ts, checker, atuais.get("BotoZap"), atuais);
   const antes = presenca(ts, inicial, checker, simbolos, metodos, doCliente);
-  const depois = presenca(ts, inicial, checker, atuais, metodosNovos, doClienteAtual);
+  const depois = presenca(ts, inicial, checker, atuais, metodosNovos, doCliente);
   const { exigidos, achados } = comOsDeDentro(antes, depois);
   falhas.push(...ausentes(exigidos, achados, donosAtuais, antes.via));
   falhas.push(...tuplasForaDoFim(ts, checker, simbolos, atuais));
