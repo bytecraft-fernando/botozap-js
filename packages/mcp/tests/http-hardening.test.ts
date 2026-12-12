@@ -1017,13 +1017,67 @@ describe("teto de sessões por Conta e pela memória do processo", () => {
       },
       body: "isto-nao-e-json",
     });
-    await invalid.text();
     expect(invalid.status).toBe(500);
+    // O erro interno sai sem stack nem o texto da exceção.
+    expect(await invalid.json()).toEqual({
+      jsonrpc: "2.0",
+      error: { code: -32603, message: "Erro interno do servidor MCP." },
+      id: null,
+    });
 
     // O pedido terminou com erro: a sessão volta a poder ceder a vaga da Conta.
     expect((await openSession(remote.url, KEYS_A[1]!)).status).toBe(200);
     expect(eventSignal.count).toBe(1);
     expect(await isLive(remote.url, open!)).toBe(false);
+  });
+
+  it("o POST abandonado antes do fim do corpo não chega à API nem deixa a sessão contada como em andamento", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    let validation: Promise<void> | undefined;
+    const api = capApi(keyPrincipals, () => validation ?? Promise.resolve());
+    const { remote, eventSignal } = await startCapped(api, { maxSessionsPerAccount: 1 });
+    const [open] = await openSessions(remote.url, 1, () => KEYS_A[0]!);
+    let release = () => {};
+    try {
+      // Passado o prazo, o POST seguinte valida a credencial de novo na API, e o
+      // cliente desiste nessa espera, antes de o servidor começar a ler o corpo.
+      vi.setSystemTime(Date.now() + 61_000);
+      validation = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const calls = meCalls(api);
+      const abandoned = partialPost(remote.url, open!, JSON.stringify(CALL_LIST_CONTACTS));
+      await waitUntil(() => meCalls(api) === calls + 1, 2_000);
+      await new Promise((resolve) => abandoned.once("close", resolve).destroy());
+      // Outra conexão atendida depois: o servidor já viu a primeira fechar.
+      expect((await fetch(new URL("/healthz", remote.url))).status).toBe(200);
+      validation = undefined;
+      release();
+
+      // O pedido terminou com erro: a sessão volta a poder ceder a vaga da Conta.
+      expect((await openSession(remote.url, KEYS_A[1]!)).status).toBe(200);
+      expect(eventSignal.count).toBe(1);
+      expect(await isLive(remote.url, open!)).toBe(false);
+      expect(api.fetch.mock.calls.some(([input]) => new URL(String(input)).pathname === "/v1/contacts")).toBe(false);
+    } finally {
+      validation = undefined;
+      release();
+      await remote.close();
+    }
+  });
+
+  it("o POST abandonado depois de mandar um JSON completo, antes do tamanho declarado, não é atendido", async () => {
+    const api = capApi(keyPrincipals);
+    const { remote } = await startCapped(api);
+    const [open] = await openSessions(remote.url, 1, () => KEYS_A[0]!);
+    const abandoned = partialPost(remote.url, open!, JSON.stringify(CALL_LIST_CONTACTS));
+    // Outra conexão atendida depois: o servidor já leu o que a primeira mandou.
+    expect((await fetch(new URL("/healthz", remote.url))).status).toBe(200);
+    await new Promise((resolve) => abandoned.once("close", resolve).destroy());
+    expect((await fetch(new URL("/healthz", remote.url))).status).toBe(200);
+
+    expect(api.fetch.mock.calls.some(([input]) => new URL(String(input)).pathname === "/v1/contacts")).toBe(false);
+    expect(await isLive(remote.url, open!)).toBe(true);
   });
 
   it("a credencial recusada na sessão OAuth não renova o prazo dela", async () => {
@@ -1391,6 +1445,27 @@ async function isLive(url: URL, { token, session }: OpenedSession): Promise<bool
   await response.text();
   expect(response.status).toBe(200);
   return response.headers.get("mcp-session-id") === session;
+}
+
+const CALL_LIST_CONTACTS = {
+  jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "list_contacts", arguments: {} },
+};
+
+/** `POST` que declara mais bytes do que manda: o corpo fica incompleto até o `destroy`. */
+function partialPost(url: URL, { token, session }: OpenedSession, body: string) {
+  const request = httpRequest(url, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+      "Content-Length": String(Buffer.byteLength(body) + 100),
+      "Mcp-Session-Id": session,
+    },
+  });
+  request.on("error", () => {});
+  request.write(body);
+  return request;
 }
 
 function callTool(url: URL, token: string, session: string): Promise<Response> {

@@ -6,6 +6,7 @@ import {
   type ServerResponse,
 } from "node:http";
 import { BlockList, isIP } from "node:net";
+import { finished } from "node:stream";
 import v8 from "node:v8";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
@@ -404,11 +405,13 @@ export async function startStreamableHttpServer(
       trustedProxyList,
       oauth,
       identityCache,
-    ).catch(() => {
-      if (!response.headersSent) {
+    ).catch((error: unknown) => {
+      if (response.headersSent) {
+        if (!response.writableEnded) response.end();
+      } else if (error instanceof BodyTooLargeError) {
+        jsonRpcError(response, 413, -32000, "Corpo da requisição MCP grande demais.");
+      } else {
         jsonRpcError(response, 500, -32603, "Erro interno do servidor MCP.");
-      } else if (!response.writableEnded) {
-        response.end();
       }
     });
   });
@@ -1391,16 +1394,33 @@ function sameFingerprint(expected: Buffer, apiKey: string): boolean {
   return timingSafeEqual(expected, fingerprint(apiKey));
 }
 
+/** Corpo acima de `MAX_BODY_BYTES`: a requisição recebe `413`. */
+class BodyTooLargeError extends Error {}
+
 async function readJsonBody(request: IncomingMessage): Promise<unknown> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of request) {
-    const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-    size += bytes.length;
-    if (size > MAX_BODY_BYTES) throw new Error("Corpo MCP excede 1 MiB.");
-    chunks.push(bytes);
-  }
-  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  const bytes = await readBodyBytes(request);
+  if (!bytes) throw new BodyTooLargeError();
+  return JSON.parse(bytes.toString("utf8"));
+}
+
+/**
+ * Os bytes do corpo, ou `undefined` assim que passam de `MAX_BODY_BYTES`. O resto
+ * do corpo segue lido e descartado, sem fechar a conexão: assim o cliente recebe
+ * o `413`, e não a conexão derrubada no meio do envio. O `finished` também vê o
+ * pedido que o cliente abandonou antes da leitura, como durante a validação da
+ * credencial: a leitura falha em vez de esperar para sempre.
+ */
+function readBodyBytes(request: IncomingMessage): Promise<Buffer | undefined> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    request.on("data", (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) resolve(undefined);
+      else chunks.push(chunk);
+    });
+    finished(request, (error) => (error ? reject(error) : resolve(Buffer.concat(chunks))));
+  });
 }
 
 function jsonRpcError(
