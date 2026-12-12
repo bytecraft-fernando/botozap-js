@@ -117,8 +117,10 @@ export function registerNumbers(program: Command): void {
       const data = await client.phoneNumbers.sync(opts.customerId ? { customer_id: opts.customerId as string } : {});
       if (format === "json") return printJson(data);
       printLine(`${data.updated} número(s) atualizado(s) em ${data.synced} de ${data.connections} conexão(ões).`);
-      if (data.failed > 0) printLine(`${data.failed} conexão(ões) não sincronizaram:`);
-      for (const failure of data.failures) {
+      // Um servidor sem o botozap#2173 (por --api-url) responde sem failures: fica só o resumo.
+      const failures = data.failures ?? [];
+      if (data.failed > 0) printLine(`${data.failed} conexão(ões) não sincronizaram${failures.length ? ":" : "."}`);
+      for (const failure of failures) {
         printLine(`- ${failure.code} na conexão ${failure.waba_connection_id} (cliente ${failure.customer_id}): ${failure.message}`);
       }
     });

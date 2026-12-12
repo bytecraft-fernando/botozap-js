@@ -62,6 +62,16 @@ describe("numbers sync", () => {
     ]);
   });
 
+  it("resposta sem failures (servidor anterior ao botozap#2173): mostra o resumo e sai com sucesso", async () => {
+    fetch.mockImplementation(async () => Response.json({ data: { connections: 2, synced: 1, failed: 1, updated: 1 } }));
+    const result = await run(registerNumbers, ["numbers", "sync", ...base]);
+    expect(result.error).toBeUndefined();
+    expect(result.stdout.split("\n").filter(Boolean)).toEqual([
+      "1 número(s) atualizado(s) em 1 de 2 conexão(ões).",
+      "1 conexão(ões) não sincronizaram.",
+    ]);
+  });
+
   it("a ajuda cita failures e manda reconectar com reconnect_required", () => {
     const help = description();
     expect(help).toContain("Quando só parte das conexões falha, lista cada uma com o código e o motivo (failures, no -o json)");
