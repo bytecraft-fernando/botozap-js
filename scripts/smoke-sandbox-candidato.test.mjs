@@ -418,6 +418,18 @@ test("o GET /v1/me tem prazo: uma API que demora não segura o smoke", { timeout
   }
 });
 
+test("o GET /v1/me que falha na rede diz a causa, e não só o fetch failed", async () => {
+  // A conexão cai antes da resposta: o `fetch` lança "fetch failed", com a causa no `cause`.
+  const servidor = createServer((req) => req.socket.destroy());
+  await new Promise((resolve) => servidor.listen(0, "127.0.0.1", resolve));
+  try {
+    const url = `http://127.0.0.1:${servidor.address().port}/api/v1`;
+    await assert.rejects(conferirIdentidade({ chave: novaChave(), url }, 5_000), /^Error: o GET \/v1\/me falhou: fetch failed \(UND_ERR_SOCKET\)$/);
+  } finally {
+    await new Promise((resolve) => servidor.close(resolve));
+  }
+});
+
 test("a recusa sem to tem o code, o status e o retry do contrato, no SDK e na CLI", () => {
   class BotoZapError extends Error {
     constructor(code, status, retry) {
