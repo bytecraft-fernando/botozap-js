@@ -105,16 +105,7 @@ try {
     `packed tools vs ${baseline.provenance.version} (completo): ${JSON.stringify({ added, removed })}\n`,
   );
   // As ferramentas novas desde a versão publicada da base; quando a base sobe, a lista recomeça.
-  assert.deepEqual(added, [
-    "ai_voice_get",
-    "ai_voice_remove",
-    "ai_voice_revalidate",
-    "ai_voice_save_key",
-    "ai_voice_set_model",
-    "ai_voice_voices",
-    "list_meta_webhook_hourly",
-    "sync_phone_numbers",
-  ]);
+  assert.deepEqual(added, []);
   assert.deepEqual(removed, []);
   assert.equal(tools.tools.length, oldNames.size + added.length);
   const soComTelas = baseline.tools
