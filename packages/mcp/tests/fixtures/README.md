@@ -68,8 +68,10 @@ não as do gerador de JSON Schema. Depois de gerar, no `release-compatibility.te
 ### Quando sobe
 
 A base sobe para a **1.0.0** quando ela for publicada. A partir daí, a comparação é contra a
-1.0.0. As mudanças de propósito da fase 2 da botozap#423 já saíram na 0.30.0: a lista
-`MUDANCAS_DE_PROPOSITO` está vazia, e a lista `added` do gate de tarballs também.
+1.0.0. Até lá, a lista `MUDANCAS_DE_PROPOSITO` do teste guarda cada diferença de propósito
+contra a base, e a lista `added` do gate de tarballs, cada ferramenta nova desde ela. Na base
+0.30.0, as duas recomeçaram vazias, porque as mudanças de propósito da fase 2 da botozap#423
+saíram nessa versão.
 
 ## `release-0.6.0-tools.json`: a base antiga
 

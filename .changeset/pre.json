@@ -1,0 +1,16 @@
+{
+  "mode": "pre",
+  "tag": "rc",
+  "initialVersions": {
+    "@botozap/cli": "0.28.0",
+    "@botozap/mcp": "0.30.0",
+    "@botozap/sdk": "0.33.0"
+  },
+  "changesets": [
+    "mcp-erro-pequeno-no-http",
+    "mcp-teto-do-corpo",
+    "sync-falhas-por-conexao",
+    "versao-1-0",
+    "versoes-da-mensagem"
+  ]
+}

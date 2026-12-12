@@ -22,9 +22,9 @@ antigos. Isso inclui paginação por cursor/offset, operações de gestão e os
 expõem `{ error: { code, message, status } }` em `structuredContent`, sem
 credenciais.
 
-> **Status: preview público `0.x`.** Sem promessa de estabilidade de tools e
-> argumentos até a `1.0`; fixe a versão para integrações reproduzíveis. A partir
-> da `1.0` vale a [política de compatibilidade](https://github.com/bytecraft-fernando/botozap-js/blob/main/COMPATIBILITY.md).
+> **Status: candidata da `1.0`** (`1.0.0-rc.N`, na dist-tag `next` do npm). Sem
+> promessa de estabilidade de tools e argumentos até a `1.0.0`; fixe a versão para
+> integrações reproduzíveis. A partir da `1.0.0` vale a [política de compatibilidade](https://github.com/bytecraft-fernando/botozap-js/blob/main/COMPATIBILITY.md).
 
 ## Requisitos
 
@@ -214,9 +214,11 @@ O `initialize` só abre a sessão. Numa sessão aberta, ele recebe `400` JSON-RP
 monta na resposta a um `POST` tem teto de 8.192 caracteres, somados os erros de um
 lote: a `message` dos erros do protocolo e o texto dos erros das ferramentas
 (resultado `isError`). O texto cortado termina em
-`… [texto de erro cortado; caracteres omitidos: N]`, e o marcador conta no teto; o
-erro de um lote que chega com o teto gasto traz só o marcador. As recusas que o
-transporte do SDK escreve direto ficam fora desse teto.
+`… [texto de erro cortado; caracteres omitidos: N]`, e o marcador conta no teto. O
+erro de um lote que chega com o teto gasto traz só o marcador, e esse marcador fica
+fora do teto: como o transporte do SDK aceita no máximo 100 mensagens num lote, a
+resposta passa do teto em no máximo 99 marcadores. As recusas que o transporte do
+SDK escreve direto ficam fora desse teto.
 
 Use uma conexão PostgreSQL persistente/direta ou pooler em modo de sessão;
 pooler em modo de transação não preserva `LISTEN`. O bus carrega somente um

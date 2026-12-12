@@ -46,7 +46,7 @@ const PUBLICADA = {
  * com o motivo e onde estão escritas. Qualquer outra diferença derruba o teste,
  * e cada uma desta lista tem de continuar acontecendo, para não sobrar exceção
  * velha. Quando a base sobe de versão, sai daqui o que a versão nova já publicou.
- * Vazia desde a base 0.30.0, que já publicou as da fase 2 da botozap#423.
+ * Na base 0.30.0, a lista recomeçou vazia: as da fase 2 da botozap#423 saíram nela.
  */
 const MUDANCAS_DE_PROPOSITO: Array<{ quebra: string; motivo: string; onde: string }> = [];
 
