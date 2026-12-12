@@ -335,6 +335,9 @@ async function lerIdentidade({ chave, url }, prazoMs) {
     return { status: resposta.status, ok: resposta.ok, corpo: jsonDe(await resposta.text()) };
   } catch (erro) {
     if (erro?.name === "TimeoutError") throw new Error(`a API não respondeu ao GET /v1/me em ${prazoMs / 1000} s`);
+    // O `fetch` diz só "fetch failed", e a causa fica no `cause`: ECONNREFUSED, EADDRNOTAVAIL.
+    const causa = erro?.cause?.code;
+    if (causa) throw new Error(`o GET /v1/me falhou: ${erro.message} (${causa})`, { cause: erro });
     throw erro;
   }
 }
