@@ -3,9 +3,8 @@
 ## `mcp-publicado.json`: a última versão publicada
 
 O `tools/list` do `@botozap/mcp` publicado, coletado em memória a partir do tarball do npm,
-sem chamar a API. Hoje é a **0.28.0** (sha256
-`de72497531aa33d61acc34a72230d94ef2a12dcd68bf1ad01d587d3897061945`), a última no npm. A
-0.29.0 foi versionada no repositório, mas não foi publicada.
+sem chamar a API. Hoje é a **0.30.0** (sha256
+`85c9996470b854fc53b20ee7509b13ea7d1d29a07e5d019272ab2f2e4b739645`), a última no npm.
 
 O arquivo guarda:
 
@@ -69,14 +68,14 @@ não as do gerador de JSON Schema. Depois de gerar, no `release-compatibility.te
 ### Quando sobe
 
 A base sobe para a **1.0.0** quando ela for publicada. A partir daí, a comparação é contra a
-1.0.0, e as mudanças de propósito da fase 2 da botozap#423 saem da lista, porque já estarão
-publicadas.
+1.0.0. As mudanças de propósito da fase 2 da botozap#423 já saíram na 0.30.0: a lista
+`MUDANCAS_DE_PROPOSITO` está vazia, e a lista `added` do gate de tarballs também.
 
 ## `release-0.6.0-tools.json`: a base antiga
 
 O `tools/list` do 0.6.0, só com o nome e o `inputSchema` de cada ferramenta. Os gates do
 pacote não a usam mais: a comparação de entrada saiu do `release-compatibility.test.ts` (a
-0.28.0 publicada aceita toda entrada que o 0.6.0 aceitava, menos os provedores de IA
+0.30.0 publicada aceita toda entrada que o 0.6.0 aceitava, menos os provedores de IA
 retirados na botozap#787, que já saíram publicados), e o gate de tarballs passou para o
 `mcp-publicado.json`. Ela fica só para o empacotamento do plugin do ChatGPT
 (`plugins/botozap/scripts/package.py` e o teste dele), que junta os nomes dela aos do
