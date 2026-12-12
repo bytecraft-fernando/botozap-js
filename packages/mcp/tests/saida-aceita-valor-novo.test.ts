@@ -181,6 +181,13 @@ const cases: Array<{ name: string; tool: string; args: Record<string, unknown>; 
     body: { data: { channel_account_id: ACCOUNT_ID, config: { ice_breakers: [{ question: "Horário?", payload: "HORARIO", locale: "pt_BR" }], persistent_menu: [{ type: "phone_number", title: "Ligar", payload: "+5511999999999" }] }, revision: 1, sync_status: "synced", synced_at: null, last_error_code: null, updated_at: null } },
     expected: { data: { config: { ice_breakers: [{ question: "Horário?", payload: "HORARIO" }], persistent_menu: [{ type: "phone_number" }] } } },
   },
+  {
+    name: "código novo na falha de uma conexão do Sincronizar",
+    tool: "sync_phone_numbers",
+    args: {},
+    body: { data: { connections: 2, synced: 1, failed: 1, updated: 0, failures: [{ waba_connection_id: RULE_ID, customer_id: CUSTOMER_ID, code: "meta_rate_limited", message: "A Meta limitou as chamadas." }] } },
+    expected: { data: { failures: [{ code: "meta_rate_limited" }] } },
+  },
 ];
 
 describe("resposta com valor novo", () => {

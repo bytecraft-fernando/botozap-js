@@ -20,6 +20,7 @@ import type {
   MetaCostReport,
   OffsetMeta,
   PhoneNumber,
+  PhoneNumberSyncResult,
   SendResult,
   SetupLink,
   Template,
@@ -1097,15 +1098,29 @@ const qrCodeSchema = z
 export const qrCodeResultSchema = itemResultSchemaFor(qrCodeSchema);
 export const listQrCodesResultSchema = itemResultSchemaFor(z.array(qrCodeSchema));
 
+/** Conexão que não sincronizou (`failures` de sync_phone_numbers). */
+const phoneNumberSyncFailureSchema = z
+  .object({
+    waba_connection_id: internalUuidSchema.describe("A conexão que falhou: o mesmo waba_connection_id de list_phone_numbers."),
+    customer_id: internalUuidSchema.describe("O Cliente da conexão: o mesmo customer_id de list_phone_numbers."),
+    code: openEnum(["reconnect_required", "meta_error"])
+      .describe("reconnect_required: reconecte o número em Configurações › Canais ou mande um link de setup ao Cliente; meta_error: sincronize de novo depois."),
+    message: z.string().describe("O motivo e o que fazer, em português, para mostrar a quem opera."),
+  })
+  .strip();
+
 export const phoneNumberSyncResultSchema = itemResultSchemaFor(
   z
     .object({
       connections: z.number().int().describe("Conexões ativas do WhatsApp percorridas."),
       synced: z.number().int().describe("Conexões que a Meta respondeu."),
-      failed: z.number().int().describe("Conexões que não sincronizaram (Meta fora ou autorização recusada)."),
+      failed: z.number().int().describe("Conexões que não sincronizaram: o mesmo que o tamanho de failures."),
       updated: z.number().int().describe("Números atualizados com o que a Meta devolveu."),
+      failures: z
+        .array(phoneNumberSyncFailureSchema)
+        .describe("Uma linha por conexão que não sincronizou, da mais antiga para a mais nova; vazia quando todas sincronizaram."),
     })
-    .strip(),
+    .strip() satisfies z.ZodType<OpenEnums<PhoneNumberSyncResult>>,
 );
 
 export const webhookSubscriptionResultSchema = itemResultSchemaFor(

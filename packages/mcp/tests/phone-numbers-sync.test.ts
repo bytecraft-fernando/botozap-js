@@ -9,8 +9,16 @@ import { TOOL_ROUTES } from "../src/tool-routes.js";
 import { connectWithFakeApi } from "./helpers/fake-api.js";
 
 const ROUTE = "POST /v1/phone_numbers/sync";
-const RESULT = { connections: 2, synced: 2, failed: 0, updated: 3 };
+const RESULT = { connections: 2, synced: 2, failed: 0, updated: 3, failures: [] };
 const CUSTOMER = "c1000000-0000-4000-8000-0000000000c1";
+const CONNECTION = "c2000000-0000-4000-8000-0000000000c2";
+const FAILURE = {
+  waba_connection_id: CONNECTION,
+  customer_id: CUSTOMER,
+  code: "reconnect_required",
+  message: "O BotoZap não tem mais acesso aos números na Meta. Reconecte em Canais.",
+};
+const PARTIAL = { connections: 2, synced: 1, failed: 1, updated: 1, failures: [FAILURE] };
 
 describe("sync_phone_numbers", () => {
   it("existe com anotações, scope e rota do contrato, fora do perfil assistant", async () => {
@@ -46,6 +54,40 @@ describe("sync_phone_numbers", () => {
       "erro 100/33 ou 404",
       "Configurações › Canais",
       "Se alguma falhou por outro erro da Meta, 502 meta_error",
+    ]) {
+      expect(description).toContain(trecho);
+    }
+  });
+
+  // Resposta parcial (botozap#2173): continua 200, e failures diz qual conexão falhou e por quê.
+  it("resposta parcial: failures chega inteira, com a conexão, o Cliente, o código e a mensagem", async () => {
+    const { client } = await connectWithFakeApi(() => Response.json({ data: PARTIAL }));
+    await client.listTools(); // o cliente guarda o outputSchema e passa a validar a resposta
+    const result = await client.callTool({ name: "sync_phone_numbers", arguments: {} });
+    expect(result.isError).not.toBe(true);
+    expect(result.structuredContent).toEqual({ data: PARTIAL });
+  });
+
+  it("o schema de saída declara failures, com o code aberto a valor novo", async () => {
+    const { client } = await connectWithFakeApi(() => Response.json({ data: RESULT }));
+    const tool = (await client.listTools()).tools.find((t) => t.name === "sync_phone_numbers");
+    const data = (tool?.outputSchema?.properties as Record<string, any>).data;
+    expect(data.required).toContain("failures");
+    const item = data.properties.failures.items;
+    expect(item.required).toEqual(["waba_connection_id", "customer_id", "code", "message"]);
+    expect(item.properties.code.anyOf).toEqual([{ type: "string", enum: ["reconnect_required", "meta_error"] }, { type: "string" }]);
+  });
+
+  it("a descrição manda olhar failures e reconectar os números com reconnect_required (botozap#2173)", async () => {
+    const { client } = await connectWithFakeApi(() => Response.json({ data: RESULT }));
+    const description = (await client.listTools()).tools.find((t) => t.name === "sync_phone_numbers")?.description ?? "";
+    for (const trecho of [
+      "failures",
+      "waba_connection_id e customer_id (os mesmos de list_phone_numbers)",
+      "Com failed maior que 0, olhe failures",
+      "nas linhas com code reconnect_required, peça para reconectar aquele número",
+      "create_setup_link",
+      "com meta_error, sincronize de novo depois",
     ]) {
       expect(description).toContain(trecho);
     }
