@@ -999,6 +999,19 @@ describe("MCP — output schemas e structured content", () => {
     expect(calls).toHaveLength(0);
   });
 
+  it("get_message traz as versões da mensagem editada, e a conversa o revoked_at da última mensagem", async () => {
+    const versions = [{ type: "text", content: { body: "lote 14" }, replaced_at: "2026-08-25T12:01:00+00:00", edited_by: "contact" }];
+    const editada = { ...messageFixture, content: { body: "lote 41", edited: { count: 1, at: "2026-08-25T12:01:00+00:00" } }, versions };
+    const lastMessage = { id: MESSAGE_ID, wamid: null, direction: "inbound", type: "text", status: "received", content: { body: "oi" }, event_at: null, wa_timestamp: null, created_at: "2026-08-25T12:00:00.000Z", revoked_at: "2026-08-25T12:02:00+00:00" };
+    const client = await connect(async (input) =>
+      String(input).includes("/conversations/") ? jsonResponse(200, { data: { ...conversation, last_message: lastMessage } }) : jsonResponse(200, { data: editada }),
+    );
+    const message = await client.callTool({ name: "get_message", arguments: { id: MESSAGE_ID } });
+    const conversa = await client.callTool({ name: "get_conversation", arguments: { id: CONVERSATION_ID } });
+    expect((message.structuredContent as { data: { versions: unknown } }).data.versions).toEqual(versions);
+    expect((conversa.structuredContent as { data: { last_message: { revoked_at: unknown } } }).data.last_message.revoked_at).toBe("2026-08-25T12:02:00+00:00");
+  });
+
   it("get_conversation valida entry_point, referral e janela do Free Entry Point", async () => {
     const client = await connect();
     const result = await client.callTool({

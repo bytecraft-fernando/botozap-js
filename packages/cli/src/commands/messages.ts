@@ -361,7 +361,7 @@ export function registerMessages(program: Command): void {
 
   messages
     .command("get <id>")
-    .description("Detalha uma mensagem por UUID interno ou wamid")
+    .description("Detalha uma mensagem por UUID interno ou wamid; a editada traz as versões anteriores em versions")
     .action(async (id: string, _opts, cmd: Command) => {
       const { client, format } = context(cmd);
       const data: Message = await client.messages.get(id);
