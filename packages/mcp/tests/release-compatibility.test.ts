@@ -37,8 +37,8 @@ type Base = {
  * Sobe para a 1.0.0 quando ela for publicada: o README da pasta diz como.
  */
 const PUBLICADA = {
-  version: "0.28.0",
-  sha256: "de72497531aa33d61acc34a72230d94ef2a12dcd68bf1ad01d587d3897061945",
+  version: "0.30.0",
+  sha256: "85c9996470b854fc53b20ee7509b13ea7d1d29a07e5d019272ab2f2e4b739645",
 };
 
 /**
@@ -46,28 +46,9 @@ const PUBLICADA = {
  * com o motivo e onde estão escritas. Qualquer outra diferença derruba o teste,
  * e cada uma desta lista tem de continuar acontecendo, para não sobrar exceção
  * velha. Quando a base sobe de versão, sai daqui o que a versão nova já publicou.
+ * Vazia desde a base 0.30.0, que já publicou as da fase 2 da botozap#423.
  */
-const MUDANCAS_DE_PROPOSITO = [
-  {
-    quebra: "configure_radar_stage_rule perfil: saiu de sandbox",
-    motivo:
-      "A API sempre recusou a chave sandbox nessa rota (403 sandbox_forbidden): a ferramenta deixou de aparecer para quem nunca pôde usá-la.",
-    onde:
-      "docs/migracao-1.0.md (MCP: A chave sandbox deixa de ver configure_radar_stage_rule) e .changeset/menores-revisoes-118-119.md (fase 2 da botozap#423)",
-  },
-  {
-    quebra: "configure_radar_stage_rule perfil: saiu de sandbox_com_telas",
-    motivo: "A mesma mudança, no catálogo da chave sandbox com as telas negociadas.",
-    onde: "docs/migracao-1.0.md e .changeset/menores-revisoes-118-119.md, os mesmos da linha acima",
-  },
-  {
-    quebra: "ai_memory_create_entry dica: destructiveHint: false → true",
-    motivo:
-      "A entrada manual nasce ativa, sem aprovação nem publicação, e vale na hora: sem contact_id, nas instruções do agente; com contact_id, como dado do contato. É a regra de ai-tool-effects.ts, que já punha editar, aprovar, reativar e publicar entre as destrutivas.",
-    onde:
-      "docs/migracao-1.0.md (MCP: Criar entrada de memória passa a ser destrutiva) e .changeset/mcp-memoria-destrutiva-e-orientacao.md (botozap#423)",
-  },
-];
+const MUDANCAS_DE_PROPOSITO: Array<{ quebra: string; motivo: string; onde: string }> = [];
 
 const base = JSON.parse(readFileSync(new URL("./fixtures/mcp-publicado.json", import.meta.url), "utf8")) as Base;
 const mcp = { buildServer, Client, InMemoryTransport };
