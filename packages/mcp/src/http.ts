@@ -6,6 +6,7 @@ import {
   type ServerResponse,
 } from "node:http";
 import { BlockList, isIP } from "node:net";
+import { finished } from "node:stream";
 import v8 from "node:v8";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
@@ -13,12 +14,20 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { repeatEventHints, type EventSignalSource } from "./resources/events.js";
 import { requestAuthContext, sameOAuthBinding, type RequestAuthContext } from "./auth-context.js";
 import { bearerChallenge, protectedResourceConfig, writeProtectedResourceMetadata, type ProtectedResourceConfig } from "./oauth-metadata.js";
-import { acceptEventCredential, buildServer, getApiIdentity, IntrospectionError, refreshServerIdentity, type ApiIdentity } from "./server.js";
+import { acceptEventCredential, buildServer, getApiIdentity, IntrospectionError, MAX_TOOL_INPUT_ELEMENTS, refreshServerIdentity, type ApiIdentity } from "./server.js";
 import { BotoZapError, DEFAULT_API_URL } from "./client.js";
 
 export type { EventSignalSource } from "./resources/events.js";
 
 const MAX_BODY_BYTES = 1_048_576;
+/**
+ * Elementos de array mais membros de objeto no corpo JSON inteiro, contados
+ * antes de qualquer validação. A folga acima do teto dos argumentos de um
+ * `tools/call` cobre o envelope do JSON-RPC, com o `_meta`: o `tools/call` que o
+ * teto dos argumentos aceita não é recusado pelo do corpo. Num lote, as
+ * mensagens contam juntas.
+ */
+export const MAX_BODY_ELEMENTS = MAX_TOOL_INPUT_ELEMENTS + 10_000;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const DEFAULT_RATE_LIMIT_PER_CLIENT = 120;
 const DEFAULT_RATE_LIMIT_GLOBAL = 1_200;
@@ -404,11 +413,13 @@ export async function startStreamableHttpServer(
       trustedProxyList,
       oauth,
       identityCache,
-    ).catch(() => {
-      if (!response.headersSent) {
+    ).catch((error: unknown) => {
+      if (response.headersSent) {
+        if (!response.writableEnded) response.end();
+      } else if (error instanceof BodyTooLargeError) {
+        jsonRpcError(response, 413, -32000, "Corpo da requisição MCP grande demais.");
+      } else {
         jsonRpcError(response, 500, -32603, "Erro interno do servidor MCP.");
-      } else if (!response.writableEnded) {
-        response.end();
       }
     });
   });
@@ -1391,16 +1402,56 @@ function sameFingerprint(expected: Buffer, apiKey: string): boolean {
   return timingSafeEqual(expected, fingerprint(apiKey));
 }
 
+/** Corpo acima de `MAX_BODY_BYTES` ou de `MAX_BODY_ELEMENTS`: a requisição recebe `413`. */
+class BodyTooLargeError extends Error {}
+
+/**
+ * O corpo JSON do `POST`. A contagem dos elementos vem antes de qualquer
+ * validação do corpo (o `isInitializeRequest`, o transporte e o protocolo do
+ * SDK): o zod nunca recebe um corpo acima do teto.
+ */
 async function readJsonBody(request: IncomingMessage): Promise<unknown> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of request) {
-    const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-    size += bytes.length;
-    if (size > MAX_BODY_BYTES) throw new Error("Corpo MCP excede 1 MiB.");
-    chunks.push(bytes);
+  const bytes = await readBodyBytes(request);
+  if (!bytes) throw new BodyTooLargeError();
+  const body: unknown = JSON.parse(bytes.toString("utf8"));
+  if (exceedsElements(body, MAX_BODY_ELEMENTS)) throw new BodyTooLargeError();
+  return body;
+}
+
+/**
+ * Os bytes do corpo, ou `undefined` assim que passam de `MAX_BODY_BYTES`. O resto
+ * do corpo segue lido e descartado, sem fechar a conexão: assim o cliente recebe
+ * o `413`, e não a conexão derrubada no meio do envio. O `finished` também vê o
+ * pedido que o cliente abandonou antes da leitura, como durante a validação da
+ * credencial: a leitura falha em vez de esperar para sempre.
+ */
+function readBodyBytes(request: IncomingMessage): Promise<Buffer | undefined> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    request.on("data", (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) resolve(undefined);
+      else chunks.push(chunk);
+    });
+    finished(request, (error) => (error ? reject(error) : resolve(Buffer.concat(chunks))));
+  });
+}
+
+/** Conta como o `maxToolInputElements` do SDK: cada item de array e cada membro de objeto. */
+function exceedsElements(value: unknown, max: number): boolean {
+  let count = 0;
+  const pending: unknown[] = [value];
+  while (pending.length > 0) {
+    const node = pending.pop();
+    if (node === null || typeof node !== "object") continue;
+    for (const child of Array.isArray(node) ? node : Object.values(node)) {
+      count += 1;
+      if (count > max) return true;
+      pending.push(child);
+    }
   }
-  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  return false;
 }
 
 function jsonRpcError(
