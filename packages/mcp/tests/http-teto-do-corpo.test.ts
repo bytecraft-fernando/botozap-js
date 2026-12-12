@@ -339,20 +339,22 @@ describe("um corpo dentro do teto recebe um erro pequeno", () => {
     expect(api.mock.calls.some(([input]) => new URL(String(input)).pathname === "/v1/webhooks")).toBe(false);
   });
 
-  it("num lote, o teto vale para o texto de erro da resposta inteira, e o erro que cabe sai inteiro", async () => {
+  it("num lote, na sessão aberta e na desconhecida, o teto vale para o texto de erro da resposta inteira, e o erro que cabe sai inteiro", async () => {
     const { remote } = await startRemote();
     const session = await openSession(remote.url);
     const batch = JSON.stringify(Array.from({ length: 100 }, (_, i) => JSON.parse(createWebhook(150, 0, i + 1))));
-    const messages = await rpcMessages(await post(remote.url, batch, session));
-    expect(messages).toHaveLength(100);
-    // Os 100 erros têm o mesmo texto: o primeiro cabe inteiro, o segundo leva o resto do teto.
-    const [whole, cut, ...spent] = messages.map((message) => message.result!.content[0]!.text).sort((a, b) => b.length - a.length);
-    expect(whole).not.toMatch(CUT);
-    expect(whole!.length + cut!.length).toBe(MAX_ERROR_TEXT);
-    const { kept, omitted } = cutParts(cut!);
-    expect(whole!.startsWith(kept)).toBe(true);
-    expect(kept.length + omitted).toBe(whole!.length);
-    expect(spent).toEqual(Array(98).fill(`… [texto de erro cortado; caracteres omitidos: ${whole!.length}]`));
+    for (const id of [session, "sessao-desconhecida"]) {
+      const messages = await rpcMessages(await post(remote.url, batch, id));
+      expect(messages).toHaveLength(100);
+      // Os 100 erros têm o mesmo texto: o primeiro cabe inteiro, o segundo leva o resto do teto.
+      const [whole, cut, ...spent] = messages.map((message) => message.result!.content[0]!.text).sort((a, b) => b.length - a.length);
+      expect(whole).not.toMatch(CUT);
+      expect(whole!.length + cut!.length).toBe(MAX_ERROR_TEXT);
+      const { kept, omitted } = cutParts(cut!);
+      expect(whole!.startsWith(kept)).toBe(true);
+      expect(kept.length + omitted).toBe(whole!.length);
+      expect(spent).toEqual(Array(98).fill(`… [texto de erro cortado; caracteres omitidos: ${whole!.length}]`));
+    }
   });
 
   it("a mensagem longa de um erro JSON-RPC também sai cortada, e a curta sai inteira", async () => {
