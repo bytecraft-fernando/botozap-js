@@ -214,9 +214,11 @@ O `initialize` só abre a sessão. Numa sessão aberta, ele recebe `400` JSON-RP
 monta na resposta a um `POST` tem teto de 8.192 caracteres, somados os erros de um
 lote: a `message` dos erros do protocolo e o texto dos erros das ferramentas
 (resultado `isError`). O texto cortado termina em
-`… [texto de erro cortado; caracteres omitidos: N]`, e o marcador conta no teto; o
-erro de um lote que chega com o teto gasto traz só o marcador. As recusas que o
-transporte do SDK escreve direto ficam fora desse teto.
+`… [texto de erro cortado; caracteres omitidos: N]`, e o marcador conta no teto. O
+erro de um lote que chega com o teto gasto traz só o marcador, e esse marcador fica
+fora do teto: como o transporte do SDK aceita no máximo 100 mensagens num lote, a
+resposta passa do teto em no máximo 99 marcadores. As recusas que o transporte do
+SDK escreve direto ficam fora desse teto.
 
 Use uma conexão PostgreSQL persistente/direta ou pooler em modo de sessão;
 pooler em modo de transação não preserva `LISTEN`. O bus carrega somente um
