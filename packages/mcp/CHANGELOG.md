@@ -1,27 +1,5 @@
 # @botozap/mcp
 
-## 1.0.0-rc.0
-
-### Major Changes
-
-- 5d92d2f: SDK, CLI e MCP na 1.0 (botozap#423). A partir desta versão, vale para os três a [política de compatibilidade](https://github.com/bytecraft-fernando/botozap-js/blob/main/COMPATIBILITY.md): ela diz o que muda numa patch, o que muda numa minor e o que só muda numa 2.0. As mudanças que quebram saíram antes, no SDK 0.33.0, na CLI 0.28.0 e no MCP 0.30.0. Quem já está nessas versões atualiza trocando só a versão da dependência. Quem vem de uma versão anterior encontra o que ajustar no [guia de migração](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/migracao-1.0.md).
-
-### Minor Changes
-
-- ab9b90f: Mensagem editada e apagada (botozap#2160, #2162 e #2165). SDK: `messages.get` traz `versions`, o que a mensagem dizia antes de cada edição, da mais antiga à mais nova; cada item é um `MessageVersion` (exportado) com `type`, `content`, `replaced_at` e `edited_by` (`contact` ou `team`). A lista vem vazia quando a mensagem nunca foi editada, e com `content.edited.count` maior que o tamanho dela, alguma versão não ficou guardada. A marca `content.edited` vale também no WhatsApp, não só no Instagram. O JSDoc de `Conversation.last_message` cita `revoked_at`, e o de `BotoZapEvent.type` cita `whatsapp.message.contact_edited` (o conteúdo novo em `data.edit.content` e o anterior em `data.edit.previous_content`, quando a BotoZap já tinha a mensagem) e `whatsapp.message.contact_revoked` (`data.message.revoked_at`, sem o conteúdo apagado).
-
-  MCP: no catálogo completo, `get_message` passa `versions` adiante, e `get_conversation` e `list_conversations` passam `last_message.revoked_at`, que o esquema de saída descartava. A descrição de `get_message` explica `versions`. A definição do perfil `assistant` (app do ChatGPT) não muda.
-
-  CLI: a ajuda de `messages get` cita `versions`, que o comando já imprime.
-
-### Patch Changes
-
-- 054b3df: MCP por HTTP: endurecimento das respostas de erro (botozap#423), por segurança. O `initialize` numa sessão aberta recebe `400` JSON-RPC `-32600`, "Sessão MCP já inicializada.", antes do transporte do SDK, também quando vem inválido ou num lote; antes, só o válido recebia `400`. Com uma sessão desconhecida, o `initialize` inválido ou num lote recebe o mesmo `404` do válido, antes da autenticação. O texto de erro que o servidor monta na resposta a um `POST` passa a ter teto de 8.192 caracteres, somados os erros de um lote: a `message` dos erros do protocolo e o texto dos erros das ferramentas (resultado `isError`). O texto cortado termina em `… [texto de erro cortado; caracteres omitidos: N]`, com o marcador contado no teto. O erro de um lote que chega com o teto gasto traz só o marcador, e esse marcador fica fora do teto: como o transporte do SDK aceita no máximo 100 mensagens num lote, a resposta passa do teto em no máximo 99 marcadores. O `structuredContent` dos erros das ferramentas não muda. As recusas que o transporte do SDK escreve direto ficam fora desse teto. O corpo com `Content-Length` acima de 1 MiB recebe o `413` antes de ser lido. O stdio não muda.
-- 3095e51: MCP por HTTP: teto de elementos no corpo de cada `POST` a `/mcp`, contado antes de qualquer validação, com resposta `413` (botozap#423), por segurança. O corpo com mais de 20.000 elementos (itens de array mais membros de objeto, contados no JSON inteiro) recebe `413` JSON-RPC `-32000`, "Corpo da requisição MCP grande demais.": na sessão nova e na sessão desconhecida, antes da autenticação, e no `POST` de uma sessão aberta. O corpo acima de 1 MiB, que já era recusado, passa a receber a mesma resposta, em vez de `500` ou da conexão fechada no meio do envio. O teto fica 10.000 elementos acima do teto dos argumentos de uma ferramenta (10.000 em cada `tools/call`), para o envelope do JSON-RPC: a chamada que cabe no teto dos argumentos, com envelope de até 10.000 elementos, segue como antes. O `tools/call` com envelope de até 10.000 elementos cujo corpo passa de 20.000, que o teto dos argumentos já recusava com erro da ferramenta, passa a receber o `413`. Num lote JSON-RPC, as mensagens contam juntas. O stdio não muda.
-- Updated dependencies [5d92d2f]
-- Updated dependencies [ab9b90f]
-  - @botozap/sdk@1.0.0-rc.0
-
 ## 0.30.0
 
 ### Minor Changes

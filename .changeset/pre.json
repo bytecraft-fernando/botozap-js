@@ -6,10 +6,5 @@
     "@botozap/mcp": "0.30.0",
     "@botozap/sdk": "0.33.0"
   },
-  "changesets": [
-    "mcp-erro-pequeno-no-http",
-    "mcp-teto-do-corpo",
-    "versao-1-0",
-    "versoes-da-mensagem"
-  ]
+  "changesets": []
 }
