@@ -25,7 +25,6 @@ const SCRIPTS = fileURLToPath(new URL("../scripts/", import.meta.url));
 const REGISTRO = join(SCRIPTS, "registro-stdio.mjs");
 const SERVER_ENTRY = fileURLToPath(new URL("../dist/index.js", import.meta.url));
 const GUARDA = fileURLToPath(new URL("../../../scripts/cliente-cli-rede.cjs", import.meta.url));
-const REPOSITORIO = fileURLToPath(new URL("../../../", import.meta.url));
 const EVENTS_URI = "botozap://events?after=0&limit=100";
 const MARCADOR = "marcador-do-argumento-3f9c";
 const CHAVES_DO_REGISTRO = new Set(["de", "metodo", "resposta", "protocolo", "capacidades"]);
@@ -283,16 +282,24 @@ describe("argumentos", () => {
     spawnSync(process.execPath, [join(SCRIPTS, script), ...argumentos], { encoding: "utf8", timeout: 10_000 });
 
   it("a API local sai com erro numa opção desconhecida, numa opção sem valor e numa pasta dentro de repositório git", () => {
-    for (const [argumentos, mensagem] of [
-      [["--port", "1"], "Opção desconhecida: --port"],
-      [["--pasta"], "--pasta pede um valor"],
-      [["--pasta", "--porta", "0"], "--pasta pede um valor"],
-      [["--porta", "abc"], "--porta precisa ser um inteiro"],
-      [["--pasta", join(REPOSITORIO, "packages")], "está no repositório git"],
-    ] as const) {
-      const resultado = rodar("api-local.mjs", [...argumentos]);
-      expect(resultado.status).toBe(1);
-      expect(resultado.stderr).toContain(mensagem);
+    // Um repositório git temporário, e não o checkout: se a recusa regredir, a configuração dos
+    // apps vai para ele, que se apaga no fim, e a porta 0 não prende a 4319.
+    const repositorio = mkdtempSync(join(tmpdir(), "botozap-api-local-git-"));
+    try {
+      expect(spawnSync("git", ["init", "--quiet"], { cwd: repositorio }).status).toBe(0);
+      for (const [argumentos, mensagem] of [
+        [["--port", "1"], "Opção desconhecida: --port"],
+        [["--pasta"], "--pasta pede um valor"],
+        [["--pasta", "--porta", "0"], "--pasta pede um valor"],
+        [["--porta", "abc"], "--porta precisa ser um inteiro"],
+        [["--porta", "0", "--pasta", join(repositorio, "apps")], "está no repositório git"],
+      ] as const) {
+        const resultado = rodar("api-local.mjs", [...argumentos]);
+        expect(resultado.status).toBe(1);
+        expect(resultado.stderr).toContain(mensagem);
+      }
+    } finally {
+      rmSync(repositorio, { recursive: true, force: true });
     }
   });
 

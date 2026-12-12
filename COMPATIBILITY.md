@@ -200,6 +200,14 @@ Faz parte do contrato:
 - Com a mesma credencial e os mesmos escopos, uma ferramenta que aparece no catálogo continua
   aparecendo em toda a 1.x.
 
+Na troca de uma das quatro dicas (veja [Como numeramos as versões](#como-numeramos-as-versões)):
+
+- Ela nunca sai numa patch, nem quando corrige uma dica que estava errada: a que passa a pedir
+  mais cuidado sai numa minor, e a que passa a pedir menos cuidado, numa major.
+- A que passa a pedir mais cuidado é minor mesmo quando o app passa a pedir confirmação antes de
+  rodar a ferramenta. As dicas orientam o app e não garantem que uma automação rode sem ninguém
+  olhando: quem automatiza libera a ferramenta na configuração do app.
+
 Fica fora do contrato:
 
 - O texto das descrições das ferramentas e dos argumentos. Ele muda para o modelo usar melhor a
@@ -272,7 +280,9 @@ Corrige sem mudar o contrato.
 - Todos: descrição, ajuda ou mensagem de erro mais clara; dependência atualizada sem efeito no
   contrato.
 - Todos: comportamento que contrariava a documentação passa a seguir a documentação, mesmo que
-  alguém dependesse do defeito. O CHANGELOG diz o que muda.
+  alguém dependesse do defeito. O CHANGELOG diz o que muda. A troca de uma das quatro dicas de
+  uma ferramenta do MCP fica de fora: ela nunca sai numa patch, nem quando corrige uma dica
+  errada (veja o [contrato do MCP](#mcp-botozapmcp)).
 
 ### Minor: 1.4.3 → 1.5.0
 
@@ -283,6 +293,9 @@ Acrescenta sem quebrar.
 - CLI: comando novo (como `botozap numbers sync`), flag opcional nova, campo novo no JSON.
 - MCP: ferramenta nova (como `sync_phone_numbers`), argumento opcional novo, campo novo na
   saída, resource novo, versão nova do protocolo.
+- MCP: uma das quatro dicas de uma ferramenta passa a pedir mais cuidado: `destructiveHint` ou
+  `openWorldHint` para `true`, `readOnlyHint` ou `idempotentHint` para `false`. O app pode
+  passar a pedir confirmação antes de rodá-la.
 - MCP: deixa de aceitar uma versão do protocolo que a especificação abandonou, com 60 dias de
   aviso. Quando é o SDK oficial do MCP que tira a versão, ela sai sem aviso nosso (veja o
   [contrato do MCP](#mcp-botozapmcp)).
@@ -293,7 +306,8 @@ Acrescenta sem quebrar.
 ### Major: 1.x → 2.0.0
 
 Qualquer mudança que faça uma integração que segue o contrato parar de funcionar ou de
-compilar. Exigiriam uma 2.0:
+compilar, ou que tire do app um sinal de cuidado que ele usava para pedir confirmação antes de
+rodar uma ferramenta. Exigiriam uma 2.0:
 
 - SDK: remover ou renomear método, export ou campo de resposta; tornar obrigatório um parâmetro
   opcional; mudar o tipo de um campo porque a resposta da API mudou (`id` passar a vir `null`,
@@ -305,9 +319,11 @@ compilar. Exigiriam uma 2.0:
   prioridade da chave ou o lugar do `config.json` sem migração; tornar `-o json` o padrão;
   passar a exigir `--yes` num comando que hoje roda sem confirmação.
 - MCP: remover ou renomear ferramenta; criar argumento obrigatório; aceitar menos valores num
-  argumento (um `enum` que encolhe); tirar campo da saída ou mudar seu tipo; mudar o template de
-  Eventos ou o significado do cursor; tirar um transporte; renomear variável de ambiente; deixar
-  de aceitar uma versão do protocolo que a especificação e o SDK oficial do MCP ainda aceitam.
+  argumento (um `enum` que encolhe); tirar campo da saída ou mudar seu tipo; trocar uma das
+  quatro dicas para pedir menos cuidado (`destructiveHint` para `false`, por exemplo), porque o
+  app pode passar a rodar a ferramenta sem perguntar; mudar o template de Eventos ou o
+  significado do cursor; tirar um transporte; renomear variável de ambiente; deixar de aceitar
+  uma versão do protocolo que a especificação e o SDK oficial do MCP ainda aceitam.
 - Todos: deixar de suportar uma linha do Node que ainda está dentro do suporte oficial.
 
 ### Exceções
