@@ -18,6 +18,7 @@ import {
 import type { ApiIdentity } from "../src/server.js";
 import { waitUntil } from "./helpers/async.js";
 import { fullAccessIdentity } from "./helpers/identity.js";
+import { holdStream } from "./helpers/stream.js";
 
 const SECRET = "bz_live_nao_logar_hardening";
 const GARBAGE_BODY = "isto-nao-e-json";
@@ -864,14 +865,15 @@ describe("teto de sessões por Conta e pela memória do processo", () => {
     const { remote, eventSignal } = await startCapped(api, { sessionIdleTimeoutMs: 60_000, sessionSweepIntervalMs: 1_000 });
     const [quiet, recent, working] = await openSessions(remote.url, 3, (i) => KEYS_A[i]!);
     const busy = await holdBusy(api, remote.url, [working!]);
-    const streams: AbortController[] = [];
+    const streams: SessionStream[] = [];
     try {
       vi.advanceTimersByTime(50_000);
       // O GET aberto ou reaberto agora não conta como uso: só o POST e o DELETE contam.
       for (const session of [quiet!, recent!, working!]) streams.push(await openStream(remote.url, session));
       streams[0] = await reopenStream(remote.url, quiet!, streams[0]!);
-      vi.advanceTimersByTime(55_000);
-      // Abaixo do percentual, nada muda: o GET aberto segura as três, passado o prazo.
+      expect(streams.map((stream) => stream.open)).toEqual([true, true, true]);
+      // Abaixo do percentual, nada muda: passado o prazo desde a abertura do GET, só o GET aberto segura as três.
+      vi.advanceTimersByTime(61_000);
       expect(eventSignal.count).toBe(3);
 
       expect(await isLive(remote.url, recent!)).toBe(true);
@@ -930,7 +932,7 @@ describe("teto de sessões por Conta e pela memória do processo", () => {
     const api = capApi(keyPrincipals);
     const { remote, eventSignal } = await startCapped(api, { maxSessionsPerAccount: 2 });
     const [abandoned, used] = await openSessions(remote.url, 2, () => KEYS_A[0]!);
-    const streams: AbortController[] = [];
+    const streams: SessionStream[] = [];
     try {
       // No teto da Conta: a sessão usada recebe um POST, e só depois o GET da abandonada abre.
       vi.setSystemTime(start + 10_000);
@@ -1397,8 +1399,14 @@ function callTool(url: URL, token: string, session: string): Promise<Response> {
   }, session);
 }
 
-/** Abre o GET/SSE da sessão e o deixa aberto até o `abort`. */
-async function openStream(url: URL, { token, session }: OpenedSession): Promise<AbortController> {
+/** O GET/SSE aberto pelo teste: `abort` o fecha, e `open` diz se o servidor ainda o mantém. */
+interface SessionStream {
+  abort(): void;
+  readonly open: boolean;
+}
+
+/** Abre o GET/SSE da sessão e o segura aberto até o `abort`. */
+async function openStream(url: URL, { token, session }: OpenedSession): Promise<SessionStream> {
   const abort = new AbortController();
   const response = await fetch(url, {
     method: "GET",
@@ -1406,14 +1414,14 @@ async function openStream(url: URL, { token, session }: OpenedSession): Promise<
     signal: abort.signal,
   });
   expect(response.status).toBe(200);
-  return abort;
+  return held(abort, response);
 }
 
 /**
  * Fecha o GET/SSE da sessão e abre outro, como o host que reconecta o stream.
  * Enquanto o servidor não vê o anterior fechado, o novo recebe 409.
  */
-async function reopenStream(url: URL, opened: OpenedSession, previous: AbortController): Promise<AbortController> {
+async function reopenStream(url: URL, opened: OpenedSession, previous: SessionStream): Promise<SessionStream> {
   previous.abort();
   const deadline = performance.now() + 2_000;
   for (;;) {
@@ -1423,12 +1431,23 @@ async function reopenStream(url: URL, opened: OpenedSession, previous: AbortCont
       headers: { Authorization: `Bearer ${opened.token}`, Accept: "text/event-stream", "Mcp-Session-Id": opened.session },
       signal: abort.signal,
     });
-    if (response.status === 200) return abort;
+    if (response.status === 200) return held(abort, response);
     await response.body?.cancel();
     expect(response.status).toBe(409);
     if (performance.now() >= deadline) throw new Error("o GET anterior não fechou");
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
+}
+
+/** Sem quem leia o corpo, o coletor de lixo fecha o GET no meio do teste (`holdStream`). */
+function held(abort: AbortController, response: Response): SessionStream {
+  const stream = holdStream(response);
+  return {
+    abort: () => abort.abort(),
+    get open() {
+      return stream.open;
+    },
+  };
 }
 
 /** Deixa cada sessão com um POST em andamento: assim nenhuma pode ceder a vaga. */
