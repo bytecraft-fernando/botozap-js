@@ -118,6 +118,9 @@ O rc da 1.0 segue o modo pre:
 2. Ainda em modo pre, cada `pnpm changeset version` com changesets novos gera o rc seguinte (`rc.1`,
    `rc.2`).
 3. Para a versão final, rode `pnpm changeset pre exit` e o `pnpm changeset version`, que gera a `1.0.0`.
+   Esse `version` também grava `"version": null` no `package.json` e um `CHANGELOG.md` com `## null` nos
+   dois exemplos privados sem versão (`examples/mcp-sandbox` e `examples/webhook-receiver`): tire isso à
+   mão no PR da 1.0.0.
 
 O `.changeset/pre.json` fica no repositório enquanto o modo pre durar, e os changesets consumidos ficam
 na pasta até o `pre exit`.
@@ -149,7 +152,11 @@ Ele trabalha numa cópia do commit atual, e o seu checkout não muda. Publica po
   três e o `version`). O `pre.json` e as versões ficam só na cópia.
 
 Com a `main` no modo pre, como agora, o caminho latest publica o rc da `main`, e o next, o rc seguinte,
-sem o `pre enter`.
+sem o `pre enter`. Nesse modo, a conferência da versão estável na `latest`, descrita abaixo, não acontece:
+o caminho latest publica a `rc.0` num Verdaccio vazio, que põe a `latest` nela, e o next prova que a
+`rc.1` não muda essa `latest`. No npm, quem confere que o rc não muda a `latest` estável é o publicar:
+depois de cada pacote, o `conferirTags` de `scripts/publicar.mjs` lê as dist-tags de novo e para se a
+`latest` mudou, com teste próprio em `scripts/publicar.test.mjs`.
 
 Depois de cada caminho, ele lê as dist-tags do Verdaccio e confere a versão estável na `latest` e o rc
 na `next`, sem mudar a `latest`. Confere também que cada passo do gate deixou a sua marca no log, na
