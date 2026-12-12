@@ -197,6 +197,15 @@ API. O `401` ou o `403` sem ele (a página de bloqueio de um proxy, de um WAF ou
 uma CDN) responde `503` JSON-RPC (`-32001`, "A API BotoZap está indisponível para
 validar a credencial."), não fica guardado e não conta no teto.
 
+O corpo de cada `POST` a `/mcp` tem dois tetos, conferidos antes de qualquer
+validação do JSON-RPC e, na sessão nova ou desconhecida, antes da autenticação:
+1 MiB e 20.000 elementos (itens de array mais membros de objeto, contados no JSON
+inteiro). Acima de um deles, a resposta é `413` JSON-RPC (`-32000`, "Corpo da
+requisição MCP grande demais."). O teto de elementos fica 10.000 acima do teto dos
+argumentos de uma ferramenta (10.000 elementos em cada `tools/call`, também no
+stdio), para o envelope do JSON-RPC: a chamada que cabe no teto dos argumentos não
+é recusada pelo do corpo. Num lote JSON-RPC, as mensagens contam juntas.
+
 Use uma conexão PostgreSQL persistente/direta ou pooler em modo de sessão;
 pooler em modo de transação não preserva `LISTEN`. O bus carrega somente um
 sinal vazio. Ao recebê-lo, cada sessão consulta `/events` com sua própria chave
