@@ -1,8 +1,9 @@
 # Migração para a 1.0
 
-O que muda entre as versões `0.x` atuais e a `1.0` de cada pacote, e o que fazer na sua
-integração. As mudanças que quebram saem ainda na série `0.x`, antes da `1.0`; a partir dela
-vale a [política de compatibilidade](../COMPATIBILITY.md).
+O que muda entre as versões `0.x` e a `1.0` de cada pacote, e o que fazer na sua integração.
+As mudanças que quebram saíram ainda na série `0.x`: no SDK 0.33.0, na CLI 0.28.0 e no MCP
+0.30.0. Quem já está nessas versões passa para a `1.0` trocando só a versão da dependência. A
+partir da `1.0`, vale a [política de compatibilidade](../COMPATIBILITY.md).
 
 ## SDK (`@botozap/sdk`)
 

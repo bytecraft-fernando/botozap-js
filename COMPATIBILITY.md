@@ -1,8 +1,8 @@
 # Política de compatibilidade
 
 Vale para `@botozap/sdk`, `@botozap/cli` e `@botozap/mcp` a partir da versão **1.0.0**.
-Até lá os três estão em `0.x`: qualquer minor pode quebrar, e a recomendação continua sendo
-fixar a versão exata.
+Até lá, nas versões `0.x` e nas candidatas da 1.0 (`1.0.0-rc.N`), uma versão nova pode quebrar, e
+a recomendação continua sendo fixar a versão exata.
 
 Esta página responde quatro perguntas: o que você atualiza sem mexer na integração, o que só
 muda numa versão major, quais versões do Node têm suporte e o que fica fora dos pacotes (o
