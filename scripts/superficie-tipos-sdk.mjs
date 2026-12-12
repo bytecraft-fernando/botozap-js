@@ -311,6 +311,12 @@ function presenca(ts, program, checker, simbolos, metodos, doCliente) {
       return;
     }
     if (!(tipo.flags & (ts.TypeFlags.Object | ts.TypeFlags.Intersection))) return;
+    // `X[] & Y[]`, da raiz que repete um campo de lista, conta pelos elementos (`X & Y`), no
+    // caminho do `X[]`. Revisão do #154, rodada 2, achado 2.
+    if (tipo.isIntersection() && tipo.types.every((membro) => checker.isArrayType(membro))) {
+      for (const indice of checker.getIndexInfosOfType(tipo)) seguir(indice.type, caminho);
+      return;
+    }
     // Da lib, `Promise<X>` e `X[]` contam pelo argumento, e `Partial<X>` e
     // `Record<K, X>` pelos campos que montam. `Blob` e afins não são nossos.
     if (daLib(program, tipo.getSymbol()) && !(tipo.objectFlags & ts.ObjectFlags.Mapped)) {

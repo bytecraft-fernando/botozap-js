@@ -463,14 +463,19 @@ test("o campo que vinha da classe e que a raiz passa a estreitar cai pelos valor
   assert.deepEqual(conferirSobre(trocar(base, igual), [igual[1], codigo]), []);
 });
 
+// Como o `InteractiveButtonPayload`, que herda o `header` do `InteractiveBase`, sem export, e tem
+// uma lista (`action.buttons`), e uma função que estreita para ele.
+const COM_BOTAO = trocar(BASE,
+  ["declare function isPurpose", 'type Cabecalho = { tipo: "texto"; texto: string } | { tipo: "imagem"; url: string };\n' +
+    "interface BaseDoBotao { cabecalho?: Cabecalho }\n" +
+    'interface Botao extends BaseDoBotao { rotulo: string; itens: { id: string; tipo: "a" | "b" }[] }\ndeclare function isPurpose'],
+  ["export { AI_PURPOSES,", "export { AI_PURPOSES, type Botao, type Cabecalho,"],
+  ["valor is (typeof AI_PURPOSES)[number]", "valor is Botao & { readonly origem: string }"]);
+
 test("o campo que a parte herda de um tipo sem export e que a raiz estreita cai, também abaixo de uma união exportada", () => {
   // Revisão do #154, achado 1: como o `header` que o `InteractiveButtonPayload` herda do
   // `InteractiveBase`. A parte para na união exportada (`Cabecalho`), e a raiz a abre.
-  const base = trocar(BASE,
-    ["declare function isPurpose", 'type Cabecalho = { tipo: "texto"; texto: string } | { tipo: "imagem"; url: string };\n' +
-      "interface BaseDoBotao { cabecalho?: Cabecalho }\ninterface Botao extends BaseDoBotao { rotulo: string }\ndeclare function isPurpose"],
-    ["export { AI_PURPOSES,", "export { AI_PURPOSES, type Botao, type Cabecalho,"],
-    ["valor is (typeof AI_PURPOSES)[number]", "valor is Botao & { readonly origem: string }"]);
+  const base = COM_BOTAO;
   const soTexto = ['isPurpose() is.cabecalho.tipo: o valor "imagem" saiu', "isPurpose() is.cabecalho.url: o campo saiu"];
   const deTexto = 'cabecalho?: Extract<Cabecalho, { tipo: "texto" }>';
   assert.deepEqual(conferirSobre(base, ["readonly origem: string }", `readonly origem: string; ${deTexto} }`]), soTexto);
@@ -478,6 +483,18 @@ test("o campo que a parte herda de um tipo sem export e que a raiz estreita cai,
   assert.deepEqual(conferirSobre(base,
     ["declare function isPurpose", `interface BotaoDeTexto extends Botao { ${deTexto} }\ndeclare function isPurpose`],
     ["valor is Botao &", "valor is BotaoDeTexto &"]), soTexto);
+});
+
+test("a raiz que repete um campo de lista da parte anda os elementos pelo caminho da lista", () => {
+  // Revisão do #154, rodada 2, achado 2 (N10): repetido na raiz com o mesmo tipo, o `itens` vira
+  // `X[] & X[]`, que conta pelos elementos, como o `X[]` da parte. Estreitar os elementos cai.
+  assert.deepEqual(conferirSobre(COM_BOTAO, ["readonly origem: string }", 'readonly origem: string; itens: { id: string; tipo: "a" | "b" }[] }']), []);
+  assert.deepEqual(conferirSobre(COM_BOTAO, ["readonly origem: string }", 'readonly origem: string; itens: { id: string; tipo: "a" }[] }']), [
+    'isPurpose() is.itens.tipo: o valor "b" saiu',
+  ]);
+  // A lista com um objeto na interseção não é só lista: o campo do objeto continua contando.
+  const comTotal = trocar(COM_BOTAO, ["readonly origem: string }", 'readonly origem: string; itens: { id: string; tipo: "a" | "b" }[] & { total: 1 | 2 } }']);
+  assert.deepEqual(conferirSobre(comTotal, ["total: 1 | 2", "total: 1"]), ["isPurpose() is.itens.total: o valor 2 saiu"]);
 });
 
 test("na parte genérica exportada, o campo se compara com o tipo declarado dela", () => {
