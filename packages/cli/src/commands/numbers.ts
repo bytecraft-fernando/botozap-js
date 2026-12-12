@@ -106,9 +106,10 @@ export function registerNumbers(program: Command): void {
     .command("sync")
     .description(
       "Sincroniza com a Meta (o Sincronizar de Canais): número, nome verificado e qualidade, com o nome aprovado " +
-        "aplicado nos números que o BotoZap registrou e o bloqueio de pagamento já liberado fechado. Quando nenhuma " +
-        "conexão sincroniza: reconnect_required (409) se todas falharam por acesso, e aí reconecte o número em " +
-        "Configurações › Canais; meta_error (502) se alguma falhou por outro erro da Meta",
+        "aplicado nos números que o BotoZap registrou e o bloqueio de pagamento já liberado fechado. Quando só parte " +
+        "das conexões falha, lista cada uma com o código e o motivo (failures, no -o json); com reconnect_required, " +
+        "reconecte o número em Configurações › Canais. Quando nenhuma conexão sincroniza: reconnect_required (409) se " +
+        "todas falharam por acesso; meta_error (502) se alguma falhou por outro erro da Meta",
     )
     .option("--customer-id <id>", "só as conexões deste cliente")
     .action(async (opts, cmd: Command) => {
@@ -116,8 +117,9 @@ export function registerNumbers(program: Command): void {
       const data = await client.phoneNumbers.sync(opts.customerId ? { customer_id: opts.customerId as string } : {});
       if (format === "json") return printJson(data);
       printLine(`${data.updated} número(s) atualizado(s) em ${data.synced} de ${data.connections} conexão(ões).`);
-      if (data.failed > 0) {
-        printLine(`${data.failed} conexão(ões) não sincronizaram: confira com \`botozap numbers health\`.`);
+      if (data.failed > 0) printLine(`${data.failed} conexão(ões) não sincronizaram:`);
+      for (const failure of data.failures) {
+        printLine(`- ${failure.code} na conexão ${failure.waba_connection_id} (cliente ${failure.customer_id}): ${failure.message}`);
       }
     });
 

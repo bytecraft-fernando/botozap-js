@@ -420,7 +420,9 @@ botozap setup-links update <linkId> --customer <customerId> --clear-color
 botozap numbers list
 botozap numbers update <id> --label "Recepção"   # --clear-label remove
 # O Sincronizar de Canais: número, nome verificado e qualidade da Meta, com o nome
-# aprovado aplicado e o bloqueio de pagamento já liberado fechado.
+# aprovado aplicado e o bloqueio de pagamento já liberado fechado. Quando só parte
+# das conexões falha, a saída lista cada uma com o código e o motivo (no -o json,
+# failures); com reconnect_required, reconecte o número em Configurações › Canais.
 botozap numbers sync                       # --customer-id <id> limita a um cliente
 botozap numbers health <phoneNumberId>
 # Forma de pagamento travada na Meta (readiness meta_payment_method): depois de
