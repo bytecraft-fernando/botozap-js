@@ -298,6 +298,9 @@ test("como o isPlanError, o valor que sai do campo da interseção cai, e o tipo
   assert.deepEqual(conferirSobre(base, ["readonly code: (typeof AI_PURPOSES)[number]", 'readonly code: "default"']), [
     'isPurpose() is.code: o valor "router" saiu',
   ]);
+  // A união de literais exportada pelo nome também: abaixo da raiz, a andança só para em objeto.
+  const comFormato = trocar(BASE, ["valor is (typeof AI_PURPOSES)[number]", "valor is Falha & { readonly formato: ExportFormat }"]);
+  assert.deepEqual(conferirSobre(comFormato, ["readonly formato: ExportFormat", 'readonly formato: "json"']), ['isPurpose() is.formato: o valor "csv" saiu']);
   // O valor novo no fim da tupla, com o tipo acompanhando, passa.
   assert.deepEqual(conferirSobre(base, ['readonly ["default", "router"]', 'readonly ["default", "router", "guard"]']), []);
   // A classe da interseção fica na conferência dela: o campo que sai dela cai em `Falha`, sem
@@ -373,8 +376,8 @@ test("o código num tipo exportado novo de mesma forma passa, e estreitar atrav�
 });
 
 test("o campo que a raiz refina conta inteiro, e o que vem da classe sem mudar fica nela", () => {
-  // A interface sem export que estende a classe e estreita o `status`: o campo vem de uma
-  // parte só (a classe), mas com outro tipo, e os valores dele contam na função.
+  // A interface sem export que estende a classe e estreita o `status`: os valores dele contam
+  // na função.
   const http = trocar(BASE,
     ["declare function isPurpose", "interface ErroHttp extends Falha { readonly status: 404 | 500 }\ndeclare function isPurpose"],
     ["valor is (typeof AI_PURPOSES)[number]", "valor is ErroHttp"]);
@@ -385,7 +388,7 @@ test("o campo que a raiz refina conta inteiro, e o que vem da classe sem mudar f
   assert.ok(!semCodigo.some((falha) => falha.startsWith("isPurpose() is.")), semCodigo.join("\n"));
 });
 
-test("abaixo da raiz, o predicado para no alias exportado de interseção, e o campo de dentro não passa pelo filtro da raiz", () => {
+test("abaixo da raiz, o predicado para no alias exportado de interseção, e o campo de dentro com o nome de um da classe conta", () => {
   // O alias de interseção (`Equipe`) tem os próprios caminhos: o campo que sai dele cai lá,
   // sem se repetir na função. Revisão do #152, achado 2.
   const comEquipe = trocar(BASE,
@@ -393,8 +396,8 @@ test("abaixo da raiz, o predicado para no alias exportado de interseção, e o c
     ["export { AI_PURPOSES,", "export { AI_PURPOSES, type Equipe,"],
     ["valor is (typeof AI_PURPOSES)[number]", "valor is Falha & { readonly code: (typeof AI_PURPOSES)[number]; readonly dono: Equipe }"]);
   assert.deepEqual(conferirSobre(comEquipe, ["papel?: string; ", ""]), ["Equipe.papel: o campo saiu"]);
-  // O `detalhe` de dentro tem o nome e o tipo de um campo da classe, que fica nela na raiz.
-  // Abaixo da raiz, ele conta.
+  // O `detalhe` de dentro tem o nome e o tipo de um campo da classe, mas não é o dela: a falta
+  // cai na função.
   const comDetalhe = trocar(BASE,
     ["  readonly status: number;\n}", "  readonly status: number;\n  readonly detalhe?: string;\n}"],
     ["valor is (typeof AI_PURPOSES)[number]", "valor is Falha & { readonly code: (typeof AI_PURPOSES)[number]; readonly info: { readonly detalhe?: string } }"]);
@@ -419,6 +422,9 @@ test("a classe fora do cliente confere os campos pela presença, e os do Error d
   // O valor que sai de um campo da classe cai nela, sem se repetir na função.
   const comNivel = trocar(base, ["  readonly detalhe?: string;\n", '  readonly detalhe?: string;\n  readonly nivel?: "baixo" | "alto";\n']);
   assert.deepEqual(conferirSobre(comNivel, ['nivel?: "baixo" | "alto"', 'nivel?: "baixo"']), ['Falha.nivel: o valor "alto" saiu']);
+  // Também abaixo do índice de um campo.
+  const comMapa = trocar(base, ["  readonly detalhe?: string;\n", '  readonly detalhe?: string;\n  readonly mapa?: { [chave: string]: "x" | "y" };\n']);
+  assert.deepEqual(conferirSobre(comMapa, ['[chave: string]: "x" | "y"', '[chave: string]: "x"']), ['Falha.mapa[]: o valor "y" saiu']);
   // A função que troca a classe por uma cópia sem os opcionais cai pelo nome de cada um.
   const copia = "valor is { readonly code: (typeof AI_PURPOSES)[number]; readonly status: number; message: string; name: string }";
   assert.deepEqual(conferirSobre(base, ["valor is Falha & { readonly code: (typeof AI_PURPOSES)[number] }", copia]), [
@@ -426,6 +432,16 @@ test("a classe fora do cliente confere os campos pela presença, e os do Error d
     "isPurpose() is.detalhe: o campo saiu",
     "isPurpose() is.stack: o campo saiu",
   ]);
+  // Quando a classe também perde o opcional, a falta dele sai uma vez, nela: vale a parte da base.
+  const semDetalhe = ["  readonly detalhe?: string;\n", ""];
+  assert.deepEqual(conferirSobre(base, ["valor is Falha & { readonly code: (typeof AI_PURPOSES)[number] }", copia], semDetalhe), [
+    "Falha.detalhe: o campo saiu",
+    "isPurpose() is.cause: o campo saiu",
+    "isPurpose() is.stack: o campo saiu",
+  ]);
+  // E numa sobrecarga, com a parte em qualquer assinatura (aqui, na primeira).
+  const sobrecarga = trocar(base, [";\nexport { AI_PURPOSES,", ";\ndeclare function isPurpose(valor: number): valor is 1;\nexport { AI_PURPOSES,"]);
+  assert.deepEqual(conferirSobre(sobrecarga, semDetalhe), ["Falha.detalhe: o campo saiu"]);
   // Com o `Error` direto na raiz, sem classe nossa, os campos dele contam na função.
   const comErro = trocar(BASE, ["valor is (typeof AI_PURPOSES)[number]", "valor is Error & { readonly code: (typeof AI_PURPOSES)[number] }"]);
   assert.deepEqual(conferirSobre(comErro, ["valor is Error & {", "valor is { message: string; name: string;"]), [
@@ -456,7 +472,7 @@ test("o campo que vinha da classe e que a raiz passa a estreitar cai pelos valor
   ];
   assert.deepEqual(conferirSobre(base, ...porInterface(' readonly outcome?: "rejected" ')), ['isPurpose() is.outcome: o valor "accepted" saiu']);
   // O campo que passa a vir de uma interface de mesma forma, e o refinamento igual ao da classe,
-  // que entra ou sai, passam: o de dentro conta igual nos dois lados, e para no tipo exportado.
+  // que entra ou sai, passam: a raiz conta igual nos dois lados, e para no tipo exportado.
   assert.deepEqual(conferirSobre(base, ...porInterface("")), []);
   const igual = refinar('readonly outcome?: "rejected" | "accepted"; readonly autor: Pessoa');
   assert.deepEqual(conferirSobre(base, igual), []);
@@ -485,6 +501,16 @@ test("o campo que a parte herda de um tipo sem export e que a raiz estreita cai,
     ["valor is Botao &", "valor is BotaoDeTexto &"]), soTexto);
 });
 
+test("o campo que a parte herda de um tipo sem export e que esse tipo estreita cai na função", () => {
+  // Revisão do #154, rodada 2, achado 1 (N16): o campo continua vindo da parte, mas a conferência
+  // dela para na união exportada. A raiz a abre também aqui, e o valor que sai cai na função.
+  assert.deepEqual(conferirSobre(COM_BOTAO,
+    ["interface BaseDoBotao { cabecalho?: Cabecalho }", 'interface BaseDoBotao { cabecalho?: Exclude<Cabecalho, { tipo: "texto" }> }']), [
+    "isPurpose() is.cabecalho.texto: o campo saiu",
+    'isPurpose() is.cabecalho.tipo: o valor "texto" saiu',
+  ]);
+});
+
 test("a raiz que repete um campo de lista da parte anda os elementos pelo caminho da lista", () => {
   // Revisão do #154, rodada 2, achado 2 (N10): repetido na raiz com o mesmo tipo, o `itens` vira
   // `X[] & X[]`, que conta pelos elementos, como o `X[]` da parte. Estreitar os elementos cai.
@@ -497,9 +523,9 @@ test("a raiz que repete um campo de lista da parte anda os elementos pelo caminh
   assert.deepEqual(conferirSobre(comTotal, ["total: 1 | 2", "total: 1"]), ["isPurpose() is.itens.total: o valor 2 saiu"]);
 });
 
-test("na parte genérica exportada, o campo se compara com o tipo declarado dela", () => {
-  // Revisão do #154, achado 3: no `CursorList<T>`, o `data` é `T[]`. No `CursorList<AiPurpose>` da
-  // raiz ele é outro tipo, conta inteiro na função, e estreitar o argumento cai.
+test("na parte genérica exportada, o campo conta na função pelo argumento", () => {
+  // Revisão do #154, achado 3: no `CursorList<T>`, o `data` é `T[]`, sem valores. No
+  // `CursorList<AiPurpose>` da raiz ele tem os do argumento, e estreitar o argumento cai.
   const base = trocar(BASE, ["valor is (typeof AI_PURPOSES)[number]", "valor is CursorList<AiPurpose> & { readonly origem: string }"]);
   assert.deepEqual(conferirSobre(base, ["CursorList<AiPurpose> &", 'CursorList<"default"> &']), ['isPurpose() is.data: o valor "router" saiu']);
 });

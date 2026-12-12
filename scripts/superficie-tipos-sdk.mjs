@@ -269,8 +269,7 @@ function sentidos(ts, arquivo) {
  * exportado dentro de outro para no nome: ele tem os próprios caminhos. No tipo
  * estreitado é diferente (veja o fim). `doCliente` são as classes que o cliente monta
  * (`classesDoCliente`). Devolve `caminhos`, caminho → dono (o tipo, a classe, o método
- * ou a função); `via`, campo do tipo estreitado → caminho dele no tipo de onde vem; e
- * `dentro`, campo em `via` → os caminhos de dentro dele, como a raiz os anda.
+ * ou a função), e `via`, função → os nomes das partes do tipo que ela estreita.
  */
 function presenca(ts, program, checker, simbolos, metodos, doCliente) {
   const nomes = new Map([...simbolos].map(([nome, simbolo]) => [simbolo, nome]));
@@ -287,16 +286,14 @@ function presenca(ts, program, checker, simbolos, metodos, doCliente) {
     return unioes.some((uniao) => uniao.size === membros.length && membros.every((membro) => uniao.has(membro)));
   };
   const noNome = (tipo) => nomeExportado(nomes, tipo) || uniaoExportada(tipo);
-  const todos = (tipo) => publicas(ts, checker, tipo);
   const caminhos = new Map();
   const via = new Map();
-  const dentro = new Map();
-  /** `para` diz onde parar abaixo da raiz; `campos`, que campos da raiz contam; `em`, onde guardar. */
-  const andar = (tipo, caminho, dono, profundidade, { para = noNome, campos = todos, em = caminhos } = {}) => {
+  /** `para` diz onde parar abaixo da raiz. */
+  const andar = (tipo, caminho, dono, profundidade, para = noNome) => {
     if (profundidade > 8 || profundidade > 0 && para(tipo)) return;
-    const seguir = (filho, aqui) => andar(filho, aqui, dono, profundidade + 1, { para, em });
+    const seguir = (filho, aqui) => andar(filho, aqui, dono, profundidade + 1, para);
     if (tipo.isStringLiteral() || tipo.isNumberLiteral()) {
-      em.set(`${caminho}=${JSON.stringify(tipo.value)}`, dono);
+      caminhos.set(`${caminho}=${JSON.stringify(tipo.value)}`, dono);
       return;
     }
     if (tipo.isUnion()) {
@@ -305,7 +302,7 @@ function presenca(ts, program, checker, simbolos, metodos, doCliente) {
       const membros = semNulos(ts, tipo);
       for (const membro of membros) {
         const ramo = membros.length > 1 && nomeExportado(nomes, membro);
-        if (ramo) em.set(`${caminho}|${ramo}`, dono);
+        if (ramo) caminhos.set(`${caminho}|${ramo}`, dono);
         seguir(membro, caminho);
       }
       return;
@@ -324,9 +321,9 @@ function presenca(ts, program, checker, simbolos, metodos, doCliente) {
       for (const argumento of argumentos) seguir(argumento, caminho);
       return;
     }
-    for (const propriedade of campos(tipo)) {
+    for (const propriedade of publicas(ts, checker, tipo)) {
       const aqui = `${caminho}.${propriedade.name}`;
-      em.set(aqui, dono);
+      caminhos.set(aqui, dono);
       seguir(checker.getTypeOfSymbol(propriedade), aqui);
     }
     for (const indice of checker.getIndexInfosOfType(tipo)) seguir(indice.type, `${caminho}[]`);
@@ -336,10 +333,8 @@ function presenca(ts, program, checker, simbolos, metodos, doCliente) {
   // pelos métodos.
   const comPresenca = (nome, simbolo) => simbolo.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias) ||
     (simbolo.flags & ts.SymbolFlags.Class && !doCliente.has(nome));
-  const conferidos = new Set();
   for (const [nome, simbolo] of simbolos) {
     if (!comPresenca(nome, simbolo)) continue;
-    conferidos.add(simbolo);
     andar(checker.getDeclaredTypeOfSymbol(simbolo), nome, nome, 0);
   }
   const cliente = checker.getDeclaredTypeOfSymbol(simbolos.get("BotoZap"));
@@ -357,10 +352,13 @@ function presenca(ts, program, checker, simbolos, metodos, doCliente) {
   // Perder um valor quebra o `case "free_cap"` depois dela, e a atribuição não pega,
   // porque estreitar para menos cabe no tipo antigo. Por isso, aqui, a união de
   // literais conta mesmo quando tem nome: exportar um `PlanErrorCode` igual não tira
-  // valor nenhum, e estreitar de `AiPurpose` para `"default"` tira. Abaixo da raiz, a
-  // andança só para num tipo de objeto ou numa classe exportada. A raiz se abre, com
-  // nome ou sem (`BotoZapError & { … }` ou `interface PlanError extends BotoZapError`),
-  // sem os campos que ficam na conferência de outro tipo (veja `deOutroTipo`).
+  // valor nenhum, e estreitar de `AiPurpose` para `"default"` tira. A raiz se abre
+  // inteira, com nome ou sem (`BotoZapError & { … }` ou `interface PlanError extends
+  // BotoZapError`), também nos campos que vêm de uma parte: a conferência da parte para
+  // numa união exportada (o `header` que o `InteractiveButtonPayload` herda), também
+  // quando o tipo sem export de onde ela o herda o estreita, e a raiz pode refinar o campo
+  // (o `outcome` do `BotoZapError`). Revisão do #154, achados 1 e 2, e rodada 2, achado 1.
+  // Abaixo da raiz, a andança só para num tipo de objeto ou numa classe exportada.
   const noObjeto = (tipo) =>
     (tipo.flags & (ts.TypeFlags.Object | ts.TypeFlags.Intersection)) !== 0 && nomeExportado(nomes, tipo);
   /** As partes da raiz: os membros da interseção, ou as bases da interface ou da classe. */
@@ -368,66 +366,19 @@ function presenca(ts, program, checker, simbolos, metodos, doCliente) {
     if (tipo.isIntersection()) return tipo.types;
     return tipo.objectFlags & ts.ObjectFlags.ClassOrInterface ? checker.getBaseTypes(tipo) : [];
   };
-  // O campo é de outro tipo quando uma parte só da raiz o traz, essa parte tem os
-  // próprios caminhos (`conferidos`), e o campo tem na raiz o mesmo tipo que tem nela: o
-  // `status` e os campos do `Error` da lib vêm do `BotoZapError`. Ele conta só pelo nome,
-  // e o de dentro dele fica nos caminhos da parte; quando sai também dela, a falta sai só
-  // lá (veja `ausentes`). O campo que duas partes trazem é a raiz que o refina, e conta
-  // inteiro: o `code` de `BotoZapError & PlanErrorFields`, mesmo com o `PlanErrorFields`
-  // exportado. O que nenhuma parte traz (o declarado só na raiz, ou o de um tipo mapeado
-  // como `Record<"code", …>`) também conta inteiro. O tipo do campo na parte é o declarado
-  // do dono: no `CursorList<AiPurpose>`, o `data` é `T[]` lá e conta inteiro, e estreitar
-  // para `CursorList<"default">` cai. Devolve o caminho do campo na parte.
-  const deOutroTipo = (propriedade, donasDaRaiz) => {
-    const donas = donasDaRaiz.filter((parte) => checker.getPropertyOfType(parte, propriedade.name));
-    const [unica] = donas.length === 1 ? donas : [];
-    const dona = unica && [unica.aliasSymbol, unica.getSymbol()].find((simbolo) => conferidos.has(simbolo));
-    const nela = dona && checker.getPropertyOfType(checker.getDeclaredTypeOfSymbol(dona), propriedade.name);
-    const mesmoTipo = nela && checker.getTypeOfSymbol(nela) === checker.getTypeOfSymbol(propriedade);
-    return mesmoTipo ? `${nomes.get(dona)}.${propriedade.name}` : undefined;
-  };
   for (const [nome, simbolo] of simbolos) {
     if (!(simbolo.flags & (ts.SymbolFlags.Function | ts.SymbolFlags.Variable))) continue;
     for (const assinatura of checker.getTypeOfSymbol(simbolo).getCallSignatures()) {
       const estreitado = checker.getTypePredicateOfSignature(assinatura)?.type;
       if (!estreitado) continue;
-      const donasDaRaiz = partes(estreitado);
-      const proprios = (tipo) => todos(tipo).filter((propriedade) => !deOutroTipo(propriedade, donasDaRaiz));
-      andar(estreitado, `${nome}() is`, nome, 0, { para: noObjeto, campos: proprios });
-      for (const propriedade of todos(estreitado)) {
-        const naParte = deOutroTipo(propriedade, donasDaRaiz);
-        if (!naParte) continue;
-        const aqui = `${nome}() is.${propriedade.name}`;
-        caminhos.set(aqui, nome);
-        via.set(aqui, naParte);
-        // O de dentro, como a raiz o anda, à parte: conta quando o campo muda de onde vem
-        // (veja `comOsDeDentro`).
-        const deDentro = new Map();
-        andar(checker.getTypeOfSymbol(propriedade), aqui, nome, 1, { para: noObjeto, em: deDentro });
-        dentro.set(aqui, deDentro);
-      }
+      andar(estreitado, `${nome}() is`, nome, 0, noObjeto);
+      // As partes com nome (o `BotoZapError`): o que uma delas já acusa não se repete na
+      // função (veja `ausentes`).
+      const comNome = partes(estreitado).map((parte) => nomeExportado(nomes, parte)).filter(Boolean);
+      via.set(`${nome}() is`, [...(via.get(`${nome}() is`) ?? []), ...comNome]);
     }
   }
-  return { caminhos, via, dentro };
-}
-
-/**
- * Os caminhos a exigir da base e os achados no atual. O campo do tipo estreitado que muda
- * de onde vem entre a base e o atual (a parte de cada lado, ou a raiz) conta o de dentro
- * nos dois lados como a raiz o anda (`dentro`): quando a raiz passa a refinar o `outcome` do
- * `BotoZapError`, a parte não confere mais o campo da função, e o `"accepted"` que sai dele
- * cai em `isPlanError() is.outcome`. Também abaixo de uma união exportada, que a parte não
- * abre (o `header` do `InteractiveButtonPayload`). Revisão do #154, achados 1 e 2.
- */
-function comOsDeDentro(antes, depois) {
-  const exigidos = new Map(antes.caminhos);
-  const achados = new Map(depois.caminhos);
-  for (const caminho of new Set([...antes.via.keys(), ...depois.via.keys()])) {
-    if (antes.via.get(caminho) === depois.via.get(caminho)) continue;
-    for (const [aqui, dono] of antes.dentro.get(caminho) ?? []) exigidos.set(aqui, dono);
-    for (const [aqui, dono] of depois.dentro.get(caminho) ?? []) achados.set(aqui, dono);
-  }
-  return { exigidos, achados };
+  return { caminhos, via };
 }
 
 /** O caminho logo acima: `X.a.b` → `X.a`, `X.a="v"` → `X.a`, `X|Y` → `X`. */
@@ -439,14 +390,18 @@ function acima(caminho) {
 /**
  * Campos, valores e ramos da base que faltam no atual. Quando some um campo, os
  * de dentro dele não se repetem; quando some o dono (tipo ou método), a
- * conferência dos nomes já diz. O campo que o tipo estreitado tem por outro tipo
- * (`via`, o `stack` do `BotoZapError`) e que sai também dele sai só lá, uma vez.
+ * conferência dos nomes já diz. O que a função estreita e que sai também de uma
+ * parte dela na base (`via`) sai só lá, uma vez: `isPlanError() is.stack` e
+ * `isPlanError() is.outcome="accepted"` não se repetem quando saem do `BotoZapError`.
  */
 function ausentes(antes, depois, donosAtuais, via) {
+  const saiu = (caminho) => antes.has(caminho) && !depois.has(caminho);
+  const acusadoNaParte = (caminho) =>
+    [...via].some(([raiz, partes]) => caminho.startsWith(raiz) &&
+      partes.some((parte) => saiu(`${parte}${caminho.slice(raiz.length)}`)));
   const falhas = [];
   for (const [caminho, dono] of [...antes].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
-    if (depois.has(caminho) || !donosAtuais.has(dono)) continue;
-    if (via.has(caminho) && !depois.has(via.get(caminho))) continue;
+    if (depois.has(caminho) || !donosAtuais.has(dono) || acusadoNaParte(caminho)) continue;
     let pai = acima(caminho);
     while (pai && !antes.has(pai)) pai = acima(pai);
     if (pai && !depois.has(pai)) continue;
@@ -792,8 +747,7 @@ export function conferirTiposSdk(ts, { base, atual }) {
   const doCliente = classesDoCliente(ts, checker, simbolos.get("BotoZap"), simbolos);
   const antes = presenca(ts, inicial, checker, simbolos, metodos, doCliente);
   const depois = presenca(ts, inicial, checker, atuais, metodosNovos, doCliente);
-  const { exigidos, achados } = comOsDeDentro(antes, depois);
-  falhas.push(...ausentes(exigidos, achados, donosAtuais, antes.via));
+  falhas.push(...ausentes(antes.caminhos, depois.caminhos, donosAtuais, antes.via));
   falhas.push(...tuplasForaDoFim(ts, checker, simbolos, atuais));
 
   const larga = baseLarga(ts, checker, inicial.getSourceFile(ARQUIVO.base), atuais);
