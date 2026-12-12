@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import {
   createServer,
@@ -9,7 +10,7 @@ import { BlockList, isIP } from "node:net";
 import { finished } from "node:stream";
 import v8 from "node:v8";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
+import { isInitializeRequest, type JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { repeatEventHints, type EventSignalSource } from "./resources/events.js";
 import { requestAuthContext, sameOAuthBinding, type RequestAuthContext } from "./auth-context.js";
@@ -28,6 +29,16 @@ const MAX_BODY_BYTES = 1_048_576;
  * mensagens contam juntas.
  */
 export const MAX_BODY_ELEMENTS = MAX_TOOL_INPUT_ELEMENTS + 10_000;
+/**
+ * Caracteres de texto de erro na resposta a um `POST`, somadas as mensagens de
+ * um lote: a `message` de cada erro JSON-RPC e o texto de cada resultado
+ * `isError`. A validação do SDK escreve uma linha por elemento inválido, e um
+ * corpo dentro do teto de elementos pede milhares delas; os erros do BotoZap
+ * cabem com folga.
+ */
+const MAX_ERROR_TEXT = 8_192;
+/** O texto de erro que ainda cabe na resposta ao `POST` em atendimento. */
+const errorTextBudget = new AsyncLocalStorage<{ remaining: number }>();
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const DEFAULT_RATE_LIMIT_PER_CLIENT = 120;
 const DEFAULT_RATE_LIMIT_GLOBAL = 1_200;
@@ -557,6 +568,10 @@ async function handleRequest(
       refreshServerIdentity(session.server, identity);
       acceptEventCredential(session.server, identity);
       const body = request.method === "POST" ? await readJsonBody(request) : undefined;
+      if (asksInitialize(body)) {
+        jsonRpcError(response, 400, -32600, "Sessão MCP já inicializada.");
+        return;
+      }
       await requestAuthContext.run({ credential: apiKey, identity }, () => handleSessionRequest(session, request, response, body));
     });
     return;
@@ -591,7 +606,7 @@ async function handleRequest(
   let releaseReservation = () => {};
   let session: Session | undefined;
   let initializedSessionId: string | undefined;
-  const transport = new StreamableHTTPServerTransport({
+  const transport = withShortErrors(new StreamableHTTPServerTransport({
     sessionIdGenerator: randomUUID,
     onsessioninitialized: (newSessionId) => {
       initializedSessionId = newSessionId;
@@ -602,7 +617,7 @@ async function handleRequest(
       const closed = sessions.get(closedSessionId);
       if (closed) await closeSession(sessions, closedSessionId, closed, "deleted");
     },
-  });
+  }));
   let server: McpServer | undefined;
   try {
     // A checagem do heap, a sessão que cede a vaga e a montagem vêm na mesma vez
@@ -901,8 +916,9 @@ async function authenticateCurrentCredential(
  * cache do host). A especificação manda o cliente reabrir após o 404, mas
  * hosts como o Grok seguem chamando tools com o id antigo e ficam presos.
  * Com credencial válida, atendemos só esta requisição num servidor sem sessão
- * (sem notifications/assinaturas) e o descartamos ao fim da resposta; o
- * initialize com id desconhecido continua 404, como antes.
+ * (sem notifications/assinaturas) e o descartamos ao fim da resposta. O
+ * initialize com id desconhecido continua 404, como antes, e também o inválido e
+ * o que vem num lote: ele chegaria inválido ao protocolo do SDK.
  */
 async function handleOrphanSessionRequest(
   request: IncomingMessage,
@@ -916,7 +932,7 @@ async function handleOrphanSessionRequest(
   access: RequestAccess,
 ): Promise<void> {
   const body = await readJsonBody(request);
-  if (isInitializeRequest(body)) {
+  if (asksInitialize(body)) {
     logUnknownSession(sessionId, "rejected");
     jsonRpcError(response, 404, -32001, "Sessão MCP inválida.");
     return;
@@ -943,7 +959,7 @@ async function handleOrphanSessionRequest(
     refuseForMemory(response);
     return;
   }
-  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+  const transport = withShortErrors(new StreamableHTTPServerTransport({ sessionIdGenerator: undefined }));
   try {
     // Conecta antes de qualquer fechamento: as assinaturas do servidor só se
     // soltam quando o transporte fecha.
@@ -959,7 +975,7 @@ async function handleOrphanSessionRequest(
     });
     logUnknownSession(sessionId, "served_stateless");
     await requestAuthContext.run({ credential: apiKey, identity }, () =>
-      transport.handleRequest(request, response, body));
+      handleWithErrorBudget(transport, request, response, body));
   } catch (error) {
     await server.close().catch(() => {});
     throw error;
@@ -1017,7 +1033,7 @@ async function handleSessionRequest(
   session.lastActivityAt = Date.now();
   if (request.method === "GET") repeatHintsWhenStreamOpens(session, response);
   try {
-    await session.transport.handleRequest(request, response, body);
+    await handleWithErrorBudget(session.transport, request, response, body);
   } finally {
     session.activeRequests -= 1;
     session.lastActivityAt = Date.now();
@@ -1419,23 +1435,102 @@ async function readJsonBody(request: IncomingMessage): Promise<unknown> {
 }
 
 /**
- * Os bytes do corpo, ou `undefined` assim que passam de `MAX_BODY_BYTES`. O resto
- * do corpo segue lido e descartado, sem fechar a conexão: assim o cliente recebe
- * o `413`, e não a conexão derrubada no meio do envio. O `finished` também vê o
- * pedido que o cliente abandonou antes da leitura, como durante a validação da
- * credencial: a leitura falha em vez de esperar para sempre.
+ * Os bytes do corpo, ou `undefined` quando passam de `MAX_BODY_BYTES`: o
+ * `Content-Length` declarado acima do teto recusa antes da leitura, e o corpo sem
+ * ele (chunked) recusa assim que a leitura passa do teto. O resto do corpo segue
+ * lido e descartado, sem fechar a conexão: assim o cliente recebe o `413`, e não a
+ * conexão fechada no meio do envio. O `finished` também vê o pedido que o cliente
+ * abandonou antes da leitura, como durante a validação da credencial: a leitura
+ * falha em vez de esperar para sempre.
  */
 function readBodyBytes(request: IncomingMessage): Promise<Buffer | undefined> {
   return new Promise((resolve, reject) => {
+    // Sem ninguém lendo, o Node descarta o corpo depois da resposta.
+    if (Number(request.headers["content-length"]) > MAX_BODY_BYTES) return resolve(undefined);
     const chunks: Buffer[] = [];
     let size = 0;
     request.on("data", (chunk: Buffer) => {
       size += chunk.length;
-      if (size > MAX_BODY_BYTES) resolve(undefined);
-      else chunks.push(chunk);
+      if (size > MAX_BODY_BYTES) {
+        // O que já foi lido não serve mais: sai antes do fim do corpo.
+        chunks.length = 0;
+        resolve(undefined);
+      } else {
+        chunks.push(chunk);
+      }
     });
     finished(request, (error) => (error ? reject(error) : resolve(Buffer.concat(chunks))));
   });
+}
+
+/**
+ * Alguma mensagem do corpo, sozinha ou num lote, pede `initialize`, válido ou não.
+ * Fora da sessão nova, ele é recusado antes do transporte: o SDK já recusa o
+ * válido, e o inválido chegaria ao protocolo, que devolve o erro do zod inteiro,
+ * uma entrada por elemento.
+ */
+function asksInitialize(body: unknown): boolean {
+  return (Array.isArray(body) ? body : [body]).some(
+    (message) => (message as { method?: unknown } | null | undefined)?.method === "initialize",
+  );
+}
+
+/** O pedido atendido pelo transporte, com `MAX_ERROR_TEXT` para o texto de erro da resposta inteira. */
+function handleWithErrorBudget(
+  transport: StreamableHTTPServerTransport,
+  request: IncomingMessage,
+  response: ServerResponse,
+  body: unknown,
+): Promise<void> {
+  return errorTextBudget.run({ remaining: MAX_ERROR_TEXT }, () => transport.handleRequest(request, response, body));
+}
+
+/**
+ * O transporte, com o texto de erro de cada resposta cortado no que resta do
+ * teto do pedido em atendimento. Fora dele, como no aviso de Evento, cada
+ * mensagem tem o teto inteiro.
+ */
+function withShortErrors(transport: StreamableHTTPServerTransport): StreamableHTTPServerTransport {
+  const send = transport.send.bind(transport);
+  transport.send = (message, options) =>
+    send(shortenError(message, errorTextBudget.getStore() ?? { remaining: MAX_ERROR_TEXT }), options);
+  return transport;
+}
+
+/**
+ * A mensagem com o texto de erro cortado no que resta do teto. A que não tem a
+ * forma esperada segue como veio, para que uma mudança no SDK nunca troque o
+ * corte por uma resposta perdida.
+ */
+export function shortenError(message: JSONRPCMessage, budget: { remaining: number }): JSONRPCMessage {
+  if ("error" in message) {
+    if (typeof message.error?.message !== "string") return message;
+    return { ...message, error: { ...message.error, message: shorten(message.error.message, budget) } };
+  }
+  if (!("result" in message) || message.result?.isError !== true || !Array.isArray(message.result.content)) return message;
+  const content = message.result.content.map((item: { text?: unknown } | null) =>
+    typeof item?.text === "string" ? { ...item, text: shorten(item.text, budget) } : item);
+  return { ...message, result: { ...message.result, content } };
+}
+
+/**
+ * O texto até o que resta do teto, que ele consome. O corte termina num
+ * marcador que conta no teto; o erro que chega com o teto gasto sai só com ele.
+ */
+function shorten(text: string, budget: { remaining: number }): string {
+  if (text.length <= budget.remaining) {
+    budget.remaining -= text.length;
+    return text;
+  }
+  // O marcador com o texto inteiro omitido é o mais longo que o corte pode pedir.
+  const kept = text.slice(0, Math.max(0, budget.remaining - cutMarker(text.length).length));
+  budget.remaining = 0;
+  return `${kept}${cutMarker(text.length - kept.length)}`;
+}
+
+/** O fim do texto de erro cortado, numa forma que vale para qualquer número. */
+function cutMarker(omitted: number): string {
+  return `… [texto de erro cortado; caracteres omitidos: ${omitted}]`;
 }
 
 /** Conta como o `maxToolInputElements` do SDK: cada item de array e cada membro de objeto. */

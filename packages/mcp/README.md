@@ -203,8 +203,20 @@ validação do JSON-RPC e, na sessão nova ou desconhecida, antes da autenticaç
 inteiro). Acima de um deles, a resposta é `413` JSON-RPC (`-32000`, "Corpo da
 requisição MCP grande demais."). O teto de elementos fica 10.000 acima do teto dos
 argumentos de uma ferramenta (10.000 elementos em cada `tools/call`, também no
-stdio), para o envelope do JSON-RPC: a chamada que cabe no teto dos argumentos não
-é recusada pelo do corpo. Num lote JSON-RPC, as mensagens contam juntas.
+stdio), para o envelope do JSON-RPC: a chamada que cabe no teto dos argumentos,
+com envelope de até 10.000 elementos, não é recusada pelo do corpo. Num lote
+JSON-RPC, as mensagens contam juntas. O corpo com `Content-Length` acima de 1 MiB
+recebe o `413` antes de ser lido.
+
+O `initialize` só abre a sessão. Numa sessão aberta, ele recebe `400` JSON-RPC
+(`-32600`, "Sessão MCP já inicializada."), e com uma sessão desconhecida, `404`
+(`-32001`), também quando vem inválido ou num lote. O texto de erro que o servidor
+monta na resposta a um `POST` tem teto de 8.192 caracteres, somados os erros de um
+lote: a `message` dos erros do protocolo e o texto dos erros das ferramentas
+(resultado `isError`). O texto cortado termina em
+`… [texto de erro cortado; caracteres omitidos: N]`, e o marcador conta no teto; o
+erro de um lote que chega com o teto gasto traz só o marcador. As recusas que o
+transporte do SDK escreve direto ficam fora desse teto.
 
 Use uma conexão PostgreSQL persistente/direta ou pooler em modo de sessão;
 pooler em modo de transação não preserva `LISTEN`. O bus carrega somente um
