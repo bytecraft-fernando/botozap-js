@@ -269,7 +269,8 @@ function sentidos(ts, arquivo) {
  * exportado dentro de outro para no nome: ele tem os próprios caminhos. No tipo
  * estreitado é diferente (veja o fim). `doCliente` são as classes que o cliente monta
  * (`classesDoCliente`). Devolve `caminhos`, caminho → dono (o tipo, a classe, o método
- * ou a função), e `via`, campo do tipo estreitado → caminho dele no tipo de onde vem.
+ * ou a função); `via`, campo do tipo estreitado → caminho dele no tipo de onde vem; e
+ * `dentro`, campo em `via` → os caminhos de dentro dele, como a raiz os anda.
  */
 function presenca(ts, program, checker, simbolos, metodos, doCliente) {
   const nomes = new Map([...simbolos].map(([nome, simbolo]) => [simbolo, nome]));
@@ -289,12 +290,13 @@ function presenca(ts, program, checker, simbolos, metodos, doCliente) {
   const todos = (tipo) => publicas(ts, checker, tipo);
   const caminhos = new Map();
   const via = new Map();
-  /** `para` diz onde parar abaixo da raiz; `campos`, que campos da raiz contam. */
-  const andar = (tipo, caminho, dono, profundidade, para = noNome, campos = todos) => {
+  const dentro = new Map();
+  /** `para` diz onde parar abaixo da raiz; `campos`, que campos da raiz contam; `em`, onde guardar. */
+  const andar = (tipo, caminho, dono, profundidade, { para = noNome, campos = todos, em = caminhos } = {}) => {
     if (profundidade > 8 || profundidade > 0 && para(tipo)) return;
-    const seguir = (filho, aqui) => andar(filho, aqui, dono, profundidade + 1, para);
+    const seguir = (filho, aqui) => andar(filho, aqui, dono, profundidade + 1, { para, em });
     if (tipo.isStringLiteral() || tipo.isNumberLiteral()) {
-      caminhos.set(`${caminho}=${JSON.stringify(tipo.value)}`, dono);
+      em.set(`${caminho}=${JSON.stringify(tipo.value)}`, dono);
       return;
     }
     if (tipo.isUnion()) {
@@ -303,7 +305,7 @@ function presenca(ts, program, checker, simbolos, metodos, doCliente) {
       const membros = semNulos(ts, tipo);
       for (const membro of membros) {
         const ramo = membros.length > 1 && nomeExportado(nomes, membro);
-        if (ramo) caminhos.set(`${caminho}|${ramo}`, dono);
+        if (ramo) em.set(`${caminho}|${ramo}`, dono);
         seguir(membro, caminho);
       }
       return;
@@ -318,7 +320,7 @@ function presenca(ts, program, checker, simbolos, metodos, doCliente) {
     }
     for (const propriedade of campos(tipo)) {
       const aqui = `${caminho}.${propriedade.name}`;
-      caminhos.set(aqui, dono);
+      em.set(aqui, dono);
       seguir(checker.getTypeOfSymbol(propriedade), aqui);
     }
     for (const indice of checker.getIndexInfosOfType(tipo)) seguir(indice.type, `${caminho}[]`);
@@ -383,16 +385,41 @@ function presenca(ts, program, checker, simbolos, metodos, doCliente) {
       if (!estreitado) continue;
       const donasDaRaiz = partes(estreitado);
       const proprios = (tipo) => todos(tipo).filter((propriedade) => !deOutroTipo(propriedade, donasDaRaiz));
-      andar(estreitado, `${nome}() is`, nome, 0, noObjeto, proprios);
+      andar(estreitado, `${nome}() is`, nome, 0, { para: noObjeto, campos: proprios });
       for (const propriedade of todos(estreitado)) {
         const naParte = deOutroTipo(propriedade, donasDaRaiz);
         if (!naParte) continue;
-        caminhos.set(`${nome}() is.${propriedade.name}`, nome);
-        via.set(`${nome}() is.${propriedade.name}`, naParte);
+        const aqui = `${nome}() is.${propriedade.name}`;
+        caminhos.set(aqui, nome);
+        via.set(aqui, naParte);
+        // O de dentro, como a raiz o anda, à parte: conta quando o campo muda de onde vem
+        // (veja `comOsDeDentro`).
+        const deDentro = new Map();
+        andar(checker.getTypeOfSymbol(propriedade), aqui, nome, 1, { para: noObjeto, em: deDentro });
+        dentro.set(aqui, deDentro);
       }
     }
   }
-  return { caminhos, via };
+  return { caminhos, via, dentro };
+}
+
+/**
+ * Os caminhos a exigir da base e os achados no atual. O campo do tipo estreitado que muda
+ * de onde vem entre a base e o atual (a parte de cada lado, ou a raiz) conta o de dentro
+ * nos dois lados como a raiz o anda (`dentro`): quando a raiz passa a refinar o `outcome` do
+ * `BotoZapError`, a parte não confere mais o campo da função, e o `"accepted"` que sai dele
+ * cai em `isPlanError() is.outcome`. Também abaixo de uma união exportada, que a parte não
+ * abre (o `header` do `InteractiveButtonPayload`). Revisão do #154, achados 1 e 2.
+ */
+function comOsDeDentro(antes, depois) {
+  const exigidos = new Map(antes.caminhos);
+  const achados = new Map(depois.caminhos);
+  for (const caminho of new Set([...antes.via.keys(), ...depois.via.keys()])) {
+    if (antes.via.get(caminho) === depois.via.get(caminho)) continue;
+    for (const [aqui, dono] of antes.dentro.get(caminho) ?? []) exigidos.set(aqui, dono);
+    for (const [aqui, dono] of depois.dentro.get(caminho) ?? []) achados.set(aqui, dono);
+  }
+  return { exigidos, achados };
 }
 
 /** O caminho logo acima: `X.a.b` → `X.a`, `X.a="v"` → `X.a`, `X|Y` → `X`. */
@@ -756,7 +783,8 @@ export function conferirTiposSdk(ts, { base, atual }) {
   const doClienteAtual = classesDoCliente(ts, checker, atuais.get("BotoZap"), atuais);
   const antes = presenca(ts, inicial, checker, simbolos, metodos, doCliente);
   const depois = presenca(ts, inicial, checker, atuais, metodosNovos, doClienteAtual);
-  falhas.push(...ausentes(antes.caminhos, depois.caminhos, donosAtuais, antes.via));
+  const { exigidos, achados } = comOsDeDentro(antes, depois);
+  falhas.push(...ausentes(exigidos, achados, donosAtuais, antes.via));
   falhas.push(...tuplasForaDoFim(ts, checker, simbolos, atuais));
 
   const larga = baseLarga(ts, checker, inicial.getSourceFile(ARQUIVO.base), atuais);

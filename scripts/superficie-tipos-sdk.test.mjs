@@ -365,6 +365,9 @@ test("o código num tipo exportado novo de mesma forma passa, e estreitar atrav�
         [`valor is ${raiz}`, "valor is Falha & SoPadrao"],
         ["declare function isPurpose", 'type SoPadrao = { readonly code: "default" };\ndeclare function isPurpose'],
         ["export { AI_PURPOSES,", "export { AI_PURPOSES, type SoPadrao,"]), [soPadrao], `${campos} ${raiz}`);
+      // E pelo próprio tipo de campos, com a raiz igual: o `code` conta inteiro na função, e não
+      // fica na conferência do tipo de campos, que não tem os valores dele.
+      assert.deepEqual(conferirSobre(naBase, [campos, campos.replace("(typeof AI_PURPOSES)[number]", '"default"')]), [soPadrao], `${campos} ${raiz}`);
     }
   }
 });
@@ -432,6 +435,49 @@ test("a classe fora do cliente confere os campos pela presença, e os do Error d
   // A classe do cliente numa interseção não leva os campos: ela não tem os próprios caminhos.
   const comCliente = trocar(BASE, ["valor is (typeof AI_PURPOSES)[number]", "valor is Exports & { readonly code: (typeof AI_PURPOSES)[number] }"]);
   assert.ok(conferirSobre(comCliente, ["  create(input", "  criar(input"]).includes("isPurpose() is.create: o campo saiu"));
+});
+
+test("o campo que vinha da classe e que a raiz passa a estreitar cai pelos valores que tinha", () => {
+  // Revisão do #154, achado 2: como o `isPlanError` que estreita o `outcome` ou o `retry` do
+  // `BotoZapError` pela interseção. A classe não muda, e quem compara `e.outcome` com o valor
+  // que saiu deixa de compilar.
+  const base = trocar(BASE,
+    ["  readonly status: number;\n}", '  readonly status: number;\n  readonly outcome?: "rejected" | "accepted";\n  readonly retry?: "backoff" | "unknown";\n  readonly autor: Pessoa;\n}'],
+    ["valor is (typeof AI_PURPOSES)[number]", "valor is Falha & { readonly code: (typeof AI_PURPOSES)[number] }"]);
+  const codigo = "readonly code: (typeof AI_PURPOSES)[number] }";
+  const refinar = (campo) => [codigo, `readonly code: (typeof AI_PURPOSES)[number]; ${campo} }`];
+  assert.deepEqual(conferirSobre(base, refinar('readonly outcome?: "rejected"')), ['isPurpose() is.outcome: o valor "accepted" saiu']);
+  assert.deepEqual(conferirSobre(base, refinar('readonly retry?: "backoff"')), ['isPurpose() is.retry: o valor "unknown" saiu']);
+  // O mesmo por uma interface exportada que estende a classe e estreita o campo.
+  const porInterface = (corpo) => [
+    ["declare function isPurpose", `interface ErroDeEnvio extends Falha {${corpo}}\ndeclare function isPurpose`],
+    ["export { AI_PURPOSES,", "export { AI_PURPOSES, type ErroDeEnvio,"],
+    ["valor is Falha &", "valor is ErroDeEnvio &"],
+  ];
+  assert.deepEqual(conferirSobre(base, ...porInterface(' readonly outcome?: "rejected" ')), ['isPurpose() is.outcome: o valor "accepted" saiu']);
+  // O campo que passa a vir de uma interface de mesma forma, e o refinamento igual ao da classe,
+  // que entra ou sai, passam: o de dentro conta igual nos dois lados, e para no tipo exportado.
+  assert.deepEqual(conferirSobre(base, ...porInterface("")), []);
+  const igual = refinar('readonly outcome?: "rejected" | "accepted"; readonly autor: Pessoa');
+  assert.deepEqual(conferirSobre(base, igual), []);
+  assert.deepEqual(conferirSobre(trocar(base, igual), [igual[1], codigo]), []);
+});
+
+test("o campo que a parte herda de um tipo sem export e que a raiz estreita cai, também abaixo de uma união exportada", () => {
+  // Revisão do #154, achado 1: como o `header` que o `InteractiveButtonPayload` herda do
+  // `InteractiveBase`. A parte para na união exportada (`Cabecalho`), e a raiz a abre.
+  const base = trocar(BASE,
+    ["declare function isPurpose", 'type Cabecalho = { tipo: "texto"; texto: string } | { tipo: "imagem"; url: string };\n' +
+      "interface BaseDoBotao { cabecalho?: Cabecalho }\ninterface Botao extends BaseDoBotao { rotulo: string }\ndeclare function isPurpose"],
+    ["export { AI_PURPOSES,", "export { AI_PURPOSES, type Botao, type Cabecalho,"],
+    ["valor is (typeof AI_PURPOSES)[number]", "valor is Botao & { readonly origem: string }"]);
+  const soTexto = ['isPurpose() is.cabecalho.tipo: o valor "imagem" saiu', "isPurpose() is.cabecalho.url: o campo saiu"];
+  const deTexto = 'cabecalho?: Extract<Cabecalho, { tipo: "texto" }>';
+  assert.deepEqual(conferirSobre(base, ["readonly origem: string }", `readonly origem: string; ${deTexto} }`]), soTexto);
+  // Pela interface sem export que estende a parte.
+  assert.deepEqual(conferirSobre(base,
+    ["declare function isPurpose", `interface BotaoDeTexto extends Botao { ${deTexto} }\ndeclare function isPurpose`],
+    ["valor is Botao &", "valor is BotaoDeTexto &"]), soTexto);
 });
 
 test("o predicado numa constante, como o tsup emite um export const, conta como o da função", () => {
