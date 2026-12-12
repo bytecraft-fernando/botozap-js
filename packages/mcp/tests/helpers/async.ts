@@ -1,11 +1,18 @@
+/**
+ * Espera a condição até o prazo. Com `explain`, a falha diz o estado que o teste
+ * vê naquela hora, para a próxima falha se explicar sozinha.
+ */
 export async function waitUntil(
   predicate: () => boolean,
   timeoutMs: number,
   intervalMs = 5,
+  explain?: () => string,
 ): Promise<void> {
   const deadline = performance.now() + timeoutMs;
   while (!predicate()) {
-    if (performance.now() >= deadline) throw new Error("condição não atingida");
+    if (performance.now() >= deadline) {
+      throw new Error(explain ? `condição não atingida: ${explain()}` : "condição não atingida");
+    }
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
   }
 }

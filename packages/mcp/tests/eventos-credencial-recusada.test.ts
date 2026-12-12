@@ -15,6 +15,7 @@ import { startStreamableHttpServer } from "../src/http.js";
 import { eventCredentialAccepted, registerEventResources, type EventSignalSource } from "../src/resources/events.js";
 import type { ApiIdentity } from "../src/server.js";
 import { waitUntil } from "./helpers/async.js";
+import { holdStream } from "./helpers/stream.js";
 
 const cleanups: Array<() => Promise<unknown> | unknown> = [];
 afterEach(async () => {
@@ -28,17 +29,20 @@ const EMPTY_PAGE = { data: [], paging: { cursor: "0", next: null, has_more: fals
 
 /** Sinal de Eventos que o teste dispara: para todas as sessões ou só a mais antiga viva. */
 class ManualSignal implements EventSignalSource {
-  private readonly listeners = new Set<() => void>();
+  private readonly listeners = new Map<number, () => void>();
+  private subscribed = 0;
 
   subscribe(listener: () => void): () => void {
-    this.listeners.add(listener);
+    const ordinal = this.subscribed;
+    this.subscribed += 1;
+    this.listeners.set(ordinal, listener);
     return () => {
-      this.listeners.delete(listener);
+      this.listeners.delete(ordinal);
     };
   }
 
   fire(): void {
-    for (const listener of [...this.listeners]) listener();
+    for (const listener of [...this.listeners.values()]) listener();
   }
 
   fireOldest(): void {
@@ -48,6 +52,11 @@ class ManualSignal implements EventSignalSource {
   /** Cada servidor assina o sinal enquanto está aberto. */
   get count(): number {
     return this.listeners.size;
+  }
+
+  /** O servidor que assinou o sinal na posição `ordinal` (0, 1, …) continua aberto. */
+  listening(ordinal: number): boolean {
+    return this.listeners.has(ordinal);
   }
 }
 
@@ -340,8 +349,8 @@ async function listTools(url: URL, token: string, session: string): Promise<numb
   return response.status;
 }
 
-/** Abre o GET/SSE da sessão e o deixa aberto até o fim do teste. */
-async function openStream(url: URL, token: string, session: string): Promise<void> {
+/** Abre o GET/SSE da sessão e o deixa aberto até o fim do teste; `open` diz se o servidor o mantém. */
+async function openStream(url: URL, token: string, session: string): Promise<{ readonly open: boolean }> {
   const abort = new AbortController();
   const response = await fetch(url, {
     method: "GET",
@@ -350,6 +359,7 @@ async function openStream(url: URL, token: string, session: string): Promise<voi
   });
   expect(response.status).toBe(200);
   cleanups.push(() => abort.abort());
+  return holdStream(response);
 }
 
 async function deleteStatus(url: URL, token: string, session: string): Promise<number> {
@@ -450,17 +460,24 @@ describe("sessão remota com a credencial dos Eventos recusada", () => {
     const { url, signal } = await startRemote(api, 60_000);
     const first = await openSession(url, "oauth-1");
     const second = await openSession(url, "oauth-2");
+    const streams: Array<{ readonly open: boolean }> = [];
     for (const [token, session] of [["oauth-1", first], ["oauth-2", second]] as const) {
-      await openStream(url, token, session);
+      streams.push(await openStream(url, token, session));
       await subscribe(url, token, session);
     }
-    await waitUntil(() => api.calls("/v1/events", 200) === 2, 2_000);
+    // Na falha, o estado das duas sessões: o servidor de cada uma assina o sinal enquanto está aberto.
+    const state = () => [0, 1]
+      .map((index) => `sessão ${index + 1} ${signal.listening(index) ? "aberta" : "fechada"}, GET ${streams[index]!.open ? "aberto" : "fechado"}`)
+      .concat(`leituras de Eventos: ${api.calls("/v1/events", 200)} com 200 e ${api.calls("/v1/events", 401)} com 401`)
+      .join("; ");
+    const until = (predicate: () => boolean) => waitUntil(predicate, 2_000, 5, state);
+    await until(() => api.calls("/v1/events", 200) === 2);
 
     // Os dois tokens vencem: cada sessão lê uma vez, recebe 401 e para, sem fechar.
     principals.delete("oauth-1");
     principals.delete("oauth-2");
     signal.fire();
-    await waitUntil(() => api.calls("/v1/events", 401) === 2, 2_000);
+    await until(() => api.calls("/v1/events", 401) === 2);
     await nextTurn();
     signal.fire();
     await nextTurn();
@@ -469,12 +486,15 @@ describe("sessão remota com a credencial dos Eventos recusada", () => {
     // O host da segunda sessão manda o token renovado: os Eventos voltam com ele.
     principals.set("oauth-2b", oauthIdentity("grant-2"));
     expect(await listTools(url, "oauth-2b", second)).toBe(200);
-    await waitUntil(() => api.calls("/v1/events", 200, "oauth-2b") === 1, 2_000);
+    await until(() => api.calls("/v1/events", 200, "oauth-2b") === 1);
     expect(api.calls("/v1/events", 401)).toBe(2);
 
-    // Sem POST no prazo, a sessão parada sai mesmo com o GET aberto; a que voltou fica.
+    // Sem POST no prazo, a sessão parada sai mesmo com o GET aberto; a que voltou fica, pelo GET aberto.
+    expect(streams.map((stream) => stream.open)).toEqual([true, true]);
     vi.setSystemTime(start + 61_000);
-    await waitUntil(() => signal.count === 1, 2_000);
+    await until(() => signal.count === 1);
+    expect(signal.listening(1)).toBe(true);
+    expect(streams[1]!.open).toBe(true);
     expect(await deleteStatus(url, "oauth-2b", first)).toBe(404);
     expect(await deleteStatus(url, "oauth-2b", second)).toBe(200);
     // O 404 da sessão recolhida registra o motivo da recolha.
