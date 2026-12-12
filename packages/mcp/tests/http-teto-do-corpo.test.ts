@@ -4,7 +4,8 @@
  * para a sessão nova e a sessão desconhecida, antes da autenticação, e para o
  * `POST` de uma sessão aberta. O teto dos argumentos de um `tools/call` segue
  * como antes. Um corpo dentro do teto recebe um erro pequeno: o `initialize` fora
- * da sessão nova é recusado antes do transporte.
+ * da sessão nova é recusado antes do transporte, e o texto de erro da resposta a
+ * um `POST` tem teto.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MAX_BODY_ELEMENTS, startStreamableHttpServer } from "../src/http.js";
@@ -13,6 +14,7 @@ import { fullAccessIdentity } from "./helpers/identity.js";
 
 const TOKEN = "bz_live_teto_do_corpo";
 const MAX_BODY_BYTES = 1_048_576;
+const MAX_ERROR_TEXT = 8_192;
 const PROTOCOL_VERSION = "2025-11-25";
 const REFUSAL = {
   jsonrpc: "2.0",
@@ -27,12 +29,12 @@ afterEach(async () => {
 });
 
 /** API dublê: `/me` devolve a identidade do token; as outras rotas respondem 201. */
-async function startRemote() {
+async function startRemote(identity: object = fullAccessIdentity) {
   const api = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     if (new Headers(init?.headers).get("Authorization") !== `Bearer ${TOKEN}`) {
       return Response.json({ error: { code: "unauthorized", message: "Chave inválida." } }, { status: 401 });
     }
-    if (new URL(String(input)).pathname === "/v1/me") return Response.json({ data: fullAccessIdentity });
+    if (new URL(String(input)).pathname === "/v1/me") return Response.json({ data: identity });
     return Response.json({ data: {} }, { status: 201 });
   });
   const remote = await startStreamableHttpServer({
@@ -74,14 +76,14 @@ function initialize(icons = 0): string {
 }
 
 /** `create_webhook` com `events` categorias e um `_meta` como os que os hosts mandam. */
-function createWebhook(events: number): string {
+function createWebhook(events: number, category: unknown = "messages", id = 2): string {
   return JSON.stringify({
     jsonrpc: "2.0",
-    id: 2,
+    id,
     method: "tools/call",
     params: {
       name: "create_webhook",
-      arguments: { url: "https://hooks.example.test", events: Array(events).fill("messages") },
+      arguments: { url: "https://hooks.example.test", events: Array(events).fill(category) },
       _meta: { progressToken: 2, locale: "pt-BR", userAgent: "teto-do-corpo/1" },
     },
   });
@@ -112,6 +114,12 @@ async function rpcResult(response: Response): Promise<string> {
   const text = await response.text();
   const data = text.split("\n").find((line) => line.startsWith("data: "));
   return data ? data.slice("data: ".length) : text;
+}
+
+/** Cada mensagem JSON-RPC de uma resposta em SSE. */
+async function rpcMessages(response: Response): Promise<Array<{ result?: { isError?: boolean; content: Array<{ text: string }> }; error?: { message: string } }>> {
+  const text = await response.text();
+  return text.split("\n").filter((line) => line.startsWith("data: {")).map((line) => JSON.parse(line.slice("data: ".length)));
 }
 
 describe("teto de elementos do corpo, antes de qualquer validação", () => {
@@ -208,6 +216,7 @@ describe("um corpo dentro do teto recebe um erro pequeno", () => {
   const TOOLS_LIST = { jsonrpc: "2.0", id: 3, method: "tools/list" };
   /** O `initialize` no teto de elementos, com os ícones inválidos. */
   const invalidInitialize = () => initialize(MAX_BODY_ELEMENTS - 10);
+  const readResource = (uri: string) => JSON.stringify({ jsonrpc: "2.0", id: 4, method: "resources/read", params: { uri } });
 
   it("na sessão aberta, o initialize, válido ou não, sozinho ou num lote, recebe 400 antes do transporte, e a sessão segue", async () => {
     const { remote } = await startRemote();
@@ -230,5 +239,49 @@ describe("um corpo dentro do teto recebe um erro pequeno", () => {
       expect(await response.json()).toEqual({ jsonrpc: "2.0", error: { code: -32001, message: "Sessão MCP inválida." }, id: null });
     }
     expect(api).not.toHaveBeenCalled();
+  });
+
+  it(`o erro de validação dos argumentos sai cortado em ${MAX_ERROR_TEXT} caracteres, na sessão aberta e na desconhecida`, async () => {
+    const { remote, api } = await startRemote();
+    const session = await openSession(remote.url);
+    for (const id of [session, "sessao-desconhecida"]) {
+      const [message] = await rpcMessages(await post(remote.url, createWebhook(MAX_TOOL_INPUT_ELEMENTS - 2, 0), id));
+      expect(message?.result?.isError).toBe(true);
+      const text = message!.result!.content[0]!.text;
+      expect(text).toMatch(/^MCP error -32602: Input validation error/);
+      expect(text).toHaveLength(MAX_ERROR_TEXT + 1);
+      expect(text.endsWith("…")).toBe(true);
+    }
+    expect(api.mock.calls.some(([input]) => new URL(String(input)).pathname === "/v1/webhooks")).toBe(false);
+  });
+
+  it("num lote, o teto vale para o texto de erro da resposta inteira, e o erro que cabe sai inteiro", async () => {
+    const { remote } = await startRemote();
+    const session = await openSession(remote.url);
+    const batch = Array.from({ length: 100 }, (_, i) => JSON.parse(createWebhook(150, 0, i + 1)));
+    const messages = await rpcMessages(await post(remote.url, JSON.stringify(batch), session));
+    expect(messages).toHaveLength(100);
+    const texts = messages.map((message) => message.result!.content[0]!.text);
+    expect(texts.join("").replaceAll("…", "")).toHaveLength(MAX_ERROR_TEXT);
+    expect(texts.filter((text) => text.length > 1 && !text.endsWith("…"))).toHaveLength(1);
+  });
+
+  it("a mensagem longa de um erro JSON-RPC também sai cortada, e a curta sai inteira", async () => {
+    const { remote } = await startRemote();
+    const session = await openSession(remote.url);
+    const [long] = await rpcMessages(await post(remote.url, readResource(`botozap://x/${"a".repeat(2 * MAX_ERROR_TEXT)}`), session));
+    expect(long?.error?.message).toHaveLength(MAX_ERROR_TEXT + 1);
+    expect(long?.error?.message.endsWith("…")).toBe(true);
+    const [short] = await rpcMessages(await post(remote.url, readResource("botozap://x/curta"), session));
+    expect(short?.error?.message).toMatch(/botozap:\/\/x\/curta not found$/);
+  });
+
+  it("o resultado longo de uma ferramenta que deu certo segue inteiro", async () => {
+    const accountName = "a".repeat(2 * MAX_ERROR_TEXT);
+    const { remote } = await startRemote({ ...fullAccessIdentity, account_name: accountName });
+    const session = await openSession(remote.url);
+    const [message] = await rpcMessages(await post(remote.url, JSON.stringify({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "get_profile", arguments: {} } }), session));
+    expect(message?.result?.isError).toBeUndefined();
+    expect(message!.result!.content[0]!.text).toContain(`${accountName} — produção`);
   });
 });

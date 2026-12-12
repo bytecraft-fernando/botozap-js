@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import {
   createServer,
@@ -9,7 +10,7 @@ import { BlockList, isIP } from "node:net";
 import { finished } from "node:stream";
 import v8 from "node:v8";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
+import { isInitializeRequest, type JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { repeatEventHints, type EventSignalSource } from "./resources/events.js";
 import { requestAuthContext, sameOAuthBinding, type RequestAuthContext } from "./auth-context.js";
@@ -28,6 +29,16 @@ const MAX_BODY_BYTES = 1_048_576;
  * mensagens contam juntas.
  */
 export const MAX_BODY_ELEMENTS = MAX_TOOL_INPUT_ELEMENTS + 10_000;
+/**
+ * Caracteres de texto de erro na resposta a um `POST`, somadas as mensagens de
+ * um lote: a `message` de cada erro JSON-RPC e o texto de cada resultado
+ * `isError`. A validação do SDK escreve uma linha por elemento inválido, e um
+ * corpo dentro do teto de elementos pede milhares delas; os erros do BotoZap
+ * cabem com folga.
+ */
+const MAX_ERROR_TEXT = 8_192;
+/** O texto de erro que ainda cabe na resposta ao `POST` em atendimento. */
+const errorTextBudget = new AsyncLocalStorage<{ remaining: number }>();
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const DEFAULT_RATE_LIMIT_PER_CLIENT = 120;
 const DEFAULT_RATE_LIMIT_GLOBAL = 1_200;
@@ -595,7 +606,7 @@ async function handleRequest(
   let releaseReservation = () => {};
   let session: Session | undefined;
   let initializedSessionId: string | undefined;
-  const transport = new StreamableHTTPServerTransport({
+  const transport = withShortErrors(new StreamableHTTPServerTransport({
     sessionIdGenerator: randomUUID,
     onsessioninitialized: (newSessionId) => {
       initializedSessionId = newSessionId;
@@ -606,7 +617,7 @@ async function handleRequest(
       const closed = sessions.get(closedSessionId);
       if (closed) await closeSession(sessions, closedSessionId, closed, "deleted");
     },
-  });
+  }));
   let server: McpServer | undefined;
   try {
     // A checagem do heap, a sessão que cede a vaga e a montagem vêm na mesma vez
@@ -948,7 +959,7 @@ async function handleOrphanSessionRequest(
     refuseForMemory(response);
     return;
   }
-  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+  const transport = withShortErrors(new StreamableHTTPServerTransport({ sessionIdGenerator: undefined }));
   try {
     // Conecta antes de qualquer fechamento: as assinaturas do servidor só se
     // soltam quando o transporte fecha.
@@ -964,7 +975,7 @@ async function handleOrphanSessionRequest(
     });
     logUnknownSession(sessionId, "served_stateless");
     await requestAuthContext.run({ credential: apiKey, identity }, () =>
-      transport.handleRequest(request, response, body));
+      handleWithErrorBudget(transport, request, response, body));
   } catch (error) {
     await server.close().catch(() => {});
     throw error;
@@ -1022,7 +1033,7 @@ async function handleSessionRequest(
   session.lastActivityAt = Date.now();
   if (request.method === "GET") repeatHintsWhenStreamOpens(session, response);
   try {
-    await session.transport.handleRequest(request, response, body);
+    await handleWithErrorBudget(session.transport, request, response, body);
   } finally {
     session.activeRequests -= 1;
     session.lastActivityAt = Date.now();
@@ -1453,6 +1464,43 @@ function asksInitialize(body: unknown): boolean {
   return (Array.isArray(body) ? body : [body]).some(
     (message) => (message as { method?: unknown } | null | undefined)?.method === "initialize",
   );
+}
+
+/** O pedido atendido pelo transporte, com `MAX_ERROR_TEXT` para o texto de erro da resposta inteira. */
+function handleWithErrorBudget(
+  transport: StreamableHTTPServerTransport,
+  request: IncomingMessage,
+  response: ServerResponse,
+  body: unknown,
+): Promise<void> {
+  return errorTextBudget.run({ remaining: MAX_ERROR_TEXT }, () => transport.handleRequest(request, response, body));
+}
+
+/**
+ * O transporte, com o texto de erro de cada resposta cortado no que resta do
+ * teto do pedido em atendimento. Fora dele, como no aviso de Evento, cada
+ * mensagem tem o teto inteiro.
+ */
+function withShortErrors(transport: StreamableHTTPServerTransport): StreamableHTTPServerTransport {
+  const send = transport.send.bind(transport);
+  transport.send = (message, options) =>
+    send(shortenError(message, errorTextBudget.getStore() ?? { remaining: MAX_ERROR_TEXT }), options);
+  return transport;
+}
+
+function shortenError(message: JSONRPCMessage, budget: { remaining: number }): JSONRPCMessage {
+  if ("error" in message) return { ...message, error: { ...message.error, message: shorten(message.error.message, budget) } };
+  if (!("result" in message) || message.result.isError !== true || !Array.isArray(message.result.content)) return message;
+  const content = message.result.content.map((item: { text?: unknown }) =>
+    typeof item.text === "string" ? { ...item, text: shorten(item.text, budget) } : item);
+  return { ...message, result: { ...message.result, content } };
+}
+
+/** O texto até o que resta do teto, que ele consome; o corte termina em `…`. */
+function shorten(text: string, budget: { remaining: number }): string {
+  const kept = text.slice(0, budget.remaining);
+  budget.remaining -= kept.length;
+  return kept.length < text.length ? `${kept}…` : text;
 }
 
 /** Conta como o `maxToolInputElements` do SDK: cada item de array e cada membro de objeto. */
