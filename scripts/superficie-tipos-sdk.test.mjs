@@ -382,6 +382,24 @@ test("o campo que a raiz refina conta inteiro, e o que vem da classe sem mudar f
   assert.ok(!semCodigo.some((falha) => falha.startsWith("isPurpose() is.")), semCodigo.join("\n"));
 });
 
+test("abaixo da raiz, o predicado para no alias exportado de interseção, e o campo de dentro não passa pelo filtro da raiz", () => {
+  // O alias de interseção (`Equipe`) tem os próprios caminhos: o campo que sai dele cai lá,
+  // sem se repetir na função. Revisão do #152, achado 2.
+  const comEquipe = trocar(BASE,
+    ["declare function isPurpose", "type Equipe = Pessoa & { papel?: string; turno?: string };\ndeclare function isPurpose"],
+    ["export { AI_PURPOSES,", "export { AI_PURPOSES, type Equipe,"],
+    ["valor is (typeof AI_PURPOSES)[number]", "valor is Falha & { readonly code: (typeof AI_PURPOSES)[number]; readonly dono: Equipe }"]);
+  assert.deepEqual(conferirSobre(comEquipe, ["papel?: string; ", ""]), ["Equipe.papel: o campo saiu"]);
+  // O `detalhe` de dentro tem o nome e o tipo de um campo da classe, que fica nela na raiz.
+  // Abaixo da raiz, ele conta.
+  const comDetalhe = trocar(BASE,
+    ["  readonly status: number;\n}", "  readonly status: number;\n  readonly detalhe?: string;\n}"],
+    ["valor is (typeof AI_PURPOSES)[number]", "valor is Falha & { readonly code: (typeof AI_PURPOSES)[number]; readonly info: { readonly detalhe?: string } }"]);
+  assert.deepEqual(conferirSobre(comDetalhe, ["readonly info: { readonly detalhe?: string }", "readonly info: {}"]), [
+    "isPurpose() is.info.detalhe: o campo saiu",
+  ]);
+});
+
 test("a classe fora do cliente confere os campos pela presença, e os do Error da lib ficam nela, uma vez", () => {
   // Revisão do #152, achado 4: sem isso, cada função que estreita para a classe repetiria a
   // falta dos campos do `Error`, numa versão em que ela deixasse de estendê-lo. A classe tem
