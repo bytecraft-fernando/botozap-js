@@ -1104,7 +1104,7 @@ const phoneNumberSyncFailureSchema = z
     waba_connection_id: internalUuidSchema.describe("A conexão que falhou: o mesmo waba_connection_id de list_phone_numbers."),
     customer_id: internalUuidSchema.describe("O Cliente da conexão: o mesmo customer_id de list_phone_numbers."),
     code: openEnum(["reconnect_required", "meta_error"])
-      .describe("reconnect_required: reconecte o número em Configurações › Canais ou mande um link de setup ao Cliente; meta_error: sincronize de novo depois."),
+      .describe("reconnect_required: reconecte os números daquela conexão em Configurações › Canais, ou mande ao Cliente um link de setup com allowed_connection_types só no modo da conexão (dedicated ou coexistence); meta_error: sincronize de novo depois."),
     message: z.string().describe("O motivo e o que fazer, em português, para mostrar a quem opera."),
   })
   .strip();

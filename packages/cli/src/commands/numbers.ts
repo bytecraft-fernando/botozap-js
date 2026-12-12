@@ -108,8 +108,8 @@ export function registerNumbers(program: Command): void {
       "Sincroniza com a Meta (o Sincronizar de Canais): número, nome verificado e qualidade, com o nome aprovado " +
         "aplicado nos números que o BotoZap registrou e o bloqueio de pagamento já liberado fechado. Quando só parte " +
         "das conexões falha, lista cada uma com o código e o motivo (failures, no -o json); com reconnect_required, " +
-        "reconecte o número em Configurações › Canais. Quando nenhuma conexão sincroniza: reconnect_required (409) se " +
-        "todas falharam por acesso; meta_error (502) se alguma falhou por outro erro da Meta",
+        "reconecte os números daquela conexão em Configurações › Canais. Quando nenhuma conexão sincroniza: " +
+        "reconnect_required (409) se todas falharam por acesso; meta_error (502) se alguma falhou por outro erro da Meta",
     )
     .option("--customer-id <id>", "só as conexões deste cliente")
     .action(async (opts, cmd: Command) => {

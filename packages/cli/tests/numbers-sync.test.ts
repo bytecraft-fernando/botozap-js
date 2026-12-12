@@ -75,7 +75,7 @@ describe("numbers sync", () => {
   it("a ajuda cita failures e manda reconectar com reconnect_required", () => {
     const help = description();
     expect(help).toContain("Quando só parte das conexões falha, lista cada uma com o código e o motivo (failures, no -o json)");
-    expect(help).toContain("com reconnect_required, reconecte o número em Configurações › Canais");
+    expect(help).toContain("com reconnect_required, reconecte os números daquela conexão em Configurações › Canais");
   });
 
   it("-o json devolve o resumo cru, com failures", async () => {

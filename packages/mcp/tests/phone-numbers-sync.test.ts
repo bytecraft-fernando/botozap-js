@@ -85,8 +85,8 @@ describe("sync_phone_numbers", () => {
       "failures",
       "waba_connection_id e customer_id (os mesmos de list_phone_numbers)",
       "Com failed maior que 0, olhe failures",
-      "nas linhas com code reconnect_required, peça para reconectar aquele número",
-      "create_setup_link",
+      "nas linhas com code reconnect_required, peça para reconectar os números daquela conexão",
+      "create_setup_link e allowed_connection_types só no modo da conexão",
       "com meta_error, sincronize de novo depois",
     ]) {
       expect(description).toContain(trecho);

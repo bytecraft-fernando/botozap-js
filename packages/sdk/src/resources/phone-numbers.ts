@@ -333,8 +333,10 @@ export interface SyncPhoneNumbersParams {
 
 /**
  * Conexão que não sincronizou em `phoneNumbers.sync()`, com o motivo.
- * `code`: `reconnect_required` (reconecte o número em Configurações › Canais,
- * ou mande ao Cliente um link de setup com `customers.createSetupLink`) ou
+ * `code`: `reconnect_required` (reconecte os números daquela conexão em
+ * Configurações › Canais, ou mande ao Cliente um link de setup com
+ * `customers.createSetupLink` e `allowed_connection_types` só no modo da
+ * conexão, `dedicated` ou `coexistence`, como faz o Reconectar do painel) ou
  * `meta_error` (a Meta falhou: sincronize de novo depois). Um código que o SDK
  * ainda não conhece pode chegar: trate como falha genérica e mostre `message`.
  */

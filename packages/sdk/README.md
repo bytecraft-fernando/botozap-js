@@ -659,12 +659,16 @@ for (const falha of resultado.failures) {
 }
 ```
 
-`reconnect_required` se resolve reconectando o número em Configurações › Canais,
-ou com um link de setup para o Cliente (`customers.createSetupLink`);
-`meta_error`, sincronizando de novo depois. O `code` pode ganhar valor novo:
-trate o desconhecido como falha genérica e mostre `message`. Quando nenhuma
-conexão sincroniza, a chamada lança `BotoZapError`: 409 `reconnect_required` se
-todas pedem reconexão, 502 `meta_error` se alguma falhou por erro da Meta.
+`reconnect_required` se resolve reconectando os números daquela conexão em
+Configurações › Canais, ou com um link de setup para o Cliente
+(`customers.createSetupLink`) com `allowed_connection_types` só no modo da
+conexão, como faz o Reconectar do painel: `["coexistence"]` quando o número
+continua no app WhatsApp Business do celular, `["dedicated"]` quando não.
+`meta_error` se resolve sincronizando de novo depois. O `code` pode ganhar valor
+novo: trate o desconhecido como falha genérica e mostre `message`. Quando
+nenhuma conexão sincroniza, a chamada lança `BotoZapError`: 409
+`reconnect_required` se todas pedem reconexão, 502 `meta_error` se alguma falhou
+por erro da Meta.
 
 ### Configurações do número do WhatsApp
 
