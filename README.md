@@ -4,12 +4,13 @@ Monorepo das ferramentas públicas do [BotoZap](https://botozap.com.br) — a
 plataforma dev-first multi-tenant sobre a WhatsApp Cloud API oficial. O core da
 plataforma é fechado; o que vive aqui é a camada que ajuda quem integra.
 
-> **Status: preview público `0.x`.** Os pacotes estão publicados no npm.
+> **Status: candidata da `1.0`.** Os pacotes estão publicados no npm: a
+> `latest` é a última `0.x`, e a candidata (`1.0.0-rc.N`) sai na `next`.
 > A [API REST](https://botozap.com.br/docs) continua sendo a interface oficial
-> e estável — tudo aqui é um envelope fino sobre ela. Tudo é `0.x`,
-> **sem promessa de estabilidade de API** até a `1.0`; se algo faltar ou
+> e estável, e tudo aqui é um envelope fino sobre ela. Até a `1.0.0`, candidatas
+> incluídas, **não há promessa de estabilidade de API**; se algo faltar ou
 > quebrar nos pacotes, o fallback é sempre a API REST direto. O que vale a
-> partir da `1.0` está na [política de compatibilidade](./COMPATIBILITY.md).
+> partir da `1.0.0` está na [política de compatibilidade](./COMPATIBILITY.md).
 
 **Node suportado:** `>=22.12`, validado em CI no 22.12 e na versão mais
 recente das linhas 22, 24 e 26 (typecheck, testes, build, imports ESM/CJS,
@@ -74,8 +75,8 @@ atual. Nos projetos ESM e CJS, também executa os contratos de runtime (erros,
 `dist/index.cjs`, com `fetch` falso e sem rede. Os dois gates usam o `dist`:
 rode depois do `pnpm build`.
 
-Versionamento com [Changesets](./.changeset) — tudo `0.x`, sem promessa de
-estabilidade prematura. A publicação continua sendo uma ação manual posterior
+Versionamento com [Changesets](./.changeset), no modo pre enquanto durar a
+candidata da `1.0`. A publicação continua sendo uma ação manual posterior
 aos gates; o CI nunca recebe token npm. O roteiro está em
 [`docs/publicacao.md`](./docs/publicacao.md): `pnpm release:preparar` empacota os
 três pacotes uma vez e roda os gates nesses arquivos, `pnpm release:publicar`

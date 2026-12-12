@@ -22,9 +22,9 @@ antigos. Isso inclui paginação por cursor/offset, operações de gestão e os
 expõem `{ error: { code, message, status } }` em `structuredContent`, sem
 credenciais.
 
-> **Status: preview público `0.x`.** Sem promessa de estabilidade de tools e
-> argumentos até a `1.0`; fixe a versão para integrações reproduzíveis. A partir
-> da `1.0` vale a [política de compatibilidade](https://github.com/bytecraft-fernando/botozap-js/blob/main/COMPATIBILITY.md).
+> **Status: candidata da `1.0`** (`1.0.0-rc.N`, na dist-tag `next` do npm). Sem
+> promessa de estabilidade de tools e argumentos até a `1.0.0`; fixe a versão para
+> integrações reproduzíveis. A partir da `1.0.0` vale a [política de compatibilidade](https://github.com/bytecraft-fernando/botozap-js/blob/main/COMPATIBILITY.md).
 
 ## Requisitos
 
