@@ -210,10 +210,13 @@ recebe o `413` antes de ser lido.
 
 O `initialize` só abre a sessão. Numa sessão aberta, ele recebe `400` JSON-RPC
 (`-32600`, "Sessão MCP já inicializada."), e com uma sessão desconhecida, `404`
-(`-32001`), também quando vem inválido ou num lote. O texto de erro da resposta a
-um `POST` tem teto de 8.192 caracteres, somadas as mensagens de um lote: a
-`message` de cada erro JSON-RPC e o texto de cada resultado `isError`. O que passa
-disso é cortado e termina em `…`.
+(`-32001`), também quando vem inválido ou num lote. O texto de erro que o servidor
+monta na resposta a um `POST` tem teto de 8.192 caracteres, somados os erros de um
+lote: a `message` dos erros do protocolo e o texto dos erros das ferramentas
+(resultado `isError`). O texto cortado termina em
+`… [texto de erro cortado; caracteres omitidos: N]`, e o marcador conta no teto; o
+erro de um lote que chega com o teto gasto traz só o marcador. As recusas que o
+transporte do SDK escreve direto ficam fora desse teto.
 
 Use uma conexão PostgreSQL persistente/direta ou pooler em modo de sessão;
 pooler em modo de transação não preserva `LISTEN`. O bus carrega somente um
