@@ -557,6 +557,10 @@ async function handleRequest(
       refreshServerIdentity(session.server, identity);
       acceptEventCredential(session.server, identity);
       const body = request.method === "POST" ? await readJsonBody(request) : undefined;
+      if (asksInitialize(body)) {
+        jsonRpcError(response, 400, -32600, "Sessão MCP já inicializada.");
+        return;
+      }
       await requestAuthContext.run({ credential: apiKey, identity }, () => handleSessionRequest(session, request, response, body));
     });
     return;
@@ -901,8 +905,9 @@ async function authenticateCurrentCredential(
  * cache do host). A especificação manda o cliente reabrir após o 404, mas
  * hosts como o Grok seguem chamando tools com o id antigo e ficam presos.
  * Com credencial válida, atendemos só esta requisição num servidor sem sessão
- * (sem notifications/assinaturas) e o descartamos ao fim da resposta; o
- * initialize com id desconhecido continua 404, como antes.
+ * (sem notifications/assinaturas) e o descartamos ao fim da resposta. O
+ * initialize com id desconhecido continua 404, como antes, e também o inválido e
+ * o que vem num lote: ele chegaria inválido ao protocolo do SDK.
  */
 async function handleOrphanSessionRequest(
   request: IncomingMessage,
@@ -916,7 +921,7 @@ async function handleOrphanSessionRequest(
   access: RequestAccess,
 ): Promise<void> {
   const body = await readJsonBody(request);
-  if (isInitializeRequest(body)) {
+  if (asksInitialize(body)) {
     logUnknownSession(sessionId, "rejected");
     jsonRpcError(response, 404, -32001, "Sessão MCP inválida.");
     return;
@@ -1436,6 +1441,18 @@ function readBodyBytes(request: IncomingMessage): Promise<Buffer | undefined> {
     });
     finished(request, (error) => (error ? reject(error) : resolve(Buffer.concat(chunks))));
   });
+}
+
+/**
+ * Alguma mensagem do corpo, sozinha ou num lote, pede `initialize`, válido ou não.
+ * Fora da sessão nova, ele é recusado antes do transporte: o SDK já recusa o
+ * válido, e o inválido chegaria ao protocolo, que devolve o erro do zod inteiro,
+ * uma entrada por elemento.
+ */
+function asksInitialize(body: unknown): boolean {
+  return (Array.isArray(body) ? body : [body]).some(
+    (message) => (message as { method?: unknown } | null | undefined)?.method === "initialize",
+  );
 }
 
 /** Conta como o `maxToolInputElements` do SDK: cada item de array e cada membro de objeto. */

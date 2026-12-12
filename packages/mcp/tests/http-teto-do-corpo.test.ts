@@ -3,7 +3,8 @@
  * de objeto), contados antes de qualquer validação, com `413` JSON-RPC. Vale
  * para a sessão nova e a sessão desconhecida, antes da autenticação, e para o
  * `POST` de uma sessão aberta. O teto dos argumentos de um `tools/call` segue
- * como antes.
+ * como antes. Um corpo dentro do teto recebe um erro pequeno: o `initialize` fora
+ * da sessão nova é recusado antes do transporte.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MAX_BODY_ELEMENTS, startStreamableHttpServer } from "../src/http.js";
@@ -199,5 +200,35 @@ describe("teto de bytes do corpo", () => {
     await response.text();
     expect(response.status).toBe(200);
     expect(response.headers.get("mcp-session-id")).toBeTruthy();
+  });
+});
+
+describe("um corpo dentro do teto recebe um erro pequeno", () => {
+  const SESSION_ALREADY_OPEN = { jsonrpc: "2.0", error: { code: -32600, message: "Sessão MCP já inicializada." }, id: null };
+  const TOOLS_LIST = { jsonrpc: "2.0", id: 3, method: "tools/list" };
+  /** O `initialize` no teto de elementos, com os ícones inválidos. */
+  const invalidInitialize = () => initialize(MAX_BODY_ELEMENTS - 10);
+
+  it("na sessão aberta, o initialize, válido ou não, sozinho ou num lote, recebe 400 antes do transporte, e a sessão segue", async () => {
+    const { remote } = await startRemote();
+    const session = await openSession(remote.url);
+    for (const body of [initialize(), invalidInitialize(), JSON.stringify([TOOLS_LIST, JSON.parse(initialize(100))])]) {
+      const response = await post(remote.url, body, session);
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual(SESSION_ALREADY_OPEN);
+    }
+    const listed = await post(remote.url, JSON.stringify(TOOLS_LIST), session);
+    expect(listed.status).toBe(200);
+    expect(await rpcResult(listed)).toContain('"create_webhook"');
+  });
+
+  it("na sessão desconhecida, o initialize inválido, sozinho ou num lote, recebe 404 antes da autenticação", async () => {
+    const { remote, api } = await startRemote();
+    for (const body of [invalidInitialize(), JSON.stringify([TOOLS_LIST, JSON.parse(initialize(100))])]) {
+      const response = await post(remote.url, body, "sessao-desconhecida");
+      expect(response.status).toBe(404);
+      expect(await response.json()).toEqual({ jsonrpc: "2.0", error: { code: -32001, message: "Sessão MCP inválida." }, id: null });
+    }
+    expect(api).not.toHaveBeenCalled();
   });
 });
