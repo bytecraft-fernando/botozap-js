@@ -306,8 +306,8 @@ Acrescenta sem quebrar.
 ### Major: 1.x → 2.0.0
 
 Qualquer mudança que faça uma integração que segue o contrato parar de funcionar ou de
-compilar, ou que tire do app um sinal de cuidado que ele usava para pedir confirmação antes de
-rodar uma ferramenta. Exigiriam uma 2.0:
+compilar, ou que tire do app um sinal de cuidado que ele usava, como para pedir confirmação
+antes de rodar uma ferramenta ou para não repeti-la. Exigiriam uma 2.0:
 
 - SDK: remover ou renomear método, export ou campo de resposta; tornar obrigatório um parâmetro
   opcional; mudar o tipo de um campo porque a resposta da API mudou (`id` passar a vir `null`,
