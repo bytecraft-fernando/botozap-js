@@ -187,27 +187,41 @@ quando repetir.
 
 | HTTP | Código | Como proceder |
 | --- | --- | --- |
-| 422 | `insufficient_credit` | A Conta que paga pelo saldo do BotoZap ficou sem saldo. Adicione saldo antes de repetir. |
-| 422 | `budget_exceeded` | O Cliente atingiu o limite mensal de gasto de IA, inclusive se usa chave própria. Peça ao Administrador que aumente o limite antes de repetir. |
+| 422 | `insufficient_credit` | Saldo disponível insuficiente no BotoZap. Mesmo um saldo positivo pode ficar abaixo do custo estimado da operação. Adicione saldo antes de repetir. |
+| 422 | `budget_exceeded` | A operação excederia o limite mensal de gasto de IA do Cliente, inclusive com chave própria. Peça ao Administrador que aumente o limite antes de repetir. |
+| 422 | `embedding_key_rejected` | Revalide a chave própria do Cliente em Configurações › Provedores e chaves. |
+| 422 | `embedding_quota_exhausted` | A chave própria do Cliente está sem cota. Adicione crédito na OpenAI ou troque a chave. |
+| 422 | `invalid` | Corrija os dados de entrada antes de repetir. |
 | 503 | `embedding_unavailable` | Tente de novo em alguns minutos. Na Conta que paga pelo saldo, a chave do BotoZap pode ter sido recusada ou ficado sem cota. |
 | 503 | `unavailable` | Tente de novo em alguns minutos. Na Conta que paga pelo saldo, pode faltar a chave no ambiente do BotoZap. |
 
 No modo de saldo, os dois 503 são problemas do BotoZap. Não há chave a trocar.
-Durante a indexação, a fonte espera na fila com `awaiting_embedding_key` ou
-`embedding_key_rejected` e volta sozinha quando a chave da plataforma estiver disponível.
 
-Na indexação sem saldo ou com o limite atingido, o servidor tenta de novo até
-cinco vezes em cerca de cinco minutos. Se o problema persistir, a fonte fica
-com `status: "failed"` e `last_error` igual a `insufficient_credit` ou
-`budget_exceeded`. O campo aceita outros códigos e pode ser nulo. Depois de
-corrigir o saldo ou o limite, leia a revisão atual e reindexe a fonte.
+**Na indexação**, a fonte espera na fila sem consumir tentativas apenas com
+`awaiting_embedding_key` ou `embedding_key_rejected`. Nesses dois casos, o
+preparo volta sozinho quando a chave fica disponível e válida. A falta de cota
+na OpenAI (`embedding_quota_exhausted`) consome tentativas mesmo no modo de saldo.
+Se elas se esgotarem, a fonte pode continuar em falha após a reposição da cota.
+
+Em `insufficient_credit`, `budget_exceeded` ou `embedding_quota_exhausted`, a
+fonte já mostra `status: "failed"` e o código em `last_error` na primeira recusa,
+mesmo com o trabalho pendente. O servidor faz até cinco tentativas ao todo,
+com esperas de 30, 60, 90 e 120 segundos entre elas. Se a causa for resolvida
+nesse intervalo, a fila pode concluir a indexação.
+
+Depois de corrigir o saldo ou o limite, aguarde as tentativas da fila e releia
+a fonte. Só chame `reindex` se a falha persistir. Reindexar uma fonte pronta
+cria outra versão. Confira também `last_error`, que pode ser nulo ou trazer
+outro código. Neste exemplo, a recusa anterior foi `insufficient_credit`.
 
 ```ts
 const knowledge = client.ai.knowledge;
 const { source } = await knowledge.get({ customer_id: customerId, id: sourceId });
-await knowledge.reindex({
-  customer_id: customerId, id: source.id, expected_revision: source.revision,
-});
+if (source.status === "failed" && source.last_error === "insufficient_credit") {
+  await knowledge.reindex({
+    customer_id: customerId, id: source.id, expected_revision: source.revision,
+  });
+}
 ```
 
 ## Documentos e pacotes de skill

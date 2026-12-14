@@ -566,9 +566,10 @@ owner/admin ainda autorizado. Prévia não envia WhatsApp.
 `botozap ai knowledge search` e `search-diagnostics` mostram HTTP 422, o código
 e a mensagem no stderr. Com `-o json`, leia `error.status`, `error.code` e
 `error.message`. Em `insufficient_credit`, adicione saldo. Em `budget_exceeded`,
-aumente o limite mensal do Cliente, inclusive com chave própria. Se `get` ou
-`list` com `-o json` mostrar uma fonte com `status: "failed"` e um desses códigos
-em `last_error`, use `reindex` após a correção. Em `503 embedding_unavailable`
+aumente o limite mensal do Cliente, inclusive com chave própria. Após corrigir
+uma falha de indexação por saldo ou limite, aguarde as tentativas da fila e
+releia a fonte com `get` ou `list` em `-o json`. Use `reindex` só se `status`
+continuar `failed` e `last_error` indicar a mesma recusa. Em `503 embedding_unavailable`
 ou `503 unavailable`, aguarde alguns minutos antes de repetir a busca.
 
 [Contratos e exemplos IA](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/ai.md).

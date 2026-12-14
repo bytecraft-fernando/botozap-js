@@ -88,8 +88,8 @@ export function invalidRequest(message: string): BotoZapError {
  * `openai` e `anthropic`; vale na credencial nova, ao ativar ou trocar a chave,
  * revalidar, nos vínculos de provedor e ao salvar agente com provedor
  * descontinuado). Busca no conhecimento e diagnóstico: `insufficient_credit`
- * (422, saldo de IA zerado) e `budget_exceeded` (422, limite mensal do Cliente
- * atingido, inclusive com chave própria) exigem correção. Em 503
+ * (422, saldo disponível insuficiente) e `budget_exceeded` (422, a operação
+ * excederia o limite mensal do Cliente, inclusive com chave própria) exigem correção. Em 503
  * `embedding_unavailable` ou `unavailable`, aguarde antes de repetir.
  * Conexão: `not_connected` (409, número desconectado ou sem
  * token no envio, na mídia, no pedido de consentimento, em transmissão e ao criar template). Acesso:

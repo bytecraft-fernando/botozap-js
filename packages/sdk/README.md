@@ -970,12 +970,13 @@ inferências, promessas do operador, catálogo de modelos, execuções e uso. Sc
 owner/admin ainda autorizado. Prévia não envia WhatsApp.
 
 `client.ai.knowledge.search` e `searchDiagnostics` lançam `BotoZapError` com
-status 422 por saldo zerado (`insufficient_credit`) ou limite mensal do Cliente
-atingido (`budget_exceeded`, inclusive com chave própria). Corrija antes de
-repetir. Em `503 embedding_unavailable` ou `503 unavailable`, aguarde alguns
-minutos. O SDK faz uma tentativa por chamada. Se `get` ou `list` mostrar uma
-fonte com `status: "failed"` e um dos dois códigos de saldo ou limite em
-`last_error`, chame `reindex` após a correção.
+status 422 por saldo disponível insuficiente (`insufficient_credit`) ou porque
+a operação excederia o limite mensal do Cliente (`budget_exceeded`, inclusive
+com chave própria). Corrija antes de repetir. Em `503 embedding_unavailable`
+ou `503 unavailable`, aguarde alguns minutos. O SDK faz uma tentativa por chamada.
+Se a indexação falhar por saldo ou limite, aguarde as tentativas da fila após
+a correção. Releia a fonte com `get` ou `list` e chame `reindex` só se `status`
+continuar `failed` e `last_error` indicar a mesma recusa.
 
 [Contratos e exemplos IA](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/ai.md).
 
