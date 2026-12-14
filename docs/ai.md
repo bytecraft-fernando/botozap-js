@@ -68,7 +68,15 @@ Os provedores do catálogo são Anthropic e OpenAI (os antigos Google, OpenRoute
 revalidar, inativar e excluir quando não estiver em uso. As respostas contêm apenas
 metadados, últimos quatro caracteres e estado de validação; nunca a chave.
 
-O catálogo de provedores tem só `openai` e `anthropic` (`AI_CREDENTIAL_PROVIDERS`). Toda entrada com provedor (credencial, vínculo, modelos, tarifa, agente e roteador) aceita só esses dois; outro provedor responde `422 provider_not_enabled`, o mesmo erro de reativar uma credencial antiga, trocar a chave, `revalidate` e salvar agente com provedor descontinuado. `providers.get` lista só os dois; credenciais, vínculos e agentes antigos podem continuar guardados, desativados, com o provedor descontinuado. As rotas de confirmação de uso de dados por credencial (`/ai/credentials/:id/data-use`) foram removidas e respondem `410 gone`.
+O catálogo de provedores tem só `openai` e `anthropic` (`AI_CREDENTIAL_PROVIDERS`).
+Com um provedor descontinuado, a API responde `422 provider_not_enabled` ao criar
+uma credencial, salvar um vínculo ou salvar o rascunho de um agente. Em
+`routers.create` e `routers.update`, enviar esse provedor em `classifier` resulta
+em `422 invalid`. O MCP recusa o provedor fora do catálogo antes de chamar a API.
+`providers.get` lista só os dois provedores ativos. Credenciais, vínculos e agentes
+antigos podem continuar guardados, desativados, com o provedor descontinuado.
+As rotas de confirmação de uso de dados por credencial (`/ai/credentials/:id/data-use`)
+foram removidas e respondem `410 gone`.
 
 `providers.models` lista modelos obtidos para uma credencial e capacidades do
 adapter. `providers.saveBinding` aceita as finalidades de `AI_CONFIGURABLE_PURPOSES`:
@@ -87,7 +95,7 @@ Em `config`, use uma destas opções ao criar ou atualizar o roteador.
 
 | `classifier` | Efeito |
 | --- | --- |
-| Campo ausente | Cria sem credencial própria. Na atualização, mantém o classificador gravado. |
+| Campo ausente | Cria sem credencial própria. Na atualização, mantém o classificador se o provedor ainda estiver no catálogo. Se foi descontinuado, a API trata a omissão como `null` e limpa modelo e credencial. |
 | `null` | Limpa modelo e credencial. |
 | `{"provider":"openai","model":"","credential_id":null}` | Equivale a `null`. Também aceita `credential_id: ""`. |
 | `{"provider":"openai","model":"gpt-4.1-mini","credential_id":"44444444-4444-4444-8444-444444444444"}` | Grava o classificador completo. |
@@ -140,9 +148,11 @@ mantém o limite em reais. Enviar `null` remove esse limite. Fora do crédito,
 enviar o campo, mesmo com `null`, resulta em `422 invalid`.
 
 A API exige ao menos um valor em `warn` ou `block`. Se houver os dois, vale o
-limite em reais na Conta no crédito. Para manter um limite em dólar, envie o valor
-em `monthly_limit_usd`. Quando ele falta, o SDK, inclusive pela CLI e pelo MCP,
-envia `monthly_limit_usd: null` no `PATCH`, removendo o limite em dólar.
+limite em reais na Conta no crédito. **O campo `monthly_limit_usd` é obrigatório
+no `PATCH`, inclusive em `off`.** Para alterar só o teto em reais, reenvie o valor
+em dólar lido no `GET` junto com a revisão correspondente. Enviar
+`monthly_limit_usd: null` apaga o teto em dólar. Se a API responder
+`409 revision_conflict`, consulte o teto de novo antes de decidir o que mudar.
 
 Consulte a revisão antes de gravar. Na leitura, `monthly_limit_brl` é o teto,
 `spent_brl` é o gasto do mês e `reserved_brl` é o total em reservas abertas.
@@ -153,7 +163,7 @@ const cliente = { customer_id: "11111111-1111-4111-8111-111111111111" };
 const atual = await bz.ai.usage.budget(cliente);
 await bz.ai.usage.saveBudget({
   ...cliente, expected_revision: atual.revision, mode: "block",
-  monthly_limit_brl: 125.50, alarm_threshold_pct: 80,
+  monthly_limit_usd: atual.monthly_limit_usd, monthly_limit_brl: 125.50, alarm_threshold_pct: 80,
 });
 const { monthly_limit_brl, spent_brl, reserved_brl } = await bz.ai.usage.budget(cliente);
 ```
@@ -161,15 +171,18 @@ const { monthly_limit_brl, spent_brl, reserved_brl } = await bz.ai.usage.budget(
 Na CLI, consulte com `botozap ai usage budget --input-file cliente.json -o json`.
 No MCP, use `ai_usage_budget`. Ambos recebem apenas
 `{"customer_id":"11111111-1111-4111-8111-111111111111"}`.
-Substitua `0` pela revisão que recebeu e salve o JSON abaixo como `teto.json`
+No exemplo, o `GET` devolveu a revisão `1` e um limite de US$ 5. Copie `revision`
+para `expected_revision` e mantenha o `monthly_limit_usd` que recebeu.
+Salve o JSON como `teto.json`
 para `botozap ai usage save-budget --input-file teto.json -o json` ou passe o
 objeto a `ai_usage_save_budget`.
 
 ```json
 {
   "customer_id": "11111111-1111-4111-8111-111111111111",
-  "expected_revision": 0,
+  "expected_revision": 1,
   "mode": "block",
+  "monthly_limit_usd": 5,
   "monthly_limit_brl": 125.50,
   "alarm_threshold_pct": 80
 }

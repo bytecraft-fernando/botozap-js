@@ -564,9 +564,15 @@ inferências, promessas do operador, catálogo de modelos, execuções e uso. Sc
 owner/admin ainda autorizado. Prévia não envia WhatsApp.
 
 Na Conta marcada no crédito, `ai routers create` e `ai routers update` aceitam
-`config` sem `classifier`. Na atualização, omitir mantém o gravado. Sem a marca,
-envie o classificador completo. A leitura pode trazer `classifier.credential_id`
-nulo. Só a Conta no crédito aceita `monthly_limit_brl` em `ai usage save-budget`.
+`config` sem `classifier`. Na atualização, omitir mantém o gravado se o provedor
+ainda estiver no catálogo. Se foi descontinuado, a API limpa o modelo e a credencial.
+Sem a marca, envie o classificador completo. A leitura pode trazer
+`classifier.credential_id` nulo.
+
+Só a Conta no crédito aceita `monthly_limit_brl` em `ai usage save-budget`.
+O campo `monthly_limit_usd` é obrigatório mesmo em `off`. Para manter o teto
+em dólar ao gravar o de reais, reenvie o valor do GET. Enviar
+`monthly_limit_usd: null` apaga o teto em dólar.
 Para ler o teto, os gastos e as reservas, salve
 `{"customer_id":"11111111-1111-4111-8111-111111111111"}` como `cliente.json` e rode
 `botozap ai usage budget --input-file cliente.json -o json`.

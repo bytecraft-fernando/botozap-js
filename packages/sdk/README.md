@@ -474,11 +474,10 @@ resolve: escolha um post. Em `createCommentRule` e `updateCommentRule` com
 recusa está na
 [Referência da API](https://botozap.com.br/docs/referencia#recurso-fora-do-plano).
 O catálogo de IA tem só `openai` e `anthropic`
-(`AI_CREDENTIAL_PROVIDERS`, tipo `AiEnabledProvider`): as entradas (credencial,
-vínculo, modelos, tarifa, agente) só aceitam esses dois; qualquer outro provedor
-responde `422 provider_not_enabled`, também ao reativar a credencial (`update` com
-`active: true`), trocar a chave, `revalidate`, vincular o provedor e salvar agente
-com provedor descontinuado. `ai.providers.get()` lista só os dois provedores; as
+(`AI_CREDENTIAL_PROVIDERS`, tipo `AiEnabledProvider`). Com provedor descontinuado,
+a API responde `422 provider_not_enabled` ao criar uma credencial, gravar um vínculo
+ou salvar o rascunho de um agente. No classificador do roteador, a recusa é
+`422 invalid`. `ai.providers.get()` lista só os dois provedores. As
 leituras de credenciais, vínculos e agentes antigos podem trazer, desativados, os
 provedores descontinuados (`AiProvider` mantém os seis).
 
@@ -970,9 +969,15 @@ inferências, promessas do operador, catálogo de modelos, execuções e uso. Sc
 owner/admin ainda autorizado. Prévia não envia WhatsApp.
 
 Em `client.ai.routers.create` e `update`, `config.classifier` é opcional na Conta
-marcada no crédito. Ao atualizar, omitir mantém o gravado. Sem a marca, envie o
-classificador completo. Na leitura, trate `classifier.credential_id` como
-`string | null`. Só a Conta no crédito aceita `monthly_limit_brl` em `saveBudget`.
+marcada no crédito. Ao atualizar, omitir mantém o gravado se o provedor ainda
+estiver no catálogo. Se foi descontinuado, a API limpa o modelo e a credencial.
+Sem a marca, envie o classificador completo. Na leitura, trate
+`classifier.credential_id` como `string | null`.
+
+Só a Conta no crédito aceita `monthly_limit_brl` em `saveBudget`.
+O campo `monthly_limit_usd` é obrigatório mesmo em `off`. Para manter o teto
+em dólar ao gravar o de reais, reenvie o valor do GET. Enviar
+`monthly_limit_usd: null` apaga o teto em dólar.
 
 ```ts
 const cliente = { customer_id: "11111111-1111-4111-8111-111111111111" };

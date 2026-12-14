@@ -20,12 +20,14 @@ if (id !== null) await boto.ai.credentials.get({ customer_id, id });
 ```
 
 Em `AiRouterConfig`, `classifier` passou a ser opcional e aceita `null` e a forma
-vazia. Na Conta no crédito, omitir na atualização mantém o gravado. Na Conta
-sem a marca, continue enviando o classificador completo.
+vazia. Na Conta no crédito, omitir na atualização mantém o gravado se o provedor
+ainda estiver no catálogo. Se foi descontinuado, a API limpa o modelo e a credencial
+(`model: ""` e `credential_id: null`). Sem a marca, envie o classificador completo.
 
-**O teto em reais e os totais do mês.** Em `AiBudgetInput`, você pode informar
-só `monthly_limit_brl`. Omitir `monthly_limit_usd` envia `null` e remove o teto em
-dólar. Omitir `monthly_limit_brl` preserva o teto em reais. Se você tipava a resposta
+**O teto em reais e os totais do mês.** Em `AiBudgetInput`, `monthly_limit_usd`
+continua obrigatório mesmo em `off`. Para mudar só o teto em reais, reenvie o valor
+em dólar e a revisão lidos em `budget` (GET). Enviar `monthly_limit_usd: null` apaga
+o teto em dólar. Omitir `monthly_limit_brl` preserva o teto em reais. Se você tipava a resposta
 de `saveBudget` como `AiBudget`, use `AiOutput<"usage", "saveBudget">` ou deixe o
 TypeScript inferir. Só `budget` devolve o `AiBudget` com `spent_brl` e `reserved_brl`.
 Veja os [exemplos de IA](./ai.md#roteador-na-conta-no-crédito).

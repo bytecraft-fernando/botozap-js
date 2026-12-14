@@ -524,12 +524,22 @@ memória, skills, follow-ups e retornos prometidos, roteadores, casos, alertas,
 avisos, propostas de aprendizado e comerciais, controle de acesso (elegibilidade),
 inferências, promessas do operador, catálogo de modelos, execuções e uso. Scopes
 `agents:read/write`; aprovação exige chave criada por
-owner/admin ainda autorizado. Prévia não envia WhatsApp. `ai_agents_diagnostic` devolve o diagnóstico do agente, o mesmo do painel (só lê, sem custo). O catálogo de provedores é só `openai` e `anthropic`: as entradas `ai_*` aceitam só esses dois (outro provedor responde `provider_not_enabled`).
+owner/admin ainda autorizado. Prévia não envia WhatsApp. `ai_agents_diagnostic` devolve
+o diagnóstico do agente, o mesmo do painel (só lê, sem custo). As ferramentas
+aceitam apenas `openai` e `anthropic`. No roteador, o MCP recusa um provedor
+descontinuado antes do HTTP. A API responde `422 invalid` nesse caso e
+`422 provider_not_enabled` ao criar uma credencial com esse provedor.
 
 Na Conta marcada no crédito, `ai_routers_create` e `ai_routers_update` aceitam
-`config` sem `classifier`. Na atualização, omitir mantém o gravado. Sem a marca,
-envie o classificador completo. A leitura pode trazer `classifier.credential_id`
-nulo. Só a Conta no crédito aceita `monthly_limit_brl` em `ai_usage_save_budget`.
+`config` sem `classifier`. Na atualização, omitir mantém o gravado se o provedor
+ainda estiver no catálogo. Se foi descontinuado, a API limpa o modelo e a credencial.
+Sem a marca, envie o classificador completo. A leitura pode trazer
+`classifier.credential_id` nulo.
+
+Só a Conta no crédito aceita `monthly_limit_brl` em `ai_usage_save_budget`.
+O campo `monthly_limit_usd` é obrigatório mesmo em `off`. Para manter o teto
+em dólar ao gravar o de reais, reenvie o valor do GET. Enviar
+`monthly_limit_usd: null` apaga o teto em dólar.
 Para ler `monthly_limit_brl`, `spent_brl` e `reserved_brl`, chame `ai_usage_budget`
 com `{"customer_id":"11111111-1111-4111-8111-111111111111"}`.
 
