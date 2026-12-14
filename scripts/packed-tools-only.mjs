@@ -105,7 +105,15 @@ try {
     `packed tools vs ${baseline.provenance.version} (completo): ${JSON.stringify({ added, removed })}\n`,
   );
   // As ferramentas novas desde a versão publicada da base; quando a base sobe, a lista recomeça.
-  assert.deepEqual(added, []);
+  assert.deepEqual(added, [
+    "ai_credit_check_topup",
+    "ai_credit_create_topup",
+    "ai_credit_entries",
+    "ai_credit_get",
+    "ai_credit_get_topup",
+    "ai_credit_get_topup_pix",
+    "ai_credit_list_topups",
+  ]);
   assert.deepEqual(removed, []);
   assert.equal(tools.tools.length, oldNames.size + added.length);
   const soComTelas = baseline.tools
