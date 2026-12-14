@@ -961,14 +961,24 @@ Não arredonde `updated_at`: preserve a precisão recebida do servidor.
 Criação de compromisso aceita segundo argumento `{ idempotencyKey: 'chave-estavel' }`.
 [Contratos, exemplos e roteiro de release](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/attendance-release.md).
 
-IA usa exclusivamente credenciais próprias (BYOK): SDK `client.ai`, CLI `botozap ai`
-e ferramentas MCP `ai_*`. Agentes versionados, provedores, credenciais, conhecimento,
+A IA aceita crédito em reais ou chave própria do provedor (BYOK). Use o SDK
+`client.ai`, a CLI `botozap ai` ou as ferramentas MCP `ai_*`. Agentes versionados, provedores, credenciais, conhecimento,
 memória, skills, follow-ups e retornos prometidos, roteadores, casos, alertas,
 avisos, propostas de aprendizado e comerciais, controle de acesso (elegibilidade),
 inferências, promessas do operador, catálogo de modelos, execuções e uso. Scopes
 `agents:read/write`; aprovação exige chave criada por
-owner/admin ainda autorizado. Prévia não envia WhatsApp. Não há carteira, créditos
-ou compra de vagas de IA. [Contratos e exemplos IA](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/ai.md).
+owner/admin ainda autorizado. Prévia não envia WhatsApp.
+
+Use `client.ai.credit.get()` para o saldo e
+`client.ai.credit.entries({ month: "2026-01", type: "out" })` para as saídas.
+`agents:read` inclui o saldo e o extrato com o gasto por Cliente.
+`listTopups`, `getTopup` e `getTopupPix` exigem `billing:read`.
+`createTopup({ pack: "20" })` gera uma cobrança Pix e `checkTopup({ id })`
+confere o pagamento, ambos com `billing:write`. Recargas exigem chave live.
+O mesmo pacote em até 30 minutos reutiliza o Pix. Não há repetição automática.
+Em 429, aguarde o intervalo de `err.headers?.["retry-after"]`.
+
+[Contratos e exemplos IA](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/ai.md).
 
 Muitos métodos de `client.ai` declaram a entrada por extenso
 (`AiScope & { id: string }`, por exemplo). Para dar nome à entrada ou ao

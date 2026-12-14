@@ -1,19 +1,87 @@
-# IA BYOK no SDK, CLI e MCP
+# IA no SDK, CLI e MCP
 
-Esta candidata acompanha a API `/api/v1/ai`. Credenciais de IA são fornecidas pelo
-Cliente. As estimativas de uso e limites locais não representam crédito, tarifa
-ou cobrança do BotoZap. As assinaturas existentes do produto permanecem.
+A Conta pode usar crédito de IA em reais ou pagar o provedor diretamente com
+chave própria. Consulte o saldo em `client.ai.credit.get()`. As estimativas de
+`ai.usage` e os limites locais são separados desse saldo.
 
 SDK: `client.ai.<módulo>.<método>({customer_id, ...})`. CLI:
 `botozap ai <módulo-em-kebab-case> <método-em-kebab-case> --input-file dados.json`.
 MCP: `ai_<módulo_em_snake_case>_<método_em_snake_case>`. Todos os IDs de caminho
 são campos do objeto de entrada. O SDK codifica cada segmento antes de enviar.
 
-`agents:read/write` e chave live são exigidos conforme a operação; sandbox é
-rejeitado pelo servidor. O `customer_id` deve pertencer à Conta da chave. Nunca
+As operações usam `agents:read` ou `agents:write`, exceto as recargas, que usam
+`billing:read` ou `billing:write`. A API recusa chaves de sandbox. O `customer_id` deve pertencer à Conta da chave. Nunca
 inclua `account_id`, `actor_id` ou tokens de canal. Aprovar ações, memória ou
 propostas usa a identidade da chave autenticada, cujo criador deve continuar
 owner/admin da Conta; a API confirma isso novamente na transação.
+
+## Crédito de IA
+
+O saldo é da Conta. Com `agents:read`, uma chave live ou OAuth de membro pode
+ler o saldo e o extrato, inclusive o gasto por Cliente. Na chave própria do
+provedor, `enabled` vem falso e `state` vale `own`. A carteira `wallet` mostra
+o saldo guardado ou vem nula. Nesse caso `month`, `estimate` e `exchange` vêm
+nulos e as listas `packs` e `prices` vêm vazias.
+
+| SDK em `client.ai.credit` | CLI em `botozap ai credit` | MCP no catálogo completo | Escopo |
+| --- | --- | --- | --- |
+| `get()` | `get` | `ai_credit_get` | `agents:read` |
+| `entries(filtros)` | `entries` | `ai_credit_entries` | `agents:read` |
+| `listTopups()` | `list-topups` | `ai_credit_list_topups` | `billing:read` |
+| `createTopup(pedido)` | `create-topup` | `ai_credit_create_topup` | `billing:write` |
+| `getTopup({ id })` | `get-topup` | `ai_credit_get_topup` | `billing:read` |
+| `getTopupPix({ id })` | `get-topup-pix` | `ai_credit_get_topup_pix` | `billing:read` |
+| `checkTopup({ id })` | `check-topup` | `ai_credit_check_topup` | `billing:write` |
+
+O extrato aceita `month` de `2000-01` a `2999-12` (padrão do mês atual em Brasília),
+`type` como `in`, `out` ou `all` (padrão) e `customer_id` opcional, um UUID da
+Conta. Se `truncated` for verdadeiro, só vieram as 500 linhas mais recentes.
+Uma falha de leitura (`503 unavailable`) deixa o saldo ou o extrato desconhecido.
+
+```ts
+const credit = client.ai.credit;
+const saldo = await credit.get();
+const saidas = await credit.entries({ month: "2026-01", type: "out" });
+const abertos = await credit.listTopups();
+```
+
+As cinco operações de recarga exigem chave live. A API recusa OAuth com
+`403 forbidden_oauth_action` e sandbox com `403 sandbox_forbidden`. Para esperar
+o pagamento, use `getTopup`, que funciona em qualquer plano e traz `balance_brl`
+nulo até a confirmação. As outras quatro operações exigem IA no plano
+(`403 plan_restricted`). Um ID de outra Conta recebe `404 not_found`.
+
+**Pedir o Pix gera uma cobrança sem movimentar dinheiro.** A Conta precisa estar
+no crédito de IA (`409 credit_not_enabled` na chave própria). Escolha `pack`
+como texto, `"20"`, `"50"` ou `"100"`. Se já houver cadastro no Asaas, use
+apenas o pacote. O exemplo abaixo gera o Pix de R$ 50 quando executado.
+
+```ts
+const recarga = await client.ai.credit.createTopup({ pack: "50" });
+const copiaECola = recarga.pix?.payload;
+const estado = await client.ai.credit.getTopup({ id: recarga.id });
+```
+
+Só na primeira cobrança, informe também `cpf_cnpj` (até 32 caracteres) e
+`email` (até 254) de quem paga para o cadastro no Asaas. Os formatos só são
+conferidos nessa etapa (`422 invalid_document` ou `invalid_email`). Não registre
+esses dados em logs. Proteja os arquivos de entrada da CLI e o Pix recebido.
+
+Um novo pedido do mesmo pacote em até 30 minutos reutiliza o Pix. Se o Asaas
+já recebeu o pagamento, o pedido pode voltar com `pix: null`. A lista traz
+apenas os Pix ainda pagáveis, do mais novo ao mais antigo. `getTopupPix`
+mostra o código de novo enquanto aberto. O MCP entrega `pix.payload` no texto
+e no JSON estruturado e o QR em um bloco de imagem PNG. O SDK e a CLI com
+`-o json` trazem o PNG em base64 em `pix.encoded_image`. `checkTopup` consulta o
+Asaas e credita o Pix recebido. O SDK usa o ID no caminho e envia o POST sem corpo.
+
+Cada Conta pode pedir até cinco recargas em dez minutos. Mostrar o código de
+novo e conferir o pagamento dividem outro limite de cinco consultas em dez
+minutos. O SDK faz uma tentativa por chamada. Em `429 rate_limited`, aguarde os
+segundos de `erro.headers?.["retry-after"]` antes de repetir. Em
+`502 provider_error` na criação, repita o mesmo pacote dentro da janela de
+30 minutos para evitar outra cobrança. Fora dela, consulte as recargas antes
+de fazer outro pedido.
 
 ## Criar, conferir e publicar um agente
 
@@ -318,6 +386,13 @@ publicadas após os gates de release; nenhum comando abaixo publica pacotes.
 | `usage.rates` | GET | `/ai/usage/rates` |
 | `usage.saveRate` | PUT | `/ai/usage/rates` |
 | `usage.reprice` | POST | `/ai/usage/rates/reprice` |
+| `credit.get` | GET | `/ai/credit` |
+| `credit.entries` | GET | `/ai/credit/entries` |
+| `credit.listTopups` | GET | `/ai/credit/topups` |
+| `credit.createTopup` | POST | `/ai/credit/topups` |
+| `credit.getTopup` | GET | `/ai/credit/topups/:id` |
+| `credit.getTopupPix` | GET | `/ai/credit/topups/:id/pix` |
+| `credit.checkTopup` | POST | `/ai/credit/topups/:id/check` |
 
 
 Casos: decisão humana e consulta interna

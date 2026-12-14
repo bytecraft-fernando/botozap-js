@@ -518,14 +518,26 @@ Régua, que liga sozinha quando a Meta aprova; destrutiva, só a pedido).
 
 [Scopes, CAS e roteiro de release](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/attendance-release.md).
 
-IA usa exclusivamente credenciais próprias (BYOK): SDK `client.ai`, CLI `botozap ai`
-e ferramentas MCP `ai_*`. Agentes versionados, provedores, credenciais, conhecimento,
+A IA aceita crédito em reais ou chave própria do provedor (BYOK). Use o SDK
+`client.ai`, a CLI `botozap ai` ou as ferramentas MCP `ai_*`. Agentes versionados, provedores, credenciais, conhecimento,
 memória, skills, follow-ups e retornos prometidos, roteadores, casos, alertas,
 avisos, propostas de aprendizado e comerciais, controle de acesso (elegibilidade),
 inferências, promessas do operador, catálogo de modelos, execuções e uso. Scopes
 `agents:read/write`; aprovação exige chave criada por
-owner/admin ainda autorizado. Prévia não envia WhatsApp. Não há carteira, créditos
-ou compra de vagas de IA. `ai_agents_diagnostic` devolve o diagnóstico do agente, o mesmo do painel (só lê, sem custo). O catálogo de provedores é só `openai` e `anthropic`: as entradas `ai_*` aceitam só esses dois (outro provedor responde `provider_not_enabled`). [Contratos e exemplos IA](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/ai.md).
+owner/admin ainda autorizado. Prévia não envia WhatsApp.
+
+No catálogo completo, `ai_credit_get` e `ai_credit_entries` exigem
+`agents:read`, que inclui saldo e extrato com o gasto por Cliente. Use, por
+exemplo, `{"month":"2026-01","type":"out"}` para as saídas. Recargas exigem
+chave live. Com `billing:read`, use `ai_credit_list_topups`,
+`ai_credit_get_topup` e `ai_credit_get_topup_pix`. Com `billing:write`,
+`ai_credit_create_topup` gera uma cobrança Pix sem movimentar dinheiro e
+`ai_credit_check_topup` confere e credita o pagamento. O mesmo pacote em até
+30 minutos reutiliza o Pix. O copia e cola vem em `data.pix.payload` e o QR
+em um bloco de imagem PNG. Os dados de quem paga só valem na primeira
+cobrança do Asaas.
+
+`ai_agents_diagnostic` devolve o diagnóstico do agente, o mesmo do painel (só lê, sem custo). O catálogo de provedores é só `openai` e `anthropic`: as entradas `ai_*` aceitam só esses dois (outro provedor responde `provider_not_enabled`). [Contratos e exemplos IA](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/ai.md).
 
 As ferramentas `ai_*` vêm das operações de IA do SDK instalado que esta versão do
 MCP classificou. Se o SDK for mais novo que o MCP, uma operação que o MCP ainda não

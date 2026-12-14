@@ -169,7 +169,8 @@ botozap login
 botozap status
 ```
 
-IA (`botozap ai`, BYOK; scopes `agents:read`/`agents:write`). Cada operação lê os
+A IA (`botozap ai`) usa `agents:read` ou `agents:write` e as recargas usam
+`billing:read` ou `billing:write`. Cada operação lê os
 campos de `--input-file` e mostra os campos em `--help`. Os comandos saem do
 catálogo de operações do `@botozap/sdk` instalado, então crescem com ele: com um
 SDK mais novo, uma operação nova já aparece como comando. Ela pede `--yes` quando o
@@ -195,6 +196,7 @@ botozap ai alerts               list | update | resolve-bulk
 botozap ai notices              get | update | options | jobs | test | retry | diagnostics | effect
 botozap ai proposals            list | decide | analyze | settings | save-settings
 botozap ai usage                get | budget | save-budget | rates | save-rate | reprice
+botozap ai credit               get | entries | list-topups | create-topup | get-topup | get-topup-pix | check-topup
 botozap ai uploads              prepare | complete
 botozap ai commercial-proposals list | request | decide | jobs | settings | save-settings
 botozap ai eligibility          get | save-settings | channel | save-channel | authorizations | revoke-authorization
@@ -555,14 +557,32 @@ botozap appointments availability --input-file disponibilidade.json -o json
 
 [Contratos e exemplos dos arquivos JSON](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/attendance-release.md).
 
-IA usa exclusivamente credenciais próprias (BYOK): SDK `client.ai`, CLI `botozap ai`
-e ferramentas MCP `ai_*`. Agentes versionados, provedores, credenciais, conhecimento,
+A IA aceita crédito em reais ou chave própria do provedor (BYOK). Use o SDK
+`client.ai`, a CLI `botozap ai` ou as ferramentas MCP `ai_*`. Agentes versionados, provedores, credenciais, conhecimento,
 memória, skills, follow-ups e retornos prometidos, roteadores, casos, alertas,
 avisos, propostas de aprendizado e comerciais, controle de acesso (elegibilidade),
 inferências, promessas do operador, catálogo de modelos, execuções e uso. Scopes
 `agents:read/write`; aprovação exige chave criada por
-owner/admin ainda autorizado. Prévia não envia WhatsApp. Não há carteira, créditos
-ou compra de vagas de IA. [Contratos e exemplos IA](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/ai.md).
+owner/admin ainda autorizado. Prévia não envia WhatsApp.
+
+Com `agents:read`, consulte o saldo e o extrato com gasto por Cliente.
+Por exemplo, use `{"month":"2026-01","type":"out"}` em `filtros.json`.
+
+```text
+botozap ai credit get -o json
+botozap ai credit entries --input-file filtros.json -o json
+botozap ai credit list-topups -o json
+```
+
+As recargas exigem chave live. Para listar, consultar ou obter o código, use
+`billing:read`. Para criar ou conferir, use `billing:write`.
+`create-topup --input-file pedido.json` com `{"pack":"20"}` gera uma cobrança
+Pix de R$ 20 para quem já tem cadastro no Asaas. No terminal aparece o copia
+e cola. Com `-o json`, vem também o QR em base64. Para consultar ou conferir,
+passe um arquivo com `{"id":"11111111-1111-4111-8111-111111111111"}` e substitua
+o exemplo pelo ID recebido.
+
+[Contratos e exemplos IA](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/ai.md).
 
 ## Instagram — onda 2
 
