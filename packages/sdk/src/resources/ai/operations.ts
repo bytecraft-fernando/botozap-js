@@ -1633,7 +1633,8 @@ export const AI_OPERATIONS: readonly AiOperation[] = [
     method: "POST",
     path: "/ai/routers",
     shape: "item",
-    description: "",
+    description:
+      "Cria um roteador. Na Conta marcada no crédito, a plataforma classifica e config.classifier é opcional (ausente, null, vazio ou completo). Na Conta sem a marca, informe o classificador completo.",
     fields: {
       customer_id: {
         type: "uuid",
@@ -1652,7 +1653,7 @@ export const AI_OPERATIONS: readonly AiOperation[] = [
     path: "/ai/routers/:id",
     shape: "item",
     description:
-      "Edição de roteador ativo aplica imediatamente e invalida classificações da revisão anterior.",
+      "Edição de roteador ativo aplica imediatamente e invalida classificações da revisão anterior. Na Conta marcada no crédito, omitir config.classifier mantém o gravado. Use null ou vazio para limpar. Na Conta sem a marca, informe o classificador completo.",
     fields: {
       customer_id: {
         type: "uuid",
@@ -1737,7 +1738,7 @@ export const AI_OPERATIONS: readonly AiOperation[] = [
     path: "/ai/routers/:id/test",
     shape: "item",
     description:
-      "Classifica com BYOK sem encaminhar nem enviar; preserve UUID da tentativa.",
+      "Classifica sem encaminhar nem enviar. Preserve o UUID da tentativa.",
     fields: {
       customer_id: {
         type: "uuid",
@@ -2233,7 +2234,7 @@ export const AI_OPERATIONS: readonly AiOperation[] = [
     path: "/ai/usage",
     shape: "item",
     description:
-      "Medições e estimativas de consumo BYOK, sem cobrança ou crédito BotoZap. agent_id e purpose filtram; agents, handoff e p50/p95 diários são adicionais.",
+      "Medições e estimativas de consumo. agent_id e purpose filtram. agents, handoff e p50/p95 diários são adicionais.",
     fields: {
       customer_id: {
         type: "uuid",
@@ -2263,7 +2264,7 @@ export const AI_OPERATIONS: readonly AiOperation[] = [
     method: "GET",
     path: "/ai/usage/budget",
     shape: "item",
-    description: "",
+    description: "Lê o teto mensal do Cliente. monthly_limit_brl, spent_brl e reserved_brl vêm nulos fora da Conta no crédito.",
     fields: {
       customer_id: {
         type: "uuid",
@@ -2277,7 +2278,8 @@ export const AI_OPERATIONS: readonly AiOperation[] = [
     method: "PATCH",
     path: "/ai/usage/budget",
     shape: "item",
-    description: "",
+    description:
+      "Grava o teto mensal do Cliente. monthly_limit_brl só vale na Conta no crédito (positivo até 1 bilhão, com até duas casas, ou null para remover). Omitir monthly_limit_brl mantém o valor em reais. Omitir monthly_limit_usd remove o valor em dólar. Em warn ou block, informe ao menos um valor.",
     fields: {
       customer_id: {
         type: "uuid",
@@ -2285,7 +2287,11 @@ export const AI_OPERATIONS: readonly AiOperation[] = [
       },
       monthly_limit_usd: {
         type: "nullableNumber",
-        optional: false,
+        optional: true,
+      },
+      monthly_limit_brl: {
+        type: "monthlyLimitBrl",
+        optional: true,
       },
       mode: {
         type: "off|warn|block",

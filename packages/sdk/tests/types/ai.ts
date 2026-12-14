@@ -34,6 +34,33 @@ export type GrupoInexistente = AiInput<"nao_existe", "get">;
 // @ts-expect-error método que não existe no grupo
 export type MetodoInexistente = AiInput<"agents", "nao_existe">;
 
+type RouterConfig = AiInput<"routers", "create">["config"];
+expectTypeOf<AiInput<"routers", "update">["config"]>().toEqualTypeOf<RouterConfig>();
+export const classificadores: Pick<RouterConfig, "classifier">[] = [
+  {},
+  { classifier: null },
+  { classifier: { provider: "openai", model: "", credential_id: "" } },
+  { classifier: { provider: "openai", model: "", credential_id: null } },
+  { classifier: { provider: "anthropic", model: "modelo", credential_id: "id" } },
+  // @ts-expect-error classificador parcial
+  { classifier: { provider: "openai", model: "" } },
+  // @ts-expect-error só o modelo vazio aceita credencial nula
+  { classifier: { provider: "openai", model: "modelo", credential_id: null } },
+];
+expectTypeOf<AiOutput<"routers", "get">["classifier"]["credential_id"]>().toEqualTypeOf<string | null>();
+expectTypeOf<AiInput<"providers", "saveBinding">["credential_id"]>().toEqualTypeOf<string>();
+
+type Budget = AiOutput<"usage", "budget">;
+expectTypeOf<Pick<Budget, "monthly_limit_brl" | "spent_brl" | "reserved_brl">>().toEqualTypeOf<{
+  monthly_limit_brl: number | null;
+  spent_brl: number | null;
+  reserved_brl: number | null;
+}>();
+expectTypeOf<AiOutput<"usage", "saveBudget">>().not.toHaveProperty("spent_brl");
+export const tetoEmReais: AiInput<"usage", "saveBudget"> = {
+  customer_id: "id", monthly_limit_brl: 100.25, mode: "block", alarm_threshold_pct: 80, expected_revision: 0,
+};
+
 // Os envios sem confirmação também ganharam nome.
 export const pendentes: [PendingSend["preview"], PendingSendMarkResult["id"]] = [null, "id"];
 

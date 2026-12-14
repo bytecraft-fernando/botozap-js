@@ -766,7 +766,11 @@ type AiSkill = {
 type AiRouterConfig = {
     name: string;
     channel_account_id: string;
-    classifier: AiBindingTarget;
+    classifier?: AiBindingTarget | {
+        provider: AiEnabledProvider;
+        model: "";
+        credential_id: "" | null;
+    } | null;
     sticky?: boolean;
     min_confidence?: number;
     fallback_agent_id?: string | null;
@@ -780,7 +784,9 @@ type AiRouterConfig = {
     }[];
 };
 type AiRouter = Omit<AiRouterConfig, "classifier"> & {
-    classifier: AiBindingTargetRead;
+    classifier: Omit<AiBindingTargetRead, "credential_id"> & {
+        credential_id: string | null;
+    };
     id: string;
     revision: string;
     active: boolean;
@@ -1006,7 +1012,8 @@ type AiRateInput = AiScope & {
     expected_revision: number;
 };
 type AiBudgetInput<V extends string = never> = AiScope & {
-    monthly_limit_usd: number | null;
+    monthly_limit_usd?: number | null;
+    monthly_limit_brl?: number | null;
     mode: "off" | "warn" | "block" | V;
     alarm_threshold_pct: number;
     expected_revision: number;
@@ -1143,7 +1150,11 @@ type AiUsageSummary = {
         agent_filter_applied: boolean;
     };
 };
-type AiBudget = Omit<AiBudgetInput<string & {}>, "customer_id" | "expected_revision"> & {
+type AiBudget = Omit<AiBudgetInput<string & {}>, "customer_id" | "expected_revision" | "monthly_limit_usd" | "monthly_limit_brl"> & {
+    monthly_limit_usd: number | null;
+    monthly_limit_brl: number | null;
+    spent_brl: number | null;
+    reserved_brl: number | null;
     revision: number;
     updated_at: string | null;
 };
@@ -2634,7 +2645,7 @@ declare class AiUsageResource {
         purpose?: AiPurpose;
     }): Promise<AiRecord>;
     budget(input: AiScope): Promise<AiBudget>;
-    saveBudget(input: AiBudgetInput): Promise<AiBudget>;
+    saveBudget(input: AiBudgetInput): Promise<Omit<AiBudget, "spent_brl" | "reserved_brl">>;
     rates(input: AiScope): Promise<AiRate[]>;
     saveRate(input: AiRateInput): Promise<AiRate>;
     reprice(input: AiScope & {

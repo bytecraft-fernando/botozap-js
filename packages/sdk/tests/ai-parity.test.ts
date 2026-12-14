@@ -27,6 +27,55 @@ const url = (fetch: ReturnType<typeof vi.fn>, n = 0) =>
 const body = (fetch: ReturnType<typeof vi.fn>, n = 0) =>
   JSON.parse(String(fetch.mock.calls[n]![1]?.body));
 
+it.each([
+  {},
+  { classifier: null },
+  { classifier: { provider: "openai", model: "", credential_id: "" } },
+  { classifier: { provider: "openai", model: "", credential_id: null } },
+  { classifier: { provider: "anthropic", model: "modelo", credential_id: other } },
+] as const)("preserva o classificador na criação e na atualização do roteador %j", async (campo) => {
+  const { c, fetch } = client();
+  const config = {
+    name: "Entrada", channel_account_id: other, ...campo,
+    members: [{ agent_id: id, intent_name: "vendas", intent_description: "Quer comprar" }],
+  };
+  await c.ai.routers.create({ customer_id: id, config });
+  await c.ai.routers.update({ customer_id: id, id, expected_revision: "1", config });
+  expect(body(fetch)).toEqual({ customer_id: id, config });
+  expect(body(fetch, 1)).toEqual({ customer_id: id, expected_revision: "1", config });
+});
+
+it("lê o classificador sem modelo nem credencial", async () => {
+  const classifier = { provider: "openai", model: "", credential_id: null };
+  const { c } = client({ data: { id, classifier } });
+  expect((await c.ai.routers.get({ customer_id: other, id })).classifier).toEqual(classifier);
+});
+
+it("grava só o teto em reais e lê gastos e reservas no GET", async () => {
+  const settings = { mode: "block" as const, monthly_limit_brl: 125.45, alarm_threshold_pct: 80 };
+  const saved = { ...settings, monthly_limit_usd: null, revision: 1 };
+  const { c, fetch } = client({ data: saved });
+  const input = { customer_id: id, ...settings, expected_revision: 0 };
+  expect(await c.ai.usage.saveBudget(input)).toEqual(saved);
+  expect(fetch.mock.calls[0]![1]?.method).toBe("PATCH");
+  expect(body(fetch)).toEqual({ ...input, monthly_limit_usd: null });
+  expect(input).not.toHaveProperty("monthly_limit_usd");
+
+  const budget = { ...saved, spent_brl: 10.5, reserved_brl: 2 };
+  const read = client({ data: budget });
+  expect(await read.c.ai.usage.budget({ customer_id: id })).toEqual(budget);
+  expect(url(read.fetch).searchParams.get("customer_id")).toBe(id);
+});
+
+it("distingue manter e remover o teto em reais sem alterar o valor em dólar", async () => {
+  const { c, fetch } = client();
+  const input = { customer_id: id, mode: "warn" as const, monthly_limit_usd: 30, alarm_threshold_pct: 80, expected_revision: 1 };
+  await c.ai.usage.saveBudget(input);
+  await c.ai.usage.saveBudget({ ...input, monthly_limit_brl: null });
+  expect(body(fetch)).toEqual(input);
+  expect(body(fetch, 1)).toEqual({ ...input, monthly_limit_brl: null });
+});
+
 it("declares read scope for POST diagnostics that never write", () => {
   const read = AI_OPERATIONS.filter(
     (o) => o.method !== "GET" && o.scope === "agents:read",

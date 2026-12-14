@@ -40,3 +40,18 @@ Saiu ou mudou:
 - botozap contacts list --has-customer: aceitava qualquer valor e passou a aceitar só true, false
 - botozap webhooks create --active: aceitava qualquer valor e passou a aceitar só true, false
 - botozap webhooks update --active: aceitava qualquer valor e passou a aceitar só true, false
+
+## 2026-12-14
+
+Na preparação da 1.0, o roteador da Conta no crédito pode voltar com classifier.credential_id nulo (antes string). AiRouterConfig aceita omitir o classificador e AiBudgetInput aceita só o limite em reais. A trava também alcança essas entradas pelos tipos de leitura, que continuam exigindo classifier e monthly_limit_usd. Veja docs/migracao-1.0.md.
+
+Saiu ou mudou:
+
+- AiBudgetInput (resposta: o tipo novo tem de caber no antigo)
+- AiRouter (resposta: o tipo novo tem de caber no antigo)
+- AiRouterConfig (resposta: o tipo novo tem de caber no antigo)
+- client.ai.routers.list (aceita a chamada antiga e devolve o que cabia no retorno antigo)
+- client.ai.routers.get (aceita a chamada antiga e devolve o que cabia no retorno antigo)
+- client.ai.routers.create (aceita a chamada antiga e devolve o que cabia no retorno antigo)
+- client.ai.routers.update (aceita a chamada antiga e devolve o que cabia no retorno antigo)
+- client.ai.routers.operation (aceita a chamada antiga e devolve o que cabia no retorno antigo)
