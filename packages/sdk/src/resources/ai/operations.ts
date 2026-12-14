@@ -1,3 +1,5 @@
+import { CREDIT_OPERATIONS } from "./credit-operations.js";
+
 export interface AiField {
   type: string;
   optional: boolean;
@@ -9,7 +11,7 @@ export interface AiOperation {
   path: string;
   shape: string;
   /** Required API scope when it differs from the method default (GET = read, others = write). */
-  scope?: "agents:read" | "agents:write";
+  scope?: "agents:read" | "agents:write" | "billing:read" | "billing:write";
   description: string;
   fields: Record<string, AiField>;
 }
@@ -3999,4 +4001,5 @@ export const AI_OPERATIONS: readonly AiOperation[] = [
       },
     },
   },
+  ...CREDIT_OPERATIONS,
 ];
