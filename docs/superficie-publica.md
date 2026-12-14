@@ -1010,7 +1010,7 @@ só vê as ferramentas dos seus escopos.
 | `ai_credentials_revalidate` | `customer_id`, `id`, `expected_revision` | — | `data`, `error` | fora da Conta | completo |
 | `ai_credentials_update` | `customer_id`, `id`, `expected_revision` | `key`, `label`, `active` | `data`, `error` | destrutiva, idempotente | completo |
 | `ai_credit_check_topup` | `id` | — | `data`, `error` | idempotente, fora da Conta | completo |
-| `ai_credit_create_topup` | `pack` | `cpf_cnpj`, `email` | `data`, `error` | idempotente, fora da Conta | completo |
+| `ai_credit_create_topup` | `pack` | `cpf_cnpj`, `email` | `data`, `error` | fora da Conta | completo |
 | `ai_credit_entries` | — | `month`, `customer_id`, `type` | `data`, `error` | leitura, idempotente | completo |
 | `ai_credit_get` | — | — | `data`, `error` | leitura, idempotente | completo |
 | `ai_credit_get_topup` | `id` | — | `data`, `error` | leitura, idempotente | completo |
