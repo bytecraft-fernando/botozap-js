@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, afterEach, it, expect, vi } from "vitest";
 import { registerAi } from "../src/commands/ai.js";
+import { renderErrorJson, renderErrorText } from "../src/render-error.js";
 import { run } from "./helpers.js";
 let directory: string;
 const fetch = vi.fn(),
@@ -35,6 +36,31 @@ async function call(group: string, command: string, input: unknown) {
     "json",
   ]);
 }
+for (const command of ["search", "search-diagnostics"]) {
+  it.each([
+    [422, "insufficient_credit", "O saldo de IA acabou."],
+    [422, "budget_exceeded", "O limite mensal de gasto de IA deste Cliente foi atingido."],
+    [503, "embedding_unavailable", "A busca no conhecimento não está disponível agora. Tente de novo em alguns minutos."],
+  ] as const)(`ai knowledge ${command} mostra %i %s e a mensagem da API`, async (status, code, message) => {
+    fetch.mockResolvedValueOnce(Response.json({ error: { code, message } }, { status }));
+    const result = await call("knowledge", command, { customer_id: id, source_ids: [id], query: "Horários" });
+    expect(renderErrorJson(result.error)).toEqual({ error: { status, code, message } });
+    const suffix = status === 422 ? " — HTTP 422" : "";
+    expect(renderErrorText(result.error)).toBe(`Erro [${code}]: ${message}${suffix}`);
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+}
+
+it.each(["insufficient_credit", "budget_exceeded"])("ai knowledge get e list preservam last_error %s", async (last_error) => {
+  const source = { id, status: "failed", last_error };
+  fetch.mockResolvedValueOnce(Response.json({ data: { source } }));
+  fetch.mockResolvedValueOnce(Response.json({ data: [source] }));
+  const detail = await call("knowledge", "get", { customer_id: id, id });
+  const list = await call("knowledge", "list", { customer_id: id });
+  expect(JSON.parse(detail.stdout).source).toEqual(source);
+  expect(JSON.parse(list.stdout)).toEqual([source]);
+});
+
 it("preserves opaque revisions and does not retry conflict", async () => {
   fetch.mockImplementation(async () =>
     Response.json(

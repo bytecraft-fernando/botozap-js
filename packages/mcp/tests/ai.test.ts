@@ -61,6 +61,31 @@ it("discovers every explicit AI operation and no discarded managed tools", async
     ai.find((t) => t.name === "ai_notices_test")!.inputSchema.properties,
   ).toHaveProperty("confirm_send");
 });
+it.each([
+  [422, "insufficient_credit", "O saldo de IA acabou."],
+  [422, "budget_exceeded", "O limite mensal de gasto de IA deste Cliente foi atingido."],
+  [503, "embedding_unavailable", "A busca no conhecimento não está disponível agora. Tente de novo em alguns minutos."],
+] as const)("busca e diagnóstico preservam %i %s e a mensagem da API", async (status, code, message) => {
+  const { client, fetch } = await connect({ error: { code, message } }, status);
+  for (const name of ["ai_knowledge_search", "ai_knowledge_search_diagnostics"]) {
+    const result = await client.callTool({ name, arguments: { customer_id: id, source_ids: [id], query: "Horários" } });
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent).toEqual({ error: { code, message, status } });
+    expect(result.content).toMatchObject([{ type: "text", text: expect.stringContaining(message) }]);
+  }
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it.each(["insufficient_credit", "budget_exceeded"])("ai_knowledge_get e list preservam last_error %s", async (last_error) => {
+  const source = { id, status: "failed", last_error };
+  const { client, fetch } = await connect({ data: [source] });
+  fetch.mockResolvedValueOnce(Response.json({ data: { source } }));
+  const detail = await client.callTool({ name: "ai_knowledge_get", arguments: { customer_id: id, id } });
+  const list = await client.callTool({ name: "ai_knowledge_list", arguments: { customer_id: id } });
+  expect(detail.structuredContent).toEqual({ data: { source } });
+  expect(list.structuredContent).toEqual({ data: [source] });
+});
+
 it("keeps opaque revision, version and nested tools exactly; no implicit activation", async () => {
   const { client, fetch } = await connect({
     data: { agent_id: id, version_id: id, revision },

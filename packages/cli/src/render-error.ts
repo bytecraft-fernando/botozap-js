@@ -70,7 +70,8 @@ function rateLimitSuffix(info: RateLimitInfo): string {
  *   - `BotoZapError` → `Erro [code]: message`
  *   - erro local (`CliError`)/genérico → `Erro: message`
  * Quando a Meta recusou com código, ACRESCENTA ` — código da Meta: N`. Num 429,
- * ACRESCENTA (não reformata) o sufixo de rate-limit ao fim. O texto vai para o
+ * ACRESCENTA (não reformata) o sufixo de rate-limit ao fim. A recusa por saldo
+ * ou limite de IA mostra também o HTTP 422. O texto vai para o
  * terminal, então o controle que vier na mensagem sai visível (`visibleText`).
  */
 export function renderErrorText(err: unknown): string {
@@ -79,7 +80,9 @@ export function renderErrorText(err: unknown): string {
       err.metaCode !== undefined ? ` — código da Meta: ${err.metaCode}` : "";
     const suffix =
       err.status === 429 ? rateLimitSuffix(rateLimitInfo(err)) : "";
-    return visibleText(`Erro [${err.code}]: ${err.message}${meta}${suffix}`);
+    const credit = err.status === 422 && (err.code === "insufficient_credit" || err.code === "budget_exceeded")
+      ? " — HTTP 422" : "";
+    return visibleText(`Erro [${err.code}]: ${err.message}${meta}${suffix}${credit}`);
   }
   const message = err instanceof Error ? err.message : String(err);
   return visibleText(`Erro: ${message}`);
