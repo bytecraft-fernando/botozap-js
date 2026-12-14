@@ -1,8 +1,8 @@
-# IA BYOK no SDK, CLI e MCP
+# IA no SDK, na CLI e no MCP
 
-Esta candidata acompanha a API `/api/v1/ai`. Credenciais de IA são fornecidas pelo
-Cliente. As estimativas de uso e limites locais não representam crédito, tarifa
-ou cobrança do BotoZap. As assinaturas existentes do produto permanecem.
+Esta candidata acompanha a API `/api/v1/ai`. A Conta pode usar credenciais próprias
+do Cliente (BYOK) ou estar marcada para usar crédito de IA. A API identifica a
+Conta pela chave. Os exemplos de roteamento e de teto abaixo usam IDs fictícios.
 
 SDK: `client.ai.<módulo>.<método>({customer_id, ...})`. CLI:
 `botozap ai <módulo-em-kebab-case> <método-em-kebab-case> --input-file dados.json`.
@@ -79,6 +79,101 @@ vínculo próprio, as granulares herdam o padrão do Cliente (judge/distiller pa
 antes por `proposal`). `agent_turn` e `agent_operator` são configurados na
 versão do agente; `router`, no roteador. Fallback exige outra credencial própria
 explícita. Não há fallback para uma chave de plataforma.
+
+## Roteador na Conta no crédito
+
+Na Conta marcada no crédito, o classificador roda com a chave da plataforma.
+Em `config`, use uma destas opções ao criar ou atualizar o roteador.
+
+| `classifier` | Efeito |
+| --- | --- |
+| Campo ausente | Cria sem credencial própria. Na atualização, mantém o classificador gravado. |
+| `null` | Limpa modelo e credencial. |
+| `{"provider":"openai","model":"","credential_id":null}` | Equivale a `null`. Também aceita `credential_id: ""`. |
+| `{"provider":"openai","model":"gpt-4.1-mini","credential_id":"44444444-4444-4444-8444-444444444444"}` | Grava o classificador completo. |
+
+Na Conta sem a marca, a API exige o classificador completo, inclusive na atualização.
+Um classificador incompleto fora das formas acima recebe `422 invalid`.
+Na leitura, `classifier` é sempre um objeto. Sem credencial própria, ele traz
+`model: ""` e `credential_id: null`.
+
+Salve este exemplo como `roteador.json` para a CLI ou passe o objeto como
+argumentos de `ai_routers_create` no MCP.
+
+```json
+{
+  "customer_id": "11111111-1111-4111-8111-111111111111",
+  "config": {
+    "name": "Entrada",
+    "channel_account_id": "22222222-2222-4222-8222-222222222222",
+    "members": [{
+      "agent_id": "33333333-3333-4333-8333-333333333333",
+      "intent_name": "vendas",
+      "intent_description": "Quer comprar"
+    }]
+  }
+}
+```
+
+No SDK, use o mesmo objeto como `entrada`. Para atualizar, inclua o `id` do
+roteador e a revisão recebida como string. A edição de um roteador ativo vale na hora.
+
+```ts
+const criado = await bz.ai.routers.create(entrada);
+const roteador = await bz.ai.routers.get({ customer_id: entrada.customer_id, id: criado.id });
+await bz.ai.routers.update({
+  ...entrada, id: roteador.id, expected_revision: roteador.revision,
+  config: { ...entrada.config, name: "Recepção" },
+});
+```
+
+Na CLI, use `botozap ai routers create --input-file roteador.json -o json`.
+Para alterar, acrescente `id` e `expected_revision` ao JSON e use `ai routers update`
+ou a ferramenta `ai_routers_update`. Para consultar, passe `customer_id` e `id`
+a `ai routers get` ou `ai_routers_get`.
+
+## Teto mensal de IA por Cliente
+
+Só a Conta no crédito aceita `monthly_limit_brl`. O valor em reais deve ser
+positivo, com até duas casas decimais e no máximo 1.000.000.000. Omitir o campo
+mantém o limite em reais. Enviar `null` remove esse limite. Fora do crédito,
+enviar o campo, mesmo com `null`, resulta em `422 invalid`.
+
+A API exige ao menos um valor em `warn` ou `block`. Se houver os dois, vale o
+limite em reais na Conta no crédito. Para manter um limite em dólar, envie o valor
+em `monthly_limit_usd`. Quando ele falta, o SDK, inclusive pela CLI e pelo MCP,
+envia `monthly_limit_usd: null` no `PATCH`, removendo o limite em dólar.
+
+Consulte a revisão antes de gravar. Na leitura, `monthly_limit_brl` é o teto,
+`spent_brl` é o gasto do mês e `reserved_brl` é o total em reservas abertas.
+Os três vêm nulos fora do crédito. A gravação devolve a configuração, sem os dois totais.
+
+```ts
+const cliente = { customer_id: "11111111-1111-4111-8111-111111111111" };
+const atual = await bz.ai.usage.budget(cliente);
+await bz.ai.usage.saveBudget({
+  ...cliente, expected_revision: atual.revision, mode: "block",
+  monthly_limit_brl: 125.50, alarm_threshold_pct: 80,
+});
+const { monthly_limit_brl, spent_brl, reserved_brl } = await bz.ai.usage.budget(cliente);
+```
+
+Na CLI, consulte com `botozap ai usage budget --input-file cliente.json -o json`.
+No MCP, use `ai_usage_budget`. Ambos recebem apenas
+`{"customer_id":"11111111-1111-4111-8111-111111111111"}`.
+Substitua `0` pela revisão que recebeu e salve o JSON abaixo como `teto.json`
+para `botozap ai usage save-budget --input-file teto.json -o json` ou passe o
+objeto a `ai_usage_save_budget`.
+
+```json
+{
+  "customer_id": "11111111-1111-4111-8111-111111111111",
+  "expected_revision": 0,
+  "mode": "block",
+  "monthly_limit_brl": 125.50,
+  "alarm_threshold_pct": 80
+}
+```
 
 ## Voz das respostas
 

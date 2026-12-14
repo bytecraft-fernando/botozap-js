@@ -961,14 +961,25 @@ Não arredonde `updated_at`: preserve a precisão recebida do servidor.
 Criação de compromisso aceita segundo argumento `{ idempotencyKey: 'chave-estavel' }`.
 [Contratos, exemplos e roteiro de release](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/attendance-release.md).
 
-IA usa exclusivamente credenciais próprias (BYOK): SDK `client.ai`, CLI `botozap ai`
-e ferramentas MCP `ai_*`. Agentes versionados, provedores, credenciais, conhecimento,
+A IA está disponível no SDK `client.ai`, na CLI `botozap ai`
+e nas ferramentas MCP `ai_*`. Agentes versionados, provedores, credenciais, conhecimento,
 memória, skills, follow-ups e retornos prometidos, roteadores, casos, alertas,
 avisos, propostas de aprendizado e comerciais, controle de acesso (elegibilidade),
 inferências, promessas do operador, catálogo de modelos, execuções e uso. Scopes
 `agents:read/write`; aprovação exige chave criada por
-owner/admin ainda autorizado. Prévia não envia WhatsApp. Não há carteira, créditos
-ou compra de vagas de IA. [Contratos e exemplos IA](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/ai.md).
+owner/admin ainda autorizado. Prévia não envia WhatsApp.
+
+Em `client.ai.routers.create` e `update`, `config.classifier` é opcional na Conta
+marcada no crédito. Ao atualizar, omitir mantém o gravado. Sem a marca, envie o
+classificador completo. Na leitura, trate `classifier.credential_id` como
+`string | null`. Só a Conta no crédito aceita `monthly_limit_brl` em `saveBudget`.
+
+```ts
+const cliente = { customer_id: "11111111-1111-4111-8111-111111111111" };
+const { monthly_limit_brl, spent_brl, reserved_brl } = await client.ai.usage.budget(cliente);
+```
+
+[Contratos e exemplos IA](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/ai.md).
 
 Muitos métodos de `client.ai` declaram a entrada por extenso
 (`AiScope & { id: string }`, por exemplo). Para dar nome à entrada ou ao
