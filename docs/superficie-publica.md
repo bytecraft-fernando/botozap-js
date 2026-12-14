@@ -1110,7 +1110,7 @@ só vê as ferramentas dos seus escopos.
 | `ai_usage_get` | `customer_id` | `from`, `to`, `agent_id`, `purpose` | `data`, `error` | leitura, idempotente | completo |
 | `ai_usage_rates` | `customer_id` | — | `data`, `error` | leitura, idempotente | completo |
 | `ai_usage_reprice` | `customer_id`, `provider`, `model`, `expected_revision`, `confirm` | — | `data`, `error` | destrutiva | completo |
-| `ai_usage_save_budget` | `customer_id`, `mode`, `alarm_threshold_pct`, `expected_revision` | `monthly_limit_usd`, `monthly_limit_brl` | `data`, `error` | destrutiva, idempotente | completo |
+| `ai_usage_save_budget` | `customer_id`, `monthly_limit_usd`, `mode`, `alarm_threshold_pct`, `expected_revision` | `monthly_limit_brl` | `data`, `error` | destrutiva, idempotente | completo |
 | `ai_usage_save_rate` | `customer_id`, `provider`, `model`, `input_usd_per_million`, `output_usd_per_million`, `cache_read_usd_per_million`, `cache_write_usd_per_million`, `expected_revision` | `audio_pricing` | `data`, `error` | destrutiva, idempotente | completo |
 | `ai_voice_get` | `customer_id` | — | `data`, `error` | leitura, idempotente | completo |
 | `ai_voice_remove` | `customer_id` | — | `success`, `error` | destrutiva, idempotente | completo |

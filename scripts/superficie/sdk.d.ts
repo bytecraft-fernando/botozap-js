@@ -1012,7 +1012,7 @@ type AiRateInput = AiScope & {
     expected_revision: number;
 };
 type AiBudgetInput<V extends string = never> = AiScope & {
-    monthly_limit_usd?: number | null;
+    monthly_limit_usd: number | null;
     monthly_limit_brl?: number | null;
     mode: "off" | "warn" | "block" | V;
     alarm_threshold_pct: number;
@@ -1150,8 +1150,7 @@ type AiUsageSummary = {
         agent_filter_applied: boolean;
     };
 };
-type AiBudget = Omit<AiBudgetInput<string & {}>, "customer_id" | "expected_revision" | "monthly_limit_usd" | "monthly_limit_brl"> & {
-    monthly_limit_usd: number | null;
+type AiBudget = Omit<AiBudgetInput<string & {}>, "customer_id" | "expected_revision" | "monthly_limit_brl"> & {
     monthly_limit_brl: number | null;
     spent_brl: number | null;
     reserved_brl: number | null;

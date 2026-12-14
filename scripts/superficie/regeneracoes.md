@@ -1,9 +1,10 @@
 # Regenerações da base da superfície
 
 Cada `node scripts/superficie-publica.mjs --regerar --motivo "…"` acrescenta uma entrada
-aqui, com o motivo e o que saiu ou mudou da base. Na 1.x, a base só se regenera numa major;
-antes do candidato da 1.0, também nas remoções da fase 2 e quando o inventário passa a ver
-um limite que o código já tinha.
+aqui, com o motivo e o que saiu ou mudou da base. Entre candidatas da 1.0, registre assim
+uma quebra documentada no guia de migração e no changeset. A partir da 1.0.0 estável,
+a regeneração só cabe numa nova major. Antes da primeira candidata, também serviu para
+as remoções da fase 2 e para registrar limites que o código já aplicava.
 
 ## 2026-12-11
 
@@ -43,11 +44,10 @@ Saiu ou mudou:
 
 ## 2026-12-14
 
-Na preparação da 1.0, o roteador da Conta no crédito pode voltar com classifier.credential_id nulo (antes string). AiRouterConfig aceita omitir o classificador e AiBudgetInput aceita só o limite em reais. A trava também alcança essas entradas pelos tipos de leitura, que continuam exigindo classifier e monthly_limit_usd. Veja docs/migracao-1.0.md.
+Entre candidatas da 1.0, AiRouter.classifier.credential_id passa de string para string | null na leitura. AiRouterConfig permite omitir o classificador na Conta no crédito. O teto em dólar continua obrigatório no PATCH. Para mantê-lo ao gravar o teto em reais, reenvie monthly_limit_usd do GET. O valor null apaga o teto em dólar. Veja docs/migracao-1.0.md.
 
 Saiu ou mudou:
 
-- AiBudgetInput (resposta: o tipo novo tem de caber no antigo)
 - AiRouter (resposta: o tipo novo tem de caber no antigo)
 - AiRouterConfig (resposta: o tipo novo tem de caber no antigo)
 - client.ai.routers.list (aceita a chamada antiga e devolve o que cabia no retorno antigo)
