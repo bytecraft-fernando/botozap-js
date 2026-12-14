@@ -599,6 +599,31 @@ As Palavras de saída e de volta e os textos de confirmação são do Cliente
 template, `templates.update(id, { opt_out_buttons })` (ou `opt_out_buttons` em
 `templates.create`) marca os botões de resposta rápida que são de saída.
 
+### Por que a IA pausou na conversa?
+
+Cada conversa de `conversations.list`, `get` e `update` traz `agent_paused_at`
+(início da pausa em ISO 8601 ou `null`) e `agent_paused_reason`. Use a data
+para saber se a IA está pausada. Uma pausa antiga pode não ter motivo gravado.
+
+```ts
+const conversa = await boto.conversations.get("00000000-0000-4000-8000-000000000001");
+if (conversa.agent_paused_at) {
+  console.log("IA pausada desde", conversa.agent_paused_at);
+  if (conversa.agent_paused_reason === "handoff") {
+    console.log("A IA passou a conversa para a equipe.");
+  }
+}
+```
+
+| `agent_paused_reason` | O que aconteceu |
+| --- | --- |
+| `app_echo` | Alguém respondeu fora do BotoZap, pelo app do WhatsApp Business (`channel: "whatsapp"`) ou direto pelo Instagram (`channel: "instagram"`). |
+| `panel` | Uma mensagem foi enviada ou tentada pelo painel ou pela API, ou alguém pausou a IA. |
+| `handoff` | A IA passou a conversa para a equipe. |
+| `null` | A conversa não está pausada ou a pausa não tem motivo gravado. |
+
+O SDK repassa o valor da API. Trate qualquer código desconhecido como `null`.
+
 ### Responder citando, voz e "digitando…"
 
 ```ts

@@ -431,6 +431,13 @@ export interface Conversation {
   id: string;
   /** Pausa do agente aguardando humano (ISO 8601); null quando não pausado. */
   agent_paused_at?: string | null;
+  /**
+   * `app_echo` indica resposta pelo app do WhatsApp Business ou pelo Instagram,
+   * conforme `channel`. `panel` indica envio ou tentativa pelo painel ou pela API,
+   * ou pausa manual. Em `handoff`, a IA passou a conversa para a equipe.
+   * Sem pausa ou sem motivo registrado, vem `null`. Trate valor novo como `null`.
+   */
+  agent_paused_reason: "app_echo" | "panel" | "handoff" | (string & {}) | null;
   /** Canal da Conversa (`whatsapp` ou `instagram`). */
   channel?: MessageChannel;
   /** Conta de canal por onde a Conversa acontece (Número ou Conta do Instagram). */

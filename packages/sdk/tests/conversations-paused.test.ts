@@ -16,3 +16,14 @@ it.each([true, false, undefined])('serializes agent_paused=%s without dropping t
   expect(result.paging.next).toBe('next');
   expectTypeOf(result.data[0].agent_paused_at).toEqualTypeOf<string | null | undefined>();
 });
+
+it.each(['app_echo', 'panel', 'handoff', null, 'valor_novo'])('repassa agent_paused_reason=%s nas três respostas', async (agent_paused_reason) => {
+  const row = { id: 'conversation', agent_paused_at: '2026-09-30T12:00:00Z', agent_paused_reason };
+  const fetch = async (input: RequestInfo | URL) => Response.json(
+    String(input).endsWith('/conversations') ? { data: [row], paging: {} } : { data: row },
+  );
+  const client = new BotoZap({ apiKey: 'bz_live_test', baseUrl: 'https://api.test/v1', fetch });
+  expect((await client.conversations.list()).data).toEqual([row]);
+  expect(await client.conversations.get(row.id)).toEqual(row);
+  expect(await client.conversations.update(row.id, { status: 'active' })).toEqual(row);
+});
