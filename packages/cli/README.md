@@ -169,7 +169,7 @@ botozap login
 botozap status
 ```
 
-IA (`botozap ai`, BYOK; scopes `agents:read`/`agents:write`). Cada operação lê os
+IA (`botozap ai`, escopos `agents:read` e `agents:write`). Cada operação lê os
 campos de `--input-file` e mostra os campos em `--help`. Os comandos saem do
 catálogo de operações do `@botozap/sdk` instalado, então crescem com ele: com um
 SDK mais novo, uma operação nova já aparece como comando. Ela pede `--yes` quando o
@@ -555,14 +555,23 @@ botozap appointments availability --input-file disponibilidade.json -o json
 
 [Contratos e exemplos dos arquivos JSON](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/attendance-release.md).
 
-IA usa exclusivamente credenciais próprias (BYOK): SDK `client.ai`, CLI `botozap ai`
-e ferramentas MCP `ai_*`. Agentes versionados, provedores, credenciais, conhecimento,
+A IA aceita crédito em reais ou chave própria do provedor (BYOK). Use o SDK
+`client.ai`, a CLI `botozap ai` ou as ferramentas MCP `ai_*`. Agentes versionados, provedores, credenciais, conhecimento,
 memória, skills, follow-ups e retornos prometidos, roteadores, casos, alertas,
 avisos, propostas de aprendizado e comerciais, controle de acesso (elegibilidade),
 inferências, promessas do operador, catálogo de modelos, execuções e uso. Scopes
 `agents:read/write`; aprovação exige chave criada por
-owner/admin ainda autorizado. Prévia não envia WhatsApp. Não há carteira, créditos
-ou compra de vagas de IA. [Contratos e exemplos IA](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/ai.md).
+owner/admin ainda autorizado. Prévia não envia WhatsApp.
+
+`botozap ai knowledge search` e `search-diagnostics` mostram HTTP 422, o código
+e a mensagem no stderr. Com `-o json`, leia `error.status`, `error.code` e
+`error.message`. Em `insufficient_credit`, adicione saldo. Em `budget_exceeded`,
+aumente o limite mensal do Cliente, inclusive com chave própria. Se `get` ou
+`list` com `-o json` mostrar uma fonte com `status: "failed"` e um desses códigos
+em `last_error`, use `reindex` após a correção. Em `503 embedding_unavailable`
+ou `503 unavailable`, aguarde alguns minutos antes de repetir a busca.
+
+[Contratos e exemplos IA](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/ai.md).
 
 ## Instagram — onda 2
 

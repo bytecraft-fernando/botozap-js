@@ -1,8 +1,7 @@
-# IA BYOK no SDK, CLI e MCP
+# IA no SDK, na CLI e no MCP
 
-Esta candidata acompanha a API `/api/v1/ai`. Credenciais de IA são fornecidas pelo
-Cliente. As estimativas de uso e limites locais não representam crédito, tarifa
-ou cobrança do BotoZap. As assinaturas existentes do produto permanecem.
+Esta candidata acompanha a API `/api/v1/ai`. A Conta pode pagar a IA com o
+saldo do BotoZap ou usar chave própria do provedor (BYOK).
 
 SDK: `client.ai.<módulo>.<método>({customer_id, ...})`. CLI:
 `botozap ai <módulo-em-kebab-case> <método-em-kebab-case> --input-file dados.json`.
@@ -171,6 +170,45 @@ recebe 403). No MCP: `ai_files_list`, `ai_files_get`, `ai_files_update`, `ai_fil
 `ai_files_upload` (o conteúdo em `file_base64`), o `ai_uploads_prepare` com `kind: "file"` e o
 `send_media_message` com `file_id`. Na CLI: `botozap ai files list|get|update|remove|upload`
 (`file_path` no JSON do upload) e `botozap messages send-media --file-id`.
+
+## Busca e indexação do conhecimento
+
+| Operação | SDK em `client.ai.knowledge` | CLI em `botozap ai knowledge` | MCP |
+| --- | --- | --- | --- |
+| Buscar | `search` | `search` | `ai_knowledge_search` |
+| Diagnosticar a busca | `searchDiagnostics` | `search-diagnostics` | `ai_knowledge_search_diagnostics` |
+| Listar fontes | `list` | `list` | `ai_knowledge_list` |
+| Ler uma fonte | `get` | `get` | `ai_knowledge_get` |
+| Reindexar | `reindex` | `reindex` | `ai_knowledge_reindex` |
+
+A busca e o diagnóstico recusam a operação por saldo ou limite antes de chamar
+a OpenAI. O SDK faz uma tentativa por chamada. Use o código do erro para decidir
+quando repetir.
+
+| HTTP | Código | Como proceder |
+| --- | --- | --- |
+| 422 | `insufficient_credit` | A Conta que paga pelo saldo do BotoZap ficou sem saldo. Adicione saldo antes de repetir. |
+| 422 | `budget_exceeded` | O Cliente atingiu o limite mensal de gasto de IA, inclusive se usa chave própria. Peça ao Administrador que aumente o limite antes de repetir. |
+| 503 | `embedding_unavailable` | Tente de novo em alguns minutos. Na Conta que paga pelo saldo, a chave do BotoZap pode ter sido recusada ou ficado sem cota. |
+| 503 | `unavailable` | Tente de novo em alguns minutos. Na Conta que paga pelo saldo, pode faltar a chave no ambiente do BotoZap. |
+
+No modo de saldo, os dois 503 são problemas do BotoZap. Não há chave a trocar.
+Durante a indexação, a fonte espera na fila com `awaiting_embedding_key` ou
+`embedding_key_rejected` e volta sozinha quando a chave da plataforma estiver disponível.
+
+Na indexação sem saldo ou com o limite atingido, o servidor tenta de novo até
+cinco vezes em cerca de cinco minutos. Se o problema persistir, a fonte fica
+com `status: "failed"` e `last_error` igual a `insufficient_credit` ou
+`budget_exceeded`. O campo aceita outros códigos e pode ser nulo. Depois de
+corrigir o saldo ou o limite, leia a revisão atual e reindexe a fonte.
+
+```ts
+const knowledge = client.ai.knowledge;
+const { source } = await knowledge.get({ customer_id: customerId, id: sourceId });
+await knowledge.reindex({
+  customer_id: customerId, id: source.id, expected_revision: source.revision,
+});
+```
 
 ## Documentos e pacotes de skill
 

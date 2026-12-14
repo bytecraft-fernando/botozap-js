@@ -961,14 +961,23 @@ Não arredonde `updated_at`: preserve a precisão recebida do servidor.
 Criação de compromisso aceita segundo argumento `{ idempotencyKey: 'chave-estavel' }`.
 [Contratos, exemplos e roteiro de release](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/attendance-release.md).
 
-IA usa exclusivamente credenciais próprias (BYOK): SDK `client.ai`, CLI `botozap ai`
-e ferramentas MCP `ai_*`. Agentes versionados, provedores, credenciais, conhecimento,
+A IA aceita crédito em reais ou chave própria do provedor (BYOK). Use o SDK
+`client.ai`, a CLI `botozap ai` ou as ferramentas MCP `ai_*`. Agentes versionados, provedores, credenciais, conhecimento,
 memória, skills, follow-ups e retornos prometidos, roteadores, casos, alertas,
 avisos, propostas de aprendizado e comerciais, controle de acesso (elegibilidade),
 inferências, promessas do operador, catálogo de modelos, execuções e uso. Scopes
 `agents:read/write`; aprovação exige chave criada por
-owner/admin ainda autorizado. Prévia não envia WhatsApp. Não há carteira, créditos
-ou compra de vagas de IA. [Contratos e exemplos IA](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/ai.md).
+owner/admin ainda autorizado. Prévia não envia WhatsApp.
+
+`client.ai.knowledge.search` e `searchDiagnostics` lançam `BotoZapError` com
+status 422 por saldo zerado (`insufficient_credit`) ou limite mensal do Cliente
+atingido (`budget_exceeded`, inclusive com chave própria). Corrija antes de
+repetir. Em `503 embedding_unavailable` ou `503 unavailable`, aguarde alguns
+minutos. O SDK faz uma tentativa por chamada. Se `get` ou `list` mostrar uma
+fonte com `status: "failed"` e um dos dois códigos de saldo ou limite em
+`last_error`, chame `reindex` após a correção.
+
+[Contratos e exemplos IA](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/ai.md).
 
 Muitos métodos de `client.ai` declaram a entrada por extenso
 (`AiScope & { id: string }`, por exemplo). Para dar nome à entrada ou ao
