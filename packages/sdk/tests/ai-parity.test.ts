@@ -51,20 +51,44 @@ it("lê o classificador sem modelo nem credencial", async () => {
   expect((await c.ai.routers.get({ customer_id: other, id })).classifier).toEqual(classifier);
 });
 
-it("grava só o teto em reais e lê gastos e reservas no GET", async () => {
-  const settings = { mode: "block" as const, monthly_limit_brl: 125.45, alarm_threshold_pct: 80 };
-  const saved = { ...settings, monthly_limit_usd: null, revision: 1 };
-  const { c, fetch } = client({ data: saved });
-  const input = { customer_id: id, ...settings, expected_revision: 0 };
-  expect(await c.ai.usage.saveBudget(input)).toEqual(saved);
-  expect(fetch.mock.calls[0]![1]?.method).toBe("PATCH");
-  expect(body(fetch)).toEqual({ ...input, monthly_limit_usd: null });
-  expect(input).not.toHaveProperty("monthly_limit_usd");
+const budgetInput = { customer_id: id, mode: "block" as const, alarm_threshold_pct: 80, expected_revision: 1 };
 
-  const budget = { ...saved, spent_brl: 10.5, reserved_brl: 2 };
-  const read = client({ data: budget });
-  expect(await read.c.ai.usage.budget({ customer_id: id })).toEqual(budget);
-  expect(url(read.fetch).searchParams.get("customer_id")).toBe(id);
+it("lê o teto atual e preserva o valor em dólar ao mudar só o de reais", async () => {
+  const budget = { monthly_limit_usd: 5, monthly_limit_brl: 90, spent_brl: 10.5, reserved_brl: 2, revision: 1 };
+  const { c, fetch } = client({ data: budget });
+  const current = await c.ai.usage.budget({ customer_id: id });
+  expect(current).toEqual(budget);
+  expect(url(fetch).searchParams.get("customer_id")).toBe(id);
+  await c.ai.usage.saveBudget({
+    ...budgetInput, expected_revision: current.revision, monthly_limit_usd: current.monthly_limit_usd, monthly_limit_brl: 125.45,
+  });
+  expect(fetch.mock.calls[1]![1]?.method).toBe("PATCH");
+  expect(body(fetch, 1)).toEqual({ ...budgetInput, monthly_limit_usd: 5, monthly_limit_brl: 125.45 });
+});
+
+it("repassa o null explícito para apagar o teto em dólar e o valor informado em off", async () => {
+  const { c, fetch } = client();
+  const clear = { ...budgetInput, monthly_limit_usd: null, monthly_limit_brl: 50 };
+  const off = { ...budgetInput, mode: "off" as const, monthly_limit_usd: 5 };
+  await c.ai.usage.saveBudget(clear);
+  await c.ai.usage.saveBudget(off);
+  expect(body(fetch)).toEqual(clear);
+  expect(body(fetch, 1)).toEqual(off);
+});
+
+it.each(["block", "off"])("não converte dólar ausente em null na chamada sem tipos (%s)", async (mode) => {
+  const { c, fetch } = client({ error: { code: "invalid", message: "Campo obrigatório" } }, 422);
+  const input = { ...budgetInput, mode, monthly_limit_brl: 50 };
+  await expect(c.ai.invoke("usage", "saveBudget", input)).rejects.toMatchObject({ code: "invalid", status: 422 });
+  expect(body(fetch)).toEqual(input);
+});
+
+it("repassa a revisão desatualizada do teto sem repetir o PATCH", async () => {
+  const { c, fetch } = client({ error: { code: "revision_conflict", message: "Mudou" } }, 409);
+  const input = { ...budgetInput, monthly_limit_usd: 5, monthly_limit_brl: 50 };
+  await expect(c.ai.usage.saveBudget(input)).rejects.toMatchObject({ code: "revision_conflict", status: 409 });
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(body(fetch)).toEqual(input);
 });
 
 it("distingue manter e remover o teto em reais sem alterar o valor em dólar", async () => {

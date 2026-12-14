@@ -122,9 +122,6 @@ export * from "./operations.js";
 /** Valida a entrada antes do HTTP. É `async`: a recusa local sai como promessa rejeitada. */
 async function request<T>(client: BotoZap, op: AiOperation, raw: object): Promise<T> {
   const input = { ...raw } as Record<string, unknown>;
-  // O PATCH exige a chave em dólar mesmo quando o único teto é em reais.
-  if (op.group === "usage" && op.name === "saveBudget")
-    input.monthly_limit_usd ??= null;
   if (
     op.group === "usage" &&
     op.name === "saveRate" &&

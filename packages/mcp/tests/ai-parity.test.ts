@@ -330,10 +330,27 @@ it.each(["ai_routers_create", "ai_routers_update"])("%s preserva as formas do cl
   }
 });
 
+it("apara o modelo completo antes de medir e exige o literal vazio sem credencial", async () => {
+  const { client, fetch } = await connect();
+  const create = (model: string, credential_id: string | null) => client.callTool({
+    name: "ai_routers_create",
+    arguments: { customer_id: id, config: { ...router, classifier: { provider: "openai", model, credential_id } } },
+  });
+  const limit = "a".repeat(200);
+  expect((await create("   ", id)).isError).toBe(true);
+  expect((await create("   ", null)).isError).toBe(true);
+  expect((await create("   ", "")).isError).toBe(true);
+  expect((await create(limit + "a", id)).isError).toBe(true);
+  expect(fetch).not.toHaveBeenCalled();
+  expect((await create(`  ${limit}  `, id)).isError).not.toBe(true);
+  expect(body(fetch).config.classifier.model).toBe(limit);
+});
+
 it("recusa classificador parcial, misto ou com campo desconhecido antes do HTTP", async () => {
   const { client, fetch } = await connect();
   for (const classifier of [
     { provider: "openai", model: "" },
+    { provider: "google", model: "modelo", credential_id: id },
     { provider: "openai", model: "", credential_id: id },
     { provider: "openai", model: "modelo", credential_id: null },
     { provider: "openai", model: "modelo", credential_id: "" },
@@ -365,7 +382,7 @@ it("valida os centavos e o intervalo do teto em reais e deixa a decisão de modo
   const { client, fetch } = await connect();
   const save = (monthly_limit_brl: unknown) => client.callTool({
     name: "ai_usage_save_budget",
-    arguments: { customer_id: id, mode: "warn", expected_revision: 0, alarm_threshold_pct: 80, monthly_limit_brl },
+    arguments: { customer_id: id, mode: "warn", expected_revision: 0, alarm_threshold_pct: 80, monthly_limit_usd: null, monthly_limit_brl },
   });
   for (const value of [0, -1, 10.005, 1_000_000_000.01, "1.20"])
     expect((await save(value)).isError).toBe(true);
@@ -376,11 +393,46 @@ it("valida os centavos e o intervalo do teto em reais e deixa a decisão de modo
   }
 });
 
-it("repassa o teto, o gasto e a reserva em reais", async () => {
-  const data = { monthly_limit_brl: 120, spent_brl: 15.45, reserved_brl: 1.5 };
-  const { client } = await connect({ data });
+const budgetInput = { customer_id: id, mode: "block", expected_revision: 1, alarm_threshold_pct: 80 };
+
+it("lê os totais e mantém o valor em dólar ao mudar só o de reais", async () => {
+  const data = { monthly_limit_usd: 5, monthly_limit_brl: 120, spent_brl: 15.45, reserved_brl: 1.5, revision: 1 };
+  const { client, fetch } = await connect({ data });
   const result = await client.callTool({ name: "ai_usage_budget", arguments: { customer_id: id } });
   expect(result.structuredContent).toEqual({ data });
+  const current = result.structuredContent!.data as typeof data;
+  const saved = await client.callTool({
+    name: "ai_usage_save_budget",
+    arguments: { ...budgetInput, expected_revision: current.revision, monthly_limit_usd: current.monthly_limit_usd, monthly_limit_brl: 80 },
+  });
+  expect(saved.isError).not.toBe(true);
+  expect(body(fetch, 1)).toEqual({ ...budgetInput, monthly_limit_usd: 5, monthly_limit_brl: 80 });
+});
+
+it("exige dólar explícito até em off e só envia null a pedido", async () => {
+  const { client, fetch } = await connect();
+  const save = (fields: Record<string, unknown>) => client.callTool({
+    name: "ai_usage_save_budget", arguments: { ...budgetInput, ...fields },
+  });
+  expect((await save({ monthly_limit_brl: 50 })).isError).toBe(true);
+  expect((await save({ mode: "off" })).isError).toBe(true);
+  expect(fetch).not.toHaveBeenCalled();
+  const clear = { monthly_limit_usd: null, monthly_limit_brl: 50 };
+  const off = { mode: "off", monthly_limit_usd: 5 };
+  expect((await save(clear)).isError).not.toBe(true);
+  expect((await save(off)).isError).not.toBe(true);
+  expect(body(fetch)).toEqual({ ...budgetInput, ...clear });
+  expect(body(fetch, 1)).toEqual({ ...budgetInput, ...off });
+});
+
+it("devolve o conflito de revisão do teto sem repetir a gravação", async () => {
+  const { client, fetch } = await connect({ error: { code: "revision_conflict", message: "Mudou" } }, 409);
+  const input = { ...budgetInput, monthly_limit_usd: 5, monthly_limit_brl: 50 };
+  const result = await client.callTool({ name: "ai_usage_save_budget", arguments: input });
+  expect(result.isError).toBe(true);
+  expect(result.structuredContent).toMatchObject({ error: { code: "revision_conflict", status: 409 } });
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(body(fetch)).toEqual(input);
 });
 
 it("roteador: o membro aceita keep_until_closed (agente fixo) e recusa campo desconhecido antes do HTTP", async () => {

@@ -1653,7 +1653,7 @@ export const AI_OPERATIONS: readonly AiOperation[] = [
     path: "/ai/routers/:id",
     shape: "item",
     description:
-      "Edição de roteador ativo aplica imediatamente e invalida classificações da revisão anterior. Na Conta marcada no crédito, omitir config.classifier mantém o gravado. Use null ou vazio para limpar. Na Conta sem a marca, informe o classificador completo.",
+      "Editar um roteador ativo invalida imediatamente as classificações da revisão anterior. Na Conta marcada no crédito, omitir config.classifier mantém o gravado se o provedor ainda estiver no catálogo. Se foi descontinuado, a API limpa modelo e credencial. Use null ou vazio para limpar. Na Conta sem a marca, informe o classificador completo.",
     fields: {
       customer_id: {
         type: "uuid",
@@ -2279,7 +2279,7 @@ export const AI_OPERATIONS: readonly AiOperation[] = [
     path: "/ai/usage/budget",
     shape: "item",
     description:
-      "Grava o teto mensal do Cliente. monthly_limit_brl só vale na Conta no crédito (positivo até 1 bilhão, com até duas casas, ou null para remover). Omitir monthly_limit_brl mantém o valor em reais. Omitir monthly_limit_usd remove o valor em dólar. Em warn ou block, informe ao menos um valor.",
+      "Grava o teto mensal do Cliente. monthly_limit_usd é obrigatório mesmo em off. Reenvie o valor do GET para manter o teto em dólar ou null para apagá-lo. monthly_limit_brl só vale na Conta no crédito (positivo até 1 bilhão, com até duas casas, ou null para remover). Omitir monthly_limit_brl mantém o valor em reais. Em warn ou block, informe ao menos um valor.",
     fields: {
       customer_id: {
         type: "uuid",
@@ -2287,7 +2287,7 @@ export const AI_OPERATIONS: readonly AiOperation[] = [
       },
       monthly_limit_usd: {
         type: "nullableNumber",
-        optional: true,
+        optional: false,
       },
       monthly_limit_brl: {
         type: "monthlyLimitBrl",

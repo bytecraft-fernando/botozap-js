@@ -57,9 +57,11 @@ expectTypeOf<Pick<Budget, "monthly_limit_brl" | "spent_brl" | "reserved_brl">>()
   reserved_brl: number | null;
 }>();
 expectTypeOf<AiOutput<"usage", "saveBudget">>().not.toHaveProperty("spent_brl");
-export const tetoEmReais: AiInput<"usage", "saveBudget"> = {
-  customer_id: "id", monthly_limit_brl: 100.25, mode: "block", alarm_threshold_pct: 80, expected_revision: 0,
-};
+type BudgetInput = AiInput<"usage", "saveBudget">;
+expectTypeOf<Pick<BudgetInput, "monthly_limit_usd" | "monthly_limit_brl">>().toEqualTypeOf<{
+  monthly_limit_usd: number | null;
+  monthly_limit_brl?: number | null;
+}>();
 
 // Os envios sem confirmação também ganharam nome.
 export const pendentes: [PendingSend["preview"], PendingSendMarkResult["id"]] = [null, "id"];

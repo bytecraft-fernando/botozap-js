@@ -11,8 +11,7 @@ import { emptyOperationResult } from "../register.js";
 const uuid = z.string().uuid(),
   revision = z.string().regex(/^\d+$/),
   text = z.string(),
-  // Catálogo de IA: só openai e anthropic. Provedor descontinuado nas entradas
-  // responde 422 provider_not_enabled na API; aqui a entrada já o recusa.
+  // O MCP recusa provedores fora do catálogo antes de chamar a API.
   provider = z.enum(AI_CREDENTIAL_PROVIDERS),
   purpose = z.enum(AI_PURPOSES),
   binding = z
@@ -230,7 +229,7 @@ const routerConfig = z
     name: text.min(1).max(80),
     channel_account_id: uuid,
     classifier: z.union([
-      binding,
+      binding.extend({ model: text.trim().min(1).max(200) }),
       z.object({ provider, model: z.literal(""), credential_id: z.literal("").nullable() }).strict(),
     ]).nullish(),
     sticky: z.boolean().optional(),
