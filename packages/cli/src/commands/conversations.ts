@@ -1,4 +1,5 @@
 import { Command, Option } from "commander";
+import type { Conversation } from "@botozap/sdk";
 import { YES_FLAG, YES_HELP, collect, confirmDestructive, context, toInt } from "./shared.js";
 import { comValores } from "../valores.js";
 import {
@@ -15,6 +16,27 @@ const CONSENT_PURPOSES = ["marketing", "utility"] as const;
 
 function isSendOutcome(value: string): value is (typeof SEND_OUTCOMES)[number] {
   return (SEND_OUTCOMES as readonly string[]).includes(value);
+}
+
+function pauseReason(channel: Conversation["channel"], reason: Conversation["agent_paused_reason"]): string {
+  switch (reason) {
+    case "app_echo":
+      if (channel === "whatsapp") return "Motivo: alguém respondeu pelo app do WhatsApp Business.";
+      if (channel === "instagram") return "Motivo: alguém respondeu direto pelo Instagram, fora do BotoZap.";
+      return "";
+    case "panel":
+      return "Motivo: uma mensagem foi enviada ou tentada pelo painel ou pela API, ou alguém pausou a IA.";
+    case "handoff":
+      return "Motivo: a IA passou a conversa para a equipe.";
+    default:
+      return "";
+  }
+}
+
+function humanConversation({ agent_paused_reason, ...conversation }: Conversation) {
+  const reason = pauseReason(conversation.channel, agent_paused_reason);
+  const at = conversation.agent_paused_at;
+  return { ...conversation, agent_paused_at: at && reason ? `${at} ${reason}` : at };
 }
 
 export function registerConversations(program: Command): void {
@@ -48,7 +70,7 @@ export function registerConversations(program: Command): void {
         before: opts.before,
       });
       if (format === "json") return printJson(res);
-      printTable(res.data, [
+      printTable(res.data.map(humanConversation), [
         { header: "ID", key: "id", max: 36 },
         { header: "CANAL", key: "channel" },
         { header: "CONTATO", key: "contact.name" },
@@ -56,6 +78,7 @@ export function registerConversations(program: Command): void {
         { header: "STATUS", key: "status" },
         { header: "ORIGEM", key: "entry_point" },
         { header: "ÚLTIMA MSG", key: "last_message_at" },
+        { header: "IA PAUSADA DESDE", key: "agent_paused_at", max: 140 },
       ]);
       printCursorFooter(res.paging);
     });
@@ -67,7 +90,7 @@ export function registerConversations(program: Command): void {
       const { client, format } = context(cmd);
       const data = await client.conversations.get(id);
       if (format === "json") return printJson(data);
-      printDetail(data as Record<string, unknown>);
+      printDetail(humanConversation(data));
     });
 
   conv
@@ -81,7 +104,7 @@ export function registerConversations(program: Command): void {
       });
       if (format === "json") return printJson(data);
       printLine("Conversa atualizada.");
-      printDetail(data as Record<string, unknown>);
+      printDetail(humanConversation(data));
     });
 
   conv
