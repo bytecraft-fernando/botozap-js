@@ -308,6 +308,81 @@ it("announces final-round tools and validates their closed inputs before HTTP", 
   expect(body(fetch)).toEqual({ customer_id: id, adjustment: "sem_travessao_longo", enabled: false, expected_revision: "3" });
 });
 
+const router = {
+  name: "Entrada", channel_account_id: id,
+  members: [{ agent_id: id, intent_name: "vendas", intent_description: "Quer comprar" }],
+};
+
+it.each(["ai_routers_create", "ai_routers_update"])("%s preserva as formas do classificador", async (name) => {
+  const { client, fetch } = await connect();
+  const update = name === "ai_routers_update" ? { id, expected_revision: "1" } : {};
+  for (const field of [
+    {},
+    { classifier: null },
+    { classifier: { provider: "openai", model: "", credential_id: "" } },
+    { classifier: { provider: "openai", model: "", credential_id: null } },
+    { classifier: { provider: "anthropic", model: "modelo", credential_id: id } },
+  ]) {
+    const config = { ...router, ...field };
+    const result = await client.callTool({ name, arguments: { customer_id: id, ...update, config } });
+    expect(result.isError).not.toBe(true);
+    expect(body(fetch, fetch.mock.calls.length - 1).config).toEqual(config);
+  }
+});
+
+it("recusa classificador parcial, misto ou com campo desconhecido antes do HTTP", async () => {
+  const { client, fetch } = await connect();
+  for (const classifier of [
+    { provider: "openai", model: "" },
+    { provider: "openai", model: "", credential_id: id },
+    { provider: "openai", model: "modelo", credential_id: null },
+    { provider: "openai", model: "modelo", credential_id: "" },
+    { provider: "openai", model: "", credential_id: null, extra: true },
+  ]) {
+    const result = await client.callTool({
+      name: "ai_routers_create", arguments: { customer_id: id, config: { ...router, classifier } },
+    });
+    expect(result.isError).toBe(true);
+  }
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it("lê o roteador sem credencial própria e anuncia as condições do crédito", async () => {
+  const data = { classifier: { provider: "openai", model: "", credential_id: null } };
+  const { client } = await connect({ data });
+  const tools = (await client.listTools()).tools;
+  for (const name of ["ai_routers_create", "ai_routers_update"]) {
+    const description = tools.find((tool) => tool.name === name)?.description;
+    expect(description).toContain("Conta marcada no crédito");
+    expect(description).toContain("Conta sem a marca");
+  }
+  expect(tools.find((tool) => tool.name === "ai_usage_save_budget")?.description).toContain("só vale na Conta no crédito");
+  const read = await client.callTool({ name: "ai_routers_get", arguments: { customer_id: id, id } });
+  expect(read.structuredContent).toEqual({ data });
+});
+
+it("valida os centavos e o intervalo do teto em reais e deixa a decisão de modo para a API", async () => {
+  const { client, fetch } = await connect();
+  const save = (monthly_limit_brl: unknown) => client.callTool({
+    name: "ai_usage_save_budget",
+    arguments: { customer_id: id, mode: "warn", expected_revision: 0, alarm_threshold_pct: 80, monthly_limit_brl },
+  });
+  for (const value of [0, -1, 10.005, 1_000_000_000.01, "1.20"])
+    expect((await save(value)).isError).toBe(true);
+  expect(fetch).not.toHaveBeenCalled();
+  for (const value of [0.01, 10.1, 1_000_000_000, null]) {
+    expect((await save(value)).isError).not.toBe(true);
+    expect(body(fetch, fetch.mock.calls.length - 1)).toMatchObject({ monthly_limit_brl: value, monthly_limit_usd: null });
+  }
+});
+
+it("repassa o teto, o gasto e a reserva em reais", async () => {
+  const data = { monthly_limit_brl: 120, spent_brl: 15.45, reserved_brl: 1.5 };
+  const { client } = await connect({ data });
+  const result = await client.callTool({ name: "ai_usage_budget", arguments: { customer_id: id } });
+  expect(result.structuredContent).toEqual({ data });
+});
+
 it("roteador: o membro aceita keep_until_closed (agente fixo) e recusa campo desconhecido antes do HTTP", async () => {
   const { client, fetch } = await connect({ data: { id } });
   const config = (member: Record<string, unknown>) => ({

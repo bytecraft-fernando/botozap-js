@@ -72,6 +72,30 @@ it("requires attempt UUID input and explicit real-send confirmation", async () =
   expect(String(send.error)).toContain("confirm_send");
   expect(fetch).not.toHaveBeenCalled();
 });
+it("atualiza sem enviar classifier e mostra a credencial nula do roteador", async () => {
+  const classifier = { provider: "openai", model: "", credential_id: null };
+  fetch.mockResolvedValueOnce(Response.json({ data: { id, classifier } }));
+  const config = {
+    name: "Entrada", channel_account_id: id,
+    members: [{ agent_id: id, intent_name: "vendas", intent_description: "Quer comprar" }],
+  };
+  const result = await call("routers", "update", { id, customer_id: id, expected_revision: "1", config });
+  expect(result.error).toBeUndefined();
+  expect(JSON.parse(fetch.mock.calls[0]![1].body).config).toEqual(config);
+  expect(JSON.parse(result.stdout)).toEqual({ id, classifier });
+});
+
+it("grava o teto só em reais e mostra gastos e reservas na consulta", async () => {
+  const input = { customer_id: id, expected_revision: 0, mode: "block", monthly_limit_brl: 50.55, alarm_threshold_pct: 80 };
+  const saved = await call("usage", "save-budget", input);
+  expect(saved.error).toBeUndefined();
+  expect(JSON.parse(fetch.mock.calls[0]![1].body)).toEqual({ ...input, monthly_limit_usd: null });
+  const data = { monthly_limit_brl: 50.55, spent_brl: 10.05, reserved_brl: 2 };
+  fetch.mockResolvedValueOnce(Response.json({ data }));
+  const read = await call("usage", "budget", { customer_id: id });
+  expect(JSON.parse(read.stdout)).toEqual(data);
+});
+
 it("keeps numeric budget CAS separate from opaque credential CAS", async () => {
   const result = await call("usage", "save-budget", {
     customer_id: id,

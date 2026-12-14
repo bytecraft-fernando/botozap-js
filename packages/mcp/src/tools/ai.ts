@@ -229,7 +229,10 @@ const routerConfig = z
   .object({
     name: text.min(1).max(80),
     channel_account_id: uuid,
-    classifier: binding,
+    classifier: z.union([
+      binding,
+      z.object({ provider, model: z.literal(""), credential_id: z.literal("").nullable() }).strict(),
+    ]).nullish(),
     sticky: z.boolean().optional(),
     min_confidence: z.number().min(0).max(1).optional(),
     fallback_agent_id: uuid.nullable().optional(),
@@ -350,6 +353,7 @@ const schemas: Record<string, ZodTypeAny> = {
   nullableUuid: uuid.nullable(),
   nullableString: text.nullable(),
   nullableNumber: z.number().finite().nullable(),
+  monthlyLimitBrl: z.number().positive().max(1_000_000_000).refine((n) => Number(n.toFixed(2)) === n).nullable(),
   audioPricing: z
     .discriminatedUnion("unit", [
       z
