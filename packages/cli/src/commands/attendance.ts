@@ -69,6 +69,8 @@ export interface OperationOptions {
   /** Validação própria do JSON; sem ela, vale a de CAS (`expected_version` e afins). */
   validate?: (input: Input) => void;
   maxBytes?: number;
+  /** Formatação opcional para o terminal. O JSON preserva o retorno do SDK. */
+  printHuman?: (result: unknown) => void;
   /** Operação sem volta: pede `--yes` (ou "sim" no terminal) com este aviso. */
   confirm?: string;
 }
@@ -119,7 +121,9 @@ export function operation(
     if (options.confirm)
       await confirmDestructive(options.confirm, opts.yes as boolean | undefined);
     const id = signature.includes("<id>") ? String(args[0]) : undefined;
-    display(await run(client, id, data), format);
+    const result = await run(client, id, data);
+    if (format === "human" && options.printHuman) options.printHuman(result);
+    else display(result, format);
   });
   return cmd;
 }
