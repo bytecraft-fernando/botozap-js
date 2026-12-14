@@ -1012,6 +1012,31 @@ describe("MCP — output schemas e structured content", () => {
     expect((conversa.structuredContent as { data: { last_message: { revoked_at: unknown } } }).data.last_message.revoked_at).toBe("2026-08-25T12:02:00+00:00");
   });
 
+  it("lista, consulta e atualização explicam e repassam o motivo da pausa, inclusive valor novo", async () => {
+    const rows = ["app_echo", "panel", "handoff", null, "valor_novo"].map((agent_paused_reason) => ({
+      ...conversation, channel: "instagram", agent_paused_at: conversation.created_at, agent_paused_reason,
+    }));
+    const client = await connect(async (input, init) => {
+      if (String(input).endsWith("/conversations")) return jsonResponse(200, { data: rows, paging: cursorPagingFixture });
+      return jsonResponse(200, { data: init?.method === "PATCH" ? rows[2] : rows[4] });
+    });
+    const { tools } = await client.listTools();
+    for (const [name, args, data] of [
+      ["list_conversations", {}, rows],
+      ["get_conversation", { id: CONVERSATION_ID }, rows[4]],
+      ["update_conversation", { id: CONVERSATION_ID, status: "active" }, rows[2]],
+    ] as const) {
+      const tool = tools.find((item) => item.name === name)!;
+      for (const term of ["agent_paused_reason", "app_echo", "WhatsApp Business", "Instagram", "panel", "tentada", "handoff", "equipe", "desconhecido como null"]) {
+        expect(tool.description, name).toContain(term);
+      }
+      const result = await client.callTool({ name, arguments: args });
+      expect(result.isError, name).toBeFalsy();
+      expect(result.structuredContent, name).toMatchObject({ data });
+      expect(JSON.parse(textOf(result))).toEqual(result.structuredContent);
+    }
+  });
+
   it("get_conversation valida entry_point, referral e janela do Free Entry Point", async () => {
     const client = await connect();
     const result = await client.callTool({
