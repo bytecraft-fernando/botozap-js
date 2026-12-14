@@ -59,8 +59,9 @@ function structuredToolResult(
 }
 
 /** Imagem PNG acompanhada de saída estruturada validada e fallback textual. */
-export function imageToolResult(data: Record<string, unknown>, image: ArrayBuffer): StructuredToolResult {
-  return { ...structuredToolResult(data, data), content: [{ type: "image", mimeType: "image/png", data: Buffer.from(image).toString("base64") }] };
+export function imageToolResult(data: Record<string, unknown>, image: ArrayBuffer | string): StructuredToolResult {
+  const base64 = typeof image === "string" ? image : Buffer.from(image).toString("base64");
+  return { ...structuredToolResult(data, data), content: [{ type: "image", mimeType: "image/png", data: base64 }] };
 }
 
 /** Resultado compatível de uma operação que concluiu sem corpo HTTP. */
