@@ -30,7 +30,13 @@ export async function readInput(
   const raw = await readFile(path, "utf8");
   if (Buffer.byteLength(raw) > maxBytes)
     throw new Error(`JSON excede ${maxBytes} bytes.`);
-  const value: unknown = JSON.parse(raw);
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    // A mensagem do parser pode incluir dados pessoais do arquivo.
+    throw new Error("O arquivo de entrada contém JSON inválido.");
+  }
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new Error("O arquivo deve conter um objeto JSON.");
   return value as Input;

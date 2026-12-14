@@ -3,8 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { registerAi } from "../src/commands/ai.js";
-import { run } from "./helpers.js";
+import { fileURLToPath } from "node:url";
+import { run, spawnNode } from "./helpers.js";
 
+const entry = fileURLToPath(new URL("../dist/index.js", import.meta.url));
 const fetch = vi.fn();
 const id = "11111111-1111-4111-8111-111111111111";
 const topup = { id, status: "open", amount_cents: 5000, expires_at: "2026-01-02T00:00:00Z" };
@@ -56,6 +58,25 @@ it("mostra valor e validade na lista e o copia e cola sem base64 no terminal", a
   const created = await call("create-topup", { pack: "50" }, "human");
   expect(created.stdout).toContain(pix.payload);
   expect(created.stdout).not.toContain(pix.encoded_image);
+});
+
+it.each(["human", "json"])("oculta o conteúdo de JSON inválido em %s no binário", async (format) => {
+  const file = join(directory, "pedido.json");
+  const email = "teste@example.invalid";
+  const document = "DOC-FICTICIO";
+  await writeFile(file, `{"pack":"20","cpf_cnpj":"${document}","email":${email}}`);
+  const result = await spawnNode(entry, [
+    "ai", "credit", "create-topup", "--input-file", file, "-o", format,
+    "--api-key", "bz_live_fake", "--api-url", "http://127.0.0.1:1/v1",
+  ], { env: { HOME: directory, NO_COLOR: "1" } });
+  expect(result.status).toBe(1);
+  expect(result.stdout).toBe("");
+  const message = "O arquivo de entrada contém JSON inválido.";
+  if (format === "json")
+    expect(JSON.parse(result.stderr)).toEqual({ error: { code: "error", message, status: 0 } });
+  else expect(result.stderr.trim()).toBe(`Erro: ${message}`);
+  expect(result.stderr).not.toContain(email);
+  expect(result.stderr).not.toContain(document);
 });
 
 it("exige pack e não ecoa dados de quem paga ao falhar", async () => {
