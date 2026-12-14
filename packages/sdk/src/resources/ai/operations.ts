@@ -14,9 +14,11 @@ export interface AiOperation {
   fields: Record<string, AiField>;
 }
 const knowledgeSearchErrors =
-  "Em 422, aguarde a reposição do saldo (insufficient_credit) ou o aumento do limite mensal do Cliente (budget_exceeded, inclusive com chave própria). Em 503 embedding_unavailable ou unavailable, tente de novo em alguns minutos.";
+  "Em 422, siga o código. Para insufficient_credit, adicione saldo de IA no BotoZap. Para budget_exceeded, peça ao Administrador que aumente o limite mensal do Cliente, inclusive com chave própria. " +
+  "Na chave própria do Cliente, revalide a chave em embedding_key_rejected ou reponha o crédito na OpenAI em embedding_quota_exhausted. Em invalid, corrija a entrada. " +
+  "Em 503 embedding_unavailable ou unavailable, tente de novo em alguns minutos.";
 const knowledgeSourceErrors =
-  "Se status for failed, consulte last_error. Use reindex após a reposição do saldo (insufficient_credit) ou o aumento do limite mensal do Cliente (budget_exceeded).";
+  "Após a reposição do saldo (insufficient_credit) ou o aumento do limite mensal do Cliente (budget_exceeded), aguarde as tentativas da fila e releia a fonte. Use reindex só se status continuar failed e last_error ainda indicar a mesma recusa.";
 
 /** Explicit public routes, checked against the API candidate. */
 export const AI_OPERATIONS: readonly AiOperation[] = [

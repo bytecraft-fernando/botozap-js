@@ -61,6 +61,20 @@ it("discovers every explicit AI operation and no discarded managed tools", async
     ai.find((t) => t.name === "ai_notices_test")!.inputSchema.properties,
   ).toHaveProperty("confirm_send");
 });
+it("listTools distingue recusas da busca e explica last_error nas fontes", async () => {
+  const { client } = await connect();
+  const descriptions = new Map((await client.listTools()).tools.map((tool) => [tool.name, tool.description]));
+  for (const action of ["search", "search_diagnostics", "get", "list"]) {
+    const name = `ai_knowledge_${action}`;
+    const expected = action === "get" || action === "list"
+      ? ["last_error"]
+      : ["embedding_quota_exhausted", "embedding_key_rejected", "invalid", "embedding_unavailable", "unavailable"];
+    // Procura palavras inteiras para que embedding_unavailable não cubra unavailable.
+    expect(descriptions.get(name)?.split(/\W+/), name).toEqual(
+      expect.arrayContaining(["insufficient_credit", "budget_exceeded", ...expected]),
+    );
+  }
+});
 it.each([
   [422, "insufficient_credit", "O saldo de IA acabou."],
   [422, "budget_exceeded", "O limite mensal de gasto de IA deste Cliente foi atingido."],
