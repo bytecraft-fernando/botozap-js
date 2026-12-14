@@ -435,7 +435,11 @@ export class AiKnowledgeResource {
   chunks(input: AiScope & { id: string }): Promise<AiKnowledgeChunk[]> {
     return request(this.client, AI_OPERATIONS[29]!, input);
   }
-  /** Busca somente nas fontes permitidas; pode chamar embeddings BYOK. */
+  /**
+   * Busca nas fontes permitidas com saldo de IA ou chave própria.
+   * Em 422 `insufficient_credit` ou `budget_exceeded`, corrija o saldo ou o
+   * limite antes de repetir. Em 503 `embedding_unavailable`, aguarde alguns minutos.
+   */
   search(
     input: AiScope & {
       source_ids: string[];
@@ -446,7 +450,7 @@ export class AiKnowledgeResource {
   ): Promise<AiKnowledgeHit[]> {
     return request(this.client, AI_OPERATIONS[30]!, input);
   }
-  /** Mesma busca de `search` com motivo, melhor trecho abaixo do limiar e estado das fontes. */
+  /** Mesmos erros de {@link search}. Inclui motivo, melhor trecho abaixo do limiar e estado das fontes. */
   searchDiagnostics(
     input: AiScope & {
       source_ids: string[];

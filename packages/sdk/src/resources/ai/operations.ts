@@ -13,6 +13,11 @@ export interface AiOperation {
   description: string;
   fields: Record<string, AiField>;
 }
+const knowledgeSearchErrors =
+  "Em 422, aguarde a reposição do saldo (insufficient_credit) ou o aumento do limite mensal do Cliente (budget_exceeded, inclusive com chave própria). Em 503 embedding_unavailable ou unavailable, tente de novo em alguns minutos.";
+const knowledgeSourceErrors =
+  "Se status for failed, consulte last_error. Use reindex após a reposição do saldo (insufficient_credit) ou o aumento do limite mensal do Cliente (budget_exceeded).";
+
 /** Explicit public routes, checked against the API candidate. */
 export const AI_OPERATIONS: readonly AiOperation[] = [
   {
@@ -589,7 +594,7 @@ export const AI_OPERATIONS: readonly AiOperation[] = [
     method: "GET",
     path: "/ai/knowledge",
     shape: "item",
-    description: "",
+    description: `Lista as fontes de conhecimento. ${knowledgeSourceErrors}`,
     fields: {
       customer_id: {
         type: "uuid",
@@ -603,7 +608,7 @@ export const AI_OPERATIONS: readonly AiOperation[] = [
     method: "GET",
     path: "/ai/knowledge/:id",
     shape: "item",
-    description: "",
+    description: `Lê a fonte de conhecimento e suas versões. ${knowledgeSourceErrors}`,
     fields: {
       customer_id: {
         type: "uuid",
@@ -745,7 +750,7 @@ export const AI_OPERATIONS: readonly AiOperation[] = [
     shape: "item",
     scope: "agents:read",
     description:
-      "Busca somente nas fontes permitidas; pode chamar embeddings BYOK.",
+      `Busca somente nas fontes permitidas. Pode gerar embeddings com saldo de IA ou chave própria. ${knowledgeSearchErrors}`,
     fields: {
       customer_id: {
         type: "uuid",
@@ -3116,7 +3121,7 @@ export const AI_OPERATIONS: readonly AiOperation[] = [
     shape: "item",
     scope: "agents:read",
     description:
-      "Mesma busca de search mais diagnóstico: motivo, melhor trecho abaixo do limiar e estado das fontes. Pode chamar embeddings BYOK.",
+      `Busca com diagnóstico do motivo, melhor trecho abaixo do limiar e estado das fontes. Pode gerar embeddings com saldo de IA ou chave própria. ${knowledgeSearchErrors}`,
     fields: {
       customer_id: {
         type: "uuid",
