@@ -1030,6 +1030,11 @@ describe("MCP — output schemas e structured content", () => {
       for (const term of ["agent_paused_reason", "app_echo", "WhatsApp Business", "Instagram", "panel", "tentada", "handoff", "equipe", "desconhecido como null"]) {
         expect(tool.description, name).toContain(term);
       }
+      const path = name === "list_conversations" ? "properties.data.items" : "properties.data";
+      expect(tool.outputSchema, name).toHaveProperty(`${path}.properties.agent_paused_reason.anyOf`, [
+        { anyOf: [{ type: "string", enum: ["app_echo", "panel", "handoff"] }, { type: "string" }] },
+        { type: "null" },
+      ]);
       const result = await client.callTool({ name, arguments: args });
       expect(result.isError, name).toBeFalsy();
       expect(result.structuredContent, name).toMatchObject({ data });
