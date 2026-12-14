@@ -180,8 +180,8 @@ classify([
  * replays the stored result). Every other write is non-idempotent.
  */
 const IDEMPOTENT_WRITES = new Set<string>([
-  // Mesmo pacote em até 30 minutos reutiliza o Pix. Conferir só credita o pagamento uma vez.
-  "credit.createTopup", "credit.checkTopup",
+  // Conferir só credita o pagamento uma vez. Criar após o pagamento pode gerar outra cobrança.
+  "credit.checkTopup",
   "agents.saveDraft", "agents.operation", "agents.archive",
   "credentials.update", "credentials.remove",
   "providers.saveBinding", "providers.removeBinding",

@@ -140,7 +140,13 @@ export class AiCreditResource {
     return this.call("listTopups");
   }
 
-  /** Mesmo pacote em até 30 minutos reutiliza o Pix. Sem repetição automática. */
+  /**
+   * Sem repetição automática. Só reaproveita uma recarga da mesma Conta e valor
+   * criada há menos de 30 minutos e ainda em preparação, envio, pendente ou
+   * com resultado incerto. Após o pagamento, repetir pode gerar outra cobrança.
+   * Em 429, 502 ou queda de rede, consulte getTopup pelo ID, listTopups ou
+   * entries antes de criar de novo. Em 429, respeite o Retry-After.
+   */
   createTopup(input: AiCreditTopupInput): Promise<AiCreditTopupPix> {
     return this.call("createTopup", input);
   }

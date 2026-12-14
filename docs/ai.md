@@ -45,9 +45,13 @@ const saidas = await credit.entries({ month: "2026-01", type: "out" });
 const abertos = await credit.listTopups();
 ```
 
-As cinco operações de recarga exigem chave live. A API recusa OAuth com
-`403 forbidden_oauth_action` e sandbox com `403 sandbox_forbidden`. Para esperar
-o pagamento, use `getTopup`, que funciona em qualquer plano e traz `balance_brl`
+As cinco operações de recarga exigem chave live. A API recusa sandbox com
+`403 sandbox_forbidden`. No OAuth, verifica primeiro o escopo de cobrança.
+Se faltar `billing:read` ou `billing:write`, conforme a operação, responde
+`403 forbidden_scope`. Mesmo com o escopo, a política de acesso recusa a
+ação com `403 forbidden_oauth_action`.
+
+Para esperar o pagamento, use `getTopup`, que funciona em qualquer plano e traz `balance_brl`
 nulo até a confirmação. As outras quatro operações exigem IA no plano
 (`403 plan_restricted`). Um ID de outra Conta recebe `404 not_found`.
 
@@ -67,9 +71,15 @@ Só na primeira cobrança, informe também `cpf_cnpj` (até 32 caracteres) e
 conferidos nessa etapa (`422 invalid_document` ou `invalid_email`). Não registre
 esses dados em logs. Proteja os arquivos de entrada da CLI e o Pix recebido.
 
-Um novo pedido do mesmo pacote em até 30 minutos reutiliza o Pix. Se o Asaas
-já recebeu o pagamento, o pedido pode voltar com `pix: null`. A lista traz
-apenas os Pix ainda pagáveis, do mais novo ao mais antigo. `getTopupPix`
+**Repetir o pedido pode gerar outra cobrança**, mesmo em poucos minutos.
+A API só reaproveita uma recarga da mesma Conta e valor criada há menos de
+30 minutos, ainda em preparação (`preparing`), envio (`submitting`), pendente
+(`pending`) ou com resultado incerto (`uncertain`). Esses estados são internos.
+Se a recarga já consta como paga, o próximo pedido pode criar outro Pix. Se
+o Asaas já recebeu o pagamento e a API ainda encontrou a recarga aberta, o
+pedido pode voltar com `pix: null`.
+
+A lista traz apenas os Pix ainda pagáveis, do mais novo ao mais antigo. `getTopupPix`
 mostra o código de novo enquanto aberto. O MCP entrega `pix.payload` no texto
 e no JSON estruturado e o QR em um bloco de imagem PNG. O SDK e a CLI com
 `-o json` trazem o PNG em base64 em `pix.encoded_image`. `checkTopup` consulta o
@@ -77,11 +87,13 @@ Asaas e credita o Pix recebido. O SDK usa o ID no caminho e envia o POST sem cor
 
 Cada Conta pode pedir até cinco recargas em dez minutos. Mostrar o código de
 novo e conferir o pagamento dividem outro limite de cinco consultas em dez
-minutos. O SDK faz uma tentativa por chamada. Em `429 rate_limited`, aguarde os
-segundos de `erro.headers?.["retry-after"]` antes de repetir. Em
-`502 provider_error` na criação, repita o mesmo pacote dentro da janela de
-30 minutos para evitar outra cobrança. Fora dela, consulte as recargas antes
-de fazer outro pedido.
+minutos. O SDK faz uma tentativa por chamada. Em `429 rate_limited`, respeite
+os segundos de `erro.headers?.["retry-after"]`. A espera não reinicia os 30
+minutos. Em `502 provider_error`, o Pix pode já ter sido criado. Se houver
+dúvida após um 429, um 502 ou uma queda de rede, consulte a recarga pelo ID
+com `getTopup`, a lista de abertas com `listTopups` ou o extrato com `entries`
+antes de criar de novo. A ausência na lista de abertas também pode significar
+que a recarga foi paga.
 
 ## Criar, conferir e publicar um agente
 

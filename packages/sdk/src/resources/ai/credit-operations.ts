@@ -34,7 +34,7 @@ export const CREDIT_OPERATIONS = [
       cpf_cnpj: { type: "payerDocument", optional: true },
       email: { type: "payerEmail", optional: true },
     },
-    description: "Cria uma cobrança Pix de R$ 20, 50 ou 100 sem movimentar dinheiro. Não é destrutiva. O mesmo pacote em até 30 minutos devolve o mesmo Pix. CPF ou CNPJ e e-mail de quem paga só valem na primeira cobrança, para cadastro no Asaas. Até 5 pedidos em 10 minutos por Conta.",
+    description: "Cria uma cobrança Pix de R$ 20, 50 ou 100 sem movimentar dinheiro. Não é destrutiva. Só reaproveita a recarga da mesma Conta e valor criada há menos de 30 minutos e ainda em preparação, envio, pendente ou com resultado incerto. Se já estiver paga, repetir pode gerar outra cobrança. Em 429, 502 ou queda de rede, consulte a recarga pelo ID, a lista de abertas ou o extrato antes de pedir de novo. CPF ou CNPJ e e-mail de quem paga só valem na primeira cobrança, para cadastro no Asaas. Até 5 pedidos em 10 minutos por Conta.",
   },
   {
     group: "credit", name: "getTopup", method: "GET", path: `${topups}/:id`, shape: "item",

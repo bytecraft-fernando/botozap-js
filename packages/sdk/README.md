@@ -975,7 +975,11 @@ Use `client.ai.credit.get()` para o saldo e
 `listTopups`, `getTopup` e `getTopupPix` exigem `billing:read`.
 `createTopup({ pack: "20" })` gera uma cobrança Pix e `checkTopup({ id })`
 confere o pagamento, ambos com `billing:write`. Recargas exigem chave live.
-O mesmo pacote em até 30 minutos reutiliza o Pix. Não há repetição automática.
+Só se reaproveita uma recarga da mesma Conta e valor criada há menos de
+30 minutos e ainda em preparação, envio, pendente ou com resultado incerto.
+Após o pagamento, repetir pode gerar outra cobrança. Em 429, 502 ou queda de
+rede, consulte a recarga pelo ID, a lista de abertas ou o extrato antes de
+criar de novo. O SDK faz uma tentativa por chamada.
 Em 429, aguarde o intervalo de `err.headers?.["retry-after"]`.
 
 [Contratos e exemplos IA](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/ai.md).

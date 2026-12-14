@@ -41,12 +41,14 @@ it("anuncia os escopos e os efeitos das sete ferramentas", async () => {
     const tool = tools.find((t) => t.name === "ai_credit_" + name)!;
     expect(tool.annotations).toEqual({
       readOnlyHint: scope.endsWith(":read"), destructiveHint: false,
-      idempotentHint: true, openWorldHint: external,
+      idempotentHint: name !== "create_topup", openWorldHint: external,
     });
     expect(MCP_TOOL_POLICIES[tool.name]).toMatchObject({ requiredScopes: [scope], sandbox: false });
     expect(tool.description).toContain(scope);
     if (name === "create_topup") {
-      expect(tool.description).toMatch(/cobrança Pix.*sem movimentar dinheiro.*30 minutos.*primeira cobrança/);
+      expect(tool.description).toMatch(/cobrança Pix.*sem movimentar dinheiro.*menos de 30 minutos/);
+      expect(tool.description).toMatch(/paga.*outra cobrança.*429.*502.*extrato/);
+      expect(tool.description).toContain("primeira cobrança");
       expect(tool.description).not.toContain("customer_id");
     }
   }

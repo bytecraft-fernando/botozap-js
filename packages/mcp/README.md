@@ -532,10 +532,15 @@ exemplo, `{"month":"2026-01","type":"out"}` para as saídas. Recargas exigem
 chave live. Com `billing:read`, use `ai_credit_list_topups`,
 `ai_credit_get_topup` e `ai_credit_get_topup_pix`. Com `billing:write`,
 `ai_credit_create_topup` gera uma cobrança Pix sem movimentar dinheiro e
-`ai_credit_check_topup` confere e credita o pagamento. O mesmo pacote em até
-30 minutos reutiliza o Pix. O copia e cola vem em `data.pix.payload` e o QR
+`ai_credit_check_topup` confere e credita o pagamento. O copia e cola vem em `data.pix.payload` e o QR
 em um bloco de imagem PNG. Os dados de quem paga só valem na primeira
 cobrança do Asaas.
+
+Só se reaproveita uma recarga da mesma Conta e valor criada há menos de
+30 minutos e ainda em preparação, envio, pendente ou com resultado incerto.
+Após o pagamento, repetir pode gerar outra cobrança. Em 429, 502 ou queda de
+rede, consulte a recarga pelo ID, a lista de abertas ou o extrato antes de
+criar de novo.
 
 `ai_agents_diagnostic` devolve o diagnóstico do agente, o mesmo do painel (só lê, sem custo). O catálogo de provedores é só `openai` e `anthropic`: as entradas `ai_*` aceitam só esses dois (outro provedor responde `provider_not_enabled`). [Contratos e exemplos IA](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/ai.md).
 

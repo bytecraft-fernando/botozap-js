@@ -582,6 +582,12 @@ e cola. Com `-o json`, vem também o QR em base64. Para consultar ou conferir,
 passe um arquivo com `{"id":"11111111-1111-4111-8111-111111111111"}` e substitua
 o exemplo pelo ID recebido.
 
+Só se reaproveita uma recarga da mesma Conta e valor criada há menos de
+30 minutos e ainda em preparação, envio, pendente ou com resultado incerto.
+Após o pagamento, repetir pode gerar outra cobrança. Em 429, 502 ou queda de
+rede, consulte a recarga pelo ID, a lista de abertas ou o extrato antes de
+criar de novo.
+
 [Contratos e exemplos IA](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/ai.md).
 
 ## Instagram — onda 2
