@@ -76,6 +76,40 @@ export interface CrmConversation {
   conversation_id: string;
   [key: string]: unknown;
 }
+/** Uma linha da importação: os campos de criar, com o contato pelo telefone ou pelo `contact_id`. */
+export type CrmImportRow<F extends CrmFields> = F &
+  ({ phone: string; contact_id?: never } | { contact_id: string; phone?: never });
+/** O corpo de `import`: até 500 linhas de um Cliente. */
+export interface CrmImport<F extends CrmFields> {
+  customer_id: string;
+  /**
+   * Campo personalizado que identifica cada registro: a linha com o mesmo valor, no mesmo
+   * contato, atualiza o registro em vez de criar outro ("123" e 123 são o mesmo valor).
+   */
+  key_field?: string;
+  /** Campos que ainda não existem, criados como Texto. Pede também contacts:write e a chave de produção. */
+  new_fields?: { key: string; label: string }[];
+  rows: CrmImportRow<F>[];
+}
+/** O que `import` fez, linha a linha (a linha conta a partir de 1, na ordem de `rows`). */
+export interface CrmImportResult {
+  created: number;
+  updated: number;
+  refused: {
+    line: number;
+    code:
+      | "invalid_row"
+      | "contact_not_found"
+      | "contact_ambiguous"
+      | "key_missing"
+      | "key_repeated"
+      | "duplicate_key"
+      | "invalid_record"
+      | (string & {});
+    message: string;
+  }[];
+  records: { line: number; id: string; outcome: "created" | "updated" | (string & {}) }[];
+}
 export class CrmResource<F extends CrmFields, R> {
   /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(
@@ -95,6 +129,14 @@ export class CrmResource<F extends CrmFields, R> {
   }
   create(input: F & { customer_id: string; contact_id: string }): Promise<R> {
     return this.client.requestItem("POST", this.path, { body: input });
+  }
+  /**
+   * Cria ou atualiza até 500 registros numa chamada (`POST /v1/{opportunities,demands}/import`),
+   * cada um ligado ao contato do Cliente achado pelo telefone ou pelo `contact_id`. A recusa vem
+   * por linha em `refused`, sem desfazer as outras; só o corpo inteiro inválido lança erro.
+   */
+  import(input: CrmImport<F>): Promise<CrmImportResult> {
+    return this.client.requestItem("POST", `${this.path}/import`, { body: input });
   }
   update(
     id: string,

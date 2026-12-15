@@ -256,7 +256,7 @@ export const offsetMetaSchema = z
   })
   .strip() satisfies z.ZodType<OffsetMeta>;
 
-function itemResultSchemaFor<Item extends z.ZodTypeAny>(itemSchema: Item) {
+export function itemResultSchemaFor<Item extends z.ZodTypeAny>(itemSchema: Item) {
   return z.object({ data: itemSchema }).strip();
 }
 

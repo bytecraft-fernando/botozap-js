@@ -17,6 +17,7 @@ import { registerCalendarTools } from "./tools/calendar.js";
 import { registerAiTools } from "./tools/ai.js";
 import { registerAgendaTools } from "./tools/agenda.js";
 import { registerAttendanceTools } from "./tools/attendance.js";
+import { registerCrmImportTools } from "./tools/crm-import.js";
 import { registerMessageTools } from "./tools/messages.js";
 import { registerConversationTools } from "./tools/conversations.js";
 import { registerContactTools } from "./tools/contacts.js";
@@ -184,6 +185,7 @@ export async function buildServer(
   permissionRefreshers.set(server, register.updateIdentity);
 
   registerAttendanceTools(register);
+  registerCrmImportTools(register);
   registerAgendaTools(register);
   registerAiTools(register);
   registerCalendarTools(register);

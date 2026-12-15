@@ -503,7 +503,8 @@ publicada é instalada de novo do registro, sem overrides, com um cliente MCP re
 ## Atendimento, CRM e Agenda
 
 O catálogo inclui respostas compartilhadas, notas/retornos/arquivo/adiamento,
-oportunidades/demandas com histórico e conversas, Radar, réguas e execuções,
+oportunidades/demandas com histórico, conversas e importação em lote
+(`import_opportunities`, `import_demands`, até 500 por chamada), Radar, réguas e execuções,
 Agenda completa e sincronização Google Calendar. Etapas, campos e atribuições
 a membros também podem ser descobertos e gerenciados. Cada operação tem schemas
 de entrada e saída estruturada, com campos de versão exigidos quando aplicável.

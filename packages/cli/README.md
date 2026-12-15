@@ -130,8 +130,8 @@ botozap saved-replies  list | get | create | update | delete
 botozap contacts       list | get | create | update | delete | consents | record-consent
 botozap contact-stages list | create | update | delete | reorder   (etapas do funil)
 botozap contact-fields list | create | update | delete             (campos personalizados)
-botozap opportunities  list | get | create | update | activities | conversations | link-conversation | unlink-conversation
-botozap demands        list | get | create | update | activities | conversations | link-conversation | unlink-conversation
+botozap opportunities  list | get | create | import | update | activities | conversations | link-conversation | unlink-conversation
+botozap demands        list | get | create | import | update | activities | conversations | link-conversation | unlink-conversation
 botozap radar          list | stage-rules | stage-rule      (pendências do CRM)
 botozap journeys       list | catalog | enable-model | get | create | update | delete | control | runs | enroll | get-run | control-run
 botozap appointments   list | get | create | update | delete | history | availability
@@ -570,8 +570,13 @@ O arquivo mantém listas, objetos, null e timestamps precisos sem escape de shel
 ```sh
 botozap saved-replies list --input-file filtros.json -o json
 botozap opportunities create --input-file oportunidade.json -o json
+botozap demands import --input-file planilha.json
 botozap appointments availability --input-file disponibilidade.json -o json
 ```
+
+`import` cria ou atualiza até 500 registros de um arquivo de até 1 MiB, com `customer_id`,
+`rows` e, se quiser, `key_field` e `new_fields`, como em `POST /v1/demands/import`. No terminal,
+diz quantos entraram e cada linha que ficou de fora, com o motivo.
 
 [Contratos e exemplos dos arquivos JSON](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/attendance-release.md).
 
