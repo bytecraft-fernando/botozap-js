@@ -187,6 +187,7 @@
         "AiKnowledgePreview",
         "AiKnowledgeSearchDiagnostics",
         "AiKnowledgeSource",
+        "AiLockableToolId",
         "AiMemory",
         "AiMemoryEntry",
         "AiMemoryEntryEvent",

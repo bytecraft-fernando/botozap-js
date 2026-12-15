@@ -156,6 +156,21 @@ const agentConfig = z
       .describe("Resposta em áudio no WhatsApp com uma voz da ElevenLabs do Cliente (#2101): when_audio quando a última mensagem do contato é áudio, always em toda resposta. voice_id vem de ai_voice_voices; voice_name é só para mostrar. Precisa da chave em ai_voice_save_key. Ligado sem voice_id, o rascunho salva, mas a publicação pede a voz. O que se copia (link, telefone, código) sai por escrito."),
     platform_skills: z.enum(["none", "all"]).optional(),
     memory_enabled: z.boolean().optional(),
+    tool_conditions: z
+      .array(
+        z
+          .object({
+            tool_id: z.enum(["crm.demands.read", "crm.opportunities.read"]),
+            field_key: z.string().regex(/^(?!__proto__$)[a-z0-9_]{1,40}$/),
+            equals: z.boolean(),
+          })
+          .strict(),
+      )
+      .max(30)
+      .optional()
+      .describe(
+        "Trava por campo do contato, só em crm.demands.read e crm.opportunities.read: a leitura só roda para o contato da conversa que tem, no campo Sim/Não field_key (list_contact_fields, type boolean), o valor equals; travas da mesma ferramenta valem juntas. Seguem a trava da leitura do mesmo tipo: crm.search, radar.read (sem kind, as duas), radar.propose_reactivation e crm.demands.write ou crm.opportunities.write com id (atualização); criar continua livre. Fora disso a chamada é recusada com contact_condition_unmet e nada é lido. Só o booleano cumpre (campo com texto não cumpre). As ferramentas do operador não têm trava, mas nem o agente nem o operador gravam ou propõem gravar em campo usado numa trava (condition_field_locked). Campo que não existe ou não é Sim/Não: condition_field_invalid.",
+      ),
     data_access: z
       .object({ other_contacts: z.boolean().optional() })
       .strict()
