@@ -73,7 +73,7 @@ export function registerAi(program: Command) {
   const root = program
     .command("ai")
     .description(
-      "Agentes, bibliotecas, operação e crédito de IA (agents:read/write e billing:read/write)",
+      "IA com chave própria ou no crédito. Agentes, bibliotecas, roteamento, operação e crédito de IA (agents:read/write e billing:read/write).",
     );
   operation(
     root,

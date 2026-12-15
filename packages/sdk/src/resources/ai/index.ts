@@ -854,7 +854,7 @@ export class AiRoutersResource {
   ): Promise<AiRouter> {
     return request(this.client, AI_OPERATIONS[70]!, input);
   }
-  /** Classifica com BYOK sem encaminhar nem enviar; preserve UUID da tentativa. */
+  /** Classifica sem encaminhar nem enviar. Preserve o UUID da tentativa. */
   test(
     input: AiScope & { id: string } & {
       text: string;
@@ -1050,7 +1050,7 @@ export class AiProposalsResource {
 export class AiUsageResource {
   /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
-  /** Medições e estimativas de consumo BYOK, sem cobrança ou crédito BotoZap. */
+  /** Medições e estimativas de consumo. Para o teto do Cliente, use budget. */
   get(
     input: AiScope & {
       from?: string;
@@ -1065,8 +1065,8 @@ export class AiUsageResource {
   budget(input: AiScope): Promise<AiBudget> {
     return request(this.client, AI_OPERATIONS[91]!, input);
   }
-  /** PATCH /ai/usage/budget */
-  saveBudget(input: AiBudgetInput): Promise<AiBudget> {
+  /** PATCH /ai/usage/budget. Para ler os gastos e as reservas, use budget. */
+  saveBudget(input: AiBudgetInput): Promise<Omit<AiBudget, "spent_brl" | "reserved_brl">> {
     return request(this.client, AI_OPERATIONS[92]!, input);
   }
   /** GET /ai/usage/rates */

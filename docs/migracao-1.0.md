@@ -1,11 +1,38 @@
 # Migração para a 1.0
 
 O que muda entre as versões `0.x` e a `1.0` de cada pacote, e o que fazer na sua integração.
-As mudanças que quebram saíram ainda na série `0.x`: no SDK 0.33.0, na CLI 0.28.0 e no MCP
-0.30.0. Quem já está nessas versões passa para a `1.0` trocando só a versão da dependência. A
-partir da `1.0`, vale a [política de compatibilidade](../COMPATIBILITY.md).
+Além das mudanças da série `0.x`, quem usa a IA no SDK precisa conferir os tipos
+do roteador e do teto mesmo se já usa a `1.0.0-rc.0`. A partir da `1.0.0` estável,
+vale a [política de compatibilidade](../COMPATIBILITY.md).
 
 ## SDK (`@botozap/sdk`)
+
+### Depois da 1.0.0-rc.0
+
+**A credencial do classificador pode ser nula.** Em `AiRouter`,
+`classifier.credential_id` passou de `string` para `string | null`. Na Conta
+marcada no crédito, o classificador pode vir com `model: ""` e sem credencial
+própria. Confira o valor antes de usá-lo como string.
+
+```ts
+const id = roteador.classifier.credential_id;
+if (id !== null) await boto.ai.credentials.get({ customer_id, id });
+```
+
+Em `AiRouterConfig`, `classifier` passou a ser opcional e aceita `null` e a forma
+vazia. Na Conta no crédito, omitir na atualização mantém o gravado se o provedor
+ainda estiver no catálogo. Se foi descontinuado, a API limpa o modelo e a credencial
+(`model: ""` e `credential_id: null`). Sem a marca, envie o classificador completo.
+
+**O teto em reais e os totais do mês.** Em `AiBudgetInput`, `monthly_limit_usd`
+continua obrigatório mesmo em `off`. Para mudar só o teto em reais, reenvie o valor
+em dólar e a revisão lidos em `budget` (GET). Enviar `monthly_limit_usd: null` apaga
+o teto em dólar. Omitir `monthly_limit_brl` preserva o teto em reais. Se você tipava a resposta
+de `saveBudget` como `AiBudget`, use `AiOutput<"usage", "saveBudget">` ou deixe o
+TypeScript inferir. Só `budget` devolve o `AiBudget` com `spent_brl` e `reserved_brl`.
+Veja os [exemplos de IA](./ai.md#roteador-na-conta-no-crédito).
+
+### Na 0.33.0
 
 Tudo abaixo sai junto, na `0.33.0`: quem vem da `0.31.0` (a última publicada antes) ou da
 `0.32.0` encontra as mesmas mudanças. Quem segue o contrato da política (ramifica pelo `code`, usa os

@@ -246,6 +246,24 @@ Arquivar com volta não pede: `ai agents archive` desarquiva com o mesmo comando
 Desfazer vínculo (`unlink-conversation`) e desbloquear (`numbers blocked unblock`)
 também não pedem.
 
+### Motivo da pausa da IA
+
+```bash
+botozap conversations list
+botozap conversations get 00000000-0000-4000-8000-000000000001
+```
+
+Na lista, a coluna **IA PAUSADA DESDE** mostra a data e o motivo da pausa.
+Em `get` e `update`, o motivo aparece junto de `agent_paused_at`.
+Com `-o json`, a CLI preserva o código original em `agent_paused_reason`.
+
+- `app_echo` indica que alguém respondeu pelo app do WhatsApp Business
+  (`channel=whatsapp`) ou direto pelo Instagram (`channel=instagram`).
+- `panel` indica envio ou tentativa pelo painel ou pela API, ou pausa manual da IA.
+- `handoff` indica que a IA passou a conversa para a equipe.
+- `null` indica conversa sem pausa ou pausa antiga sem motivo gravado.
+  A CLI omite o motivo no texto nesse caso e quando o código é desconhecido.
+
 ### Exemplos
 
 ```bash
@@ -587,6 +605,20 @@ Só se reaproveita uma recarga da mesma Conta e valor criada há menos de
 Após o pagamento, repetir pode gerar outra cobrança. Em 429, 502 ou queda de
 rede, consulte a recarga pelo ID, a lista de abertas ou o extrato antes de
 criar de novo.
+
+Na Conta marcada no crédito, `ai routers create` e `ai routers update` aceitam
+`config` sem `classifier`. Na atualização, omitir mantém o gravado se o provedor
+ainda estiver no catálogo. Se foi descontinuado, a API limpa o modelo e a credencial.
+Sem a marca, envie o classificador completo. A leitura pode trazer
+`classifier.credential_id` nulo.
+
+Só a Conta no crédito aceita `monthly_limit_brl` em `ai usage save-budget`.
+O campo `monthly_limit_usd` é obrigatório mesmo em `off`. Para manter o teto
+em dólar ao gravar o de reais, reenvie o valor do GET. Enviar
+`monthly_limit_usd: null` apaga o teto em dólar.
+Para ler o teto, os gastos e as reservas, salve
+`{"customer_id":"11111111-1111-4111-8111-111111111111"}` como `cliente.json` e rode
+`botozap ai usage budget --input-file cliente.json -o json`.
 
 [Contratos e exemplos IA](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/ai.md).
 

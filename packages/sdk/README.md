@@ -474,11 +474,10 @@ resolve: escolha um post. Em `createCommentRule` e `updateCommentRule` com
 recusa está na
 [Referência da API](https://botozap.com.br/docs/referencia#recurso-fora-do-plano).
 O catálogo de IA tem só `openai` e `anthropic`
-(`AI_CREDENTIAL_PROVIDERS`, tipo `AiEnabledProvider`): as entradas (credencial,
-vínculo, modelos, tarifa, agente) só aceitam esses dois; qualquer outro provedor
-responde `422 provider_not_enabled`, também ao reativar a credencial (`update` com
-`active: true`), trocar a chave, `revalidate`, vincular o provedor e salvar agente
-com provedor descontinuado. `ai.providers.get()` lista só os dois provedores; as
+(`AI_CREDENTIAL_PROVIDERS`, tipo `AiEnabledProvider`). Com provedor descontinuado,
+a API responde `422 provider_not_enabled` ao criar uma credencial, gravar um vínculo
+ou salvar o rascunho de um agente. No classificador do roteador, a recusa é
+`422 invalid`. `ai.providers.get()` lista só os dois provedores. As
 leituras de credenciais, vínculos e agentes antigos podem trazer, desativados, os
 provedores descontinuados (`AiProvider` mantém os seis).
 
@@ -598,6 +597,31 @@ As Palavras de saída e de volta e os textos de confirmação são do Cliente
 `opt_out_confirmation` e `opt_in_confirmation`; não existe lista padrão). Num
 template, `templates.update(id, { opt_out_buttons })` (ou `opt_out_buttons` em
 `templates.create`) marca os botões de resposta rápida que são de saída.
+
+### Por que a IA pausou na conversa?
+
+Cada conversa de `conversations.list`, `get` e `update` traz `agent_paused_at`
+(início da pausa em ISO 8601 ou `null`) e `agent_paused_reason`. Use a data
+para saber se a IA está pausada. Uma pausa antiga pode não ter motivo gravado.
+
+```ts
+const conversa = await boto.conversations.get("00000000-0000-4000-8000-000000000001");
+if (conversa.agent_paused_at) {
+  console.log("IA pausada desde", conversa.agent_paused_at);
+  if (conversa.agent_paused_reason === "handoff") {
+    console.log("A IA passou a conversa para a equipe.");
+  }
+}
+```
+
+| `agent_paused_reason` | O que aconteceu |
+| --- | --- |
+| `app_echo` | Alguém respondeu fora do BotoZap, pelo app do WhatsApp Business (`channel: "whatsapp"`) ou direto pelo Instagram (`channel: "instagram"`). |
+| `panel` | Uma mensagem foi enviada ou tentada pelo painel ou pela API, ou alguém pausou a IA. |
+| `handoff` | A IA passou a conversa para a equipe. |
+| `null` | A conversa não está pausada ou a pausa não tem motivo gravado. |
+
+O SDK repassa o valor da API. Trate qualquer código desconhecido como `null`.
 
 ### Responder citando, voz e "digitando…"
 
@@ -981,6 +1005,22 @@ Após o pagamento, repetir pode gerar outra cobrança. Em 429, 502 ou queda de
 rede, consulte a recarga pelo ID, a lista de abertas ou o extrato antes de
 criar de novo. O SDK faz uma tentativa por chamada.
 Em 429, aguarde o intervalo de `err.headers?.["retry-after"]`.
+
+Em `client.ai.routers.create` e `update`, `config.classifier` é opcional na Conta
+marcada no crédito. Ao atualizar, omitir mantém o gravado se o provedor ainda
+estiver no catálogo. Se foi descontinuado, a API limpa o modelo e a credencial.
+Sem a marca, envie o classificador completo. Na leitura, trate
+`classifier.credential_id` como `string | null`.
+
+Só a Conta no crédito aceita `monthly_limit_brl` em `saveBudget`.
+O campo `monthly_limit_usd` é obrigatório mesmo em `off`. Para manter o teto
+em dólar ao gravar o de reais, reenvie o valor do GET. Enviar
+`monthly_limit_usd: null` apaga o teto em dólar.
+
+```ts
+const cliente = { customer_id: "11111111-1111-4111-8111-111111111111" };
+const { monthly_limit_brl, spent_brl, reserved_brl } = await client.ai.usage.budget(cliente);
+```
 
 [Contratos e exemplos IA](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/ai.md).
 

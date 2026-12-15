@@ -12,8 +12,7 @@ import { emptyOperationResult } from "../register.js";
 const uuid = z.string().uuid(),
   revision = z.string().regex(/^\d+$/),
   text = z.string(),
-  // Catálogo de IA: só openai e anthropic. Provedor descontinuado nas entradas
-  // responde 422 provider_not_enabled na API; aqui a entrada já o recusa.
+  // O MCP recusa provedores fora do catálogo antes de chamar a API.
   provider = z.enum(AI_CREDENTIAL_PROVIDERS),
   purpose = z.enum(AI_PURPOSES),
   binding = z
@@ -230,7 +229,10 @@ const routerConfig = z
   .object({
     name: text.min(1).max(80),
     channel_account_id: uuid,
-    classifier: binding,
+    classifier: z.union([
+      binding.extend({ model: text.trim().min(1).max(200) }),
+      z.object({ provider, model: z.literal(""), credential_id: z.literal("").nullable() }).strict(),
+    ]).nullish(),
     sticky: z.boolean().optional(),
     min_confidence: z.number().min(0).max(1).optional(),
     fallback_agent_id: uuid.nullable().optional(),
@@ -352,6 +354,7 @@ const schemas: Record<string, ZodTypeAny> = {
   nullableUuid: uuid.nullable(),
   nullableString: text.nullable(),
   nullableNumber: z.number().finite().nullable(),
+  monthlyLimitBrl: z.number().positive().max(1_000_000_000).refine((n) => Number(n.toFixed(2)) === n).nullable(),
   audioPricing: z
     .discriminatedUnion("unit", [
       z

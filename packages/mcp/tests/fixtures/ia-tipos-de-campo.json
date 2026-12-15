@@ -857,6 +857,7 @@
     "customer_id": "uuid",
     "expected_revision": "number",
     "mode": "off|warn|block",
+    "monthly_limit_brl": "monthlyLimitBrl",
     "monthly_limit_usd": "nullableNumber"
   },
   "usage.saveRate": {

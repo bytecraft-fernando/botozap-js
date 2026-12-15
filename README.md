@@ -93,9 +93,11 @@ com o `gate:superficie`, que confere essa superfície contra a base de
 `scripts/superficie/`: nada sai nem muda, inclusive a forma dos tipos do SDK e os
 valores que cada flag aceita. Nas quatro rodadas do CI medidas em dezembro de 2026, ele
 levou de 3,9 a 7,4 s por perna. O que entra vai para a base com
-`node scripts/superficie-publica.mjs --acrescentar`. O `--regerar` é só para quebra de
-propósito, nos casos do cabeçalho do script, e pede `--motivo`, que fica em
-`scripts/superficie/regeneracoes.md`.
+`node scripts/superficie-publica.mjs --acrescentar`. Entre candidatas da 1.0,
+documente uma quebra deliberada no guia de migração e no changeset e registre-a
+com `node scripts/superficie-publica.mjs --regerar --motivo "…"`. O motivo e as
+diferenças ficam em `scripts/superficie/regeneracoes.md`. A trava da série estável
+continua igual. A partir da 1.0.0, a regeneração só cabe numa nova major.
 
 ### Apps MCP contra uma API local
 
