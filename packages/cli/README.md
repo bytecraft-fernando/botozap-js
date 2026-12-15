@@ -620,6 +620,15 @@ Para ler o teto, os gastos e as reservas, salve
 `{"customer_id":"11111111-1111-4111-8111-111111111111"}` como `cliente.json` e rode
 `botozap ai usage budget --input-file cliente.json -o json`.
 
+`botozap ai knowledge search` e `search-diagnostics` mostram HTTP 422, o código
+e a mensagem no stderr. Com `-o json`, leia `error.status`, `error.code` e
+`error.message`. Em `insufficient_credit`, adicione saldo. Em `budget_exceeded`,
+aumente o limite mensal do Cliente, inclusive com chave própria. Após corrigir
+uma falha de indexação por saldo ou limite, aguarde as tentativas da fila e
+releia a fonte com `get` ou `list` em `-o json`. Use `reindex` só se `status`
+continuar `failed` e `last_error` indicar a mesma recusa. Em `503 embedding_unavailable`
+ou `503 unavailable`, aguarde alguns minutos antes de repetir a busca.
+
 [Contratos e exemplos IA](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/ai.md).
 
 ## Instagram — onda 2

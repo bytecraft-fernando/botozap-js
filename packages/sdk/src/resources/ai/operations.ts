@@ -15,6 +15,13 @@ export interface AiOperation {
   description: string;
   fields: Record<string, AiField>;
 }
+const knowledgeSearchErrors =
+  "Em 422, siga o código. Para insufficient_credit, adicione saldo de IA no BotoZap. Para budget_exceeded, peça ao Administrador que aumente o limite mensal do Cliente, inclusive com chave própria. " +
+  "Na chave própria do Cliente, revalide a chave em embedding_key_rejected ou reponha o crédito na OpenAI em embedding_quota_exhausted. Em invalid, corrija a entrada. " +
+  "Em 503 embedding_unavailable ou unavailable, tente de novo em alguns minutos.";
+const knowledgeSourceErrors =
+  "Após a reposição do saldo (insufficient_credit) ou o aumento do limite mensal do Cliente (budget_exceeded), aguarde as tentativas da fila e releia a fonte. Use reindex só se status continuar failed e last_error ainda indicar a mesma recusa.";
+
 /** Explicit public routes, checked against the API candidate. */
 export const AI_OPERATIONS: readonly AiOperation[] = [
   {
@@ -591,7 +598,7 @@ export const AI_OPERATIONS: readonly AiOperation[] = [
     method: "GET",
     path: "/ai/knowledge",
     shape: "item",
-    description: "",
+    description: `Lista as fontes de conhecimento. ${knowledgeSourceErrors}`,
     fields: {
       customer_id: {
         type: "uuid",
@@ -605,7 +612,7 @@ export const AI_OPERATIONS: readonly AiOperation[] = [
     method: "GET",
     path: "/ai/knowledge/:id",
     shape: "item",
-    description: "",
+    description: `Lê a fonte de conhecimento e suas versões. ${knowledgeSourceErrors}`,
     fields: {
       customer_id: {
         type: "uuid",
@@ -747,7 +754,7 @@ export const AI_OPERATIONS: readonly AiOperation[] = [
     shape: "item",
     scope: "agents:read",
     description:
-      "Busca somente nas fontes permitidas; pode chamar embeddings BYOK.",
+      `Busca somente nas fontes permitidas. Pode gerar embeddings com saldo de IA ou chave própria. ${knowledgeSearchErrors}`,
     fields: {
       customer_id: {
         type: "uuid",
@@ -3124,7 +3131,7 @@ export const AI_OPERATIONS: readonly AiOperation[] = [
     shape: "item",
     scope: "agents:read",
     description:
-      "Mesma busca de search mais diagnóstico: motivo, melhor trecho abaixo do limiar e estado das fontes. Pode chamar embeddings BYOK.",
+      `Busca com diagnóstico do motivo, melhor trecho abaixo do limiar e estado das fontes. Pode gerar embeddings com saldo de IA ou chave própria. ${knowledgeSearchErrors}`,
     fields: {
       customer_id: {
         type: "uuid",

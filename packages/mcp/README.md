@@ -559,6 +559,16 @@ em dólar ao gravar o de reais, reenvie o valor do GET. Enviar
 Para ler `monthly_limit_brl`, `spent_brl` e `reserved_brl`, chame `ai_usage_budget`
 com `{"customer_id":"11111111-1111-4111-8111-111111111111"}`.
 
+`ai_knowledge_search` e `ai_knowledge_search_diagnostics` devolvem `isError: true`
+e `structuredContent.error` com status 422, código e mensagem da API em caso
+de saldo disponível insuficiente (`insufficient_credit`) ou quando a operação
+excederia o limite mensal do Cliente (`budget_exceeded`, inclusive com chave própria).
+Após corrigir a causa de uma falha de indexação, aguarde as tentativas da fila
+e releia a fonte com `ai_knowledge_get` ou `ai_knowledge_list`. Use
+`ai_knowledge_reindex` só se `status` continuar `failed` e `last_error` indicar
+a mesma recusa. Em `503 embedding_unavailable` ou `503 unavailable`, repita a
+busca após alguns minutos.
+
 [Contratos e exemplos IA](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/ai.md).
 
 As ferramentas `ai_*` vêm das operações de IA do SDK instalado que esta versão do

@@ -439,6 +439,7 @@ export type AiKnowledgeSource = {
   active: boolean;
   revision: string;
   status: "queued" | "indexing" | "ready" | "failed" | (string & {});
+  /** Após corrigir insufficient_credit ou budget_exceeded, só reindexe se a falha persistir após as tentativas da fila. */
   last_error: string | null;
   active_version_id: string | null;
   pending_version_id: string | null;

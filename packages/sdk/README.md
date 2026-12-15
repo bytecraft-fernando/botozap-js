@@ -1022,6 +1022,15 @@ const cliente = { customer_id: "11111111-1111-4111-8111-111111111111" };
 const { monthly_limit_brl, spent_brl, reserved_brl } = await client.ai.usage.budget(cliente);
 ```
 
+`client.ai.knowledge.search` e `searchDiagnostics` lançam `BotoZapError` com
+status 422 por saldo disponível insuficiente (`insufficient_credit`) ou porque
+a operação excederia o limite mensal do Cliente (`budget_exceeded`, inclusive
+com chave própria). Corrija antes de repetir. Em `503 embedding_unavailable`
+ou `503 unavailable`, aguarde alguns minutos. O SDK faz uma tentativa por chamada.
+Se a indexação falhar por saldo ou limite, aguarde as tentativas da fila após
+a correção. Releia a fonte com `get` ou `list` e chame `reindex` só se `status`
+continuar `failed` e `last_error` indicar a mesma recusa.
+
 [Contratos e exemplos IA](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/ai.md).
 
 Muitos métodos de `client.ai` declaram a entrada por extenso
