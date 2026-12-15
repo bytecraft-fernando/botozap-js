@@ -169,7 +169,7 @@ const agentConfig = z
       .max(30)
       .optional()
       .describe(
-        "Trava por campo do contato: a ferramenta tool_id só roda para o contato da conversa que tem, no campo Sim/Não field_key (list_contact_fields, type boolean), o valor equals; travas da mesma ferramenta valem juntas. Fora disso a chamada é recusada com contact_condition_unmet e nada é lido. O agente não grava em campo usado numa trava. Não vale para o operador. Campo que não existe ou não é Sim/Não: condition_field_invalid.",
+        "Trava por campo do contato: a ferramenta tool_id só roda para o contato da conversa que tem, no campo Sim/Não field_key (list_contact_fields, type boolean), o valor equals; travas da mesma ferramenta valem juntas. Fora disso a chamada é recusada com contact_condition_unmet e nada é lido. As ferramentas do operador não têm trava, mas nem o agente nem o operador gravam em campo usado numa trava (condition_field_locked). Campo que não existe ou não é Sim/Não: condition_field_invalid.",
       ),
     data_access: z
       .object({ other_contacts: z.boolean().optional() })

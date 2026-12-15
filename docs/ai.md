@@ -379,8 +379,8 @@ await bz.ai.agents.saveDraft({customer_id: customerId, id: agentId, name: 'Atend
 O campo tem de existir em `contactFields` com `type: "boolean"`; se não, o rascunho volta 422
 `condition_field_invalid`. Campo vazio ou apagado depois não cumpre a trava. O agente não grava em
 campo usado numa trava (`contacts.update` recusa com `condition_field_locked`): quem marca é a equipe,
-pelo painel, pela importação ou por `contacts.update` da API. A trava não vale para o operador. No
-MCP, a mesma chave em `ai_agents_save_draft`.
+pelo painel, pela importação ou por `contacts.update` da API. As ferramentas do operador não têm
+trava, mas ele também não grava nesses campos. No MCP, a mesma chave em `ai_agents_save_draft`.
 
 ## Documentos e pacotes de skill
 
