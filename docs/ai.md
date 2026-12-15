@@ -383,15 +383,15 @@ quando repetir.
 | 422 | `embedding_key_rejected` | Revalide a chave própria do Cliente em Configurações › Provedores e chaves. |
 | 422 | `embedding_quota_exhausted` | A chave própria do Cliente está sem cota. Adicione crédito na OpenAI ou troque a chave. |
 | 422 | `invalid` | Corrija os dados de entrada antes de repetir. |
-| 503 | `embedding_unavailable` | Tente de novo em alguns minutos. Na Conta que paga pelo saldo, a chave do BotoZap pode ter sido recusada ou ficado sem cota. |
-| 503 | `unavailable` | Tente de novo em alguns minutos. Na Conta que paga pelo saldo, pode faltar a chave no ambiente do BotoZap. |
+| 503 | `embedding_unavailable` | Tente de novo em alguns minutos. Na Conta no crédito, a chave do BotoZap pode ter sido recusada ou ficado sem cota. |
+| 503 | `unavailable` | Tente de novo em alguns minutos. Na Conta no crédito, pode faltar a chave no ambiente do BotoZap. |
 
-No modo de saldo, os dois 503 são problemas do BotoZap. Não há chave a trocar.
+Na Conta no crédito, os dois 503 são problemas do BotoZap. Não há chave a trocar.
 
 **Na indexação**, a fonte espera na fila sem consumir tentativas apenas com
 `awaiting_embedding_key` ou `embedding_key_rejected`. Nesses dois casos, o
 preparo volta sozinho quando a chave fica disponível e válida. A falta de cota
-na OpenAI (`embedding_quota_exhausted`) consome tentativas mesmo no modo de saldo.
+na OpenAI (`embedding_quota_exhausted`) consome tentativas mesmo na Conta no crédito.
 Se elas se esgotarem, a fonte pode continuar em falha após a reposição da cota.
 
 Em `insufficient_credit`, `budget_exceeded` ou `embedding_quota_exhausted`, a
