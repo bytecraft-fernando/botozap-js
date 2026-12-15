@@ -244,6 +244,24 @@ Arquivar com volta não pede: `ai agents archive` desarquiva com o mesmo comando
 Desfazer vínculo (`unlink-conversation`) e desbloquear (`numbers blocked unblock`)
 também não pedem.
 
+### Motivo da pausa da IA
+
+```bash
+botozap conversations list
+botozap conversations get 00000000-0000-4000-8000-000000000001
+```
+
+Na lista, a coluna **IA PAUSADA DESDE** mostra a data e o motivo da pausa.
+Em `get` e `update`, o motivo aparece junto de `agent_paused_at`.
+Com `-o json`, a CLI preserva o código original em `agent_paused_reason`.
+
+- `app_echo` indica que alguém respondeu pelo app do WhatsApp Business
+  (`channel=whatsapp`) ou direto pelo Instagram (`channel=instagram`).
+- `panel` indica envio ou tentativa pelo painel ou pela API, ou pausa manual da IA.
+- `handoff` indica que a IA passou a conversa para a equipe.
+- `null` indica conversa sem pausa ou pausa antiga sem motivo gravado.
+  A CLI omite o motivo no texto nesse caso e quando o código é desconhecido.
+
 ### Exemplos
 
 ```bash

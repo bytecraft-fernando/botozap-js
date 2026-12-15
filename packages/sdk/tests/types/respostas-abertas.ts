@@ -67,6 +67,21 @@ export const valoresNovos: [
   "valor_novo", "valor_novo", "valor_novo", "valor_novo", "valor_novo",
 ];
 
+export const motivosDaPausa: Conversation["agent_paused_reason"][] = [
+  "app_echo", "panel", "handoff", null, "valor_novo",
+];
+
+export async function motivosDasConversas(boto: BotoZap, id: string): Promise<(string | null)[]> {
+  const pagina = await boto.conversations.list();
+  const conversa = await boto.conversations.get(id);
+  const atualizada = await boto.conversations.update(id, { status: "active" });
+  return [
+    ...pagina.data.map((item) => item.agent_paused_reason),
+    conversa.agent_paused_reason,
+    atualizada.agent_paused_reason,
+  ];
+}
+
 // Enum de números: a janela das conversas antigas aceita um número novo na
 // resposta, e a entrada continua com os conhecidos (0, 30 ou 180).
 export const janelaNova: [HistoryImport["window_days"], HistoryImport["default_window_days"], AiEvolution["days"]] = [90, 90, 14];
