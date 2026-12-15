@@ -985,13 +985,26 @@ Não arredonde `updated_at`: preserve a precisão recebida do servidor.
 Criação de compromisso aceita segundo argumento `{ idempotencyKey: 'chave-estavel' }`.
 [Contratos, exemplos e roteiro de release](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/attendance-release.md).
 
-A IA está disponível no SDK `client.ai`, na CLI `botozap ai`
-e nas ferramentas MCP `ai_*`. Agentes versionados, provedores, credenciais, conhecimento,
+A IA aceita crédito em reais ou chave própria do provedor (BYOK). Use o SDK
+`client.ai`, a CLI `botozap ai` ou as ferramentas MCP `ai_*`. Agentes versionados, provedores, credenciais, conhecimento,
 memória, skills, follow-ups e retornos prometidos, roteadores, casos, alertas,
 avisos, propostas de aprendizado e comerciais, controle de acesso (elegibilidade),
 inferências, promessas do operador, catálogo de modelos, execuções e uso. Scopes
 `agents:read/write`; aprovação exige chave criada por
 owner/admin ainda autorizado. Prévia não envia WhatsApp.
+
+Use `client.ai.credit.get()` para o saldo e
+`client.ai.credit.entries({ month: "2026-01", type: "out" })` para as saídas.
+`agents:read` inclui o saldo e o extrato com o gasto por Cliente.
+`listTopups`, `getTopup` e `getTopupPix` exigem `billing:read`.
+`createTopup({ pack: "20" })` gera uma cobrança Pix e `checkTopup({ id })`
+confere o pagamento, ambos com `billing:write`. Recargas exigem chave live.
+Só se reaproveita uma recarga da mesma Conta e valor criada há menos de
+30 minutos e ainda em preparação, envio, pendente ou com resultado incerto.
+Após o pagamento, repetir pode gerar outra cobrança. Em 429, 502 ou queda de
+rede, consulte a recarga pelo ID, a lista de abertas ou o extrato antes de
+criar de novo. O SDK faz uma tentativa por chamada.
+Em 429, aguarde o intervalo de `err.headers?.["retry-after"]`.
 
 Em `client.ai.routers.create` e `update`, `config.classifier` é opcional na Conta
 marcada no crédito. Ao atualizar, omitir mantém o gravado se o provedor ainda

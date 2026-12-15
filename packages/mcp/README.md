@@ -518,8 +518,8 @@ Régua, que liga sozinha quando a Meta aprova; destrutiva, só a pedido).
 
 [Scopes, CAS e roteiro de release](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/attendance-release.md).
 
-A IA está disponível no SDK `client.ai`, na CLI `botozap ai`
-e nas ferramentas MCP `ai_*`. Agentes versionados, provedores, credenciais, conhecimento,
+A IA aceita crédito em reais ou chave própria do provedor (BYOK). Use o SDK
+`client.ai`, a CLI `botozap ai` ou as ferramentas MCP `ai_*`. Agentes versionados, provedores, credenciais, conhecimento,
 memória, skills, follow-ups e retornos prometidos, roteadores, casos, alertas,
 avisos, propostas de aprendizado e comerciais, controle de acesso (elegibilidade),
 inferências, promessas do operador, catálogo de modelos, execuções e uso. Scopes
@@ -529,6 +529,22 @@ o diagnóstico do agente, o mesmo do painel (só lê, sem custo). As ferramentas
 aceitam apenas `openai` e `anthropic`. No roteador, o MCP recusa um provedor
 descontinuado antes do HTTP. A API responde `422 invalid` nesse caso e
 `422 provider_not_enabled` ao criar uma credencial com esse provedor.
+
+No catálogo completo, `ai_credit_get` e `ai_credit_entries` exigem
+`agents:read`, que inclui saldo e extrato com o gasto por Cliente. Use, por
+exemplo, `{"month":"2026-01","type":"out"}` para as saídas. Recargas exigem
+chave live. Com `billing:read`, use `ai_credit_list_topups`,
+`ai_credit_get_topup` e `ai_credit_get_topup_pix`. Com `billing:write`,
+`ai_credit_create_topup` gera uma cobrança Pix sem movimentar dinheiro e
+`ai_credit_check_topup` confere e credita o pagamento. O copia e cola vem em `data.pix.payload` e o QR
+em um bloco de imagem PNG. Os dados de quem paga só valem na primeira
+cobrança do Asaas.
+
+Só se reaproveita uma recarga da mesma Conta e valor criada há menos de
+30 minutos e ainda em preparação, envio, pendente ou com resultado incerto.
+Após o pagamento, repetir pode gerar outra cobrança. Em 429, 502 ou queda de
+rede, consulte a recarga pelo ID, a lista de abertas ou o extrato antes de
+criar de novo.
 
 Na Conta marcada no crédito, `ai_routers_create` e `ai_routers_update` aceitam
 `config` sem `classifier`. Na atualização, omitir mantém o gravado se o provedor

@@ -638,5 +638,33 @@
   {
     "method": "GET",
     "path": "/ai/voice/voices"
+  },
+  {
+    "method": "GET",
+    "path": "/ai/credit"
+  },
+  {
+    "method": "GET",
+    "path": "/ai/credit/entries"
+  },
+  {
+    "method": "GET",
+    "path": "/ai/credit/topups"
+  },
+  {
+    "method": "POST",
+    "path": "/ai/credit/topups"
+  },
+  {
+    "method": "GET",
+    "path": "/ai/credit/topups/:id"
+  },
+  {
+    "method": "GET",
+    "path": "/ai/credit/topups/:id/pix"
+  },
+  {
+    "method": "POST",
+    "path": "/ai/credit/topups/:id/check"
   }
 ]

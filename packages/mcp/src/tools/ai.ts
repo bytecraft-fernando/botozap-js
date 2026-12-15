@@ -7,6 +7,7 @@ import {
 } from "@botozap/sdk";
 import { AI_TOOL_OPERATIONS, aiOperationName, aiToolName, warnAiCatalog, type AiOperation } from "../ai-operations.js";
 import type { Register } from "../register.js";
+import { creditFields, topupPixOutput, topupPixResult } from "./ai-credit.js";
 import { emptyOperationResult } from "../register.js";
 const uuid = z.string().uuid(),
   revision = z.string().regex(/^\d+$/),
@@ -296,6 +297,7 @@ const catalogProduct = z
   })
   .strict();
 const schemas: Record<string, ZodTypeAny> = {
+  ...creditFields,
   uuid,
   revision,
   provider,
@@ -531,6 +533,10 @@ const AI_TOOL_EFFECT_NOTES: Readonly<Record<string, string>> = {
 function aiToolDescription(op: AiOperation, scope: string): string {
   const what = [op.description, AI_TOOL_EFFECT_NOTES[aiOperationName(op)]].filter(Boolean).join(" ") ||
     `Operação ${op.name} sobre recursos do grupo ${op.group}.`;
+  if (op.group === "credit") {
+    const access = scope.startsWith("billing:") ? "Só chave live, sem OAuth." : "Chave live ou OAuth de membro autorizado.";
+    return `${op.method} ${op.path}. ${scope}. ${access} ${what}`;
+  }
   const paging = "page" in op.fields
     ? "Paginação por offset: page começa em 1; per_page aceita até 100 quando disponível. Use meta para acompanhar total_count/total_pages."
     : "";
@@ -565,6 +571,7 @@ export function registerAiTools(register: Register) {
   for (const { op, input } of AI_TOOLS) {
     const scope =
       op.scope ?? (op.method === "GET" ? "agents:read" : "agents:write");
+    const pix = op.group === "credit" && (op.name === "createTopup" || op.name === "getTopupPix");
     const output =
       op.shape === "offset"
         ? z.object({
@@ -586,7 +593,7 @@ export function registerAiTools(register: Register) {
       aiToolName(op),
       aiToolDescription(op, scope),
       input,
-      output,
+      pix ? topupPixOutput : output,
       async (client, args) => {
         const raw = { ...args };
         if (op.shape === "multipart") {
@@ -613,6 +620,7 @@ export function registerAiTools(register: Register) {
           delete raw.file_base64;
         }
         const value = await client.ai.invoke(op.group, op.name, raw);
+        if (pix) return topupPixResult(value);
         return op.shape === "empty"
           ? emptyOperationResult()
           : op.shape === "offset"

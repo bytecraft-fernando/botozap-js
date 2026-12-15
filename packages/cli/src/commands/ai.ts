@@ -2,6 +2,7 @@ import { readFile, stat } from "node:fs/promises";
 import { basename } from "node:path";
 import type { Command } from "commander";
 import { AI_CONFIGURABLE_PURPOSES, AI_OPERATIONS, type AiOperation } from "@botozap/sdk";
+import { creditPrinter } from "./ai-credit.js";
 import { operation } from "./attendance.js";
 import { DESTRUCTIVE_NAME } from "./shared.js";
 const kebab = (value: string) =>
@@ -47,6 +48,14 @@ function confirmationFor(op: AiOperation): string | undefined {
   return undefined;
 }
 
+function operationDescription(op: AiOperation) {
+  const fields = Object.keys(op.fields).filter((key) => key !== "file");
+  if (op.shape === "multipart") fields.push("file_path (arquivo local)");
+  const scope = op.group === "credit" ? ` (${op.scope})` : "";
+  const input = fields.length ? `Campos: ${fields.join(", ")}.` : "Sem campos.";
+  return `${op.method} ${op.path}${scope}. ${op.description} ${input}`;
+}
+
 /** Já existe um subcomando com este nome (o commander recusa nome repetido). */
 const taken = (parent: Command, name: string) =>
   parent.commands.some((command) => command.name() === name);
@@ -64,7 +73,7 @@ export function registerAi(program: Command) {
   const root = program
     .command("ai")
     .description(
-      "IA com chave própria ou no crédito. Agentes, bibliotecas, roteamento e operação (agents:read/write).",
+      "IA com chave própria ou no crédito. Agentes, bibliotecas, roteamento, operação e crédito de IA (agents:read/write e billing:read/write).",
     );
   operation(
     root,
@@ -81,7 +90,7 @@ export function registerAi(program: Command) {
     if (taken(root, kebab(group))) continue;
     const command = root
       .command(kebab(group))
-      .description(`Operações de ${group}`);
+      .description(group === "credit" ? "Saldo, extrato e recarga por Pix do crédito de IA" : `Operações de ${group}`);
     for (const op of AI_OPERATIONS.filter((o) => o.group === group)) {
       const name = kebab(op.name);
       if (OWN_SUBCOMMANDS[group]?.includes(name) || taken(command, name)) continue;
@@ -97,13 +106,7 @@ export function registerAi(program: Command) {
       operation(
         command,
         name,
-        `${op.method} ${op.path}. ${op.description} Campos: ${Object.keys(
-          op.fields,
-        )
-          .filter((k) => k !== "file")
-          .join(
-            ", ",
-          )}${op.shape === "multipart" ? ", file_path (arquivo local)" : ""}.`,
+        operationDescription(op),
         async (client, _id, raw) => {
           const input = { ...raw };
           if (op.shape === "multipart") {
@@ -134,6 +137,7 @@ export function registerAi(program: Command) {
         {
           maxBytes: 1024 * 1024,
           confirm: confirmationFor(op),
+          printHuman: group === "credit" ? creditPrinter(op.name) : undefined,
           validate(input) {
             for (const [name, field] of Object.entries(op.fields)) {
               const value = input[name];

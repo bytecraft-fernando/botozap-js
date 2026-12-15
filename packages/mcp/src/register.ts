@@ -59,8 +59,9 @@ function structuredToolResult(
 }
 
 /** Imagem PNG acompanhada de saída estruturada validada e fallback textual. */
-export function imageToolResult(data: Record<string, unknown>, image: ArrayBuffer): StructuredToolResult {
-  return { ...structuredToolResult(data, data), content: [{ type: "image", mimeType: "image/png", data: Buffer.from(image).toString("base64") }] };
+export function imageToolResult(data: Record<string, unknown>, image: ArrayBuffer | string): StructuredToolResult {
+  const base64 = typeof image === "string" ? image : Buffer.from(image).toString("base64");
+  return { ...structuredToolResult(data, data), content: [{ type: "image", mimeType: "image/png", data: base64 }] };
 }
 
 /** Resultado compatível de uma operação que concluiu sem corpo HTTP. */
@@ -115,12 +116,17 @@ function sendFailureDetails(err: BotoZapError, assistantProfile: boolean): Pick<
   };
 }
 
-function errorResult(err: unknown, apiKey: string | undefined, assistantProfile: boolean): {
+function errorResult(err: unknown, apiKey: string | undefined, assistantProfile: boolean, privateValues: unknown[]): {
   text: string;
   structured: StructuredError;
 } {
+  let message = safeMessage(err instanceof Error ? err.message : err, apiKey);
+  // O serviço pode repetir os dados do pagador. Remova primeiro o valor mais longo
+  // se um campo estiver contido no outro, antes de montar as duas saídas.
+  const values = privateValues.filter((v): v is string => typeof v === "string" && v.length > 0);
+  for (const value of values.sort((a, b) => b.length - a.length))
+    message = message.replaceAll(value, "[dado removido]");
   if (err instanceof BotoZapError) {
-    const message = safeMessage(err.message, apiKey);
     const metaCode = err.metaCode !== undefined ? ` Código da Meta: ${err.metaCode}.` : "";
     return {
       text: `Erro [${err.code}]: ${message}${metaCode}${err.outcome ? ` Resultado: ${err.outcome}.` : ""}${err.retry ? ` Retentativa: ${err.retry}.` : ""}`,
@@ -128,7 +134,6 @@ function errorResult(err: unknown, apiKey: string | undefined, assistantProfile:
     };
   }
 
-  const message = safeMessage(err instanceof Error ? err.message : err, apiKey);
   return {
     text: `Erro: ${message}`,
     structured: structuredError("tool_error", message, 0),
@@ -207,25 +212,30 @@ export function createRegister(
     const fullOutputSchema = maybeHandler ? (outputOrHandler as AnyZodObject) : undefined;
     const registeredOutput = outputFor(name, fullOutputSchema, currentIdentity);
     const handler = maybeHandler ?? (outputOrHandler as ToolHandler<Record<string, unknown>>);
-    const tool = server.registerTool(
+    // Com o mapa de campos, o SDK descarta chaves desconhecidas antes do handler.
+    // Nas escritas da recarga isso poderia cobrar a Conta da chave apesar de um account_id extra.
+    const shape = inputFor(name, inputSchema, currentIdentity);
+    const creditWrite = name === "ai_credit_create_topup" || name === "ai_credit_check_topup";
+    const registeredInput = creditWrite ? z.object(shape).strict() : shape;
+    const tool = server.registerTool<AnyZodObject, typeof registeredInput>(
       name,
       {
         ...descriptor(name, description, policy, currentIdentity),
         ...(name === "open_botozap" ? { title: "Pendências", icons: [{ src: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20"><path d="M4 4h12v9H9l-5 3V4Z" fill="none" stroke="currentColor" stroke-width="1.33"/></svg>'), mimeType:"image/svg+xml", sizes:["20x20"] }] } : {}),
-        inputSchema: inputFor(name, inputSchema, currentIdentity),
+        inputSchema: registeredInput,
         ...(uiAllowed(currentIdentity) ? { _meta: metadata(name, currentIdentity) } : {}),
         ...(registeredOutput
           ? { outputSchema: announcedOutput(registeredOutput, currentIdentity) }
           : {}),
       },
-      async (args): Promise<CallToolResult> => {
+      async (args: unknown): Promise<CallToolResult> => {
         const authority = requestAuthContext.getStore()?.identity ?? currentIdentity;
+        const input = (args ?? {}) as Record<string, unknown>;
         try {
           if (!catalogAllows(name, authority, profiles) || !isToolAllowed(policy, authority) || (uiGated(name, authority) && !uiAllowed(authority))) {
             throw new BotoZapError("forbidden_scope", "Esta autorização não permite a ferramenta.", 403);
           }
           const outputSchema = outputFor(name, fullOutputSchema, authority);
-          const input = (args ?? {}) as Record<string, unknown>;
           const handlerResult = await handler(
             client,
             assistant(authority) ? assistantArgs(name, input) : input,
@@ -266,7 +276,10 @@ export function createRegister(
         } catch (err) {
           // O estruturado valida contra o schema anunciado (currentIdentity) e
           // segue o perfil da requisição: assistant em qualquer um omite meta_code.
-          const result = errorResult(err, requestAuthContext.getStore()?.credential ?? apiKey, assistant(authority) || assistant(currentIdentity));
+          const result = errorResult(
+            err, requestAuthContext.getStore()?.credential ?? apiKey, assistant(authority) || assistant(currentIdentity),
+            name === "ai_credit_create_topup" ? [input.email, input.cpf_cnpj] : [],
+          );
           return {
             content: [{ type: "text", text: result.text }],
             ...(fullOutputSchema ? { structuredContent: result.structured } : {}),
