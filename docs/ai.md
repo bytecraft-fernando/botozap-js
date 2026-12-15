@@ -366,8 +366,10 @@ recebe 403). No MCP: `ai_files_list`, `ai_files_get`, `ai_files_update`, `ai_fil
 
 As leituras `crm.demands.read` e `crm.opportunities.read` podem exigir que a equipe tenha marcado
 campos Sim/Não do contato antes. Com a trava abaixo, `crm.demands.read` só lê as demandas de quem tem
-os dois campos em Sim, e `crm.search` com `kind: "demand"` segue a mesma trava; para os outros, a
-chamada é recusada com `contact_condition_unmet` e o agente não recebe nenhuma demanda.
+os dois campos em Sim; para os outros, a chamada é recusada com `contact_condition_unmet` e o agente
+não recebe nenhuma demanda. Seguem a trava da leitura do mesmo tipo: `crm.search`, `radar.read` (sem
+`kind`, as duas), `radar.propose_reactivation` e a atualização (`crm.demands.write` com `id`). Criar
+uma demanda nova continua liberado.
 
 ```ts
 await bz.ai.agents.saveDraft({customer_id: customerId, id: agentId, name: 'Atendente', expected_revision,
