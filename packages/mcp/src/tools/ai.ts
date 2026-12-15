@@ -160,7 +160,7 @@ const agentConfig = z
       .array(
         z
           .object({
-            tool_id: tool,
+            tool_id: z.enum(["crm.demands.read", "crm.opportunities.read"]),
             field_key: z.string().regex(/^(?!__proto__$)[a-z0-9_]{1,40}$/),
             equals: z.boolean(),
           })
@@ -169,7 +169,7 @@ const agentConfig = z
       .max(30)
       .optional()
       .describe(
-        "Trava por campo do contato: a ferramenta tool_id só roda para o contato da conversa que tem, no campo Sim/Não field_key (list_contact_fields, type boolean), o valor equals; travas da mesma ferramenta valem juntas. Fora disso a chamada é recusada com contact_condition_unmet e nada é lido. As ferramentas do operador não têm trava, mas nem o agente nem o operador gravam em campo usado numa trava (condition_field_locked). Campo que não existe ou não é Sim/Não: condition_field_invalid.",
+        "Trava por campo do contato, só em crm.demands.read e crm.opportunities.read: a leitura só roda para o contato da conversa que tem, no campo Sim/Não field_key (list_contact_fields, type boolean), o valor equals; travas da mesma ferramenta valem juntas, e crm.search do mesmo kind segue a mesma trava. Fora disso a chamada é recusada com contact_condition_unmet e nada é lido. Só o booleano cumpre (campo com texto não cumpre). As ferramentas do operador não têm trava, mas nem o agente nem o operador gravam ou propõem gravar em campo usado numa trava (condition_field_locked). Campo que não existe ou não é Sim/Não: condition_field_invalid.",
       ),
     data_access: z
       .object({ other_contacts: z.boolean().optional() })

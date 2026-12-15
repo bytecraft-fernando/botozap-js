@@ -267,6 +267,8 @@ it("o rascunho aceita a trava por campo e recusa trava fora do formato antes do 
   expect(body(fetch).config.tool_conditions).toEqual(travas);
   for (const errada of [
     { tool_id: "crm.tudo", field_key: "identidade_verificada", equals: true },
+    { tool_id: "knowledge.search", field_key: "identidade_verificada", equals: true },
+    { tool_id: "crm.search", field_key: "identidade_verificada", equals: true },
     { tool_id: "crm.demands.read", field_key: "__proto__", equals: true },
     { tool_id: "crm.demands.read", field_key: "Identidade", equals: true },
     { tool_id: "crm.demands.read", field_key: "identidade_verificada", equals: "sim" },

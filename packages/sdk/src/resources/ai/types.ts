@@ -177,6 +177,10 @@ export type AiToolId =
   | "conversations.reply_options"
   /** Anexa à resposta final fotos, vídeos e PDFs da biblioteca escolhidos em `file_ids` (#1447). Só o agente. */
   | "conversations.attach_files";
+
+/** As leituras que aceitam trava por campo do contato (`tool_conditions`). */
+export type AiLockableToolId = "crm.demands.read" | "crm.opportunities.read";
+
 /**
  * Configuração do agente na ENTRADA (`ai.agents.create` e `saveDraft`): o
  * provedor só pode ser `openai` ou `anthropic`. A leitura devolve
@@ -241,14 +245,16 @@ export interface AiAgentConfig<V extends string = never> {
   platform_skills?: "none" | "all" | V;
   memory_enabled?: boolean;
   /**
-   * Trava por campo do contato, até 30: a ferramenta `tool_id` só roda para o contato da conversa que
-   * tem, no campo Sim/Não `field_key` (de `contactFields`), o valor `equals`; travas da mesma
-   * ferramenta valem juntas. Fora disso a chamada é recusada com `contact_condition_unmet` e nada é
-   * lido; campo vazio ou apagado não cumpre. As ferramentas do operador não têm trava, mas nem o
-   * agente nem o operador gravam em campo usado numa trava (`condition_field_locked`). Campo que não
-   * existe ou não é Sim/Não: 422 `condition_field_invalid` ao salvar o rascunho.
+   * Trava por campo do contato, até 30, só nas leituras `crm.demands.read` e
+   * `crm.opportunities.read`: a leitura só roda para o contato da conversa que tem, no campo Sim/Não
+   * `field_key` (de `contactFields`), o valor `equals`; travas da mesma ferramenta valem juntas, e
+   * `crm.search` do mesmo `kind` segue a mesma trava. Fora disso a chamada é recusada com
+   * `contact_condition_unmet` e nada é lido. Só o booleano cumpre: campo vazio, apagado ou com texto
+   * não cumpre. As ferramentas do operador não têm trava, mas nem o agente nem o operador gravam ou
+   * propõem gravar em campo usado numa trava (`condition_field_locked`). Campo que não existe ou não
+   * é Sim/Não: 422 `condition_field_invalid` ao salvar o rascunho.
    */
-  tool_conditions?: { tool_id: AiToolId | V; field_key: string; equals: boolean }[];
+  tool_conditions?: { tool_id: AiLockableToolId | V; field_key: string; equals: boolean }[];
   /** Reading OTHER contacts/conversations is an explicit opt-in (contacts.search, radar.read, crm.search require it to publish). */
   data_access?: { other_contacts?: boolean };
   /** Turn closing (promise declaration/checkpoint) and stage suggestion; each adds a BYOK inference per turn. */
