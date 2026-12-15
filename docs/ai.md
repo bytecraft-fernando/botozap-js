@@ -369,7 +369,8 @@ campos Sim/Não do contato antes. Com a trava abaixo, `crm.demands.read` só lê
 os dois campos em Sim; para os outros, a chamada é recusada com `contact_condition_unmet` e o agente
 não recebe nenhuma demanda. Seguem a trava da leitura do mesmo tipo: `crm.search`, `radar.read` (sem
 `kind`, as duas), `radar.propose_reactivation` e a atualização (`crm.demands.write` com `id`). Criar
-uma demanda nova continua liberado.
+uma demanda nova continua liberado. A trava confere o contato da conversa: com
+`data_access.other_contacts` ligado, a busca e o Radar trazem também demandas de outros contatos.
 
 ```ts
 await bz.ai.agents.saveDraft({customer_id: customerId, id: agentId, name: 'Atendente', expected_revision,
