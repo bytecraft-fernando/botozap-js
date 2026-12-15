@@ -18,9 +18,10 @@
 //
 // `--regerar` grava a superfície de hoje por cima, inclusive o que saiu, e só com
 // `--motivo`, que fica em scripts/superficie/regeneracoes.md com o que saiu ou
-// mudou. Na 1.x ele só cabe numa major; antes do candidato da 1.0, também nas
-// remoções da fase 2 e quando o inventário passa a ver um limite que o código já
-// tinha (por exemplo, os valores de uma flag validados na ação).
+// mudou. Entre candidatas da 1.0, registra uma quebra documentada no guia de
+// migração e no changeset. A partir da 1.0.0 estável, só cabe numa nova major.
+// Antes da primeira candidata, também serviu para as remoções da fase 2 e para
+// registrar limites que o código já aplicava.
 //
 // Nada aqui chama a API: o MCP é montado em memória com uma identidade que tem
 // todos os escopos e um fetch que recusa qualquer requisição.
@@ -427,16 +428,17 @@ const lista = (titulo, itens) => (itens.length ? `${titulo}\n${itens.map((item) 
 const COMO_ACRESCENTAR = [
   "Na 1.x, nada da superfície sai nem muda (COMPATIBILITY.md): deixe o que existe e acrescente",
   "ao lado um campo, um método, um valor, uma flag ou uma ferramenta nova; depois rode",
-  "`node scripts/superficie-publica.mjs --acrescentar`. Tirar ou mudar o que existe é 2.0; as",
-  "poucas exceções antes do candidato da 1.0 estão no cabeçalho deste script.",
+  "`node scripts/superficie-publica.mjs --acrescentar`. Tirar ou mudar o que existe é 2.0.",
+  "Para quebras documentadas entre candidatas da 1.0, veja o cabeçalho deste script.",
 ].join("\n");
 const CABECALHO_DO_REGISTRO = [
   "# Regenerações da base da superfície",
   "",
   "Cada `node scripts/superficie-publica.mjs --regerar --motivo \"…\"` acrescenta uma entrada",
-  "aqui, com o motivo e o que saiu ou mudou da base. Na 1.x, a base só se regenera numa major;",
-  "antes do candidato da 1.0, também nas remoções da fase 2 e quando o inventário passa a ver",
-  "um limite que o código já tinha.",
+  "aqui, com o motivo e o que saiu ou mudou da base. Entre candidatas da 1.0, registre assim",
+  "uma quebra documentada no guia de migração e no changeset. A partir da 1.0.0 estável,",
+  "a regeneração só cabe numa nova major. Antes da primeira candidata, também serviu para",
+  "as remoções da fase 2 e para registrar limites que o código já aplicava.",
   "",
 ].join("\n");
 

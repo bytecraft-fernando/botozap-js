@@ -64,7 +64,7 @@ export function registerAi(program: Command) {
   const root = program
     .command("ai")
     .description(
-      "IA BYOK: agentes, bibliotecas, roteamento e operação; agents:read/write",
+      "IA com chave própria ou no crédito. Agentes, bibliotecas, roteamento e operação (agents:read/write).",
     );
   operation(
     root,
