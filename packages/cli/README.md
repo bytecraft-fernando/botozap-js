@@ -169,7 +169,8 @@ botozap login
 botozap status
 ```
 
-IA (`botozap ai`, escopos `agents:read` e `agents:write`). Cada operação lê os
+A IA (`botozap ai`) usa `agents:read` ou `agents:write` e as recargas usam
+`billing:read` ou `billing:write`. Cada operação lê os
 campos de `--input-file` e mostra os campos em `--help`. Os comandos saem do
 catálogo de operações do `@botozap/sdk` instalado, então crescem com ele: com um
 SDK mais novo, uma operação nova já aparece como comando. Ela pede `--yes` quando o
@@ -195,6 +196,7 @@ botozap ai alerts               list | update | resolve-bulk
 botozap ai notices              get | update | options | jobs | test | retry | diagnostics | effect
 botozap ai proposals            list | decide | analyze | settings | save-settings
 botozap ai usage                get | budget | save-budget | rates | save-rate | reprice
+botozap ai credit               get | entries | list-topups | create-topup | get-topup | get-topup-pix | check-topup
 botozap ai uploads              prepare | complete
 botozap ai commercial-proposals list | request | decide | jobs | settings | save-settings
 botozap ai eligibility          get | save-settings | channel | save-channel | authorizations | revoke-authorization
@@ -243,6 +245,24 @@ Arquivar com volta não pede: `ai agents archive` desarquiva com o mesmo comando
 (`"archived": false`), e `ai memory archive-entry` se desfaz com `reactivate-entry`.
 Desfazer vínculo (`unlink-conversation`) e desbloquear (`numbers blocked unblock`)
 também não pedem.
+
+### Motivo da pausa da IA
+
+```bash
+botozap conversations list
+botozap conversations get 00000000-0000-4000-8000-000000000001
+```
+
+Na lista, a coluna **IA PAUSADA DESDE** mostra a data e o motivo da pausa.
+Em `get` e `update`, o motivo aparece junto de `agent_paused_at`.
+Com `-o json`, a CLI preserva o código original em `agent_paused_reason`.
+
+- `app_echo` indica que alguém respondeu pelo app do WhatsApp Business
+  (`channel=whatsapp`) ou direto pelo Instagram (`channel=instagram`).
+- `panel` indica envio ou tentativa pelo painel ou pela API, ou pausa manual da IA.
+- `handoff` indica que a IA passou a conversa para a equipe.
+- `null` indica conversa sem pausa ou pausa antiga sem motivo gravado.
+  A CLI omite o motivo no texto nesse caso e quando o código é desconhecido.
 
 ### Exemplos
 
@@ -562,6 +582,43 @@ avisos, propostas de aprendizado e comerciais, controle de acesso (elegibilidade
 inferências, promessas do operador, catálogo de modelos, execuções e uso. Scopes
 `agents:read/write`; aprovação exige chave criada por
 owner/admin ainda autorizado. Prévia não envia WhatsApp.
+
+Com `agents:read`, consulte o saldo e o extrato com gasto por Cliente.
+Por exemplo, use `{"month":"2026-01","type":"out"}` em `filtros.json`.
+
+```text
+botozap ai credit get -o json
+botozap ai credit entries --input-file filtros.json -o json
+botozap ai credit list-topups -o json
+```
+
+As recargas exigem chave live. Para listar, consultar ou obter o código, use
+`billing:read`. Para criar ou conferir, use `billing:write`.
+`create-topup --input-file pedido.json` com `{"pack":"20"}` gera uma cobrança
+Pix de R$ 20 para quem já tem cadastro no Asaas. No terminal aparece o copia
+e cola. Com `-o json`, vem também o QR em base64. Para consultar ou conferir,
+passe um arquivo com `{"id":"11111111-1111-4111-8111-111111111111"}` e substitua
+o exemplo pelo ID recebido.
+
+Só se reaproveita uma recarga da mesma Conta e valor criada há menos de
+30 minutos e ainda em preparação, envio, pendente ou com resultado incerto.
+Após o pagamento, repetir pode gerar outra cobrança. Em 429, 502 ou queda de
+rede, consulte a recarga pelo ID, a lista de abertas ou o extrato antes de
+criar de novo.
+
+Na Conta marcada no crédito, `ai routers create` e `ai routers update` aceitam
+`config` sem `classifier`. Na atualização, omitir mantém o gravado se o provedor
+ainda estiver no catálogo. Se foi descontinuado, a API limpa o modelo e a credencial.
+Sem a marca, envie o classificador completo. A leitura pode trazer
+`classifier.credential_id` nulo.
+
+Só a Conta no crédito aceita `monthly_limit_brl` em `ai usage save-budget`.
+O campo `monthly_limit_usd` é obrigatório mesmo em `off`. Para manter o teto
+em dólar ao gravar o de reais, reenvie o valor do GET. Enviar
+`monthly_limit_usd: null` apaga o teto em dólar.
+Para ler o teto, os gastos e as reservas, salve
+`{"customer_id":"11111111-1111-4111-8111-111111111111"}` como `cliente.json` e rode
+`botozap ai usage budget --input-file cliente.json -o json`.
 
 `botozap ai knowledge search` e `search-diagnostics` mostram HTTP 422, o código
 e a mensagem no stderr. Com `-o json`, leia `error.status`, `error.code` e

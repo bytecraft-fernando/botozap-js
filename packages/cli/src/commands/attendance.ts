@@ -30,7 +30,13 @@ export async function readInput(
   const raw = await readFile(path, "utf8");
   if (Buffer.byteLength(raw) > maxBytes)
     throw new Error(`JSON excede ${maxBytes} bytes.`);
-  const value: unknown = JSON.parse(raw);
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    // A mensagem do parser pode incluir dados pessoais do arquivo.
+    throw new Error("O arquivo de entrada contém JSON inválido.");
+  }
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new Error("O arquivo deve conter um objeto JSON.");
   return value as Input;
@@ -69,6 +75,8 @@ export interface OperationOptions {
   /** Validação própria do JSON; sem ela, vale a de CAS (`expected_version` e afins). */
   validate?: (input: Input) => void;
   maxBytes?: number;
+  /** Formatação opcional para o terminal. O JSON preserva o retorno do SDK. */
+  printHuman?: (result: unknown) => void;
   /** Operação sem volta: pede `--yes` (ou "sim" no terminal) com este aviso. */
   confirm?: string;
 }
@@ -119,7 +127,9 @@ export function operation(
     if (options.confirm)
       await confirmDestructive(options.confirm, opts.yes as boolean | undefined);
     const id = signature.includes("<id>") ? String(args[0]) : undefined;
-    display(await run(client, id, data), format);
+    const result = await run(client, id, data);
+    if (format === "human" && options.printHuman) options.printHuman(result);
+    else display(result, format);
   });
   return cmd;
 }

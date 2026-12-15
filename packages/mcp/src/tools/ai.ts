@@ -7,12 +7,12 @@ import {
 } from "@botozap/sdk";
 import { AI_TOOL_OPERATIONS, aiOperationName, aiToolName, warnAiCatalog, type AiOperation } from "../ai-operations.js";
 import type { Register } from "../register.js";
+import { creditFields, topupPixOutput, topupPixResult } from "./ai-credit.js";
 import { emptyOperationResult } from "../register.js";
 const uuid = z.string().uuid(),
   revision = z.string().regex(/^\d+$/),
   text = z.string(),
-  // Catálogo de IA: só openai e anthropic. Provedor descontinuado nas entradas
-  // responde 422 provider_not_enabled na API; aqui a entrada já o recusa.
+  // O MCP recusa provedores fora do catálogo antes de chamar a API.
   provider = z.enum(AI_CREDENTIAL_PROVIDERS),
   purpose = z.enum(AI_PURPOSES),
   binding = z
@@ -229,7 +229,10 @@ const routerConfig = z
   .object({
     name: text.min(1).max(80),
     channel_account_id: uuid,
-    classifier: binding,
+    classifier: z.union([
+      binding.extend({ model: text.trim().min(1).max(200) }),
+      z.object({ provider, model: z.literal(""), credential_id: z.literal("").nullable() }).strict(),
+    ]).nullish(),
     sticky: z.boolean().optional(),
     min_confidence: z.number().min(0).max(1).optional(),
     fallback_agent_id: uuid.nullable().optional(),
@@ -294,6 +297,7 @@ const catalogProduct = z
   })
   .strict();
 const schemas: Record<string, ZodTypeAny> = {
+  ...creditFields,
   uuid,
   revision,
   provider,
@@ -350,6 +354,7 @@ const schemas: Record<string, ZodTypeAny> = {
   nullableUuid: uuid.nullable(),
   nullableString: text.nullable(),
   nullableNumber: z.number().finite().nullable(),
+  monthlyLimitBrl: z.number().positive().max(1_000_000_000).refine((n) => Number(n.toFixed(2)) === n).nullable(),
   audioPricing: z
     .discriminatedUnion("unit", [
       z
@@ -528,6 +533,10 @@ const AI_TOOL_EFFECT_NOTES: Readonly<Record<string, string>> = {
 function aiToolDescription(op: AiOperation, scope: string): string {
   const what = [op.description, AI_TOOL_EFFECT_NOTES[aiOperationName(op)]].filter(Boolean).join(" ") ||
     `Operação ${op.name} sobre recursos do grupo ${op.group}.`;
+  if (op.group === "credit") {
+    const access = scope.startsWith("billing:") ? "Só chave live, sem OAuth." : "Chave live ou OAuth de membro autorizado.";
+    return `${op.method} ${op.path}. ${scope}. ${access} ${what}`;
+  }
   const paging = "page" in op.fields
     ? "Paginação por offset: page começa em 1; per_page aceita até 100 quando disponível. Use meta para acompanhar total_count/total_pages."
     : "";
@@ -562,6 +571,7 @@ export function registerAiTools(register: Register) {
   for (const { op, input } of AI_TOOLS) {
     const scope =
       op.scope ?? (op.method === "GET" ? "agents:read" : "agents:write");
+    const pix = op.group === "credit" && (op.name === "createTopup" || op.name === "getTopupPix");
     const output =
       op.shape === "offset"
         ? z.object({
@@ -583,7 +593,7 @@ export function registerAiTools(register: Register) {
       aiToolName(op),
       aiToolDescription(op, scope),
       input,
-      output,
+      pix ? topupPixOutput : output,
       async (client, args) => {
         const raw = { ...args };
         if (op.shape === "multipart") {
@@ -610,6 +620,7 @@ export function registerAiTools(register: Register) {
           delete raw.file_base64;
         }
         const value = await client.ai.invoke(op.group, op.name, raw);
+        if (pix) return topupPixResult(value);
         return op.shape === "empty"
           ? emptyOperationResult()
           : op.shape === "offset"

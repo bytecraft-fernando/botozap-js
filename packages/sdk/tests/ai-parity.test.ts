@@ -27,6 +27,79 @@ const url = (fetch: ReturnType<typeof vi.fn>, n = 0) =>
 const body = (fetch: ReturnType<typeof vi.fn>, n = 0) =>
   JSON.parse(String(fetch.mock.calls[n]![1]?.body));
 
+it.each([
+  {},
+  { classifier: null },
+  { classifier: { provider: "openai", model: "", credential_id: "" } },
+  { classifier: { provider: "openai", model: "", credential_id: null } },
+  { classifier: { provider: "anthropic", model: "modelo", credential_id: other } },
+] as const)("preserva o classificador na criação e na atualização do roteador %j", async (campo) => {
+  const { c, fetch } = client();
+  const config = {
+    name: "Entrada", channel_account_id: other, ...campo,
+    members: [{ agent_id: id, intent_name: "vendas", intent_description: "Quer comprar" }],
+  };
+  await c.ai.routers.create({ customer_id: id, config });
+  await c.ai.routers.update({ customer_id: id, id, expected_revision: "1", config });
+  expect(body(fetch)).toEqual({ customer_id: id, config });
+  expect(body(fetch, 1)).toEqual({ customer_id: id, expected_revision: "1", config });
+});
+
+it("lê o classificador sem modelo nem credencial", async () => {
+  const classifier = { provider: "openai", model: "", credential_id: null };
+  const { c } = client({ data: { id, classifier } });
+  expect((await c.ai.routers.get({ customer_id: other, id })).classifier).toEqual(classifier);
+});
+
+const budgetInput = { customer_id: id, mode: "block" as const, alarm_threshold_pct: 80, expected_revision: 1 };
+
+it("lê o teto atual e preserva o valor em dólar ao mudar só o de reais", async () => {
+  const budget = { monthly_limit_usd: 5, monthly_limit_brl: 90, spent_brl: 10.5, reserved_brl: 2, revision: 1 };
+  const { c, fetch } = client({ data: budget });
+  const current = await c.ai.usage.budget({ customer_id: id });
+  expect(current).toEqual(budget);
+  expect(url(fetch).searchParams.get("customer_id")).toBe(id);
+  await c.ai.usage.saveBudget({
+    ...budgetInput, expected_revision: current.revision, monthly_limit_usd: current.monthly_limit_usd, monthly_limit_brl: 125.45,
+  });
+  expect(fetch.mock.calls[1]![1]?.method).toBe("PATCH");
+  expect(body(fetch, 1)).toEqual({ ...budgetInput, monthly_limit_usd: 5, monthly_limit_brl: 125.45 });
+});
+
+it("repassa o null explícito para apagar o teto em dólar e o valor informado em off", async () => {
+  const { c, fetch } = client();
+  const clear = { ...budgetInput, monthly_limit_usd: null, monthly_limit_brl: 50 };
+  const off = { ...budgetInput, mode: "off" as const, monthly_limit_usd: 5 };
+  await c.ai.usage.saveBudget(clear);
+  await c.ai.usage.saveBudget(off);
+  expect(body(fetch)).toEqual(clear);
+  expect(body(fetch, 1)).toEqual(off);
+});
+
+it.each(["block", "off"])("não converte dólar ausente em null na chamada sem tipos (%s)", async (mode) => {
+  const { c, fetch } = client({ error: { code: "invalid", message: "Campo obrigatório" } }, 422);
+  const input = { ...budgetInput, mode, monthly_limit_brl: 50 };
+  await expect(c.ai.invoke("usage", "saveBudget", input)).rejects.toMatchObject({ code: "invalid", status: 422 });
+  expect(body(fetch)).toEqual(input);
+});
+
+it("repassa a revisão desatualizada do teto sem repetir o PATCH", async () => {
+  const { c, fetch } = client({ error: { code: "revision_conflict", message: "Mudou" } }, 409);
+  const input = { ...budgetInput, monthly_limit_usd: 5, monthly_limit_brl: 50 };
+  await expect(c.ai.usage.saveBudget(input)).rejects.toMatchObject({ code: "revision_conflict", status: 409 });
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(body(fetch)).toEqual(input);
+});
+
+it("distingue manter e remover o teto em reais sem alterar o valor em dólar", async () => {
+  const { c, fetch } = client();
+  const input = { customer_id: id, mode: "warn" as const, monthly_limit_usd: 30, alarm_threshold_pct: 80, expected_revision: 1 };
+  await c.ai.usage.saveBudget(input);
+  await c.ai.usage.saveBudget({ ...input, monthly_limit_brl: null });
+  expect(body(fetch)).toEqual(input);
+  expect(body(fetch, 1)).toEqual({ ...input, monthly_limit_brl: null });
+});
+
 it("declares read scope for POST diagnostics that never write", () => {
   const read = AI_OPERATIONS.filter(
     (o) => o.method !== "GET" && o.scope === "agents:read",

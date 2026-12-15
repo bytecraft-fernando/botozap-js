@@ -10,6 +10,7 @@
         "AiCasesResource",
         "AiCommercialProposalsResource",
         "AiCredentialsResource",
+        "AiCreditResource",
         "AiEligibilityResource",
         "AiEvolutionResource",
         "AiExecutionsResource",
@@ -135,6 +136,17 @@
         "AiContactAuthorization",
         "AiConversationCheckpoint",
         "AiCredential",
+        "AiCreditDirection",
+        "AiCreditEntries",
+        "AiCreditEntriesInput",
+        "AiCreditEntry",
+        "AiCreditOverview",
+        "AiCreditPack",
+        "AiCreditReplies",
+        "AiCreditTopup",
+        "AiCreditTopupDetail",
+        "AiCreditTopupInput",
+        "AiCreditTopupPix",
         "AiDiagnosticCheck",
         "AiDiagnosticStatus",
         "AiDraftResult",
@@ -642,6 +654,15 @@
       ],
       "client.ai": [
         "invoke"
+      ],
+      "client.ai.credit": [
+        "checkTopup",
+        "createTopup",
+        "entries",
+        "get",
+        "getTopup",
+        "getTopupPix",
+        "listTopups"
       ],
       "client.ai.uploads": [
         "complete",
@@ -1277,6 +1298,62 @@
         }
       },
       "botozap ai credentials update": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai credit check-topup": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai credit create-topup": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai credit entries": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai credit get": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai credit get-topup": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai credit get-topup-pix": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap ai credit list-topups": {
         "argumentos": [],
         "opcoes": {
           "--input-file": {
@@ -4750,6 +4827,13 @@
       "ai_credentials_remove",
       "ai_credentials_revalidate",
       "ai_credentials_update",
+      "ai_credit_check_topup",
+      "ai_credit_create_topup",
+      "ai_credit_entries",
+      "ai_credit_get",
+      "ai_credit_get_topup",
+      "ai_credit_get_topup_pix",
+      "ai_credit_list_topups",
       "ai_eligibility_authorizations",
       "ai_eligibility_channel",
       "ai_eligibility_get",

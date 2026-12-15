@@ -113,6 +113,9 @@ import type {
 } from "./types.js";
 import type { OffsetMeta } from "../../types.js";
 import { invalidRequest } from "../../errors.js";
+import { AiCreditResource } from "./credit.js";
+import { assertCreditInput } from "./credit-operations.js";
+export * from "./credit.js";
 import { assertAudioPricing } from "./audio-pricing.js";
 import { uploadArtifact } from "./upload.js";
 import { AI_OPERATIONS, type AiOperation } from "./operations.js";
@@ -122,6 +125,7 @@ export * from "./operations.js";
 /** Valida a entrada antes do HTTP. É `async`: a recusa local sai como promessa rejeitada. */
 async function request<T>(client: BotoZap, op: AiOperation, raw: object): Promise<T> {
   const input = { ...raw } as Record<string, unknown>;
+  if (op.group === "credit") assertCreditInput(op, input);
   if (
     op.group === "usage" &&
     op.name === "saveRate" &&
@@ -149,6 +153,7 @@ async function request<T>(client: BotoZap, op: AiOperation, raw: object): Promis
       kind: op.group === "skills" ? "skill" : "knowledge",
     });
   }
+  if (op.shape === "bodyless") return client.requestItem<T>(op.method, path);
   const opts =
     op.method === "GET"
       ? { query: input as Record<string, string | number | undefined> }
@@ -853,7 +858,7 @@ export class AiRoutersResource {
   ): Promise<AiRouter> {
     return request(this.client, AI_OPERATIONS[70]!, input);
   }
-  /** Classifica com BYOK sem encaminhar nem enviar; preserve UUID da tentativa. */
+  /** Classifica sem encaminhar nem enviar. Preserve o UUID da tentativa. */
   test(
     input: AiScope & { id: string } & {
       text: string;
@@ -1049,7 +1054,7 @@ export class AiProposalsResource {
 export class AiUsageResource {
   /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
-  /** Medições e estimativas de consumo BYOK, sem cobrança ou crédito BotoZap. */
+  /** Medições e estimativas de consumo. Para o teto do Cliente, use budget. */
   get(
     input: AiScope & {
       from?: string;
@@ -1064,8 +1069,8 @@ export class AiUsageResource {
   budget(input: AiScope): Promise<AiBudget> {
     return request(this.client, AI_OPERATIONS[91]!, input);
   }
-  /** PATCH /ai/usage/budget */
-  saveBudget(input: AiBudgetInput): Promise<AiBudget> {
+  /** PATCH /ai/usage/budget. Para ler os gastos e as reservas, use budget. */
+  saveBudget(input: AiBudgetInput): Promise<Omit<AiBudget, "spent_brl" | "reserved_brl">> {
     return request(this.client, AI_OPERATIONS[92]!, input);
   }
   /** GET /ai/usage/rates */
@@ -1323,6 +1328,7 @@ export class AiVoiceResource {
   }
 }
 export class Ai {
+  readonly credit: AiCreditResource;
   readonly uploads: AiUploadsResource;
   readonly voice: AiVoiceResource;
   readonly files: AiFilesResource;
@@ -1349,6 +1355,7 @@ export class Ai {
   readonly styleAdjustments: AiStyleAdjustmentsResource;
   /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {
+    this.credit = new AiCreditResource(client);
     this.uploads = new AiUploadsResource(client);
     this.voice = new AiVoiceResource(client);
     this.files = new AiFilesResource(client);

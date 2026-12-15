@@ -2,8 +2,8 @@
 import type { Known } from "../../types.js";
 /**
  * Provedores do catálogo de IA hoje: só `openai` e `anthropic`. É o que as
- * entradas aceitam (credencial, vínculo, modelos, tarifa, agente); qualquer outro
- * responde 422 `provider_not_enabled`.
+ * entradas aceitam. Ao criar credencial, um provedor descontinuado recebe
+ * 422 `provider_not_enabled`. No classificador do roteador, recebe 422 `invalid`.
  */
 export const AI_CREDENTIAL_PROVIDERS = ["openai", "anthropic"] as const;
 export type AiEnabledProvider = (typeof AI_CREDENTIAL_PROVIDERS)[number];
@@ -489,7 +489,9 @@ export type AiSkill = {
 export type AiRouterConfig = {
   name: string;
   channel_account_id: string;
-  classifier: AiBindingTarget;
+  /** Na Conta no crédito, omitir na atualização mantém o vínculo se o provedor ainda estiver no catálogo.
+   * Se foi descontinuado, limpa modelo e credencial. Sem a marca, informe o vínculo completo. */
+  classifier?: AiBindingTarget | { provider: AiEnabledProvider; model: ""; credential_id: "" | null } | null;
   sticky?: boolean;
   min_confidence?: number;
   fallback_agent_id?: string | null;
@@ -504,8 +506,8 @@ export type AiRouterConfig = {
   }[];
 };
 export type AiRouter = Omit<AiRouterConfig, "classifier"> & {
-  /** O classificador de um roteador antigo pode ser de um provedor descontinuado. */
-  classifier: AiBindingTargetRead;
+  /** Na Conta no crédito, pode vir com model vazio e sem credencial própria. */
+  classifier: Omit<AiBindingTargetRead, "credential_id"> & { credential_id: string | null };
   id: string;
   revision: string;
   active: boolean;
@@ -730,7 +732,10 @@ export type AiRateInput = AiScope & {
 };
 /** Orçamento de IA. `V` abre os campos de enum: `never` (o padrão) na entrada, que aceita só os valores conhecidos, e `string & {}` na resposta ({@link AiBudget}). */
 export type AiBudgetInput<V extends string = never> = AiScope & {
+  /** Obrigatório. Reenvie o valor lido em budget para mantê-lo ou null para apagar o limite em dólar. */
   monthly_limit_usd: number | null;
+  /** Só na Conta no crédito. Omitir mantém o teto em reais, null o remove. */
+  monthly_limit_brl?: number | null;
   mode: "off" | "warn" | "block" | V;
   alarm_threshold_pct: number;
   expected_revision: number;
@@ -879,8 +884,14 @@ export type AiUsageSummary = {
 };
 export type AiBudget = Omit<
   AiBudgetInput<string & {}>,
-  "customer_id" | "expected_revision"
-> & { revision: number; updated_at: string | null };
+  "customer_id" | "expected_revision" | "monthly_limit_brl"
+> & {
+  monthly_limit_brl: number | null;
+  spent_brl: number | null;
+  reserved_brl: number | null;
+  revision: number;
+  updated_at: string | null;
+};
 export type AiRate = Omit<
   AiRateInput,
   "customer_id" | "expected_revision" | "audio_pricing" | "provider"

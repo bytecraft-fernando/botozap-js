@@ -43,6 +43,7 @@ const FECHADOS_NA_RESPOSTA = [
   "AiAgentChannelSync.status",
   "AiAudioPricing.unit",
   "AiCommercialEffect.kind",
+  "AiCreditReplies.kind",
   "AiEvolutionSource.status",
   "AiFlowSettings.kind",
   "ExportScope.type",

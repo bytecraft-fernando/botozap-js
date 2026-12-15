@@ -98,6 +98,57 @@ it("requires attempt UUID input and explicit real-send confirmation", async () =
   expect(String(send.error)).toContain("confirm_send");
   expect(fetch).not.toHaveBeenCalled();
 });
+it("atualiza sem enviar classifier e mostra a credencial nula do roteador", async () => {
+  const classifier = { provider: "openai", model: "", credential_id: null };
+  fetch.mockResolvedValueOnce(Response.json({ data: { id, classifier } }));
+  const config = {
+    name: "Entrada", channel_account_id: id,
+    members: [{ agent_id: id, intent_name: "vendas", intent_description: "Quer comprar" }],
+  };
+  const result = await call("routers", "update", { id, customer_id: id, expected_revision: "1", config });
+  expect(result.error).toBeUndefined();
+  expect(JSON.parse(fetch.mock.calls[0]![1].body).config).toEqual(config);
+  expect(JSON.parse(result.stdout)).toEqual({ id, classifier });
+});
+
+const budgetInput = { customer_id: id, expected_revision: 1, mode: "block", alarm_threshold_pct: 80 };
+
+it("mostra gastos e reservas e reenvia o teto atual em dólar ao mudar só o de reais", async () => {
+  const data = { monthly_limit_usd: 5, monthly_limit_brl: 50.55, spent_brl: 10.05, reserved_brl: 2, revision: 1 };
+  fetch.mockResolvedValueOnce(Response.json({ data }));
+  const read = await call("usage", "budget", { customer_id: id });
+  const current = JSON.parse(read.stdout);
+  expect(current).toEqual(data);
+  const saved = await call("usage", "save-budget", {
+    ...budgetInput, expected_revision: current.revision, monthly_limit_usd: current.monthly_limit_usd, monthly_limit_brl: 80,
+  });
+  expect(saved.error).toBeUndefined();
+  expect(JSON.parse(fetch.mock.calls[1]![1].body)).toEqual({ ...budgetInput, monthly_limit_usd: 5, monthly_limit_brl: 80 });
+});
+
+it.each([{ monthly_limit_brl: 50 }, { mode: "off" }])("exige dólar explícito antes do HTTP %j", async (fields) => {
+  const result = await call("usage", "save-budget", { ...budgetInput, ...fields });
+  expect(String(result.error)).toContain("monthly_limit_usd");
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it.each([{ monthly_limit_usd: null, monthly_limit_brl: 50 }, { mode: "off", monthly_limit_usd: 5 }])(
+  "repassa a escolha explícita do teto em dólar %j", async (fields) => {
+    const input = { ...budgetInput, ...fields };
+    expect((await call("usage", "save-budget", input)).error).toBeUndefined();
+    expect(JSON.parse(fetch.mock.calls[0]![1].body)).toEqual(input);
+  },
+);
+
+it("devolve o conflito de revisão do teto sem repetir a gravação", async () => {
+  fetch.mockResolvedValueOnce(Response.json({ error: { code: "revision_conflict", message: "Mudou" } }, { status: 409 }));
+  const input = { ...budgetInput, monthly_limit_usd: 5, monthly_limit_brl: 50 };
+  const result = await call("usage", "save-budget", input);
+  expect(result.error).toMatchObject({ code: "revision_conflict", status: 409 });
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(JSON.parse(fetch.mock.calls[0]![1].body)).toEqual(input);
+});
+
 it("keeps numeric budget CAS separate from opaque credential CAS", async () => {
   const result = await call("usage", "save-budget", {
     customer_id: id,

@@ -524,7 +524,40 @@ memória, skills, follow-ups e retornos prometidos, roteadores, casos, alertas,
 avisos, propostas de aprendizado e comerciais, controle de acesso (elegibilidade),
 inferências, promessas do operador, catálogo de modelos, execuções e uso. Scopes
 `agents:read/write`; aprovação exige chave criada por
-owner/admin ainda autorizado. Prévia não envia WhatsApp.
+owner/admin ainda autorizado. Prévia não envia WhatsApp. `ai_agents_diagnostic` devolve
+o diagnóstico do agente, o mesmo do painel (só lê, sem custo). As ferramentas
+aceitam apenas `openai` e `anthropic`. No roteador, o MCP recusa um provedor
+descontinuado antes do HTTP. A API responde `422 invalid` nesse caso e
+`422 provider_not_enabled` ao criar uma credencial com esse provedor.
+
+No catálogo completo, `ai_credit_get` e `ai_credit_entries` exigem
+`agents:read`, que inclui saldo e extrato com o gasto por Cliente. Use, por
+exemplo, `{"month":"2026-01","type":"out"}` para as saídas. Recargas exigem
+chave live. Com `billing:read`, use `ai_credit_list_topups`,
+`ai_credit_get_topup` e `ai_credit_get_topup_pix`. Com `billing:write`,
+`ai_credit_create_topup` gera uma cobrança Pix sem movimentar dinheiro e
+`ai_credit_check_topup` confere e credita o pagamento. O copia e cola vem em `data.pix.payload` e o QR
+em um bloco de imagem PNG. Os dados de quem paga só valem na primeira
+cobrança do Asaas.
+
+Só se reaproveita uma recarga da mesma Conta e valor criada há menos de
+30 minutos e ainda em preparação, envio, pendente ou com resultado incerto.
+Após o pagamento, repetir pode gerar outra cobrança. Em 429, 502 ou queda de
+rede, consulte a recarga pelo ID, a lista de abertas ou o extrato antes de
+criar de novo.
+
+Na Conta marcada no crédito, `ai_routers_create` e `ai_routers_update` aceitam
+`config` sem `classifier`. Na atualização, omitir mantém o gravado se o provedor
+ainda estiver no catálogo. Se foi descontinuado, a API limpa o modelo e a credencial.
+Sem a marca, envie o classificador completo. A leitura pode trazer
+`classifier.credential_id` nulo.
+
+Só a Conta no crédito aceita `monthly_limit_brl` em `ai_usage_save_budget`.
+O campo `monthly_limit_usd` é obrigatório mesmo em `off`. Para manter o teto
+em dólar ao gravar o de reais, reenvie o valor do GET. Enviar
+`monthly_limit_usd: null` apaga o teto em dólar.
+Para ler `monthly_limit_brl`, `spent_brl` e `reserved_brl`, chame `ai_usage_budget`
+com `{"customer_id":"11111111-1111-4111-8111-111111111111"}`.
 
 `ai_knowledge_search` e `ai_knowledge_search_diagnostics` devolvem `isError: true`
 e `structuredContent.error` com status 422, código e mensagem da API em caso
@@ -536,7 +569,7 @@ e releia a fonte com `ai_knowledge_get` ou `ai_knowledge_list`. Use
 a mesma recusa. Em `503 embedding_unavailable` ou `503 unavailable`, repita a
 busca após alguns minutos.
 
-`ai_agents_diagnostic` devolve o diagnóstico do agente, o mesmo do painel (só lê, sem custo). O catálogo de provedores é só `openai` e `anthropic`: as entradas `ai_*` aceitam só esses dois (outro provedor responde `provider_not_enabled`). [Contratos e exemplos IA](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/ai.md).
+[Contratos e exemplos IA](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/ai.md).
 
 As ferramentas `ai_*` vêm das operações de IA do SDK instalado que esta versão do
 MCP classificou. Se o SDK for mais novo que o MCP, uma operação que o MCP ainda não

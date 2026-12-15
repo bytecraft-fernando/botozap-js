@@ -188,6 +188,27 @@
     "key": "secret",
     "label": "string"
   },
+  "credit.checkTopup": {
+    "id": "uuid"
+  },
+  "credit.createTopup": {
+    "cpf_cnpj": "payerDocument",
+    "email": "payerEmail",
+    "pack": "20|50|100"
+  },
+  "credit.entries": {
+    "customer_id": "uuid",
+    "month": "creditMonth",
+    "type": "all|in|out"
+  },
+  "credit.get": {},
+  "credit.getTopup": {
+    "id": "uuid"
+  },
+  "credit.getTopupPix": {
+    "id": "uuid"
+  },
+  "credit.listTopups": {},
   "eligibility.authorizations": {
     "channel_account_id": "uuid",
     "customer_id": "uuid",
@@ -836,6 +857,7 @@
     "customer_id": "uuid",
     "expected_revision": "number",
     "mode": "off|warn|block",
+    "monthly_limit_brl": "monthlyLimitBrl",
     "monthly_limit_usd": "nullableNumber"
   },
   "usage.saveRate": {

@@ -87,6 +87,7 @@ classify([
   "styleAdjustments.list",
   "files.list", "files.get",
   "voice.get",
+  "credit.get", "credit.entries", "credit.listTopups", "credit.getTopup",
 ], READ);
 
 // Reads that contact a configured provider or execute a remote inference/query.
@@ -94,6 +95,7 @@ classify([
   "providers.models",
   // #2101: lista as vozes na ElevenLabs com a chave do Cliente.
   "voice.voices",
+  "credit.getTopupPix",
 ], READ_EXTERNAL);
 
 // Additive changes confined to BotoZap's account-scoped state.
@@ -123,6 +125,7 @@ classify([
   "proposals.analyze", "knowledge.search", "knowledge.searchDiagnostics",
   "uploads.prepare", "uploads.complete",
   "voice.revalidate",
+  "credit.createTopup", "credit.checkTopup",
 ], WRITE_EXTERNAL);
 
 // Account state whose replacement, deletion, approval, activation, or commit can
@@ -177,6 +180,8 @@ classify([
  * replays the stored result). Every other write is non-idempotent.
  */
 const IDEMPOTENT_WRITES = new Set<string>([
+  // Conferir só credita o pagamento uma vez. Criar após o pagamento pode gerar outra cobrança.
+  "credit.checkTopup",
   "agents.saveDraft", "agents.operation", "agents.archive",
   "credentials.update", "credentials.remove",
   "providers.saveBinding", "providers.removeBinding",
