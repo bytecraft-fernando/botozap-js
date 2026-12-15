@@ -978,6 +978,12 @@ respostas pessoais pertencem à sessão do Painel. Autorize Google Calendar no
 Painel antes de gerenciar conexões pelo SDK.
 
 Exemplo: `client.savedReplies.update(id, { body, expected_updated_at: row.updated_at })`.
+Importar planilha: `client.demands.import({ customer_id, key_field, new_fields, rows })` (e
+`client.opportunities.import`) cria ou atualiza até 500 registros, cada um com o contato pelo
+`phone` ou pelo `contact_id`. Com `key_field`, a linha com o mesmo valor no mesmo contato
+atualiza o registro em vez de criar outro. A recusa vem por linha em `refused`, sem desfazer
+as outras. A importação não cria contato, e `new_fields` pede também `contacts:write` e a
+chave de produção.
 Modelos prontos de Régua: `client.journeys.catalog()` lista os modelos da galeria
 e `client.journeys.enableModel(key, { customer_id })` liga um no Cliente (cria e
 submete o template; a Régua liga sozinha quando a Meta aprova).

@@ -113,6 +113,8 @@ try {
     "ai_credit_get_topup",
     "ai_credit_get_topup_pix",
     "ai_credit_list_topups",
+    "import_demands",
+    "import_opportunities",
   ]);
   assert.deepEqual(removed, []);
   assert.equal(tools.tools.length, oldNames.size + added.length);

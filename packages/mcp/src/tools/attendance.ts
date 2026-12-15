@@ -63,7 +63,7 @@ const common = {
     .record(z.union([z.string(), z.number(), z.boolean(), z.null()]))
     .optional(),
 };
-const opportunity = {
+export const opportunity = {
   ...common,
   stage_id: nullableUuid,
   status: z.enum(["open", "won", "lost"]).optional(),
@@ -74,7 +74,7 @@ const opportunity = {
     .optional(),
   outcome_reason: optionalText(2000),
 };
-const demand = {
+export const demand = {
   ...common,
   opportunity_id: nullableUuid,
   status: z

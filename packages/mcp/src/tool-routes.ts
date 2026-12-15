@@ -100,6 +100,7 @@ for (const [plural, singular] of [["opportunities", "opportunity"], ["demands", 
   routes([`list_${plural}`], `GET /v1/${plural}`);
   routes([`get_${singular}`], `GET /v1/${plural}/:id`);
   routes([`create_${singular}`], `POST /v1/${plural}`);
+  routes([`import_${plural}`], `POST /v1/${plural}/import`);
   routes([`update_${singular}`], `PATCH /v1/${plural}/:id`);
   routes([`list_${singular}_activities`], `GET /v1/${plural}/:id/activities`);
   routes([`list_${singular}_conversations`], `GET /v1/${plural}/:id/conversations`);

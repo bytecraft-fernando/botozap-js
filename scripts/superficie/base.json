@@ -313,6 +313,9 @@
         "CrmActivity",
         "CrmConversation",
         "CrmFields",
+        "CrmImport",
+        "CrmImportResult",
+        "CrmImportRow",
         "CrmMetadata",
         "CrmQuery",
         "CrmRecord",
@@ -929,6 +932,7 @@
         "conversations",
         "create",
         "get",
+        "import",
         "linkConversation",
         "list",
         "unlinkConversation",
@@ -939,6 +943,7 @@
         "conversations",
         "create",
         "get",
+        "import",
         "linkConversation",
         "list",
         "unlinkConversation",
@@ -3610,6 +3615,14 @@
           }
         }
       },
+      "botozap demands import": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
       "botozap demands link-conversation": {
         "argumentos": [
           "<id>"
@@ -4363,6 +4376,14 @@
           }
         }
       },
+      "botozap opportunities import": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
       "botozap opportunities link-conversation": {
         "argumentos": [
           "<id>"
@@ -5041,6 +5062,8 @@
       "get_saved_reply",
       "get_template",
       "get_webhook",
+      "import_demands",
+      "import_opportunities",
       "ingest_media",
       "link_demand_conversation",
       "link_opportunity_conversation",

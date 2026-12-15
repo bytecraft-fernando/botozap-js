@@ -280,6 +280,9 @@ write(["mutate_inbox_tools"], "inbox:write", true,
 read(["list_opportunities", "get_opportunity", "list_opportunity_activities", "list_opportunity_conversations", "list_demands", "get_demand", "list_demand_activities", "list_demand_conversations", "list_radar", "list_radar_stage_rules"], "crm:read", true);
 write(["create_opportunity", "create_demand"], "crm:write", true,
   { destructiveHint: false, idempotentHint: false, openWorldHint: false });
+// Com key_field, a linha atualiza o registro que já existe; sem ela, importar de novo duplica.
+write(["import_opportunities", "import_demands"], "crm:write", true,
+  { destructiveHint: true, idempotentHint: false, openWorldHint: false });
 write(["update_opportunity", "update_demand", "unlink_opportunity_conversation", "unlink_demand_conversation"], "crm:write", true,
   { destructiveHint: true, idempotentHint: true, openWorldHint: false });
 // A regra da etapa vale para o Cliente nos dois ambientes: a API recusa a chave sandbox (403).
