@@ -362,6 +362,26 @@ recebe 403). No MCP: `ai_files_list`, `ai_files_get`, `ai_files_update`, `ai_fil
 `send_media_message` com `file_id`. Na CLI: `botozap ai files list|get|update|remove|upload`
 (`file_path` no JSON do upload) e `botozap messages send-media --file-id`.
 
+## Trava por campo do contato
+
+Uma ferramenta pode exigir que a equipe tenha marcado campos Sim/Não do contato antes. Com a trava
+abaixo, `crm.demands.read` só lê as demandas de quem tem os dois campos em Sim; para os outros, a
+chamada é recusada com `contact_condition_unmet` e o agente não recebe nenhum dado.
+
+```ts
+await bz.ai.agents.saveDraft({customer_id: customerId, id: agentId, name: 'Atendente', expected_revision,
+  config: {...config, tool_conditions: [
+    {tool_id: 'crm.demands.read', field_key: 'identidade_verificada', equals: true},
+    {tool_id: 'crm.demands.read', field_key: 'autorizacao_de_consulta', equals: true},
+  ]}});
+```
+
+O campo tem de existir em `contactFields` com `type: "boolean"`; se não, o rascunho volta 422
+`condition_field_invalid`. Campo vazio ou apagado depois não cumpre a trava. O agente não grava em
+campo usado numa trava (`contacts.update` recusa com `condition_field_locked`): quem marca é a equipe,
+pelo painel, pela importação ou por `contacts.update` da API. A trava não vale para o operador. No
+MCP, a mesma chave em `ai_agents_save_draft`.
+
 ## Documentos e pacotes de skill
 
 ```ts

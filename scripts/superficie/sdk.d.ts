@@ -540,6 +540,11 @@ interface AiAgentConfig<V extends string = never> {
     };
     platform_skills?: "none" | "all" | V;
     memory_enabled?: boolean;
+    tool_conditions?: {
+        tool_id: AiToolId | V;
+        field_key: string;
+        equals: boolean;
+    }[];
     data_access?: {
         other_contacts?: boolean;
     };

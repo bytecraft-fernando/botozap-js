@@ -240,6 +240,15 @@ export interface AiAgentConfig<V extends string = never> {
   /** Opt-in platform skills composed at runtime; Customer copies override them. */
   platform_skills?: "none" | "all" | V;
   memory_enabled?: boolean;
+  /**
+   * Trava por campo do contato, até 30: a ferramenta `tool_id` só roda para o contato da conversa que
+   * tem, no campo Sim/Não `field_key` (de `contactFields`), o valor `equals`; travas da mesma
+   * ferramenta valem juntas. Fora disso a chamada é recusada com `contact_condition_unmet` e nada é
+   * lido; campo vazio ou apagado não cumpre. O agente não grava em campo usado numa trava
+   * (`condition_field_locked`). Não vale para o operador. Campo que não existe ou não é Sim/Não: 422
+   * `condition_field_invalid` ao salvar o rascunho.
+   */
+  tool_conditions?: { tool_id: AiToolId | V; field_key: string; equals: boolean }[];
   /** Reading OTHER contacts/conversations is an explicit opt-in (contacts.search, radar.read, crm.search require it to publish). */
   data_access?: { other_contacts?: boolean };
   /** Turn closing (promise declaration/checkpoint) and stage suggestion; each adds a BYOK inference per turn. */

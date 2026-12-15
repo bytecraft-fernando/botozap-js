@@ -254,6 +254,30 @@ it("accepts the follow-up trigger agent and promise tools in configuration", asy
   expect(body(fetch).config.tool_ids).toEqual(["followups.schedule", "followups.list"]);
 });
 
+// Trava por campo do contato (botozap, 14/12/2026): o esquema estrito do agente recusava a chave nova.
+it("o rascunho aceita a trava por campo e recusa trava fora do formato antes do HTTP", async () => {
+  const { client, fetch } = await connect({ data: { id } });
+  const rascunho = (tool_conditions: unknown) =>
+    client.callTool({ name: "ai_agents_save_draft", arguments: { customer_id: id, id, name: "Atendente", expected_revision: "1", config: { tool_ids: ["crm.demands.read"], tool_conditions } } });
+  const travas = [
+    { tool_id: "crm.demands.read", field_key: "identidade_verificada", equals: true },
+    { tool_id: "crm.demands.read", field_key: "autorizacao_de_consulta", equals: true },
+  ];
+  expect((await rascunho(travas)).isError).not.toBe(true);
+  expect(body(fetch).config.tool_conditions).toEqual(travas);
+  for (const errada of [
+    { tool_id: "crm.tudo", field_key: "identidade_verificada", equals: true },
+    { tool_id: "crm.demands.read", field_key: "__proto__", equals: true },
+    { tool_id: "crm.demands.read", field_key: "Identidade", equals: true },
+    { tool_id: "crm.demands.read", field_key: "identidade_verificada", equals: "sim" },
+    { tool_id: "crm.demands.read", field_key: "identidade_verificada", equals: true, role: "operator" },
+  ]) {
+    expect((await rascunho([errada])).isError, JSON.stringify(errada)).toBe(true);
+  }
+  expect((await rascunho(Array.from({ length: 31 }, (_, i) => ({ ...travas[0], field_key: `campo_${i}` })))).isError).toBe(true);
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
 it("forwards contact tag edits and accepts tags in the contact output", async () => {
   const contact = {
     id,
