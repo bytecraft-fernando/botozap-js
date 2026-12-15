@@ -672,11 +672,15 @@ export const listConversationsResultSchema =
 export const conversationResultSchema = itemResultSchemaFor(conversationSchema);
 
 /**
- * Conversa no catálogo completo: aceita status, origem e direção da última
- * mensagem novos. O perfil assistant segue com {@link conversationSchema}.
+ * Conversa no catálogo completo: inclui o motivo da pausa e aceita valores
+ * novos. O perfil assistant segue com {@link conversationSchema}.
  */
 export const fullConversationSchema = conversationSchema
   .extend({
+    agent_paused_reason: openEnum(["app_echo", "panel", "handoff"])
+      .nullable()
+      .optional()
+      .describe("Motivo da pausa da IA. Trate valor desconhecido como null, sem motivo registrado."),
     last_message: fullMessageSchema
       .pick(LAST_MESSAGE_FIELDS)
       .extend({ revoked_at: z.string().nullable().optional().describe("Quando a última mensagem foi apagada para todos; null se não foi.") })

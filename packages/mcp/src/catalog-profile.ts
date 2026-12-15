@@ -60,12 +60,22 @@ export const ASSISTANT_TOOLS = new Set(Object.keys(descriptions));
 const NUMBER_ENVIRONMENT_NOTE =
   "Cada chave só acha os números do próprio ambiente: a chave sandbox, o número do sandbox; a de produção, os números reais. Número do outro ambiente responde 404 not_found, como um que não existe.";
 
+const AGENT_PAUSE_NOTE =
+  "agent_paused_at indica quando a IA pausou. Em agent_paused_reason, app_echo indica que alguém respondeu fora do BotoZap, " +
+  "pelo app do WhatsApp Business (channel=whatsapp) ou direto pelo Instagram (channel=instagram). " +
+  "panel indica que uma mensagem foi enviada ou tentada pelo painel ou pela API, ou alguém pausou a IA. " +
+  "handoff indica que a IA passou a conversa para a equipe. null indica conversa sem pausa ou pausa antiga sem motivo gravado. " +
+  "Trate valor desconhecido como null, sem motivo.";
+
 /**
  * Acréscimos de descrição só do catálogo completo (chave de API e OAuth `full`)
  * em tools que também estão no perfil assistant: a definição revisada do app
  * do ChatGPT fica igual. Tools só do catálogo completo levam o texto direto.
  */
 const fullCatalogNotes: Record<string,string> = {
+  list_conversations: AGENT_PAUSE_NOTE,
+  get_conversation: AGENT_PAUSE_NOTE,
+  update_conversation: AGENT_PAUSE_NOTE,
   list_customers: FREE_CUSTOMER_NOTE,
   get_customer: FREE_CUSTOMER_NOTE,
   list_phone_numbers: FREE_NUMBER_NOTE,

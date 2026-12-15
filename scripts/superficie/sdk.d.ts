@@ -206,6 +206,7 @@ interface ChannelAccountRef {
 interface Conversation {
     id: string;
     agent_paused_at?: string | null;
+    agent_paused_reason: "app_echo" | "panel" | "handoff" | (string & {}) | null;
     channel?: MessageChannel;
     channel_account?: ChannelAccountRef | null;
     phone_number_id?: string | null;
