@@ -95,6 +95,7 @@ export async function uploadArtifact<T>(
           name: String(input.name ?? ""),
           description: String(input.description ?? ""),
           ...(input.caption ? { caption: String(input.caption) } : {}),
+          ...(input.lookup === true ? { lookup: true } : {}),
         }
       : {}),
     ...(kind === "knowledge"

@@ -57,3 +57,20 @@ it("as ferramentas de arquivos dizem o que fazem: ler, mudar o que os agentes ma
   expect(tools.get("ai_files_remove")).toMatchObject({ readOnlyHint: false, destructiveHint: true, idempotentHint: true });
   expect(tools.get("ai_files_upload")).toMatchObject({ readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true });
 });
+
+it("arquivos achados pelo nome: o upload com lookup, a busca pelo nome e a versão que procura", async () => {
+  const { client, fetch } = await connect();
+  const subida = await client.callTool({
+    name: "ai_files_upload",
+    arguments: { customer_id: id, file_name: "PA_Juruena_Lote_313.jpg", file_base64: Buffer.from([0xff, 0xd8, 0xff]).toString("base64"), name: "PA Juruena Lote 313", description: "Mapa do lote.", lookup: true },
+  });
+  expect(subida.isError).not.toBe(true);
+  expect(JSON.parse(String(fetch.mock.calls[0]![1]?.body))).toMatchObject({ kind: "file", name: "PA Juruena Lote 313", lookup: true });
+  fetch.mockClear();
+  expect((await client.callTool({ name: "ai_files_list", arguments: { customer_id: id, lookup: true, q: "lote 313", limit: 5 } })).isError).not.toBe(true);
+  const busca = new URL(String(fetch.mock.calls[0]![0]));
+  expect([busca.pathname, busca.searchParams.get("lookup"), busca.searchParams.get("q"), busca.searchParams.get("limit")]).toEqual(["/v1/ai/files", "true", "lote 313", "5"]);
+  const config = { system_prompt: "Atenda o núcleo.", tool_ids: ["conversations.attach_files"], file_lookup: true };
+  expect((await client.callTool({ name: "ai_agents_save_draft", arguments: { customer_id: id, id, name: "Atendente", expected_revision: "1", config } })).isError).not.toBe(true);
+  expect(JSON.parse(String(fetch.mock.calls[1]![1]?.body)).config).toEqual(config);
+});

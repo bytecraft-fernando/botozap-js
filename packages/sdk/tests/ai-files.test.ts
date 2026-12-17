@@ -42,6 +42,22 @@ it("sobe pelo upload direto com kind=file, o tipo pela extensão, o nome, o quan
   await expect(c.ai.files.upload({ customer_id: customer, file: new Blob([]), file_name: "a.jpg", name: "A", description: "Quando" })).rejects.toMatchObject({ code: "invalid_request", status: 0, message: expect.stringContaining("Arquivo vazio") });
 });
 
+it("arquivos achados pelo nome: sobe com lookup e busca pelo nome com q e limit", async () => {
+  const { c, fetch } = client((url) => {
+    if (url.endsWith("/ai/uploads")) return Response.json({ data: { upload_id: file, upload_url: signed, headers: { "Content-Type": "image/jpeg" }, expires_at: "2999-01-01T00:00:00Z" } });
+    if (url === signed) return new Response(null, { status: 200 });
+    return Response.json({ data: url.includes("/ai/files?") ? [] : { id: file, lookup: true } });
+  });
+  await c.ai.files.upload({ customer_id: customer, file: new Blob([new Uint8Array([0xff, 0xd8])]), file_name: "PA_Juruena_Lote_313.jpg", name: "PA Juruena Lote 313", description: "Mapa do lote.", lookup: true });
+  expect(json(fetch.mock.calls[0]![1])).toMatchObject({ kind: "file", name: "PA Juruena Lote 313", lookup: true });
+  // Sem lookup, o upload não manda o campo (o arquivo é dos escolhidos um a um).
+  await c.ai.files.upload({ customer_id: customer, file: new Blob([new Uint8Array([0xff, 0xd9])]), file_name: "anel.jpg", name: "Anel", description: "Quando pedirem." });
+  expect(json(fetch.mock.calls[3]![1])).not.toHaveProperty("lookup");
+  await c.ai.files.list({ customer_id: customer, lookup: true, q: "lote 313", limit: 5 });
+  const busca = new URL(String(fetch.mock.calls.at(-1)![0]));
+  expect([busca.pathname, busca.searchParams.get("lookup"), busca.searchParams.get("q"), busca.searchParams.get("limit")]).toEqual(["/v1/ai/files", "true", "lote 313", "5"]);
+});
+
 it("manda mídia por file_id no lugar do link; um dos dois, nunca os dois", async () => {
   const { c, fetch } = client(() => Response.json({ id: file, wamid: "wamid.1", to: "5511", status: "sent" }));
   await c.messages.sendMedia({ to: "5511999999999", type: "document", file_id: file, filename: "catalogo.pdf" });

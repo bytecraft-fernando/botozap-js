@@ -96,6 +96,7 @@
         "AiAgentDiagnostic",
         "AiAgentFile",
         "AiAgentFileDetail",
+        "AiAgentFileLookupQuery",
         "AiAgentFilePatch",
         "AiAgentInput",
         "AiAgentSkippedChannel",

@@ -235,6 +235,11 @@ export interface AiAgentConfig<V extends string = never> {
   /** Arquivos da biblioteca (`ai.files`) que o agente pode mandar, até 40; com `conversations.attach_files` em `tool_ids` (#1447). */
   file_ids?: string[];
   /**
+   * Procura os arquivos achados pelo nome (`lookup: true` no upload, até 5.000 por cliente) que o contato pede pelo
+   * nome, como "lote 313"; com `conversations.attach_files` em `tool_ids`. Vários achados: o agente pergunta qual é.
+   */
+  file_lookup?: boolean;
+  /**
    * Resposta em áudio no WhatsApp com uma voz da ElevenLabs do Cliente (#2101). `when_audio`: quando a
    * última mensagem do contato é áudio; `always`: toda resposta. `voice_id` vem de `ai.voice.voices`;
    * `voice_name` é só para mostrar. Precisa da chave em `ai.voice.saveKey`. Ligado sem `voice_id`, o
@@ -1038,6 +1043,8 @@ export type AiArtifactUploadInput = AiScope & {
   description?: string;
   /** kind=file: legenda opcional (até 1.024 caracteres e 1.000 bytes). */
   caption?: string | null;
+  /** kind=file: `true` sobe como arquivo achado pelo nome (até 5.000 por cliente, nome único). Não muda depois. */
+  lookup?: boolean;
   skill_id?: string;
   expected_revision?: string;
 };
@@ -1057,10 +1064,14 @@ export interface AiAgentFile {
   status: "processing" | "ready" | "failed" | (string & {});
   last_error: string | null;
   active: boolean;
+  /** Achado pelo nome: fica fora da lista de escolha, e o agente com `file_lookup` o procura pelo nome. */
+  lookup: boolean;
   revision: string;
   created_at: string;
   updated_at: string;
 }
+/** A busca dos arquivos achados pelo nome, como o agente acha: `q` (até 200) e até `limit` (1 a 50, padrão 50). */
+export type AiAgentFileLookupQuery = { lookup: true; q: string; limit?: number };
 export interface AiAgentFileDetail extends AiAgentFile {
   usages: { agent_id: string; name: string; version_number: number; published: boolean }[];
   /** Link curto para ver o arquivo; null sem armazenamento. Não guarde nem registre. */
