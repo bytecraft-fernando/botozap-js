@@ -6,6 +6,7 @@ import type {
   AiVoiceModel,
   AiVoiceSettings,
   AiAgentFile,
+  AiAgentFileLookupQuery,
   AiAgentFileDetail,
   AiAgentFilePatch,
   AiUploadReceiptCallback,
@@ -1265,8 +1266,8 @@ export class AiStyleAdjustmentsResource {
 export class AiFilesResource {
   /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
   constructor(private readonly client: BotoZap) {}
-  /** GET /ai/files */
-  list(input: AiScope): Promise<AiAgentFile[]> {
+  /** GET /ai/files — os escolhidos um a um; com `lookup: true` e `q`, a busca nos achados pelo nome, como o agente acha. */
+  list(input: AiScope | (AiScope & AiAgentFileLookupQuery)): Promise<AiAgentFile[]> {
     return request(this.client, named("files", "list"), input);
   }
   /** GET /ai/files/:id — com quem usa e o link curto de prévia. */
@@ -1284,9 +1285,10 @@ export class AiFilesResource {
   /**
    * Sobe foto (JPG/PNG), vídeo (MP4/MOV) ou PDF de até 25 MiB pelo upload direto (prepare, PUT na URL
    * assinada, complete). Repetir com os mesmos bytes e dados reaproveita o envio. Vídeo do iPhone e foto
-   * grande voltam `processing` e ficam `ready` depois da conversão.
+   * grande voltam `processing` e ficam `ready` depois da conversão. Com `lookup: true`, sobe como arquivo achado
+   * pelo nome (até 5.000 por cliente; nome repetido recusa com 409 `file_name_taken`).
    */
-  async upload(input: AiScope & { file: Blob; file_name: string; name: string; description: string; caption?: string | null; onUploadPrepared?: AiUploadReceiptCallback }): Promise<AiAgentFile> {
+  async upload(input: AiScope & { file: Blob; file_name: string; name: string; description: string; caption?: string | null; lookup?: boolean; onUploadPrepared?: AiUploadReceiptCallback }): Promise<AiAgentFile> {
     if (!(input.file instanceof Blob) || !input.file.size || input.file.size > 25 * 1024 * 1024) throw invalidRequest("Arquivo vazio ou maior que 25 MiB.");
     return uploadArtifact<AiAgentFile>(this.client, { ...input, kind: "file" });
   }

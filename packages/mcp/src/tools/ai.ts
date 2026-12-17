@@ -145,6 +145,8 @@ const agentConfig = z
     skill_ids: z.array(uuid).max(100).optional(),
     // Arquivos da biblioteca que o agente pode mandar (#1447), com conversations.attach_files em tool_ids.
     file_ids: z.array(uuid).max(40).optional(),
+    // Procura os arquivos achados pelo nome (lookup no upload) que o contato pede pelo nome, com o mesmo attach_files.
+    file_lookup: z.boolean().optional(),
     voice_reply: z
       .object({
         mode: z.enum(["off", "when_audio", "always"]),
@@ -648,7 +650,7 @@ export function registerAiTools(register: Register) {
   // (prepare, PUT na URL assinada, complete), que o SDK faz em ai.files.upload.
   register(
     "ai_files_upload",
-    "POST /ai/uploads (kind=file) + PUT + complete. agents:write; chave live. Sobe foto (JPG/PNG), vídeo (MP4/MOV) ou PDF de até 25 MiB para a biblioteca do agente, com name (até 80), description (quando o agente deve mandar, até 500) e caption opcional. Vídeo do iPhone e foto grande voltam processing e ficam ready depois da conversão. Repetir com os mesmos bytes e dados reaproveita o envio. Use customer_id do cliente autorizado; não confunda com account_id.",
+    "POST /ai/uploads (kind=file) + PUT + complete. agents:write; chave live. Sobe foto (JPG/PNG), vídeo (MP4/MOV) ou PDF de até 25 MiB para a biblioteca do agente, com name (até 80), description (quando o agente deve mandar, até 500) e caption opcional. Vídeo do iPhone e foto grande voltam processing e ficam ready depois da conversão. Repetir com os mesmos bytes e dados reaproveita o envio. lookup=true sobe como arquivo achado pelo nome (até 5.000 por cliente, nome único: 409 file_name_taken), que o agente com file_lookup procura pelo nome, como \"lote 313\". Use customer_id do cliente autorizado; não confunda com account_id.",
     {
       customer_id: schemas.uuid!,
       file_name: z.string().min(1).max(200).describe("Nome do arquivo com a extensão (.jpg, .jpeg, .png, .mp4, .mov ou .pdf), que define o tipo."),
@@ -656,6 +658,7 @@ export function registerAiTools(register: Register) {
       name: z.string().min(1).max(80),
       description: z.string().min(1).max(500),
       caption: z.string().max(1024).optional(),
+      lookup: z.boolean().optional().describe("true: arquivo achado pelo nome. Não muda depois do upload."),
     },
     z.object({ data: z.unknown() }),
     async (client, args) => {
@@ -666,6 +669,7 @@ export function registerAiTools(register: Register) {
         data: await client.ai.files.upload({
           customer_id: String(args.customer_id), file: new Blob([bytes]), file_name: String(args.file_name),
           name: String(args.name), description: String(args.description), caption: args.caption === undefined ? undefined : String(args.caption),
+          lookup: args.lookup === true,
         }),
       };
     },

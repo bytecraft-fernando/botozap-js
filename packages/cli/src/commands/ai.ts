@@ -180,7 +180,7 @@ function registerFilesUpload(command: Command) {
   operation(
     command,
     "upload",
-    "POST /ai/uploads (kind=file) + PUT + complete. Sobe foto (JPG/PNG), vídeo (MP4/MOV) ou PDF de até 25 MiB para a biblioteca do agente. Campos: customer_id, file_path (arquivo local), name (até 80), description (quando o agente deve mandar, até 500), caption (opcional), file_name (opcional; padrão o nome do arquivo).",
+    "POST /ai/uploads (kind=file) + PUT + complete. Sobe foto (JPG/PNG), vídeo (MP4/MOV) ou PDF de até 25 MiB para a biblioteca do agente. Campos: customer_id, file_path (arquivo local), name (até 80), description (quando o agente deve mandar, até 500), caption (opcional), file_name (opcional; padrão o nome do arquivo), lookup (opcional; true sobe como arquivo achado pelo nome, até 5.000 por cliente).",
     async (client, _id, raw) => {
       const path = String(raw.file_path);
       const limit = 25 * 1024 * 1024, size = (await stat(path)).size;
@@ -189,6 +189,7 @@ function registerFilesUpload(command: Command) {
       return client.ai.files.upload({
         customer_id: String(raw.customer_id), file: new Blob([bytes]), file_name: String(raw.file_name ?? basename(path)),
         name: String(raw.name), description: String(raw.description), caption: raw.caption === undefined ? undefined : String(raw.caption),
+        lookup: raw.lookup === true,
       });
     },
     ["customer_id", "file_path", "name", "description"],
