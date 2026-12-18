@@ -61,6 +61,15 @@ it("discovers every explicit AI operation and no discarded managed tools", async
     ai.find((t) => t.name === "ai_notices_test")!.inputSchema.properties,
   ).toHaveProperty("confirm_send");
 });
+it("o rascunho do agente aceita fechar a conversa parada só nos tempos da lista (botozap#2438)", async () => {
+  const { client, fetch } = await connect({ data: { agent_id: id, version_id: id, revision } });
+  const rascunho = (idle_close_hours: unknown) =>
+    client.callTool({ name: "ai_agents_save_draft", arguments: { customer_id: id, id, name: "Atendente", expected_revision: revision, config: { system_prompt: "Atenda o núcleo.", idle_close_hours } } });
+  expect((await rascunho(2)).isError).not.toBe(true);
+  expect(JSON.parse(fetch.mock.calls[0]![1]?.body as string).config).toEqual({ system_prompt: "Atenda o núcleo.", idle_close_hours: 2 });
+  for (const errado of [3, 0, 1.5, "2"]) expect((await rascunho(errado)).isError, JSON.stringify(errado)).toBe(true);
+  expect(fetch).toHaveBeenCalledOnce();
+});
 it("keeps opaque revision, version and nested tools exactly; no implicit activation", async () => {
   const { client, fetch } = await connect({
     data: { agent_id: id, version_id: id, revision },
