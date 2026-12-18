@@ -535,6 +535,7 @@ interface AiAgentConfig<V extends string = never> {
     skill_ids?: string[];
     file_ids?: string[];
     file_lookup?: boolean;
+    idle_close_hours?: 1 | 2 | 4 | 8 | 12 | 24 | 48 | 72;
     voice_reply?: {
         mode: "off" | "when_audio" | "always" | V;
         voice_id?: string | null;
@@ -589,8 +590,9 @@ interface AiAgentConfig<V extends string = never> {
         instructions?: string;
     };
 }
-type AiAgentConfigRead = Omit<AiAgentConfig<string & {}>, "provider" | "operator"> & {
+type AiAgentConfigRead = Omit<AiAgentConfig<string & {}>, "provider" | "operator" | "idle_close_hours"> & {
     provider?: AiProvider | (string & {});
+    idle_close_hours?: NonNullable<AiAgentConfig["idle_close_hours"]> | (number & {});
     operator?: Omit<NonNullable<AiAgentConfig<string & {}>["operator"]>, "provider"> & {
         provider?: AiProvider | null | (string & {});
     };

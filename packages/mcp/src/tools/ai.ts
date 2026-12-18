@@ -147,6 +147,10 @@ const agentConfig = z
     file_ids: z.array(uuid).max(40).optional(),
     // Procura os arquivos achados pelo nome (lookup no upload) que o contato pede pelo nome, com o mesmo attach_files.
     file_lookup: z.boolean().optional(),
+    idle_close_hours: z
+      .union([z.literal(1), z.literal(2), z.literal(4), z.literal(8), z.literal(12), z.literal(24), z.literal(48), z.literal(72)])
+      .optional()
+      .describe("Fechar a conversa parada (botozap#2438): horas sem o contato escrever até fechar na Inbox a conversa que este agente respondeu por último, como o Fechar da Inbox. Não fecha com a IA pausada, resposta esperando aprovação, caso aberto, régua, retorno combinado ou envio saindo. Sem a chave, nada fecha sozinho."),
     voice_reply: z
       .object({
         mode: z.enum(["off", "when_audio", "always"]),

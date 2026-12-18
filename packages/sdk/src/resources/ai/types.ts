@@ -240,6 +240,13 @@ export interface AiAgentConfig<V extends string = never> {
    */
   file_lookup?: boolean;
   /**
+   * Fechar a conversa parada (botozap#2438): horas sem o contato escrever até o BotoZap fechar na Inbox a conversa que
+   * este agente respondeu por último, como o Fechar da Inbox; se o contato escrever de novo, ela reabre e a IA começa
+   * um atendimento novo. Não fecha com a IA pausada, resposta esperando aprovação, caso aberto, régua, retorno combinado
+   * ou envio saindo. Sem a chave, nada fecha sozinho.
+   */
+  idle_close_hours?: 1 | 2 | 4 | 8 | 12 | 24 | 48 | 72;
+  /**
    * Resposta em áudio no WhatsApp com uma voz da ElevenLabs do Cliente (#2101). `when_audio`: quando a
    * última mensagem do contato é áudio; `always`: toda resposta. `voice_id` vem de `ai.voice.voices`;
    * `voice_name` é só para mostrar. Precisa da chave em `ai.voice.saveKey`. Ligado sem `voice_id`, o
@@ -300,9 +307,13 @@ export interface AiAgentConfig<V extends string = never> {
     instructions?: string;
   };
 }
-/** Configuração do agente como a leitura devolve: versões antigas podem ter um provedor descontinuado. */
-export type AiAgentConfigRead = Omit<AiAgentConfig<string & {}>, "provider" | "operator"> & {
+/**
+ * Configuração do agente como a leitura devolve: versões antigas podem ter um provedor descontinuado, e
+ * `idle_close_hours` aceita outro tempo que a API passe a oferecer numa minor.
+ */
+export type AiAgentConfigRead = Omit<AiAgentConfig<string & {}>, "provider" | "operator" | "idle_close_hours"> & {
   provider?: AiProvider | (string & {});
+  idle_close_hours?: NonNullable<AiAgentConfig["idle_close_hours"]> | (number & {});
   operator?: Omit<NonNullable<AiAgentConfig<string & {}>["operator"]>, "provider"> & {
     provider?: AiProvider | null | (string & {});
   };
