@@ -444,7 +444,7 @@ que não existe.
 | ---------------- | ------------------------------------------------------- |
 | `+5500000000001` | happy path: `sent → delivered → read`, janela sempre aberta |
 | `+5500000000002` | falha: `sent → failed` (erro Meta `131026`)             |
-| `+5500000000003` | `sent → delivered` + resposta inbound simulada (abre a janela de 24h) |
+| `+5500000000003` | `sent → delivered` + resposta inbound simulada (abre a janela de 24h), no máximo uma a cada 5 minutos |
 
 ### Smokes de sandbox
 
