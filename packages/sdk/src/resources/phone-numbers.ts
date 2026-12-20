@@ -191,6 +191,131 @@ export interface WebhookSubscription {
 }
 
 /**
+ * Estado de uma verificação da saúde da conexão. `unknown` quando não há
+ * leitura recente: sem leitura nunca vira `healthy`.
+ */
+export type ConnectionHealthCheckStatus = "healthy" | "warning" | "blocked" | "pending" | "unknown" | "not_applicable";
+
+/** As 14 verificações da saúde da conexão, na ordem em que vêm. */
+export type ConnectionHealthCheckCode =
+  | "connection"
+  | "authorization"
+  | "app_permissions"
+  | "phone_number_registration"
+  | "receiving"
+  | "meta_payment_method"
+  | "business_initiated"
+  | "meta_account"
+  | "quality_rating"
+  | "messaging_limit"
+  | "last_delivery"
+  | "templates"
+  | "ai_balance"
+  | "automations";
+
+/** O que a mensagem atravessa: o contato, o canal (o número), a Meta e o BotoZap. */
+export type ConnectionHealthPoint = "contact" | "channel" | "meta" | "botozap";
+
+/** Onde uma pista ou verificação para: num ponto ou entre dois. */
+export type ConnectionHealthLocation =
+  | { point: ConnectionHealthPoint | (string & {}) }
+  | { between: Array<ConnectionHealthPoint | (string & {})> };
+
+/** Uma verificação da saúde da conexão; textos em português, iguais aos do painel. */
+export interface ConnectionHealthCheck {
+  code: ConnectionHealthCheckCode | (string & {});
+  /** `connection`, `sending` ou `usage`. */
+  group: "connection" | "sending" | "usage" | (string & {});
+  status: ConnectionHealthCheckStatus | (string & {});
+  severity: "info" | "warning" | "critical" | (string & {});
+  title: string;
+  /** O resultado curto, como "Pendente desde 03/12". */
+  result: string;
+  description: string | null;
+  impact: string | null;
+  /** Por exemplo `resolve_in_meta`, `reconnect`, `top_up` ou `recheck`; null sem ação. */
+  recommended_action: string | null;
+  /** Só link oficial (Meta ou o próprio painel). */
+  action_url: string | null;
+  last_checked_at: string | null;
+  last_error_at: string | null;
+  evidence_source: string;
+  /** `receive`, `reply`, `start_conversations`, `ai_agent` ou `automations`. */
+  affected_features: string[];
+  can_retry: boolean;
+  resolved_at: string | null;
+  location: ConnectionHealthLocation | null;
+}
+
+/** Uma das três pistas do caminho da mensagem. */
+export interface ConnectionHealthPath {
+  id: "receive" | "reply" | "start_conversations" | (string & {});
+  /** `inbound` vai do contato ao BotoZap; `outbound`, do BotoZap ao contato. */
+  direction: "inbound" | "outbound" | (string & {});
+  state: "working" | "stopped" | "warning" | "unverified" | (string & {});
+  location: ConnectionHealthLocation | null;
+  label: string;
+  /** O motivo curto, como "PAGAMENTO PENDENTE"; null quando funciona. */
+  reason: string | null;
+}
+
+/** Um botão da situação em destaque. `recheck` é a própria consulta de saúde. */
+export interface ConnectionHealthAction {
+  type: "open_url" | "recheck" | "reconnect" | "follow_steps" | (string & {});
+  label: string;
+  url: string | null;
+  recommended_action: string;
+}
+
+/** O problema em destaque do número (ou "tudo funcionando"). */
+export interface ConnectionHealthSituation {
+  type: string;
+  check: ConnectionHealthCheckCode | (string & {}) | null;
+  title: string;
+  summary: string;
+  description: string;
+  steps: string[];
+  who_acts: string | null;
+  note: string | null;
+  actions: ConnectionHealthAction[];
+}
+
+/** Quem cobra o quê: a assinatura do BotoZap, a Meta e o saldo da IA, separados. */
+export interface ConnectionHealthBilling {
+  payer: "botozap_subscription" | "meta" | "ai_balance" | (string & {});
+  title: string;
+  description: string;
+  state: string;
+  tone: "ok" | "attention" | "unknown" | (string & {});
+  url: string;
+}
+
+/** O diagnóstico da saúde da conexão, o mesmo do quadro do Início do painel. */
+export interface ConnectionHealthDiagnosis {
+  status: "healthy" | "warning" | "blocked" | "unknown" | (string & {});
+  situation: ConnectionHealthSituation;
+  paths: ConnectionHealthPath[];
+  checks: ConnectionHealthCheck[];
+  billing: ConnectionHealthBilling[];
+}
+
+/** Resposta de `health`. */
+export interface PhoneNumberHealth {
+  status: string;
+  timestamp: string;
+  error?: string;
+  checks?: Record<string, string>;
+  /**
+   * Com a saúde da conexão ligada no servidor: o diagnóstico do Início, lido
+   * depois da conferência ao vivo. `null` quando a leitura falhou (o que não
+   * quer dizer que está tudo bem); ausente quando o servidor não traz, ou o
+   * número está fora de operação.
+   */
+  diagnosis?: ConnectionHealthDiagnosis | null;
+  [key: string]: unknown;
+}
+
+/**
  * Janela de conversas antigas a importar, em dias (0 = não importar). É a lista
  * conhecida, a que `setHistoryImport` aceita; na resposta, a janela também
  * aceita um número novo que a API passe a oferecer.
@@ -568,11 +693,14 @@ export class PhoneNumbers {
    * motivo venha antes em `readiness`), confere também se a Meta já liberou e,
    * se liberou, tira o bloqueio na hora (`checks.meta_payment_method`:
    * `cleared`, `blocked` ou `unknown`, quando não deu para conferir agora).
+   * Com a saúde da conexão ligada no servidor, traz também `diagnosis`: o
+   * diagnóstico do quadro do Início (situação em destaque, as três pistas, as
+   * 14 verificações e quem cobra o quê), lido depois da conferência.
    * Com a chave de produção, o número do sandbox responde 404 `not_found`; a
    * chave sandbox recebe 403 `sandbox_forbidden`. Scope `numbers:read`.
    */
-  health(id: string): Promise<Record<string, unknown>> {
-    return this.client.requestItem<Record<string, unknown>>(
+  health(id: string): Promise<PhoneNumberHealth> {
+    return this.client.requestItem<PhoneNumberHealth>(
       "GET",
       `/phone_numbers/${enc(id)}/health`,
     );

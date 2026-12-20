@@ -114,6 +114,17 @@ export type {
   WebhookSubscription,
   WebhookSubscriptionState,
   SetHistoryImportParams,
+  PhoneNumberHealth,
+  ConnectionHealthDiagnosis,
+  ConnectionHealthSituation,
+  ConnectionHealthAction,
+  ConnectionHealthPath,
+  ConnectionHealthCheck,
+  ConnectionHealthCheckCode,
+  ConnectionHealthCheckStatus,
+  ConnectionHealthLocation,
+  ConnectionHealthPoint,
+  ConnectionHealthBilling,
 } from "./resources/phone-numbers.js";
 export type { UploadMediaParams } from "./resources/media.js";
 export type { ListEventsParams } from "./resources/events.js";

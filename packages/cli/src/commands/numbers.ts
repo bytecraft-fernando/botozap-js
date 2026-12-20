@@ -13,6 +13,7 @@ import type {
 } from "@botozap/sdk";
 import { YES_FLAG, YES_HELP, collect, confirmDestructive, context, toInt } from "./shared.js";
 import { comValores } from "../valores.js";
+import { printPhoneNumberHealth } from "./numbers-health.js";
 import {
   printJson,
   printTable,
@@ -94,12 +95,15 @@ export function registerNumbers(program: Command): void {
 
   numbers
     .command("health <id>")
-    .description("Verifica a saúde de um número")
+    .description(
+      "Verifica a saúde de um número. Com a saúde da conexão ligada no servidor, mostra também o diagnóstico do " +
+        "Início: a situação, as três pistas (receber, responder e iniciar conversas), como resolver e as verificações",
+    )
     .action(async (id: string, _opts, cmd: Command) => {
       const { client, format } = context(cmd);
       const data = await client.phoneNumbers.health(id);
       if (format === "json") return printJson(data);
-      printDetail(data);
+      printPhoneNumberHealth(data);
     });
 
   numbers

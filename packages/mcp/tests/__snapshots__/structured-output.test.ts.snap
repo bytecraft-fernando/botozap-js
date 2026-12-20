@@ -1869,6 +1869,532 @@ exports[`MCP — output schemas e structured content > anuncia schemas não vazi
               },
               "type": "object",
             },
+            "diagnosis": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "billing": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "description": {
+                            "type": "string",
+                          },
+                          "payer": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "botozap_subscription",
+                                  "meta",
+                                  "ai_balance",
+                                ],
+                                "type": "string",
+                              },
+                              {
+                                "type": "string",
+                              },
+                            ],
+                          },
+                          "state": {
+                            "type": "string",
+                          },
+                          "title": {
+                            "type": "string",
+                          },
+                          "tone": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "ok",
+                                  "attention",
+                                  "unknown",
+                                ],
+                                "type": "string",
+                              },
+                              {
+                                "type": "string",
+                              },
+                            ],
+                          },
+                          "url": {
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "payer",
+                          "title",
+                          "description",
+                          "state",
+                          "tone",
+                          "url",
+                        ],
+                        "type": "object",
+                      },
+                      "type": "array",
+                    },
+                    "checks": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "action_url": {
+                            "description": "Só link oficial (Meta ou o painel).",
+                            "type": [
+                              "string",
+                              "null",
+                            ],
+                          },
+                          "affected_features": {
+                            "description": "receive, reply, start_conversations, ai_agent ou automations.",
+                            "items": {
+                              "type": "string",
+                            },
+                            "type": "array",
+                          },
+                          "can_retry": {
+                            "type": "boolean",
+                          },
+                          "code": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "connection",
+                                  "authorization",
+                                  "app_permissions",
+                                  "phone_number_registration",
+                                  "receiving",
+                                  "meta_payment_method",
+                                  "business_initiated",
+                                  "meta_account",
+                                  "quality_rating",
+                                  "messaging_limit",
+                                  "last_delivery",
+                                  "templates",
+                                  "ai_balance",
+                                  "automations",
+                                ],
+                                "type": "string",
+                              },
+                              {
+                                "type": "string",
+                              },
+                            ],
+                          },
+                          "description": {
+                            "type": [
+                              "string",
+                              "null",
+                            ],
+                          },
+                          "evidence_source": {
+                            "type": "string",
+                          },
+                          "group": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "connection",
+                                  "sending",
+                                  "usage",
+                                ],
+                                "type": "string",
+                              },
+                              {
+                                "type": "string",
+                              },
+                            ],
+                          },
+                          "impact": {
+                            "type": [
+                              "string",
+                              "null",
+                            ],
+                          },
+                          "last_checked_at": {
+                            "type": [
+                              "string",
+                              "null",
+                            ],
+                          },
+                          "last_error_at": {
+                            "type": [
+                              "string",
+                              "null",
+                            ],
+                          },
+                          "location": {
+                            "$ref": "#/properties/data/properties/diagnosis/anyOf/0/properties/paths/items/properties/location",
+                          },
+                          "recommended_action": {
+                            "type": [
+                              "string",
+                              "null",
+                            ],
+                          },
+                          "resolved_at": {
+                            "type": [
+                              "string",
+                              "null",
+                            ],
+                          },
+                          "result": {
+                            "description": "O resultado curto, como "Pendente desde 03/12".",
+                            "type": "string",
+                          },
+                          "severity": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "info",
+                                  "warning",
+                                  "critical",
+                                ],
+                                "type": "string",
+                              },
+                              {
+                                "type": "string",
+                              },
+                            ],
+                          },
+                          "status": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "healthy",
+                                  "warning",
+                                  "blocked",
+                                  "pending",
+                                  "unknown",
+                                  "not_applicable",
+                                ],
+                                "type": "string",
+                              },
+                              {
+                                "type": "string",
+                              },
+                            ],
+                            "description": "unknown: sem leitura recente, nunca quer dizer que está tudo certo.",
+                          },
+                          "title": {
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "code",
+                          "group",
+                          "status",
+                          "severity",
+                          "title",
+                          "result",
+                          "description",
+                          "impact",
+                          "recommended_action",
+                          "action_url",
+                          "last_checked_at",
+                          "last_error_at",
+                          "evidence_source",
+                          "affected_features",
+                          "can_retry",
+                          "resolved_at",
+                          "location",
+                        ],
+                        "type": "object",
+                      },
+                      "type": "array",
+                    },
+                    "paths": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "direction": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "inbound",
+                                  "outbound",
+                                ],
+                                "type": "string",
+                              },
+                              {
+                                "type": "string",
+                              },
+                            ],
+                            "description": "inbound: do contato ao BotoZap; outbound: do BotoZap ao contato.",
+                          },
+                          "id": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "receive",
+                                  "reply",
+                                  "start_conversations",
+                                ],
+                                "type": "string",
+                              },
+                              {
+                                "type": "string",
+                              },
+                            ],
+                          },
+                          "label": {
+                            "type": "string",
+                          },
+                          "location": {
+                            "anyOf": [
+                              {
+                                "anyOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "point": {
+                                        "anyOf": [
+                                          {
+                                            "enum": [
+                                              "contact",
+                                              "channel",
+                                              "meta",
+                                              "botozap",
+                                            ],
+                                            "type": "string",
+                                          },
+                                          {
+                                            "type": "string",
+                                          },
+                                        ],
+                                      },
+                                    },
+                                    "required": [
+                                      "point",
+                                    ],
+                                    "type": "object",
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "between": {
+                                        "items": {
+                                          "anyOf": [
+                                            {
+                                              "enum": [
+                                                "contact",
+                                                "channel",
+                                                "meta",
+                                                "botozap",
+                                              ],
+                                              "type": "string",
+                                            },
+                                            {
+                                              "type": "string",
+                                            },
+                                          ],
+                                        },
+                                        "type": "array",
+                                      },
+                                    },
+                                    "required": [
+                                      "between",
+                                    ],
+                                    "type": "object",
+                                  },
+                                ],
+                              },
+                              {
+                                "type": "null",
+                              },
+                            ],
+                            "description": "Onde para: { point } (contact, channel, meta ou botozap) ou { between: [dois pontos] }.",
+                          },
+                          "reason": {
+                            "type": [
+                              "string",
+                              "null",
+                            ],
+                          },
+                          "state": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "working",
+                                  "stopped",
+                                  "warning",
+                                  "unverified",
+                                ],
+                                "type": "string",
+                              },
+                              {
+                                "type": "string",
+                              },
+                            ],
+                          },
+                        },
+                        "required": [
+                          "id",
+                          "direction",
+                          "state",
+                          "location",
+                          "label",
+                          "reason",
+                        ],
+                        "type": "object",
+                      },
+                      "type": "array",
+                    },
+                    "situation": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "actions": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "label": {
+                                "type": "string",
+                              },
+                              "recommended_action": {
+                                "type": "string",
+                              },
+                              "type": {
+                                "anyOf": [
+                                  {
+                                    "enum": [
+                                      "open_url",
+                                      "recheck",
+                                      "reconnect",
+                                      "follow_steps",
+                                    ],
+                                    "type": "string",
+                                  },
+                                  {
+                                    "type": "string",
+                                  },
+                                ],
+                                "description": "recheck é chamar esta mesma tool de novo; reconnect, reconectar em Configurações › Canais.",
+                              },
+                              "url": {
+                                "type": [
+                                  "string",
+                                  "null",
+                                ],
+                              },
+                            },
+                            "required": [
+                              "type",
+                              "label",
+                              "url",
+                              "recommended_action",
+                            ],
+                            "type": "object",
+                          },
+                          "type": "array",
+                        },
+                        "check": {
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "connection",
+                                    "authorization",
+                                    "app_permissions",
+                                    "phone_number_registration",
+                                    "receiving",
+                                    "meta_payment_method",
+                                    "business_initiated",
+                                    "meta_account",
+                                    "quality_rating",
+                                    "messaging_limit",
+                                    "last_delivery",
+                                    "templates",
+                                    "ai_balance",
+                                    "automations",
+                                  ],
+                                  "type": "string",
+                                },
+                                {
+                                  "type": "string",
+                                },
+                              ],
+                            },
+                            {
+                              "type": "null",
+                            },
+                          ],
+                        },
+                        "description": {
+                          "type": "string",
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null",
+                          ],
+                        },
+                        "steps": {
+                          "items": {
+                            "type": "string",
+                          },
+                          "type": "array",
+                        },
+                        "summary": {
+                          "type": "string",
+                        },
+                        "title": {
+                          "type": "string",
+                        },
+                        "type": {
+                          "type": "string",
+                        },
+                        "who_acts": {
+                          "type": [
+                            "string",
+                            "null",
+                          ],
+                        },
+                      },
+                      "required": [
+                        "type",
+                        "check",
+                        "title",
+                        "summary",
+                        "description",
+                        "steps",
+                        "who_acts",
+                        "note",
+                        "actions",
+                      ],
+                      "type": "object",
+                    },
+                    "status": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "healthy",
+                            "warning",
+                            "blocked",
+                            "unknown",
+                          ],
+                          "type": "string",
+                        },
+                        {
+                          "type": "string",
+                        },
+                      ],
+                    },
+                  },
+                  "required": [
+                    "status",
+                    "situation",
+                    "paths",
+                    "checks",
+                    "billing",
+                  ],
+                  "type": "object",
+                },
+                {
+                  "type": "null",
+                },
+              ],
+              "description": "Com a saúde da conexão ligada no servidor: o diagnóstico do Início. null quando a leitura falhou (não quer dizer que está tudo bem).",
+            },
             "error": {
               "type": "string",
             },
