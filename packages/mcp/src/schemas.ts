@@ -11,6 +11,8 @@ import type {
   TeamEvent,
   BusinessSlot,
   ConnectionBilling,
+  ConnectionHealthCheck,
+  ConnectionHealthDiagnosis,
   Contact,
   Conversation,
   CursorPaging,
@@ -1053,12 +1055,108 @@ export const listFullPhoneNumbersResultSchema = offsetListResultSchemaFor(fullPh
 
 export const getFullPhoneNumberResultSchema = itemResultSchemaFor(fullPhoneNumberSchema);
 
+const CONNECTION_HEALTH_POINTS = ["contact", "channel", "meta", "botozap"] as const;
+const CONNECTION_HEALTH_CHECK_CODES = [
+  "connection", "authorization", "app_permissions", "phone_number_registration", "receiving", "meta_payment_method",
+  "business_initiated", "meta_account", "quality_rating", "messaging_limit", "last_delivery", "templates", "ai_balance",
+  "automations",
+] as const;
+
+const connectionHealthLocationSchema = z
+  .union([
+    z.object({ point: openEnum(CONNECTION_HEALTH_POINTS) }).strip(),
+    z.object({ between: z.array(openEnum(CONNECTION_HEALTH_POINTS)) }).strip(),
+  ])
+  .nullable()
+  .describe("Onde para: { point } (contact, channel, meta ou botozap) ou { between: [dois pontos] }.");
+
+const connectionHealthCheckSchema = z
+  .object({
+    code: openEnum(CONNECTION_HEALTH_CHECK_CODES),
+    group: openEnum(["connection", "sending", "usage"]),
+    status: openEnum(["healthy", "warning", "blocked", "pending", "unknown", "not_applicable"])
+      .describe("unknown: sem leitura recente, nunca quer dizer que está tudo certo."),
+    severity: openEnum(["info", "warning", "critical"]),
+    title: z.string(),
+    result: z.string().describe("O resultado curto, como \"Pendente desde 03/12\"."),
+    description: z.string().nullable(),
+    impact: z.string().nullable(),
+    recommended_action: z.string().nullable(),
+    action_url: z.string().nullable().describe("Só link oficial (Meta ou o painel)."),
+    last_checked_at: z.string().nullable(),
+    last_error_at: z.string().nullable(),
+    evidence_source: z.string(),
+    affected_features: z.array(z.string()).describe("receive, reply, start_conversations, ai_agent ou automations."),
+    can_retry: z.boolean(),
+    resolved_at: z.string().nullable(),
+    location: connectionHealthLocationSchema,
+  })
+  .strip() satisfies z.ZodType<OpenEnums<ConnectionHealthCheck>>;
+
+const connectionHealthDiagnosisSchema = z
+  .object({
+    status: openEnum(["healthy", "warning", "blocked", "unknown"]),
+    situation: z
+      .object({
+        type: z.string(),
+        check: openEnum(CONNECTION_HEALTH_CHECK_CODES).nullable(),
+        title: z.string(),
+        summary: z.string(),
+        description: z.string(),
+        steps: z.array(z.string()),
+        who_acts: z.string().nullable(),
+        note: z.string().nullable(),
+        actions: z.array(
+          z
+            .object({
+              type: openEnum(["open_url", "recheck", "reconnect", "follow_steps"])
+                .describe("recheck é chamar esta mesma tool de novo; reconnect, reconectar em Configurações › Canais."),
+              label: z.string(),
+              url: z.string().nullable(),
+              recommended_action: z.string(),
+            })
+            .strip(),
+        ),
+      })
+      .strip(),
+    paths: z.array(
+      z
+        .object({
+          id: openEnum(["receive", "reply", "start_conversations"]),
+          direction: openEnum(["inbound", "outbound"]).describe("inbound: do contato ao BotoZap; outbound: do BotoZap ao contato."),
+          state: openEnum(["working", "stopped", "warning", "unverified"]),
+          location: connectionHealthLocationSchema,
+          label: z.string(),
+          reason: z.string().nullable(),
+        })
+        .strip(),
+    ),
+    checks: z.array(connectionHealthCheckSchema),
+    billing: z.array(
+      z
+        .object({
+          payer: openEnum(["botozap_subscription", "meta", "ai_balance"]),
+          title: z.string(),
+          description: z.string(),
+          state: z.string(),
+          tone: openEnum(["ok", "attention", "unknown"]),
+          url: z.string(),
+        })
+        .strip(),
+    ),
+  })
+  .strip() satisfies z.ZodType<OpenEnums<ConnectionHealthDiagnosis>>;
+
 export const phoneNumberHealthSchema = z
   .object({
     status: z.string(),
     timestamp: z.string(),
     error: z.string().optional(),
     checks: z.record(z.string(), z.string()).optional(),
+    diagnosis: connectionHealthDiagnosisSchema
+      .nullable()
+      .optional()
+      .describe("Com a saúde da conexão ligada no servidor: o diagnóstico do Início. null quando a leitura falhou (não quer dizer que está tudo bem)."),
   })
   // Health is an intentionally open diagnostic contract in the SDK.
   .passthrough() satisfies z.ZodType<Record<string, unknown>>;
