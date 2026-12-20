@@ -6,6 +6,8 @@
 //     002, com o `whatsapp.message.failed` e o erro 131026 pelos Eventos; o template
 //     para o 003, com o `delivered` e, depois dele, a resposta do contato pelos Eventos.
 //     O 002 e o 003 vão por template porque só o 001 tem a janela de 24h sempre aberta.
+//     O 003 responde no máximo uma vez a cada 5 minutos: se a rodada anterior ganhou a
+//     resposta dele há menos que isso, o SDK espera o intervalo fechar antes de enviar.
 //   - Erros: o envio sem `to` volta como BotoZapError com o `code` e o `retry` do
 //     contrato.
 //   - CLI em script: o mesmo envio com `-o json` e código 0, a recusa com código 1 e o
@@ -49,11 +51,11 @@
 //     do preparar e do pnpm vai direto ao terminal: eles não falam com a API.
 //   - O cliente MCP é o `@modelcontextprotocol/sdk` que o `@botozap/mcp` instalado traz:
 //     nenhuma dependência nova no lockfile.
-//   - O `GET /v1/me` tem prazo de 30 s, e as conferências, de 5 min. A pasta temporária
+//   - O `GET /v1/me` tem prazo de 30 s, e as conferências, de 10 min. A pasta temporária
 //     é apagada no fim, inclusive quando esse prazo estoura.
 //
 // SMOKE_PRAZO_EVENTOS_MS muda o prazo de cada espera por Eventos (60 s por padrão), e
-// SMOKE_PRAZO_CONFERENCIAS_MS, o das conferências (5 min); o teste usa prazos curtos para
+// SMOKE_PRAZO_CONFERENCIAS_MS, o das conferências (10 min); o teste usa prazos curtos para
 // reprovar sem esperar minutos.
 import { spawn, spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -86,7 +88,12 @@ const NOMES = ["sdk", "cli", "mcp"];
 const PRAZO_EVENTOS_MS = 60_000;
 const PRAZO_ME_MS = 30_000;
 const PRAZO_PROCESSO_MS = 60_000;
-const PRAZO_CONFERENCIAS_MS = 5 * 60_000;
+/** 10 min: cabe a espera de até 5 min pelo intervalo da resposta do 003, antes do envio a ele. */
+const PRAZO_CONFERENCIAS_MS = 10 * 60_000;
+/** O contato 003 responde no máximo uma vez a cada 5 minutos (`SANDBOX_REPLY_INTERVAL_MS` da API). */
+const INTERVALO_DA_RESPOSTA_MS = 5 * 60_000;
+/** Folga sobre o intervalo, para o relógio desta máquina e o da API não precisarem bater. */
+const FOLGA_DA_RESPOSTA_MS = 15_000;
 const MAX_PAGINAS = 1_000;
 const MAX_PAGINAS_MENSAGENS = 50;
 
@@ -148,7 +155,7 @@ export function prazoDosEventos(env) {
   return prazoDoAmbiente(env, "SMOKE_PRAZO_EVENTOS_MS", PRAZO_EVENTOS_MS);
 }
 
-/** O prazo das conferências, do vigia: SMOKE_PRAZO_CONFERENCIAS_MS, ou 5 min. Pura. */
+/** O prazo das conferências, do vigia: SMOKE_PRAZO_CONFERENCIAS_MS, ou 10 min. Pura. */
 export function prazoDasConferencias(env) {
   return prazoDoAmbiente(env, "SMOKE_PRAZO_CONFERENCIAS_MS", PRAZO_CONFERENCIAS_MS);
 }
@@ -210,6 +217,23 @@ const digitos = (valor) => String(valor ?? "").replace(/\D/g, "");
 
 /** O Evento de status `sufixo` da mensagem do recibo. Pura. */
 const eventoDe = (recibo, sufixo) => (evento) => evento.type === `whatsapp.message.${sufixo}` && evento.message_id === recibo.wamid;
+/** A mensagem recebida do contato 003: a resposta simulada do sandbox. */
+const respostaDo003 = (evento) =>
+  evento.type === "whatsapp.message.received" && digitos(evento.data?.contact?.wa_id ?? evento.data?.message?.from) === digitos(NUMEROS.resposta);
+
+/**
+ * Quanto esperar antes do envio ao 003. O contato de teste responde no máximo uma vez a cada 5
+ * minutos, e a rodada anterior (o `--tarballs` antes do `--versao`, ou o job repetido) pode ter
+ * acabado de ganhar a resposta dele. Conta do `created_at` da última resposta no stream, com
+ * folga para o relógio. Pura.
+ */
+export function esperaPelaRespostaDo003(eventos, agora) {
+  const ultima = eventos.reduce((maior, evento) => {
+    const quando = respostaDo003(evento) ? Date.parse(evento.created_at) : Number.NaN;
+    return Number.isFinite(quando) && quando > maior ? quando : maior;
+  }, Number.NEGATIVE_INFINITY);
+  return Math.max(0, ultima + INTERVALO_DA_RESPOSTA_MS + FOLGA_DA_RESPOSTA_MS - agora);
+}
 
 /**
  * Os Eventos que os três envios do SDK geram no sandbox, cada um com o rótulo que falta
@@ -219,7 +243,6 @@ const eventoDe = (recibo, sufixo) => (evento) => evento.type === `whatsapp.messa
  */
 export function eventosEsperados({ lida, falha, resposta }) {
   const com131026 = (evento) => (evento.data?.errors ?? []).some((erro) => erro?.code === 131026);
-  const doContato = (evento) => digitos(evento.data?.contact?.wa_id ?? evento.data?.message?.from) === digitos(NUMEROS.resposta);
   const depoisDoEntregue = (evento, vistos) =>
     vistos.some((outro) => eventoDe(resposta, "delivered")(outro) && BigInt(outro.cursor) < BigInt(evento.cursor));
   return [
@@ -229,7 +252,7 @@ export function eventosEsperados({ lida, falha, resposta }) {
     { rotulo: "o delivered do 003", achou: eventoDe(resposta, "delivered") },
     {
       rotulo: "a resposta do contato 003, depois do delivered do envio",
-      achou: (evento, vistos) => evento.type === "whatsapp.message.received" && doContato(evento) && depoisDoEntregue(evento, vistos),
+      achou: (evento, vistos) => respostaDo003(evento) && depoisDoEntregue(evento, vistos),
     },
   ];
 }
@@ -483,6 +506,8 @@ const naoChegaram = (r, faltam, contexto = "") =>
   faltam.map((rotulo) => `não chegou pelos Eventos em ${r.prazoEventosMs / 1000} s${contexto}: ${rotulo}`);
 
 async function conferirSdk(r) {
+  const espera = esperaPelaRespostaDo003([...r.eventos.values()], Date.now());
+  if (espera > 0) await dormir(espera);
   const inicio = r.cursor;
   const lida = await r.cliente.messages.send({ to: NUMEROS.lida, text: TEXTO });
   const falha = await r.cliente.messages.sendTemplate({ to: NUMEROS.falha, template: TEMPLATE });
@@ -502,7 +527,8 @@ async function conferirSdk(r) {
     problemas,
     resumo:
       "texto ao 001 e a consulta da mensagem; template ao 002 com o failed 131026 e ao 003 com o delivered e, " +
-      "depois dele, a resposta do contato, pelos Eventos",
+      "depois dele, a resposta do contato, pelos Eventos" +
+      (espera > 0 ? ` (antes, ${Math.ceil(espera / 1000)} s de espera pelo intervalo da resposta do 003)` : ""),
   };
 }
 

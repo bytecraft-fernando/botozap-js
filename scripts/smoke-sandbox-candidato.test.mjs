@@ -17,6 +17,7 @@ import {
   conferirIdentidade,
   credencial,
   ESCOPOS,
+  esperaPelaRespostaDo003,
   eventosComOMcpForaDoAr,
   eventosEsperados,
   idDoSandbox,
@@ -370,6 +371,28 @@ test("cada envio do SDK espera os Eventos que o número fictício gera", () => {
   assert.equal(respondeu.achou({ ...entregueAo3, cursor: "6", data: { contact: { wa_id: "5500000000003" } } }, [entregueAo3]), false);
 });
 
+test("antes do envio ao 003, o SDK espera fechar os 5 minutos da última resposta dele, com folga de 15 s", () => {
+  const agora = Date.parse("2026-12-20T10:04:00Z");
+  const recebida = (wa_id, created_at) => ({ type: "whatsapp.message.received", created_at, data: { contact: { wa_id } } });
+  assert.equal(esperaPelaRespostaDo003([], agora), 0, "sem resposta do 003 no stream, envia na hora");
+  // A resposta da rodada anterior, há 4 minutos: espera o minuto que falta e a folga.
+  assert.equal(esperaPelaRespostaDo003([recebida("5500000000003", "2026-12-20T10:00:00Z")], agora), 75_000);
+  assert.equal(
+    esperaPelaRespostaDo003([recebida("5500000000003", "2026-12-20T09:50:00Z"), recebida("5500000000003", "2026-12-20T10:00:00Z")], agora),
+    75_000,
+    "conta a mais nova",
+  );
+  assert.equal(esperaPelaRespostaDo003([recebida("5500000000003", "2026-12-20T09:58:45Z")], agora), 0, "intervalo e folga fechados");
+  // A resposta pode vir só em `data.message.from`.
+  const soFrom = { type: "whatsapp.message.received", created_at: "2026-12-20T10:00:00Z", data: { message: { from: "5500000000003" } } };
+  assert.equal(esperaPelaRespostaDo003([soFrom], agora), 75_000);
+  // Outro contato, outro tipo de Evento ou Evento sem data não contam.
+  assert.equal(esperaPelaRespostaDo003([recebida("5500000000001", "2026-12-20T10:03:00Z")], agora), 0);
+  const entregue = { type: "whatsapp.message.delivered", created_at: "2026-12-20T10:03:00Z", data: { contact: { wa_id: "5500000000003" } } };
+  assert.equal(esperaPelaRespostaDo003([entregue], agora), 0);
+  assert.equal(esperaPelaRespostaDo003([recebida("5500000000003", undefined)], agora), 0);
+});
+
 test("antes de o MCP voltar, o stream já tem o read do primeiro envio e o delivered e o read do envio sem ninguém ouvindo", () => {
   const doPrimeiro = { wamid: wamidDoSandbox() };
   const semNinguem = { wamid: wamidDoSandbox() };
@@ -391,9 +414,9 @@ test("o prazo das esperas por Eventos, o das conferências e o pulo sem versão 
   assert.equal(prazoDosEventos({}), 60_000);
   assert.equal(prazoDosEventos({ SMOKE_PRAZO_EVENTOS_MS: "5000" }), 5_000);
   for (const invalido of ["0", "-1", "1.5", "x"]) assert.equal(prazoDosEventos({ SMOKE_PRAZO_EVENTOS_MS: invalido }), 60_000, invalido);
-  assert.equal(prazoDasConferencias({}), 300_000);
+  assert.equal(prazoDasConferencias({}), 600_000);
   assert.equal(prazoDasConferencias({ SMOKE_PRAZO_CONFERENCIAS_MS: "1500" }), 1_500);
-  assert.equal(prazoDasConferencias({ SMOKE_PRAZO_EVENTOS_MS: "1500" }), 300_000, "cada prazo tem a sua variável");
+  assert.equal(prazoDasConferencias({ SMOKE_PRAZO_EVENTOS_MS: "1500" }), 600_000, "cada prazo tem a sua variável");
   assert.equal(motivoDoPulo({ tipo: "preparar" }, []), null);
   assert.equal(motivoDoPulo({ tipo: "npm", versao: "1.0.0-rc.0" }, ["a.md"]), null);
   assert.equal(motivoDoPulo({ tipo: "tarballs", pasta: "/p" }, ["a.md"]), null);

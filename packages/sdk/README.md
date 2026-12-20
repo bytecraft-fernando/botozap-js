@@ -24,7 +24,7 @@ responde `201` com `sandbox: true` e `wamid.sandbox.<...>`, e os eventos
 simulados percorrem o pipeline real (webhook assinado com retry). Números
 mágicos: `+5500000000001` (sent→delivered→read, janela de 24h sempre aberta),
 `+5500000000002` (falha `131026`), `+5500000000003` (delivered + resposta
-inbound que abre a janela real).
+inbound que abre a janela real, no máximo uma a cada 5 minutos).
 
 A chave sandbox só vê os dados do sandbox, e usa:
 

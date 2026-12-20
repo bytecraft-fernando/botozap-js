@@ -7,7 +7,8 @@
  * Números mágicos do sandbox:
  *   +5500000000001 → sent → delivered → read (janela de 24h sempre aberta)
  *   +5500000000002 → falha simulada (erro Meta 131026)
- *   +5500000000003 → delivered + resposta inbound (~2s) que abre a janela real
+ *   +5500000000003 → delivered + resposta inbound (~2s) que abre a janela real,
+ *                    no máximo uma a cada 5 minutos
  */
 import { BotoZap, BotoZapError } from "@botozap/sdk";
 
