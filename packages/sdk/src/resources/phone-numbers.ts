@@ -280,7 +280,10 @@ export interface ConnectionHealthSituation {
   actions: ConnectionHealthAction[];
 }
 
-/** Quem cobra o quê: a assinatura do BotoZap, a Meta e o saldo da IA, separados. */
+/**
+ * Quem cobra o quê, separados: a Meta, a assinatura do BotoZap (só com o escopo
+ * `billing:read`) e o saldo da IA (só com `agents:read`).
+ */
 export interface ConnectionHealthBilling {
   payer: "botozap_subscription" | "meta" | "ai_balance" | (string & {});
   title: string;
@@ -695,7 +698,11 @@ export class PhoneNumbers {
    * `cleared`, `blocked` ou `unknown`, quando não deu para conferir agora).
    * Com a saúde da conexão ligada no servidor, traz também `diagnosis`: o
    * diagnóstico do quadro do Início (situação em destaque, as três pistas, as
-   * 14 verificações e quem cobra o quê), lido depois da conferência.
+   * verificações e quem cobra o quê), lido depois da conferência. A assinatura
+   * do BotoZap só vem com `billing:read`, e o saldo da IA (verificação e
+   * cobrança) só com `agents:read`. `diagnosis` vem `null` quando não dá para
+   * dizer agora: a leitura falhou, a Meta não respondeu ou o acesso do número
+   * não está guardado (o topo da resposta diz qual).
    * Com a chave de produção, o número do sandbox responde 404 `not_found`; a
    * chave sandbox recebe 403 `sandbox_forbidden`. Scope `numbers:read`.
    */
