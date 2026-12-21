@@ -38,8 +38,36 @@ function stringList(raw: string | undefined, flag: string): string[] | undefined
   return value;
 }
 
-function ruleExtensions(opts: { live?: string; requireFollow?: string; nonFollowerText?: string; clearNonFollowerText?: boolean; keywords?: string; excludedKeywords?: string; replyVariations?: string; nextPost?: string; dmButtonTitle?: string; deliveryText?: string; deliveryMedia?: string; clearDmButtonTitle?: boolean; clearDeliveryText?: boolean; clearDeliveryMedia?: boolean }): UpdateCommentRuleParams {
+/** Os campos do modo de resposta da IA de comentário, a partir das opções do `comment-ai set`. */
+const REPLY_MODES = ["base", "instructions"] as const;
+function commentAiReplyFields(opts: { replyMode?: string; instructions?: string; clearInstructions?: boolean; replyInThreads?: string; adsEnabled?: string; adsInstructions?: string; clearAdsInstructions?: boolean }): UpdateCommentAiParams {
+  const replyMode = oneOf(opts.replyMode, REPLY_MODES, "--reply-mode deve ser base ou instructions.");
+  const instructions = nullable(opts.instructions, opts.clearInstructions, "instructions");
+  const adsInstructions = nullable(opts.adsInstructions, opts.clearAdsInstructions, "ads-instructions");
+  const replyInThreads = toBool(opts.replyInThreads, "reply-in-threads");
+  const adsEnabled = toBool(opts.adsEnabled, "ads-enabled");
+  return {
+    ...(replyMode !== undefined ? { reply_mode: replyMode } : {}),
+    ...(instructions !== undefined ? { instructions } : {}),
+    ...(replyInThreads !== undefined ? { reply_in_threads: replyInThreads } : {}),
+    ...(adsEnabled !== undefined ? { ads_enabled: adsEnabled } : {}),
+    ...(adsInstructions !== undefined ? { ads_instructions: adsInstructions } : {}),
+  };
+}
+
+/** O valor da flag na lista fechada, ou recusa local com a mensagem dada (como `toBool`). */
+function oneOf<T extends string>(value: string | undefined, values: readonly T[], message: string): T | undefined {
+  if (value === undefined) return undefined;
+  if (!(values as readonly string[]).includes(value)) throw new Error(message);
+  return value as T;
+}
+
+const MATCH_MODES = ["word", "exact"] as const;
+const matchModeOption = () => comValores(new Option("--match-mode <modo>", "word (o comentário contém a palavra) | exact (o comentário inteiro é a palavra)"), MATCH_MODES);
+
+function ruleExtensions(opts: { matchMode?: string; live?: string; requireFollow?: string; nonFollowerText?: string; clearNonFollowerText?: boolean; keywords?: string; excludedKeywords?: string; replyVariations?: string; nextPost?: string; dmButtonTitle?: string; deliveryText?: string; deliveryMedia?: string; clearDmButtonTitle?: boolean; clearDeliveryText?: boolean; clearDeliveryMedia?: boolean }): UpdateCommentRuleParams {
   const live = toBool(opts.live, "live");
+  const matchMode = oneOf(opts.matchMode, MATCH_MODES, "--match-mode deve ser word ou exact.");
   const follow = followFields(opts);
   const keywords = stringList(opts.keywords, "keywords");
   const excludedKeywords = stringList(opts.excludedKeywords, "excluded-keywords");
@@ -50,6 +78,7 @@ function ruleExtensions(opts: { live?: string; requireFollow?: string; nonFollow
   const deliveryMedia = nullable(opts.deliveryMedia, opts.clearDeliveryMedia, "delivery-media");
   return {
     ...follow,
+    ...(matchMode !== undefined ? { match_mode: matchMode } : {}),
     ...(live !== undefined ? { live } : {}),
     ...(dmButtonTitle !== undefined ? { dm_button_title: dmButtonTitle } : {}),
     ...(deliveryText !== undefined ? { delivery_text: deliveryText } : {}),
@@ -196,7 +225,14 @@ export function registerChannelAccounts(program: Command): void {
     .description("Configura respostas públicas e DMs automáticas (agents:write e plano IA; OAuth somente painel)")
     .addOption(comValores(new Option("--enabled <bool>", "true | false; ativa/desativa a automação pública"), BOOLEANOS))
     .option("--agent <id>", "UUID do agente publicado; null limpa a seleção")
-    .option("--daily-limit <n>", "limite diário de 1 a 200 (America/Sao_Paulo)")
+    .option("--daily-limit <n>", "limite diário de 1 a 2000 (America/Sao_Paulo)")
+    .addOption(comValores(new Option("--reply-mode <modo>", "base (só perguntas da base e elogios) | instructions (segue --instructions, só em público)"), REPLY_MODES))
+    .option("--instructions <texto>", "orientação para comentários do modo instructions (até 4000 caracteres); texto entre aspas sai como está")
+    .option("--clear-instructions", "remove a orientação para comentários")
+    .addOption(comValores(new Option("--reply-in-threads <bool>", "true | false; responde também dentro dos fios de comentário"), BOOLEANOS))
+    .addOption(comValores(new Option("--ads-enabled <bool>", "true | false; responde comentários em anúncio"), BOOLEANOS))
+    .option("--ads-instructions <texto>", "orientação para comentários em anúncio (até 4000 caracteres)")
+    .option("--clear-ads-instructions", "remove a orientação para anúncios")
     .action(async (id: string, opts, cmd: Command) => {
       const enabled = toBool(opts.enabled, "enabled");
       const patch: UpdateCommentAiParams = {
@@ -205,9 +241,10 @@ export function registerChannelAccounts(program: Command): void {
       };
       if (opts.dailyLimit !== undefined) {
         const limit = Number(opts.dailyLimit);
-        if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw new Error("--daily-limit deve ser um inteiro de 1 a 200.");
+        if (!Number.isInteger(limit) || limit < 1 || limit > 2000) throw new Error("--daily-limit deve ser um inteiro de 1 a 2000.");
         patch.daily_limit = limit;
       }
+      Object.assign(patch, commentAiReplyFields(opts));
       if (!Object.keys(patch).length) throw new Error("Informe ao menos um campo para alterar.");
       const { client, format } = context(cmd);
       const data = await client.channelAccounts.updateCommentAi(id, patch);
@@ -263,8 +300,9 @@ export function registerChannelAccounts(program: Command): void {
   const createRule = rules
     .command("create <channel_account_id>")
     .description("Cria uma Regra de comentário (exige plano com Regras de comentário)")
-    .option("--dm-text <texto>", "abertura (1000 bytes sem botão; 640 caracteres com botão)")
+    .option("--dm-text <texto>", "abertura (1000 bytes sem botão; 640 caracteres com botão); omitida = só resposta pública")
     .option("--keyword <palavra>", "palavra-chave (até 60 caracteres); omitida = qualquer comentário")
+    .addOption(matchModeOption())
     .option("--reply-text <texto>", "resposta pública ao comentário (até 2200 caracteres)")
     .option("--media-id <id>", "id numérico do post (media.id); omitido = todos os posts")
     .option("--keywords <json>", "lista JSON de expressões; [] = qualquer comentário")
@@ -292,7 +330,8 @@ export function registerChannelAccounts(program: Command): void {
         ...(opts.mediaId !== undefined ? { media_id: opts.mediaId } : {}),
         ...(opts.inactive ? { is_active: false } : {}),
       });
-      if (typeof params.dm_text !== "string" || !params.dm_text) throw new Error("Informe --dm-text ou dm_text na fonte JSON.");
+      const hasReply = Boolean(params.reply_text) || (Array.isArray(params.reply_variations) && params.reply_variations.length > 0);
+      if (!params.dm_text && !hasReply) throw new Error("Informe --dm-text ou uma resposta pública (--reply-text ou --reply-variations), ou os mesmos campos na fonte JSON.");
       const data = await client.channelAccounts.createCommentRule(channelAccountId, params as CreateCommentRuleParams);
       if (format === "json") return printJson(data);
       printLine("Regra de comentário criada.");
@@ -304,8 +343,10 @@ export function registerChannelAccounts(program: Command): void {
     .command("update <channel_account_id> <rule_id>")
     .description("Altera uma Regra de comentário (só os campos informados; desative com --active false)")
     .option("--dm-text <texto>", "direct enviado a quem comentou")
+    .option("--clear-dm-text", "tira o direct: a regra só responde em público")
     .option("--keyword <palavra>", "palavra-chave")
     .option("--clear-keyword", "vale para qualquer comentário")
+    .addOption(matchModeOption())
     .option("--reply-text <texto>", "resposta pública ao comentário")
     .option("--clear-reply-text", "remove a resposta pública")
     .option("--media-id <id>", "id numérico do post")
@@ -331,12 +372,13 @@ export function registerChannelAccounts(program: Command): void {
     .action(async (channelAccountId: string, ruleId: string, opts, cmd: Command) => {
       const { client, format } = context(cmd);
       const keyword = nullable(opts.keyword, opts.clearKeyword, "keyword");
+      const dmText = nullable(opts.dmText, opts.clearDmText, "dm-text");
       const replyText = nullable(opts.replyText, opts.clearReplyText, "reply-text");
       const mediaId = nullable(opts.mediaId, opts.clearMediaId, "media-id");
       const active = toBool(opts.active, "active");
       const params = commentPayload(jsonSource(opts, format), {
         ...ruleExtensions(opts),
-        ...(opts.dmText !== undefined ? { dm_text: opts.dmText } : {}),
+        ...(dmText !== undefined ? { dm_text: dmText } : {}),
         ...(keyword !== undefined ? { keyword } : {}),
         ...(replyText !== undefined ? { reply_text: replyText } : {}),
         ...(mediaId !== undefined ? { media_id: mediaId } : {}),

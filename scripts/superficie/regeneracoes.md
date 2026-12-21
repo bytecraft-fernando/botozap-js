@@ -55,3 +55,15 @@ Saiu ou mudou:
 - client.ai.routers.create (aceita a chamada antiga e devolve o que cabia no retorno antigo)
 - client.ai.routers.update (aceita a chamada antiga e devolve o que cabia no retorno antigo)
 - client.ai.routers.operation (aceita a chamada antiga e devolve o que cabia no retorno antigo)
+
+## 2026-12-21
+
+Entre candidatas da 1.0, CommentRule.dm_text passa de string para string | null na leitura: a regra de comentário só com resposta pública (botozap #2567) não manda direct, e a API devolve dm_text null para ela desde 21/12/2026. CreateCommentRuleParams.dm_text fica opcional com resposta pública. Acréscimos: match_mode na regra, e reply_mode, instructions, reply_in_threads, ads_enabled e ads_instructions na IA de comentários (botozap #2569). Veja docs/migracao-1.0.md.
+
+Saiu ou mudou:
+
+- CommentRule (resposta: o tipo novo tem de caber no antigo)
+- client.channelAccounts.listCommentRules (aceita a chamada antiga e devolve o que cabia no retorno antigo)
+- client.channelAccounts.getCommentRule (aceita a chamada antiga e devolve o que cabia no retorno antigo)
+- client.channelAccounts.createCommentRule (aceita a chamada antiga e devolve o que cabia no retorno antigo)
+- client.channelAccounts.updateCommentRule (aceita a chamada antiga e devolve o que cabia no retorno antigo)

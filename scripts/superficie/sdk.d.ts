@@ -4436,6 +4436,11 @@ interface InstagramCommentAi {
     enabled: boolean;
     agent_id: string | null;
     daily_limit: number;
+    reply_mode?: "base" | "instructions" | (string & {});
+    instructions?: string | null;
+    reply_in_threads?: boolean;
+    ads_enabled?: boolean;
+    ads_instructions?: string | null;
     status: "inactive" | "active" | "testing" | "paused" | (string & {});
     answered_today: number;
     reserved_today: number;
@@ -4447,6 +4452,11 @@ interface UpdateCommentAiParams {
     enabled?: boolean;
     agent_id?: string | null;
     daily_limit?: number;
+    reply_mode?: "base" | "instructions";
+    instructions?: string | null;
+    reply_in_threads?: boolean;
+    ads_enabled?: boolean;
+    ads_instructions?: string | null;
 }
 type CommentAiDeliveryStatus = "pending" | "sending" | "sent" | "failed" | "unknown" | "skipped" | (string & {});
 interface InstagramCommentAiRun {
@@ -4477,7 +4487,8 @@ interface CommentRule {
     next_post?: boolean;
     live?: boolean;
     next_post_activated_at?: string | null;
-    dm_text: string;
+    dm_text: string | null;
+    match_mode?: "word" | "exact" | (string & {});
     require_follow?: boolean;
     non_follower_text?: string | null;
     dm_button_title?: string | null;
@@ -4494,7 +4505,8 @@ interface CommentRule {
     [key: string]: unknown;
 }
 interface CreateCommentRuleParams {
-    dm_text: string;
+    dm_text?: string | null;
+    match_mode?: "word" | "exact";
     require_follow?: boolean;
     non_follower_text?: string | null;
     dm_button_title?: string | null;

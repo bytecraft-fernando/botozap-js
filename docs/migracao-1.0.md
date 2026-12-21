@@ -32,6 +32,21 @@ de `saveBudget` como `AiBudget`, use `AiOutput<"usage", "saveBudget">` ou deixe 
 TypeScript inferir. Só `budget` devolve o `AiBudget` com `spent_brl` e `reserved_brl`.
 Veja os [exemplos de IA](./ai.md#roteador-na-conta-no-crédito).
 
+**A regra de comentário pode vir sem direct.** Em `CommentRule`, `dm_text` passou de
+`string` para `string | null`. A regra só com resposta pública (botozap #2567) não manda
+direct, e a API devolve `dm_text: null` para ela. Confira o valor antes de usá-lo como
+string. Na criação, `dm_text` ficou opcional: sem ele, a regra precisa de `reply_text` ou
+`reply_variations` e não aceita botão.
+
+```ts
+const regra = await boto.channelAccounts.getCommentRule(canal, id);
+if (regra.dm_text !== null) mostrarDirect(regra.dm_text);
+```
+
+Acréscimos, sem ajuste: `match_mode` (`word` ou `exact`) na regra de comentário, e na IA
+de comentários `reply_mode`, `instructions`, `reply_in_threads`, `ads_enabled` e
+`ads_instructions`, com `daily_limit` de 1 a 2000.
+
 ### Na 0.33.0
 
 Tudo abaixo sai junto, na `0.33.0`: quem vem da `0.31.0` (a última publicada antes) ou da

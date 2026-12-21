@@ -155,6 +155,24 @@ describe("CLI — Instagram", () => {
     expect(request(3)).toMatchObject({ method: "PATCH", path: `${path}/${RULE}`, body: { keyword: null, is_active: false } });
   });
 
+  it("comment-rules: regra só pública, modo exato e tirar o direct", async () => {
+    const rule = { id: RULE, channel_account_id: ACCOUNT, keyword: "QUERO", dm_text: null, match_mode: "exact", status: "active", notice: null };
+    fetch.mockImplementation(async () => Response.json({ data: rule }, { status: 201 }));
+    const prefix = ["channel-accounts", "comment-rules"];
+    await run(registerChannelAccounts, [...prefix, "create", ACCOUNT, "--keyword", "QUERO", "--match-mode", "exact", "--reply-text", "Entra no grupo, link na bio!", ...json]);
+    await run(registerChannelAccounts, [...prefix, "update", ACCOUNT, RULE, "--clear-dm-text", "--match-mode", "word", ...json]);
+    const path = `/v1/channel_accounts/${ACCOUNT}/comment-rules`;
+    expect(request(0)).toMatchObject({ method: "POST", path, body: { keyword: "QUERO", match_mode: "exact", reply_text: "Entra no grupo, link na bio!" } });
+    expect(request(0).body).not.toHaveProperty("dm_text");
+    expect(request(1)).toMatchObject({ method: "PATCH", path: `${path}/${RULE}`, body: { dm_text: null, match_mode: "word" } });
+  });
+
+  it("comment-rules create sem direct e sem resposta pública falha antes do HTTP", async () => {
+    const result = await run(registerChannelAccounts, ["channel-accounts", "comment-rules", "create", ACCOUNT, "--keyword", "oi", ...json]);
+    expect(String(result.error)).toContain("--dm-text ou uma resposta pública");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("comment-rules update sem campos e --active inválido falham antes do HTTP", async () => {
     const empty = await run(registerChannelAccounts, ["channel-accounts", "comment-rules", "update", ACCOUNT, RULE, ...json]);
     expect(String(empty.error)).toContain("ao menos um campo");

@@ -23,6 +23,11 @@ const distEntry = join(cliRoot, "dist", "index.js");
 /** Comando, flag com valor fora da lista e a mensagem do erro, uma linha por flag. */
 const CASOS: [string, string[], string][] = [
   ["channel-accounts comment-ai set --enabled", ["channel-accounts", "comment-ai", "set", "ca1", "--enabled", "xyz"], "--enabled deve ser true ou false."],
+  ["channel-accounts comment-ai set --reply-mode", ["channel-accounts", "comment-ai", "set", "ca1", "--reply-mode", "xyz"], "--reply-mode deve ser base ou instructions."],
+  ["channel-accounts comment-ai set --reply-in-threads", ["channel-accounts", "comment-ai", "set", "ca1", "--reply-in-threads", "xyz"], "--reply-in-threads deve ser true ou false."],
+  ["channel-accounts comment-ai set --ads-enabled", ["channel-accounts", "comment-ai", "set", "ca1", "--ads-enabled", "xyz"], "--ads-enabled deve ser true ou false."],
+  ["channel-accounts comment-rules create --match-mode", ["channel-accounts", "comment-rules", "create", "ca1", "--match-mode", "xyz"], "--match-mode deve ser word ou exact."],
+  ["channel-accounts comment-rules update --match-mode", ["channel-accounts", "comment-rules", "update", "ca1", "r1", "--match-mode", "xyz"], "--match-mode deve ser word ou exact."],
   ["channel-accounts comment-rules create --live", ["channel-accounts", "comment-rules", "create", "ca1", "--live", "xyz"], "--live deve ser true ou false."],
   ["channel-accounts comment-rules create --next-post", ["channel-accounts", "comment-rules", "create", "ca1", "--next-post", "xyz"], "--next-post deve ser true ou false."],
   ["channel-accounts comment-rules create --require-follow", ["channel-accounts", "comment-rules", "create", "ca1", "--require-follow", "xyz"], "--require-follow deve ser true ou false."],
@@ -124,7 +129,7 @@ describe("valor fora da lista de uma flag com comValores", () => {
 });
 
 describe("toda flag com lista está num dos dois grupos", () => {
-  it("as 22 de comValores têm caso aqui, e as outras usam .choices()", () => {
+  it("as 27 de comValores têm caso aqui, e as outras usam .choices()", () => {
     const comLista: string[] = [];
     const walk = (command: Command, path: string[]) => {
       for (const option of command.options) {
@@ -135,6 +140,6 @@ describe("toda flag com lista está num dos dois grupos", () => {
     walk(createProgram(), []);
     const esperado = [...CASOS.map(([flag]) => flag), SAIDA, ...COM_CHOICES];
     expect(comLista.sort()).toEqual(esperado.sort());
-    expect(CASOS.length + 1).toBe(22);
+    expect(CASOS.length + 1).toBe(27);
   });
 });
