@@ -37,6 +37,17 @@ exports[`catálogo completo anuncia schemas, rotas, escopos e efeito público; a
         "data": {
           "additionalProperties": false,
           "properties": {
+            "ads_enabled": {
+              "description": "Responde comentários em anúncio.",
+              "type": "boolean",
+            },
+            "ads_instructions": {
+              "description": "Orientação para comentários em anúncio; sem ela, vale instructions.",
+              "type": [
+                "string",
+                "null",
+              ],
+            },
             "agent_id": {
               "anyOf": [
                 {
@@ -55,7 +66,6 @@ exports[`catálogo completo anuncia schemas, rotas, escopos e efeito público; a
               "type": "integer",
             },
             "daily_limit": {
-              "maximum": 200,
               "minimum": 1,
               "type": "integer",
             },
@@ -65,11 +75,26 @@ exports[`catálogo completo anuncia schemas, rotas, escopos e efeito público; a
             "gate_mode": {
               "type": "string",
             },
+            "instructions": {
+              "description": "Orientação para comentários do modo instructions.",
+              "type": [
+                "string",
+                "null",
+              ],
+            },
             "readiness": {
               "items": {
                 "type": "string",
               },
               "type": "array",
+            },
+            "reply_in_threads": {
+              "description": "Responde também dentro dos fios de comentário.",
+              "type": "boolean",
+            },
+            "reply_mode": {
+              "description": "base: só perguntas da base e elogios; instructions: segue instructions, só em público.",
+              "type": "string",
             },
             "reserved_today": {
               "minimum": 0,
@@ -176,6 +201,22 @@ exports[`catálogo completo anuncia schemas, rotas, escopos e efeito público; a
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false,
       "properties": {
+        "ads_enabled": {
+          "description": "Responde comentários em anúncio; padrão true.",
+          "type": "boolean",
+        },
+        "ads_instructions": {
+          "anyOf": [
+            {
+              "maxLength": 4000,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Orientação para comentários em anúncio (até 4000 caracteres); sem ela, vale instructions; null ou vazio remove.",
+        },
         "agent_id": {
           "anyOf": [
             {
@@ -194,14 +235,38 @@ exports[`catálogo completo anuncia schemas, rotas, escopos e efeito público; a
           "type": "string",
         },
         "daily_limit": {
-          "description": "Teto diário (1–200), renovado em America/Sao_Paulo; padrão 50.",
-          "maximum": 200,
+          "description": "Teto diário (1–2000), renovado em America/Sao_Paulo; padrão 50.",
+          "maximum": 2000,
           "minimum": 1,
           "type": "integer",
         },
         "enabled": {
           "description": "Ativa/desativa a automação pública; desligada por padrão.",
           "type": "boolean",
+        },
+        "instructions": {
+          "anyOf": [
+            {
+              "maxLength": 4000,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Orientação para comentários do modo instructions (até 4000 caracteres); texto entre aspas sai como está; null ou vazio remove.",
+        },
+        "reply_in_threads": {
+          "description": "Responde também dentro dos fios de comentário; padrão false.",
+          "type": "boolean",
+        },
+        "reply_mode": {
+          "description": "base (padrão): só perguntas que a base responde e elogios, com opção de direct. instructions: responde o que instructions manda, só em público, lendo a legenda do post.",
+          "enum": [
+            "base",
+            "instructions",
+          ],
+          "type": "string",
         },
       },
       "required": [
@@ -217,6 +282,17 @@ exports[`catálogo completo anuncia schemas, rotas, escopos e efeito público; a
         "data": {
           "additionalProperties": false,
           "properties": {
+            "ads_enabled": {
+              "description": "Responde comentários em anúncio.",
+              "type": "boolean",
+            },
+            "ads_instructions": {
+              "description": "Orientação para comentários em anúncio; sem ela, vale instructions.",
+              "type": [
+                "string",
+                "null",
+              ],
+            },
             "agent_id": {
               "anyOf": [
                 {
@@ -235,7 +311,6 @@ exports[`catálogo completo anuncia schemas, rotas, escopos e efeito público; a
               "type": "integer",
             },
             "daily_limit": {
-              "maximum": 200,
               "minimum": 1,
               "type": "integer",
             },
@@ -245,11 +320,26 @@ exports[`catálogo completo anuncia schemas, rotas, escopos e efeito público; a
             "gate_mode": {
               "type": "string",
             },
+            "instructions": {
+              "description": "Orientação para comentários do modo instructions.",
+              "type": [
+                "string",
+                "null",
+              ],
+            },
             "readiness": {
               "items": {
                 "type": "string",
               },
               "type": "array",
+            },
+            "reply_in_threads": {
+              "description": "Responde também dentro dos fios de comentário.",
+              "type": "boolean",
+            },
+            "reply_mode": {
+              "description": "base: só perguntas da base e elogios; instructions: segue instructions, só em público.",
+              "type": "string",
             },
             "reserved_today": {
               "minimum": 0,

@@ -60,6 +60,7 @@ const ruleFields = {
   excluded_keywords: z.array(z.string()).optional().describe("Até 20 expressões excluídas de 60 caracteres; [] limpa."),
   reply_variations: z.array(z.string()).optional().describe("Até 10 respostas públicas de 2200 caracteres; [] remove; prevalece sobre reply_text."),
   next_post: z.boolean().optional().describe("Aguarda o próximo post; não combinar true com media_id explícito."),
+  match_mode: z.enum(["word", "exact"]).optional().describe("word (padrão): o comentário contém a palavra inteira; exact: o comentário inteiro é a palavra (exige palavra-chave) e vence a word."),
   keyword: z
     .string()
     .max(60)
@@ -125,7 +126,12 @@ export function registerChannelAccountTools(register: Register): void {
       channel_account_id: channelAccountId,
       enabled: z.boolean().optional().describe("Ativa/desativa a automação pública; desligada por padrão."),
       agent_id: z.string().uuid().nullable().optional().describe("Agente publicado, ativo e automático deste canal, com credencial válida; null limpa a seleção."),
-      daily_limit: z.number().int().min(1).max(200).optional().describe("Teto diário (1–200), renovado em America/Sao_Paulo; padrão 50."),
+      daily_limit: z.number().int().min(1).max(2000).optional().describe("Teto diário (1–2000), renovado em America/Sao_Paulo; padrão 50."),
+      reply_mode: z.enum(["base", "instructions"]).optional().describe("base (padrão): só perguntas que a base responde e elogios, com opção de direct. instructions: responde o que instructions manda, só em público, lendo a legenda do post."),
+      instructions: z.string().max(4000).nullable().optional().describe("Orientação para comentários do modo instructions (até 4000 caracteres); texto entre aspas sai como está; null ou vazio remove."),
+      reply_in_threads: z.boolean().optional().describe("Responde também dentro dos fios de comentário; padrão false."),
+      ads_enabled: z.boolean().optional().describe("Responde comentários em anúncio; padrão true."),
+      ads_instructions: z.string().max(4000).nullable().optional().describe("Orientação para comentários em anúncio (até 4000 caracteres); sem ela, vale instructions; null ou vazio remove."),
     }, instagramCommentAiResultSchema,
     async (client, args) => {
       const { channel_account_id, ...patch } = args;
@@ -158,7 +164,7 @@ export function registerChannelAccountTools(register: Register): void {
 
   register(
     "list_comment_rules",
-    "Lista as Regras de comentário de uma Conta do Instagram (paginação offset: { data, meta }). Cada regra manda um direct (`dm_text`) para quem comenta a palavra-chave no post indicado; `status` é active, inactive ou paused_plan (ativa, mas pausada pelo plano).",
+    "Lista as Regras de comentário de uma Conta do Instagram (paginação offset: { data, meta }). Cada regra manda um direct (`dm_text`) e/ou uma resposta pública para quem comenta a palavra-chave no post indicado; `dm_text` null = só resposta pública. `status` é active, inactive ou paused_plan (ativa, mas pausada pelo plano).",
     { channel_account_id: channelAccountId, page, per_page: perPage },
     listCommentRulesResultSchema,
     (client, args) =>
@@ -180,10 +186,10 @@ export function registerChannelAccountTools(register: Register): void {
 
   register(
     "create_comment_rule",
-    "Cria uma Regra de comentário numa Conta do Instagram: a partir dela, cada comentário que casar recebe um direct automático (efeito externo real). Sem palavra-chave e sem post, a regra vale para TODO comentário em TODO post — a resposta traz `notice` avisando. Exige plano com Regras de comentário (422 plan_restricted); a mesma palavra-chave no mesmo alvo é 409 duplicate_rule. Retorna { data }.",
+    "Cria uma Regra de comentário numa Conta do Instagram: a partir dela, cada comentário que casar recebe um direct automático e/ou uma resposta pública (efeito externo real); sem dm_text, a regra precisa de reply_text ou reply_variations e só responde em público. Sem palavra-chave e sem post, a regra vale para TODO comentário em TODO post — a resposta traz `notice` avisando. Exige plano com Regras de comentário (422 plan_restricted); a mesma palavra-chave no mesmo alvo é 409 duplicate_rule. Retorna { data }.",
     {
       channel_account_id: channelAccountId,
-      dm_text: z.string().min(1).describe("Abertura: 1000 bytes sem botão; 640 caracteres com botão."),
+      dm_text: z.string().nullable().optional().describe("Abertura: 1000 bytes sem botão; 640 caracteres com botão. Null ou ausente = só resposta pública (exige reply_text ou reply_variations, sem botão)."),
       ...ruleFields,
     },
     commentRuleResultSchema,
@@ -204,7 +210,7 @@ export function registerChannelAccountTools(register: Register): void {
     {
       channel_account_id: channelAccountId,
       rule_id: ruleId,
-      dm_text: z.string().min(1).optional().describe("Abertura: 1000 bytes sem botão; 640 caracteres com botão."),
+      dm_text: z.string().nullable().optional().describe("Abertura: 1000 bytes sem botão; 640 caracteres com botão. Null tira o direct (a regra precisa de resposta pública)."),
       ...ruleFields,
     },
     commentRuleResultSchema,

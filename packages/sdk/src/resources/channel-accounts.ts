@@ -90,8 +90,18 @@ export interface MessageRuleQrParams { format?: "png" | "svg" }
 export interface InstagramCommentAi {
   enabled: boolean;
   agent_id: string | null;
-  /** Inteiro 1–200; padrão 50. */
+  /** Inteiro 1–2000; padrão 50. */
   daily_limit: number;
+  /** `base` (padrão): só perguntas que a base responde e elogios. `instructions`: segue `instructions`, só em público. */
+  reply_mode?: "base" | "instructions" | (string & {});
+  /** Orientação para comentários do modo `instructions` (até 4000 caracteres); texto entre aspas sai como está. */
+  instructions?: string | null;
+  /** Responde também dentro dos fios de comentário; padrão false. */
+  reply_in_threads?: boolean;
+  /** Responde comentários em anúncio; padrão true. */
+  ads_enabled?: boolean;
+  /** Orientação para comentários em anúncio (até 4000 caracteres); sem ela, vale `instructions`. */
+  ads_instructions?: string | null;
   status: "inactive" | "active" | "testing" | "paused" | (string & {});
   /** Respostas públicas confirmadas no dia. */
   answered_today: number;
@@ -106,8 +116,15 @@ export interface InstagramCommentAi {
 export interface UpdateCommentAiParams {
   enabled?: boolean;
   agent_id?: string | null;
-  /** Inteiro de 1 a 200. */
+  /** Inteiro de 1 a 2000. */
   daily_limit?: number;
+  reply_mode?: "base" | "instructions";
+  /** Até 4000 caracteres; vazio ou null remove. */
+  instructions?: string | null;
+  reply_in_threads?: boolean;
+  ads_enabled?: boolean;
+  /** Até 4000 caracteres; vazio ou null remove. */
+  ads_instructions?: string | null;
 }
 
 export type CommentAiDeliveryStatus = "pending" | "sending" | "sent" | "failed" | "unknown" | "skipped" | (string & {});
@@ -138,7 +155,8 @@ export type CommentRuleStatus = "active" | "inactive" | "paused_plan" | (string 
  * Regra de comentário do Instagram: um comentário que casa `keyword` (ou
  * qualquer comentário, quando `null`) no post `media_id` (ou em todos, quando
  * `null`) recebe a abertura `dm_text` e, opcionalmente, a resposta pública
- * `reply_text`. Com `dm_button_title`, o toque entrega texto/imagem.
+ * `reply_text`. Com `dm_button_title`, o toque entrega texto/imagem. Sem
+ * `dm_text`, a regra só responde em público.
  */
 export interface CommentRule {
   id: string;
@@ -154,8 +172,10 @@ export interface CommentRule {
   /** Durante lives; não combinar com media_id ou next_post. Servidor sem suporte: 422 feature_unavailable. */
   live?: boolean;
   next_post_activated_at?: string | null;
-  /** Abertura: 1000 bytes sem botão; 640 caracteres com botão. */
-  dm_text: string;
+  /** Abertura: 1000 bytes sem botão; 640 caracteres com botão. `null` = regra só pública, sem direct. */
+  dm_text: string | null;
+  /** `word` (padrão): o comentário contém a palavra. `exact`: o comentário inteiro é a palavra. */
+  match_mode?: "word" | "exact" | (string & {});
   require_follow?: boolean;
   /** Com require_follow, obrigatório (640 caracteres) e exige botão de entrega. */
   non_follower_text?: string | null;
@@ -183,8 +203,10 @@ export interface CommentRule {
 
 /** Corpo de `createCommentRule` (POST /v1/channel_accounts/:id/comment-rules). */
 export interface CreateCommentRuleParams {
-  /** Texto do direct enviado a quem comentou (obrigatório). */
-  dm_text: string;
+  /** Texto do direct enviado a quem comentou. Sem ele (null ou vazio), a regra precisa de resposta pública e só responde em público. */
+  dm_text?: string | null;
+  /** `word` (padrão) ou `exact` (o comentário inteiro é a palavra; exige palavra-chave). */
+  match_mode?: "word" | "exact";
   require_follow?: boolean;
   /** Com require_follow, obrigatório (640 caracteres) e exige botão de entrega. */
   non_follower_text?: string | null;

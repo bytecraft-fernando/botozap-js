@@ -45,7 +45,7 @@ it.each([{ enabled: false }, { agent_id: null }, { enabled: true, agent_id: AGEN
   expect(result.isError).toBeFalsy(); expect(result.structuredContent).toEqual({ data: summary });
   expect(fetch).toHaveBeenCalledWith(`https://api.test/v1/channel_accounts/${CHANNEL}/comment-ai`, expect.objectContaining({ method: "PATCH", body: JSON.stringify(patch) }));
 });
-it.each([{}, { enabled: "true" }, { agent_id: "invalid" }, { daily_limit: 0 }, { daily_limit: 201 }, { daily_limit: 1.5 }])("rejeita patch vazio ou inválido antes do HTTP: %j", async patch => {
+it.each([{}, { enabled: "true" }, { agent_id: "invalid" }, { daily_limit: 0 }, { daily_limit: 2001 }, { reply_mode: "livre" }, { instructions: "x".repeat(4001) }, { daily_limit: 1.5 }])("rejeita patch vazio ou inválido antes do HTTP: %j", async patch => {
   const { client, fetch } = await connect();
   expect((await client.callTool({ name: names[1]!, arguments: { channel_account_id: CHANNEL, ...patch } })).isError).toBe(true);
   expect(fetch).not.toHaveBeenCalled();

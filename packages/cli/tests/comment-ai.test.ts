@@ -16,12 +16,16 @@ it.each([
   [["--enabled", "false"], { enabled: false }],
   [["--agent", "null"], { agent_id: null }],
   [["--daily-limit", "1"], { daily_limit: 1 }],
+  [["--daily-limit", "2000"], { daily_limit: 2000 }],
+  [["--reply-mode", "instructions", "--instructions", "Convide para o grupo.", "--reply-in-threads", "true", "--ads-enabled", "false", "--ads-instructions", "Só o grupo."],
+    { reply_mode: "instructions", instructions: "Convide para o grupo.", reply_in_threads: true, ads_enabled: false, ads_instructions: "Só o grupo." }],
+  [["--clear-instructions", "--clear-ads-instructions"], { instructions: null, ads_instructions: null }],
 ])("set envia somente as flags informadas: %j", async (flags, patch) => {
   const result = await run(registerChannelAccounts, [...base, "set", "account", ...flags]);
   expect(result.error).toBeUndefined(); expect(JSON.parse(result.stdout)).toEqual(summary);
   expect(fetch).toHaveBeenCalledWith("https://api.test/v1/channel_accounts/account/comment-ai", expect.objectContaining({ method: "PATCH", body: JSON.stringify(patch) }));
 });
-it.each([[], ["--enabled", "yes"], ["--daily-limit", "0"], ["--daily-limit", "201"], ["--daily-limit", "2.5"], ["--daily-limit", "2x"], ["--daily-limit", "NaN"], ["--daily-limit", ""]].map(flags => [flags]))("set rejeita patch vazio ou inválido antes do HTTP: %j", async flags => {
+it.each([[], ["--enabled", "yes"], ["--daily-limit", "0"], ["--daily-limit", "2001"], ["--instructions", "x", "--clear-instructions"], ["--daily-limit", "2.5"], ["--daily-limit", "2x"], ["--daily-limit", "NaN"], ["--daily-limit", ""]].map(flags => [flags]))("set rejeita patch vazio ou inválido antes do HTTP: %j", async flags => {
   expect((await run(registerChannelAccounts, [...base, "set", "account", ...flags])).error).toBeDefined();
   expect(fetch).not.toHaveBeenCalled();
 });

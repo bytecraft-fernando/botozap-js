@@ -2710,9 +2710,21 @@
           "<channel_account_id>"
         ],
         "opcoes": {
+          "--ads-enabled": {
+            "valor": "obrigatório",
+            "valores": [
+              "true",
+              "false"
+            ]
+          },
+          "--ads-instructions": {
+            "valor": "obrigatório"
+          },
           "--agent": {
             "valor": "obrigatório"
           },
+          "--clear-ads-instructions": {},
+          "--clear-instructions": {},
           "--daily-limit": {
             "valor": "obrigatório"
           },
@@ -2721,6 +2733,23 @@
             "valores": [
               "true",
               "false"
+            ]
+          },
+          "--instructions": {
+            "valor": "obrigatório"
+          },
+          "--reply-in-threads": {
+            "valor": "obrigatório",
+            "valores": [
+              "true",
+              "false"
+            ]
+          },
+          "--reply-mode": {
+            "valor": "obrigatório",
+            "valores": [
+              "base",
+              "instructions"
             ]
           }
         }
@@ -2767,6 +2796,13 @@
             "valores": [
               "true",
               "false"
+            ]
+          },
+          "--match-mode": {
+            "valor": "obrigatório",
+            "valores": [
+              "word",
+              "exact"
             ]
           },
           "--media-id": {
@@ -2859,6 +2895,7 @@
           "--clear-delivery-media": {},
           "--clear-delivery-text": {},
           "--clear-dm-button-title": {},
+          "--clear-dm-text": {},
           "--clear-keyword": {},
           "--clear-media-id": {},
           "--clear-non-follower-text": {},
@@ -2898,6 +2935,13 @@
             "valores": [
               "true",
               "false"
+            ]
+          },
+          "--match-mode": {
+            "valor": "obrigatório",
+            "valores": [
+              "word",
+              "exact"
             ]
           },
           "--media-id": {
