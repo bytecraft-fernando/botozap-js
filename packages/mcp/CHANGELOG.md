@@ -1,5 +1,72 @@
 # @botozap/mcp
 
+## 1.0.0-rc.1
+
+### Minor Changes
+
+- 55b1d67: Arquivos achados pelo nome (botozap#2423): uma segunda biblioteca de arquivos do agente, de até 5.000 por cliente, que o agente procura pelo nome que o contato disse, como "lote 313". SDK: `ai.files.upload` aceita `lookup: true` (nome repetido volta 409 `file_name_taken`); `ai.files.list` aceita `lookup: true`, `q` (até 200 caracteres) e `limit` (1 a 50) para buscar como o agente acha, com o tipo `AiAgentFileLookupQuery` (exportado); `AiAgentFile` traz `lookup`; a configuração da versão aceita `file_lookup`. Sem `lookup`, a lista e o upload seguem como antes.
+
+  MCP: `ai_files_upload` aceita `lookup`, `ai_files_list` aceita `lookup`, `q` e `limit`, e o rascunho do agente aceita `file_lookup`.
+
+  CLI: `ai files upload` aceita `lookup` no JSON de entrada, e `ai files list` aceita `lookup`, `q` e `limit`.
+
+- 7316d4f: Consulte o saldo e o extrato do crédito de IA, inclusive o gasto por Cliente, com `agents:read`.
+  As sete operações de `client.ai.credit`, `botozap ai credit` e `ai_credit_*` também permitem listar, gerar e consultar recargas por Pix e conferir o pagamento com chave live e escopo de cobrança. O MCP entrega o QR como imagem e o copia e cola em texto.
+
+  Só se reaproveita uma recarga da mesma Conta e valor criada há menos de
+  30 minutos e ainda em preparação, envio, pendente ou com resultado incerto.
+  Após o pagamento, repetir pode gerar outra cobrança. Em 429, 502 ou queda de
+  rede, consulte a recarga pelo ID, a lista de abertas ou o extrato antes de
+  criar de novo.
+
+- 9f2daec: Fechar a conversa parada (botozap#2438): a configuração da versão do agente aceita `idle_close_hours` (1, 2, 4, 8, 12, 24, 48 ou 72), as horas sem o contato escrever até o BotoZap fechar na Inbox a conversa que o agente respondeu por último. É o mesmo Fechar da Inbox: se o contato escrever de novo, a conversa reabre e a IA começa um atendimento novo. Não fecha com a IA pausada, resposta esperando aprovação, caso aberto, régua, retorno combinado ou envio saindo. Sem a chave, nada fecha sozinho.
+
+  MCP: o rascunho do agente (`ai_agents_save_draft`) aceita `idle_close_hours` e recusa outro tempo.
+
+- 6d80e09: Importar planilha no CRM (`demands.import` e `opportunities.import`, `botozap demands import` e `botozap opportunities import`, ferramentas `import_demands` e `import_opportunities`): o botão Importar planilha de Oportunidades e demandas pela API (`POST /v1/{demands,opportunities}/import`). Cria ou atualiza até 500 registros numa chamada, cada um ligado ao contato do Cliente achado pelo telefone (só contatos do WhatsApp) ou pelo `contact_id`. Com `key_field`, a linha com o mesmo valor no mesmo contato atualiza o registro em vez de criar outro; `new_fields` cria como Texto os campos que faltam (pede também `contacts:write` e a chave de produção). Devolve `created`, `updated`, `records` e `refused`, uma linha por recusa com `line`, `code` e `message`, sem desfazer as outras.
+- dd2dc92: As conversas de `conversations.list`, `get` e `update` no SDK e de `list_conversations`, `get_conversation` e `update_conversation` no catálogo completo do MCP trazem `agent_paused_reason`. O campo distingue resposta pelo app do WhatsApp Business ou pelo Instagram (`app_echo`), envio ou tentativa pelo painel ou pela API ou pausa manual (`panel`) e transferência da IA para a equipe (`handoff`). Sem pausa ou sem motivo gravado, vem `null`.
+
+  A CLI mostra o motivo junto à data da pausa. O SDK, o MCP e a CLI com `-o json` preservam códigos novos da API. Trate-os como `null`, como faz a CLI na saída em texto.
+
+- c971809: **Ajuste de tipos antes da 1.0.0.** No SDK, `AiRouter.classifier.credential_id` passa de `string` para `string | null`. Confira a credencial antes de usá-la. Na Conta marcada no crédito, o classificador usa a chave da plataforma e pode voltar com modelo vazio. SDK, CLI e MCP aceitam criar e atualizar o roteador com o classificador ausente, nulo, vazio ou completo. Omitir ao atualizar mantém o gravado se o provedor ainda estiver no catálogo. Se foi descontinuado, a API limpa modelo e credencial. Na Conta sem a marca, o classificador continua obrigatório e completo.
+
+  O teto mensal do Cliente aceita `monthly_limit_brl` só na Conta no crédito. Em `warn` e `block`, informe ao menos um limite. O campo `monthly_limit_usd` continua obrigatório, inclusive em `off`. Para manter o teto em dólar ao mudar o de reais, reenvie o valor do GET. Enviar `null` apaga o teto em dólar. Omitir `monthly_limit_brl` mantém o teto em reais. A leitura traz também `spent_brl` e `reserved_brl`. Para tipar a gravação sem esses totais, use `AiOutput<"usage", "saveBudget">` no lugar de `AiBudget`. Veja o [guia de migração](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/migracao-1.0.md).
+
+- 32558f6: Saúde da conexão (botozap#2515): `phoneNumbers.health` passa a devolver o tipo `PhoneNumberHealth`, com `diagnosis` quando o servidor tem a saúde da conexão ligada. É o mesmo diagnóstico do quadro do Início do painel:
+
+  - a situação em destaque, com os passos e os botões;
+  - as três pistas (`receive`, `reply` e `start_conversations`), com onde cada uma para;
+  - as verificações (o saldo da IA só com o escopo `agents:read`);
+  - quem cobra o quê (a assinatura do BotoZap só com `billing:read`; o saldo da IA só com `agents:read`).
+
+  `diagnosis` vem `null` quando não dá para dizer agora: a leitura falhou, a Meta não respondeu ou o acesso do número não está guardado. Isso não quer dizer que está tudo certo. O tipo novo cabe no antigo (`Record<string, unknown>`): quem já lia a resposta continua funcionando.
+
+  MCP: `phone_number_health` anuncia e valida `diagnosis` na saída estruturada, com as listas abertas para valor novo.
+
+  CLI: `numbers health` mostra o diagnóstico em texto: a situação, as pistas, como resolver e as verificações. No `-o json`, a resposta sai inteira.
+
+- aaeede6: Trava por campo do contato na configuração do agente (`tool_conditions`), nas leituras `crm.demands.read` e `crm.opportunities.read`. A leitura só roda para o contato da conversa que tem, no campo Sim/Não escolhido, o valor pedido. A busca no CRM, o Radar, a proposta de retomada e a atualização do mesmo tipo seguem a mesma trava; criar continua livre. Fora disso a chamada é recusada com `contact_condition_unmet`, e o agente não recebe nenhuma demanda (ou oportunidade). O agente também não grava nem propõe gravar em campo usado numa trava.
+
+  SDK: `AiAgentConfig.tool_conditions`, até 30 itens `{ tool_id, field_key, equals }`, opcional, e o tipo `AiLockableToolId`.
+
+  MCP: `ai_agents_save_draft` aceita a chave, que o esquema estrito recusava.
+
+  A API responde 422 `condition_field_invalid` quando o campo não existe ou não é Sim/Não.
+
+### Patch Changes
+
+- f2dcacb: README: o contato de teste `+5500000000003` do sandbox responde no máximo uma vez a cada 5 minutos (botozap#2522), para um fluxo que responde sozinho não ficar conversando com o sandbox sem parar. Dentro do intervalo o envio segue `delivered`, só sem a resposta.
+- Updated dependencies [55b1d67]
+- Updated dependencies [7316d4f]
+- Updated dependencies [9f2daec]
+- Updated dependencies [6d80e09]
+- Updated dependencies [dd2dc92]
+- Updated dependencies [c971809]
+- Updated dependencies [f2dcacb]
+- Updated dependencies [32558f6]
+- Updated dependencies [aaeede6]
+  - @botozap/sdk@1.0.0-rc.1
+
 ## 1.0.0-rc.0
 
 ### Major Changes

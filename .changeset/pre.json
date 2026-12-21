@@ -7,9 +7,18 @@
     "@botozap/sdk": "0.33.0"
   },
   "changesets": [
+    "arquivos-achados-pelo-nome",
+    "credito-ia",
+    "fechar-conversa-parada",
+    "importar-planilha-crm",
     "mcp-erro-pequeno-no-http",
     "mcp-teto-do-corpo",
+    "motivo-da-pausa",
+    "roteador-teto-em-reais",
+    "sandbox-resposta-a-cada-5-minutos",
+    "saude-da-conexao",
     "sync-falhas-por-conexao",
+    "trava-por-campo",
     "versao-1-0",
     "versoes-da-mensagem"
   ]
