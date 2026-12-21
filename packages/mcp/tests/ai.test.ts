@@ -70,6 +70,15 @@ it("o rascunho do agente aceita fechar a conversa parada só nos tempos da lista
   for (const errado of [3, 0, 1.5, "2"]) expect((await rascunho(errado)).isError, JSON.stringify(errado)).toBe(true);
   expect(fetch).toHaveBeenCalledOnce();
 });
+it("o rascunho do agente aceita a volta da IA depois da equipe só nos tempos da lista", async () => {
+  const { client, fetch } = await connect({ data: { agent_id: id, version_id: id, revision } });
+  const rascunho = (resume_after_team_hours: unknown) =>
+    client.callTool({ name: "ai_agents_save_draft", arguments: { customer_id: id, id, name: "Atendente", expected_revision: revision, config: { system_prompt: "Atenda o Direct.", resume_after_team_hours } } });
+  expect((await rascunho(24)).isError).not.toBe(true);
+  expect(JSON.parse(fetch.mock.calls[0]![1]?.body as string).config).toEqual({ system_prompt: "Atenda o Direct.", resume_after_team_hours: 24 });
+  for (const errado of [3, 0, 1.5, "24"]) expect((await rascunho(errado)).isError, JSON.stringify(errado)).toBe(true);
+  expect(fetch).toHaveBeenCalledOnce();
+});
 it("keeps opaque revision, version and nested tools exactly; no implicit activation", async () => {
   const { client, fetch } = await connect({
     data: { agent_id: id, version_id: id, revision },
