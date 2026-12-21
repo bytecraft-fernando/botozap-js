@@ -151,6 +151,10 @@ const agentConfig = z
       .union([z.literal(1), z.literal(2), z.literal(4), z.literal(8), z.literal(12), z.literal(24), z.literal(48), z.literal(72)])
       .optional()
       .describe("Fechar a conversa parada (botozap#2438): horas sem o contato escrever até fechar na Inbox a conversa que este agente respondeu por último, como o Fechar da Inbox. Não fecha com a IA pausada, resposta esperando aprovação, caso aberto, régua, retorno combinado ou envio saindo. Sem a chave, nada fecha sozinho."),
+    resume_after_team_hours: z
+      .union([z.literal(1), z.literal(2), z.literal(4), z.literal(8), z.literal(12), z.literal(24), z.literal(48), z.literal(72)])
+      .optional()
+      .describe("A IA volta sozinha depois da equipe: horas sem a equipe responder até a IA deste agente voltar na conversa pausada por uma resposta da equipe (painel, API ou celular) ou pelo Pausar IA. A transferência espera a equipe responder. Não volta com envio saindo ou incerto e não autoriza o contato no modo Contatos autorizados. Sem a chave, a IA só volta com Devolver à IA."),
     voice_reply: z
       .object({
         mode: z.enum(["off", "when_audio", "always"]),

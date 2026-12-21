@@ -247,6 +247,13 @@ export interface AiAgentConfig<V extends string = never> {
    */
   idle_close_hours?: 1 | 2 | 4 | 8 | 12 | 24 | 48 | 72;
   /**
+   * A IA volta sozinha depois da equipe: horas sem a equipe responder até a IA deste agente voltar na conversa pausada
+   * por uma resposta da equipe (painel, API ou celular) ou pelo Pausar IA. A transferência espera a equipe responder.
+   * Não volta com envio saindo ou incerto e não autoriza o contato no modo Contatos autorizados. Sem a chave, a IA só
+   * volta com Devolver à IA (`resume`).
+   */
+  resume_after_team_hours?: 1 | 2 | 4 | 8 | 12 | 24 | 48 | 72;
+  /**
    * Resposta em áudio no WhatsApp com uma voz da ElevenLabs do Cliente (#2101). `when_audio`: quando a
    * última mensagem do contato é áudio; `always`: toda resposta. `voice_id` vem de `ai.voice.voices`;
    * `voice_name` é só para mostrar. Precisa da chave em `ai.voice.saveKey`. Ligado sem `voice_id`, o
@@ -309,11 +316,12 @@ export interface AiAgentConfig<V extends string = never> {
 }
 /**
  * Configuração do agente como a leitura devolve: versões antigas podem ter um provedor descontinuado, e
- * `idle_close_hours` aceita outro tempo que a API passe a oferecer numa minor.
+ * `idle_close_hours` e `resume_after_team_hours` aceitam outro tempo que a API passe a oferecer numa minor.
  */
-export type AiAgentConfigRead = Omit<AiAgentConfig<string & {}>, "provider" | "operator" | "idle_close_hours"> & {
+export type AiAgentConfigRead = Omit<AiAgentConfig<string & {}>, "provider" | "operator" | "idle_close_hours" | "resume_after_team_hours"> & {
   provider?: AiProvider | (string & {});
   idle_close_hours?: NonNullable<AiAgentConfig["idle_close_hours"]> | (number & {});
+  resume_after_team_hours?: NonNullable<AiAgentConfig["resume_after_team_hours"]> | (number & {});
   operator?: Omit<NonNullable<AiAgentConfig<string & {}>["operator"]>, "provider"> & {
     provider?: AiProvider | null | (string & {});
   };
