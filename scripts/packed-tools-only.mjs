@@ -115,11 +115,16 @@ try {
     "ai_credit_get_topup_pix",
     "ai_credit_list_topups",
     "check_email_domain",
+    "check_email_pack",
     "connect_email_domain",
+    "create_email_pack",
     "disconnect_email_domain",
     "get_email_domain",
+    "get_email_pack",
+    "get_email_pack_pix",
     "import_demands",
     "import_opportunities",
+    "list_email_packs",
   ]);
   assert.deepEqual(removed, []);
   assert.equal(tools.tools.length, oldNames.size + added.length);

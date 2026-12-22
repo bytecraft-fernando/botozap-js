@@ -975,6 +975,14 @@ await boto.emailCampaigns.schedule(campanha.id, {
 const { results } = await boto.emailCampaigns.get(campanha.id);
 // results → { sent, delivered, bounced, complained, unsubscribed, clicked, ... }
 
+// Cada Cliente tem 5 mil e-mails por mês (quota). Se o público não cabe no saldo,
+// schedule responde 409 email_quota_exceeded: compre um pacote de 10 mil por Pix (hoje R$ 29), com
+// uma chave que tenha billing:write. Na primeira cobrança da Conta, mande cpf_cnpj e email.
+const pacote = await boto.emailPacks.create(customerId);
+// pacote.pix → { payload (copia e cola), encoded_image (QR em PNG base64) }
+const compra = await boto.emailPacks.get(pacote.id);
+// compra.status → "open", "paid", "expired", "refunded" ou "failed"
+
 // No update, o objeto substitui o tema inteiro: null, {} ou sem primary_color
 // voltam às cores padrão.
 await boto.customers.updateSetupLink(customerId, linkCor.id, { theme_config: null });

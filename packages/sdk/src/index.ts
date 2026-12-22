@@ -56,6 +56,7 @@ export type {
   ScheduleEmailCampaignParams,
   UpdateEmailCampaignParams,
 } from "./resources/email-campaigns.js";
+export type { CreateEmailPackParams } from "./resources/email-packs.js";
 export type {
   Template,
   ListTemplatesParams,
@@ -240,6 +241,8 @@ export type {
   EmailCampaignSummary,
   EmailDomain,
   EmailDomainDnsRecord,
+  EmailPack,
+  EmailPackPix,
   BotoZapEvent,
   InstagramCommentAiAutomation,
   InstagramCommentAiRepliedEvent,
@@ -256,6 +259,7 @@ export { Customers } from "./resources/customers.js";
 export { Templates } from "./resources/templates.js";
 export { Broadcasts } from "./resources/broadcasts.js";
 export { EmailCampaigns } from "./resources/email-campaigns.js";
+export { EmailPacks } from "./resources/email-packs.js";
 export { Contacts } from "./resources/contacts.js";
 export { Conversations } from "./resources/conversations.js";
 export { Webhooks } from "./resources/webhooks.js";

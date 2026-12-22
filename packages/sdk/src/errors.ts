@@ -260,7 +260,7 @@ export const PLAN_ERROR_CODES = [
  *   Jornadas e execuções de jornada, Regras de mensagem do Direct, Perguntas e
  *   menu, automação do número, IA dos comentários e domínio de e-mail
  *   (`customers.connectEmailDomain` e `checkEmailDomain`) e campanhas de e-mail
- *   (`emailCampaigns`), ou com 422 no funil (`contactStages` e
+ *   (`emailCampaigns` e `emailPacks.create`), ou com 422 no funil (`contactStages` e
  *   `contacts.update` com `stage_id`), nas Regras de comentário e nas
  *   transmissões;
  * - `feature_unavailable`, com 403 em todo o CRM (`opportunities`, `demands`) e

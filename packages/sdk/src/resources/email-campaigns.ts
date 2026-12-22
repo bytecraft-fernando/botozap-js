@@ -100,7 +100,8 @@ export class EmailCampaigns {
 
   /**
    * Agenda para `scheduled_at` ou, com `start_now: true`, começa agora. Depois de um
-   * erro 500, leia a campanha antes de repetir: ela pode já estar agendada.
+   * erro 500, leia a campanha antes de repetir: ela pode já estar agendada. Se o
+   * público não cabe no saldo do Cliente (`quota.available`), 409 `email_quota_exceeded`.
    */
   schedule(id: string, params: ScheduleEmailCampaignParams): Promise<EmailCampaign> {
     return this.client.requestItem<EmailCampaign>("POST", `${path(id)}/schedule`, { body: params });
