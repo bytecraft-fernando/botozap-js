@@ -217,6 +217,12 @@ export interface AiAgentConfig<V extends string = never> {
   };
   time_zone?: string;
   business_hours?: AiWindow | null;
+  /**
+   * Outros horários de atendimento, até 20, além de `business_hours` (obrigatório quando há outros): o agente atende
+   * quando qualquer um está aberto, como manhã e tarde ou outro horário no fim de semana. Fora de todos, vale
+   * `outside_hours`.
+   */
+  extra_business_hours?: AiWindow[];
   outside_hours?: "respond" | "wait" | "handoff" | V;
   max_steps?: number;
   token_budget?: number;
