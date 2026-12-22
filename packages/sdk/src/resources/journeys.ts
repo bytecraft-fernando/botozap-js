@@ -11,11 +11,13 @@ export interface JourneyConfig<V extends string = never> {
   name: string;
   status?: "active" | "paused" | V;
   target_kind?: "contact" | "opportunity" | "demand" | V;
+  /** `manual`: nenhum evento dispara; o contato entra por {@link Journeys.enroll}, e o alvo é `contact`. */
   trigger_kind?:
     | "contact_date"
     | "stage_entered"
     | "appointment"
     | "demand_status"
+    | "manual"
     | V;
   date_field_key?: string | null;
   stage_id?: string | null;
@@ -81,6 +83,7 @@ export interface JourneyRun {
 export interface JourneyEnrollment {
   contact_id: string;
   occurrence_key: string;
+  /** Horário do primeiro passo; padrão agora. Na régua `manual`, a espera do primeiro passo conta a partir dele. */
   due_at?: string;
   opportunity_id?: string | null;
   demand_id?: string | null;

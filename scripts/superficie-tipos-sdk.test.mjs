@@ -585,3 +585,36 @@ test("entrada que passa a aceitar mais passa", () => {
 test("método ou tipo que some fica para a conferência dos nomes", () => {
   assert.deepEqual(conferir(["  get(id: string): Promise<Conversation>;\n", ""]), []);
 });
+
+// Como o `JourneyConfig`: a configuração é a entrada de `create` com `V = never`,
+// e a resposta a estende com `V = string & {}`, que abre os campos de enum.
+const CONFIG = `
+interface ReguaConfig<V extends string = never> { nome: string; gatilho?: "data" | "etapa" | V; dias?: number }
+interface Regua extends Required<ReguaConfig<string & {}>> { id: string }
+declare class Reguas {
+  create(input: ReguaConfig): Promise<Regua>;
+}
+declare class BotoZap {
+  readonly reguas: Reguas;
+}
+export { BotoZap, Reguas, type Regua, type ReguaConfig };
+`;
+
+test("entrada genérica que a resposta usa aberta ganha valor de enum e passa", () => {
+  assert.deepEqual(conferirSobre(CONFIG, ['"data" | "etapa" | V', '"data" | "etapa" | "manual" | V']), []);
+});
+
+test("entrada genérica que a resposta usa aberta ainda cai quando o campo troca de tipo ou o valor sai", () => {
+  assert.deepEqual(cabecalhos(conferirSobre(CONFIG, ["dias?: number", "dias?: string"])), [
+    "Regua (resposta: o tipo novo tem de caber no antigo)",
+    "ReguaConfig (entrada: o tipo antigo tem de caber no novo)",
+    "ReguaConfig (resposta: o tipo novo tem de caber no antigo)",
+    "client.reguas.create (aceita a chamada antiga e devolve o que cabia no retorno antigo)",
+  ]);
+  assert.deepEqual(cabecalhos(conferirSobre(CONFIG, ['"data" | "etapa" | V', '"data" | V'])), [
+    'Regua.gatilho: o valor "etapa" saiu',
+    'ReguaConfig.gatilho: o valor "etapa" saiu',
+    "ReguaConfig (entrada: o tipo antigo tem de caber no novo)",
+    "client.reguas.create (aceita a chamada antiga e devolve o que cabia no retorno antigo)",
+  ]);
+});

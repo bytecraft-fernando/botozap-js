@@ -3367,7 +3367,7 @@ interface JourneyConfig<V extends string = never> {
     name: string;
     status?: "active" | "paused" | V;
     target_kind?: "contact" | "opportunity" | "demand" | V;
-    trigger_kind?: "contact_date" | "stage_entered" | "appointment" | "demand_status" | V;
+    trigger_kind?: "contact_date" | "stage_entered" | "appointment" | "demand_status" | "manual" | V;
     date_field_key?: string | null;
     stage_id?: string | null;
     demand_status?: "open" | "in_progress" | "waiting_customer" | V | null;
