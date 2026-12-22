@@ -12,7 +12,8 @@ serviço e o app que roda o MCP). A lista completa do que os pacotes expõem hoj
 ## Resumo
 
 - Dentro da 1.x, atualizar não exige mudar código que segue o contrato descrito aqui, exceto a
-  correção de tipo descrita nas [regras do SDK](#sdk-botozapsdk).
+  correção de tipo descrita nas [regras do SDK](#sdk-botozapsdk) e o que está
+  [em prévia](#em-prévia).
 - Patch corrige, minor acrescenta, major quebra. Quebra, só numa 2.0.
 - Node: as linhas LTS dentro do suporte oficial. Em dezembro de 2026, 22 (a partir da 22.12),
   24 e 26.
@@ -188,8 +189,10 @@ Faz parte do contrato:
   `idempotentHint`, `openWorldHint`). O `content[].text` repete a saída em JSON, com duas
   exceções: nas operações sem corpo de resposta ele traz `null`, e as ferramentas de imagem
   acrescentam a imagem.
-- Os erros das ferramentas: `isError: true`, com `{ "error": { "code", "message", "status" } }`
-  em `structuredContent`.
+- As recusas do serviço nas ferramentas: `isError: true`, com
+  `{ "error": { "code", "message", "status" } }` em `structuredContent`. A entrada fora do
+  `inputSchema` é recusada antes, pelo protocolo: vem com `isError: true` e só em texto
+  (`MCP error -32602: …`), sem `structuredContent`.
 - O resource de Eventos: o template `botozap://events{?after,limit}`, a assinatura por
   `resources/subscribe` e o aviso `notifications/resources/updated`.
 - As versões do protocolo MCP que o SDK oficial do MCP instalado junto aceita
@@ -263,6 +266,29 @@ Trate o valor desconhecido: um `default` no `switch`, um texto genérico na tela
   leitura já aceita qualquer provedor).
 - Na CLI, o JSON repassa o valor que a API mandou.
 - No MCP, a saída das ferramentas aceita o valor novo em vez de responder com erro.
+
+### Em prévia
+
+O que está em prévia já funciona, mas o formato ainda pode mudar: nome, parâmetros, argumentos,
+flags, campos da resposta e códigos de erro. Na 1.x, essa mudança sai numa minor, sem esperar uma
+major e sem passar por [Descontinuação](#descontinuação), e o CHANGELOG diz o que mudou. A API
+que atende a prévia pode mudar junto, sem o prazo de 12 meses. Se você usa uma prévia, fixe a
+versão exata e atualize os três pacotes juntos. No MCP remoto do BotoZap não há versão para fixar:
+a mudança chega direto.
+
+Hoje estão em prévia o domínio de e-mail do Cliente e o contato de e-mail, que depende dele:
+
+| Pacote | Domínio de e-mail | Contato de e-mail |
+| --- | --- | --- |
+| SDK | `customers.getEmailDomain`, `connectEmailDomain`, `checkEmailDomain` e `disconnectEmailDomain`, com os tipos `EmailDomain`, `EmailDomainDnsRecord` e `ConnectEmailDomainParams` | `contacts.create` com `CreateEmailContactParams`, o contato de e-mail em `contacts.get` e `contacts.list` (o endereço vem no `wa_id`), e o canal `email` nos consentimentos (`ConsentChannel`), ao gravar e em `contacts.listConsents` |
+| CLI | `botozap email-domain get`, `connect`, `check` e `disconnect` | `botozap contacts create --email`, com `--consent-evidence`, o contato de e-mail em `botozap contacts get` e `list`, `botozap contacts record-consent --channel email` e o canal `email` em `botozap contacts consents` |
+| MCP | `get_email_domain`, `connect_email_domain`, `check_email_domain` e `disconnect_email_domain` | `create_contact` com `email`, o contato de e-mail em `get_contact` e `list_contacts`, e o canal `email` em `consents`, `record_contact_consent` e `list_contact_consents` |
+
+O contato e o consentimento do WhatsApp e do Instagram, nos mesmos métodos, comandos e
+ferramentas, seguem o contrato normal.
+
+Um item sai desta lista numa minor, com aviso no CHANGELOG, e a partir dela segue o contrato do
+pacote.
 
 ## Como numeramos as versões
 
@@ -338,6 +364,8 @@ Estas mudanças podem sair numa patch ou minor, sempre com o motivo no CHANGELOG
   passa a aceitar nessa mesma versão. É a única mudança na resposta da API em que, fora de uma
   major, um campo que já existia passa a vir `null`, porque a alternativa seria o dado sumir sem
   aviso.
+- **Prévia.** O que está na lista [em prévia](#em-prévia) pode mudar de nome ou de
+  formato numa minor. Vale para o SDK, a CLI, o catálogo do MCP e a API que os atende.
 
 ## Runtimes
 
@@ -436,6 +464,7 @@ pelo menos 6 meses depois do aviso.
 ## Quando uma atualização quebrar
 
 Se uma atualização dentro da 1.x quebrou uma integração que segue este contrato, o defeito é
-nosso, exceto a correção de tipo descrita nas [regras do SDK](#sdk-botozapsdk). Abra uma
+nosso, exceto a correção de tipo descrita nas [regras do SDK](#sdk-botozapsdk) e o que está
+[em prévia](#em-prévia). Abra uma
 [issue](https://github.com/bytecraft-fernando/botozap-js/issues) com a versão anterior e a nova
 (nunca inclua a chave de API). A correção sai numa patch que devolve o comportamento anterior.

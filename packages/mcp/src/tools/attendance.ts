@@ -144,6 +144,23 @@ export const inboxMutationSchema = z.discriminatedUnion("operation", [
     })
     .strict(),
 ]);
+/** Teto de cada origem do `variable_map`, o mesmo da API. */
+const VARIABLE_ORIGIN_MAX = 200;
+/**
+ * Teto de `template_variables`, que a API não limita. O servidor grava nela uma entrada por variável
+ * do corpo, e o corpo do template tem até 1.024 caracteres: o caso mais longo, o posicional
+ * (`#` e 8 dígitos por posição), fica perto de 1.600. 4.096 dá folga e ainda barra o texto sem fim.
+ */
+const TEMPLATE_VARIABLES_MAX = 4096;
+const variableMap = z
+  .object({
+    template_variables: z
+      .string()
+      .max(TEMPLATE_VARIABLES_MAX)
+      .optional()
+      .describe("Gravada pelo servidor: a variável de cada posição quando o passo foi salvo. Copie de get_journey sem mudar, ou omita para as origens valerem para o template de agora."),
+  })
+  .catchall(z.string().max(VARIABLE_ORIGIN_MAX));
 const journey = {
   customer_id: uuid,
   name: z.string().min(1).max(160),
@@ -152,6 +169,7 @@ const journey = {
   trigger_kind: z
     .enum(["contact_date", "stage_entered", "appointment", "demand_status"])
     .optional(),
+  appointment_service_id: nullableUuid.describe("Serviço da Agenda que dispara a régua quando trigger_kind é appointment. Sem ele, ou null, valem todos os serviços: na edição, repita o de get_journey."),
   date_field_key: optionalText(200),
   stage_id: nullableUuid,
   demand_status: z
@@ -171,7 +189,7 @@ const journey = {
         .object({
           template_id: uuid,
           delay_minutes: z.number().int().min(0).max(525600),
-          variable_map: z.record(z.string().max(200)).optional(),
+          variable_map: variableMap.optional(),
         })
         .strict(),
     )
@@ -522,7 +540,7 @@ export function registerAttendanceTools(register: Register): void {
   );
   register(
     "get_journey",
-    "Lê configuração completa, passos e version; journeys:read.",
+    "Lê configuração completa, passos e version; journeys:read. pause_reason diz por que a régua está pausada: variable_unmapped (uma variável do template está sem origem no variable_map) e template_unsupported (a régua não preenche esse template, ou ele mudou na Meta depois que o passo foi salvo) pedem corrigir o passo com update_journey, sem template_variables se o template mudou, e retomar com control_journey. Outros motivos podem aparecer.",
     { id: uuid, customer_id: uuid.optional() },
     item,
     async (c, a) => ({
@@ -542,7 +560,7 @@ export function registerAttendanceTools(register: Register): void {
   );
   register(
     "update_journey",
-    "Substitui configuração completa com version atual; journeys:write.",
+    "Substitui configuração completa com version atual; journeys:write. O variable_map copiado de get_journey traz template_variables, que o servidor confere: se o template mudou na Meta desde que o passo foi salvo, ele recusa com 422 validation_error e nada muda. No template por nome ({{nome}}), conta a troca de nome ou de ordem das variáveis; no template por número ({{1}}), qualquer edição do texto do corpo. Nesse caso, confira a origem de cada posição e mande o variable_map sem template_variables.",
     { id: uuid, ...journey, version },
     item,
     async (c, a) => {

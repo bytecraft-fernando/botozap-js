@@ -18,9 +18,11 @@ Todas as tools anunciam `outputSchema` e devolvem o resultado em
 `structuredContent`, além do `content[].text` em JSON mantido para clientes
 antigos. Isso inclui paginação por cursor/offset, operações de gestão e os
 `DELETE` sem corpo — estes preservam `null` no texto legado e devolvem
-`{ success: true }` na saída estruturada. Erros preservam `isError` e também
-expõem `{ error: { code, message, status } }` em `structuredContent`, sem
-credenciais.
+`{ success: true }` na saída estruturada. As recusas do serviço preservam
+`isError` e também expõem `{ error: { code, message, status } }` em
+`structuredContent`, sem credenciais. A entrada fora do `inputSchema` é recusada
+antes, pelo protocolo: vem com `isError` e só em texto (`MCP error -32602: …`),
+sem `structuredContent`.
 
 > **Status: candidata da `1.0`** (`1.0.0-rc.N`, na dist-tag `next` do npm). Sem
 > promessa de estabilidade de tools e argumentos até a `1.0.0`; fixe a versão para
