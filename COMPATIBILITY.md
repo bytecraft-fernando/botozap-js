@@ -275,13 +275,16 @@ major e sem passar por [Descontinuação](#descontinuação), e o CHANGELOG diz 
 que atende a prévia pode mudar junto, sem o prazo de 12 meses. Se você usa uma prévia, fixe a
 versão exata e atualize os três pacotes juntos.
 
-Hoje está em prévia o domínio de e-mail do Cliente:
+Hoje estão em prévia o domínio de e-mail do Cliente e o contato de e-mail, que depende dele:
 
-| Pacote | Em prévia |
-| --- | --- |
-| SDK | `customers.getEmailDomain`, `connectEmailDomain`, `checkEmailDomain` e `disconnectEmailDomain`, com os tipos `EmailDomain`, `EmailDomainDnsRecord` e `ConnectEmailDomainParams` |
-| CLI | `botozap email-domain get`, `connect`, `check` e `disconnect` |
-| MCP | `get_email_domain`, `connect_email_domain`, `check_email_domain` e `disconnect_email_domain` |
+| Pacote | Domínio de e-mail | Contato de e-mail |
+| --- | --- | --- |
+| SDK | `customers.getEmailDomain`, `connectEmailDomain`, `checkEmailDomain` e `disconnectEmailDomain`, com os tipos `EmailDomain`, `EmailDomainDnsRecord` e `ConnectEmailDomainParams` | `contacts.create` com `CreateEmailContactParams`, e o canal `email` nos consentimentos (`ConsentChannel`) |
+| CLI | `botozap email-domain get`, `connect`, `check` e `disconnect` | `botozap contacts create --email`, com `--consent-evidence`, e `botozap contacts record-consent --channel email` |
+| MCP | `get_email_domain`, `connect_email_domain`, `check_email_domain` e `disconnect_email_domain` | `create_contact` com `email`, e o canal `email` em `consents` e em `record_contact_consent` |
+
+O contato e o consentimento do WhatsApp e do Instagram, nos mesmos métodos, comandos e
+ferramentas, seguem o contrato normal.
 
 Um item sai desta lista numa minor, com aviso no CHANGELOG, e a partir dela segue o contrato do
 pacote.
