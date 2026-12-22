@@ -17,6 +17,43 @@ function client(payload: unknown = { data: { id } }, status = 200) {
     }),
   };
 }
+const searchInput = { customer_id: id, source_ids: [id], query: "Horários" };
+for (const method of ["search", "searchDiagnostics"] as const) {
+  it.each([
+    ["insufficient_credit", "O saldo de IA acabou. Depois de adicionar saldo em IA › Saldo, tente de novo."],
+    ["budget_exceeded", "O limite mensal de gasto de IA deste Cliente foi atingido. O Administrador pode aumentar o limite em IA › Avançado › Uso detalhado, na aba Orçamento e preços."],
+  ])(`knowledge.${method} repassa 422 %s sem repetir`, async (code, message) => {
+    const { c, fetch } = client({ error: { code, message } }, 422);
+    await expect(c.ai.knowledge[method](searchInput)).rejects.toMatchObject({
+      name: "BotoZapError", status: 422, code, message,
+    });
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it(`knowledge.${method} permite repetir após 503 embedding_unavailable`, async () => {
+    const error = {
+      code: "embedding_unavailable",
+      message: "A busca no conhecimento não está disponível agora. Tente de novo em alguns minutos.",
+    };
+    const data = method === "search" ? [] : { hits: [], diagnostics: { reason: "no_candidates" } };
+    const { c, fetch } = client({ data });
+    fetch.mockResolvedValueOnce(Response.json({ error }, { status: 503 }));
+    await expect(c.ai.knowledge[method](searchInput)).rejects.toMatchObject({ ...error, status: 503 });
+    expect(fetch).toHaveBeenCalledOnce();
+    // Quem chama decide quando repetir. O SDK faz uma tentativa por chamada.
+    await expect(c.ai.knowledge[method](searchInput)).resolves.toEqual(data);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+}
+
+it.each(["insufficient_credit", "budget_exceeded"])("lê last_error %s na fonte e na lista", async (last_error) => {
+  const source = { id, status: "failed", last_error };
+  const { c, fetch } = client({ data: [source] });
+  fetch.mockResolvedValueOnce(Response.json({ data: { source } }));
+  expect((await c.ai.knowledge.get({ customer_id: id, id })).source).toEqual(source);
+  expect(await c.ai.knowledge.list({ customer_id: id })).toEqual([source]);
+});
+
 it("keeps precise CAS, Unicode and nested draft config without publishing", async () => {
   const { c, fetch } = client({
     data: { agent_id: id, version_id: id, revision },

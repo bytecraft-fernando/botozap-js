@@ -45,4 +45,5 @@ type CodigoConhecido<T = BotoZapErrorCode> = T extends string ? (string extends 
 // na lista conhecida: a edição de template no sandbox ainda o devolve, e a política de
 // compatibilidade não tira valor de enum numa minor.
 expectTypeOf<"sandbox_not_supported">().toExtend<CodigoConhecido>();
+expectTypeOf<"insufficient_credit" | "budget_exceeded" | "embedding_unavailable">().toExtend<CodigoConhecido>();
 expectTypeOf<"codigo_que_nao_existe">().not.toExtend<CodigoConhecido>();
