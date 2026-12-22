@@ -489,7 +489,7 @@ export const listContactsResultSchema = cursorListResultSchemaFor(contactSchema)
 
 export const contactResultSchema = itemResultSchemaFor(contactSchema);
 
-const consentChannel = openEnum(["whatsapp", "instagram"]);
+const consentChannel = openEnum(["whatsapp", "instagram", "email"]);
 const consentPurpose = openEnum(["marketing", "utility"]);
 
 /** Aviso de create_contact sobre um Consentimento inicial que não valeu. */

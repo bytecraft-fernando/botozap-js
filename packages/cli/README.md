@@ -345,6 +345,7 @@ botozap conversations update <id> --status ended
 
 # Criar contato (display_name = nome dado pela empresa; o profile_name vem do canal)
 botozap contacts create --wa-id 5511999999999 --display-name "Maria (loja centro)"
+botozap contacts create --email ana@exemplo.com.br --customer-id <id> --consent-evidence "Cadastro no site em 10/12"   # prévia
 botozap contacts update <id> --clear-display-name
 
 # Consentimento. Pedido na conversa (botões no WhatsApp, respostas rápidas no

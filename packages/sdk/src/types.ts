@@ -312,7 +312,7 @@ export interface Contact {
 }
 
 /** Canal de um Consentimento. */
-export type ConsentChannel = "whatsapp" | "instagram";
+export type ConsentChannel = "whatsapp" | "instagram" | "email";
 
 /** Finalidade de um Consentimento: `marketing` (promoções) ou `utility` (avisos e serviço). */
 export type ConsentPurpose = "marketing" | "utility";

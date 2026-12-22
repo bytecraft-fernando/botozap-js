@@ -35,7 +35,7 @@ export interface InitialConsent {
   channel: ConsentChannel;
   purpose: ConsentPurpose;
   state: ConsentState;
-  /** Texto livre de evidência (até 500 caracteres). */
+  /** Texto livre de evidência (até 500 caracteres). Obrigatória no `granted` do canal `email`: onde e quando a pessoa pediu para receber. */
   evidence?: string;
 }
 
@@ -44,7 +44,7 @@ export interface RecordConsentParams {
   channel: ConsentChannel;
   purpose: ConsentPurpose;
   state: ConsentState;
-  /** Texto livre de evidência (até 500 caracteres). */
+  /** Texto livre de evidência (até 500 caracteres). Obrigatória no `granted` do canal `email`: onde e quando a pessoa pediu para receber. */
   evidence?: string;
 }
 
@@ -67,6 +67,28 @@ export interface CreateContactParams {
    */
   consents?: InitialConsent[];
   [key: string]: unknown;
+}
+
+/**
+ * Contato de e-mail (prévia; planos pagos): nasce no domínio de e-mail ativo do
+ * Cliente. Só recebe campanha com o aceite de Marketing no canal `email`. Com
+ * `wa_id` no corpo, o contato é do WhatsApp e `email` é ignorado.
+ */
+export interface CreateEmailContactParams {
+  /** Endereço do contato; fica em minúsculas no `wa_id` da resposta. */
+  email: string;
+  /** Cliente dono do domínio. Dispensável quando a Conta tem um só domínio ativo. */
+  customer_id?: string;
+  /** Conta de canal do domínio de e-mail, como alternativa a `customer_id`. */
+  channel_account_id?: string;
+  /** Nome que a empresa dá ao Contato (1–200 caracteres após aparar). */
+  display_name?: string | null;
+  /** Campos personalizados da Conta. */
+  metadata?: Record<string, unknown>;
+  /** Até 20 tags de 1–40 caracteres. Não combine com metadata.tags. */
+  tags?: string[];
+  /** Consentimentos iniciais, no canal `email`; o `granted` exige `evidence`. */
+  consents?: InitialConsent[];
 }
 
 /**
@@ -127,7 +149,7 @@ export class Contacts {
    * `consents` não foi gravado) ou `consent_unconfirmed` (não foi possível
    * confirmar o consentimento vigente).
    */
-  create(params: CreateContactParams): Promise<Contact> {
+  create(params: CreateContactParams | CreateEmailContactParams): Promise<Contact> {
     return this.client.requestItem<Contact>("POST", "/contacts", {
       body: params,
     });

@@ -1,3 +1,4 @@
+import type { CreateEmailContactParams } from "@botozap/sdk";
 import { Command, Option } from "commander";
 import { BOOLEANOS, YES_FLAG, YES_HELP, collect, confirmDestructive, context, toInt, toBool } from "./shared.js";
 import { comValores } from "../valores.js";
@@ -9,6 +10,30 @@ import {
   printLine,
   printSuccess,
 } from "../output.js";
+
+type CreateOptions = Record<string, string | string[] | undefined>;
+
+/** Opções do contato do WhatsApp, que não valem com `--email`. */
+const WHATSAPP_ONLY = { waId: "--wa-id", profileName: "--profile-name", phone: "--phone", userId: "--user-id", username: "--username", phoneNumberId: "--phone-number-id" };
+
+function emailContact(opts: CreateOptions): CreateEmailContactParams {
+  const extra = Object.entries(WHATSAPP_ONLY).find(([key]) => opts[key] !== undefined);
+  if (extra) throw new Error(`Use --email OU ${extra[1]}, não os dois.`);
+  const evidence = opts.consentEvidence as string | undefined;
+  return {
+    email: opts.email as string,
+    display_name: opts.displayName as string | undefined,
+    customer_id: opts.customerId as string | undefined,
+    ...(opts.tag ? { tags: opts.tag as string[] } : {}),
+    ...(evidence !== undefined ? { consents: [{ channel: "email", purpose: "marketing", state: "granted", evidence }] } : {}),
+  };
+}
+
+function requiredWaId(opts: CreateOptions): string {
+  if (opts.consentEvidence !== undefined) throw new Error("--consent-evidence só vale com --email.");
+  if (opts.waId === undefined) throw new Error("Informe --wa-id ou --email.");
+  return opts.waId as string;
+}
 
 export function registerContacts(program: Command): void {
   const contacts = program
@@ -66,8 +91,10 @@ export function registerContacts(program: Command): void {
 
   contacts
     .command("create")
-    .description("Cria um contato")
-    .requiredOption("--wa-id <wa_id>", "WhatsApp ID (obrigatório)")
+    .description("Cria um contato do WhatsApp (--wa-id) ou de e-mail (--email, em prévia)")
+    .option("--wa-id <wa_id>", "WhatsApp ID (obrigatório sem --email)")
+    .option("--email <endereço>", "endereço do contato de e-mail, no domínio ativo do cliente")
+    .option("--consent-evidence <texto>", "com --email: grava o aceite de Marketing, com onde e quando a pessoa pediu para receber")
     .option("--profile-name <nome>", "nome do perfil")
     .option("--display-name <nome>", "nome dado pela empresa (1–200 caracteres)")
     .option("--phone <telefone>", "telefone")
@@ -78,8 +105,8 @@ export function registerContacts(program: Command): void {
     .option("--tag <tag>", "tag do contato (repetível; até 20 × 40 caracteres)", collect)
     .action(async (opts, cmd: Command) => {
       const { client, format } = context(cmd);
-      const data = await client.contacts.create({
-        wa_id: opts.waId,
+      const data = await client.contacts.create(opts.email !== undefined ? emailContact(opts) : {
+        wa_id: requiredWaId(opts),
         profile_name: opts.profileName,
         display_name: opts.displayName,
         phone: opts.phone,
@@ -164,10 +191,10 @@ export function registerContacts(program: Command): void {
       "Registra um consentimento do contato (origem api). Sobre uma recusa do próprio contato " +
         "responde consent_opted_out (409) e nada é gravado: só ele volta a aceitar",
     )
-    .addOption(new Option("--channel <canal>", "whatsapp | instagram").choices(["whatsapp", "instagram"]).makeOptionMandatory())
+    .addOption(new Option("--channel <canal>", "whatsapp | instagram | email").choices(["whatsapp", "instagram", "email"]).makeOptionMandatory())
     .addOption(new Option("--purpose <finalidade>", "marketing | utility").choices(["marketing", "utility"]).makeOptionMandatory())
     .addOption(new Option("--state <estado>", "granted (aceitou) | revoked (recusou)").choices(["granted", "revoked"]).makeOptionMandatory())
-    .option("--evidence <texto>", "evidência do consentimento (até 500 caracteres)")
+    .option("--evidence <texto>", "evidência do consentimento (até 500 caracteres; obrigatória no granted de email)")
     .action(async (id: string, opts, cmd: Command) => {
       const { client, format } = context(cmd);
       const data = await client.contacts.recordConsent(id, {

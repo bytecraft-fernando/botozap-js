@@ -55,11 +55,22 @@ export function registerContactTools(register: Register): void {
 
   register(
     "create_contact",
-    "Cria um contato. O contato é sempre atado a um número e único por (número, wa_id). `wa_id` (BSUID ou E.164) é a chave canônica. Informe `phone_number_id` (ID Meta) ou `customer_id` para resolver o número. Recriar um contato que já recusou mensagens devolve 201 com `warnings` (consent_opted_out por canal e finalidade): ele nasce como Recusou e o aceite pedido não vale. Retorna { data } com `warnings` quando houver.",
+    "Cria um contato. O contato é sempre atado a um número e único por (número, wa_id). `wa_id` (BSUID ou E.164) é a chave canônica. Informe `phone_number_id` (ID Meta) ou `customer_id` para resolver o número. Para um contato de e-mail (prévia; planos pagos), informe `email` no lugar de `wa_id`: ele nasce no domínio de e-mail ativo do Cliente e só recebe campanha com o aceite de Marketing no canal email (`consents`, com `evidence`). Só declare aceite que a pessoa de fato deu. Recriar um contato que já recusou mensagens devolve 201 com `warnings` (consent_opted_out por canal e finalidade): ele nasce como Recusou e o aceite pedido não vale. Retorna { data } com `warnings` quando houver.",
     {
-      wa_id: z.string().describe("Identidade canônica: BSUID (BR.1A2B...) ou dígitos E.164."),
+      wa_id: z.string().optional().describe("Identidade canônica: BSUID (BR.1A2B...) ou dígitos E.164. Obrigatório sem `email`; com os dois, `email` é ignorado."),
+      email: z.string().optional().describe("Endereço do contato de e-mail, no lugar de wa_id."),
+      channel_account_id: z.string().optional().describe("Conta de canal do contato, como alternativa a phone_number_id; com email, a do domínio de e-mail."),
+      consents: z
+        .array(z.object({
+          channel: z.enum(["whatsapp", "instagram", "email"]).describe("O canal do contato."),
+          purpose: z.enum(["marketing", "utility"]),
+          state: z.enum(["granted", "revoked"]),
+          evidence: z.string().max(500).optional().describe("Onde e quando a pessoa aceitou; obrigatória no granted de email."),
+        }))
+        .optional()
+        .describe("Consentimentos iniciais, gravados junto com o contato."),
       phone_number_id: z.string().optional().describe("phone_number_id (Meta) ao qual atar."),
-      customer_id: z.string().optional().describe("Cliente cujo número será usado."),
+      customer_id: z.string().optional().describe("Cliente cujo número (ou domínio de e-mail) será usado."),
       profile_name: z.string().optional(),
       display_name: displayName.optional(),
       phone: z.string().optional(),
@@ -72,7 +83,7 @@ export function registerContactTools(register: Register): void {
     },
     createdContactResultSchema,
     async (client, args) => ({
-      data: await client.contacts.create(args as CreateContactParams),
+      data: await client.contacts.create(args as unknown as CreateContactParams),
     }),
   );
 
@@ -118,13 +129,13 @@ export function registerContactTools(register: Register): void {
 
   register(
     "record_contact_consent",
-    "Registra um consentimento do contato (origem api), por canal e finalidade. Para registrar a recusa use state='revoked'. Só registre o que o contato de fato declarou. Sobre uma recusa do próprio contato responde consent_opted_out (409) e nada é gravado: só ele volta a aceitar (botão do pedido de consentimento, ver request_consent, ou Palavra de volta). Exige scope contacts:write. Retorna { data } com o registro.",
+    "Registra um consentimento do contato (origem api), por canal e finalidade. Para registrar a recusa use state='revoked'. Só registre o que o contato de fato declarou. Sobre uma recusa do próprio contato responde consent_opted_out (409) e nada é gravado: só ele volta a aceitar (no WhatsApp e no Instagram, pelo botão do pedido de consentimento, ver request_consent, ou pela Palavra de volta). Exige scope contacts:write. Retorna { data } com o registro.",
     {
       id: z.string().describe("UUID interno do contato."),
-      channel: z.enum(["whatsapp", "instagram"]).describe("Canal do consentimento."),
+      channel: z.enum(["whatsapp", "instagram", "email"]).describe("Canal do consentimento: o do contato."),
       purpose: z.enum(["marketing", "utility"]).describe("Finalidade: marketing (promoções) ou utility (avisos e serviço)."),
       state: z.enum(["granted", "revoked"]).describe("granted = aceitou; revoked = recusou."),
-      evidence: z.string().max(500).optional().describe("Evidência em texto livre (até 500 caracteres)."),
+      evidence: z.string().max(500).optional().describe("Evidência em texto livre (até 500 caracteres). Obrigatória no granted do canal email."),
     },
     recordConsentResultSchema,
     async (client, args) => {
