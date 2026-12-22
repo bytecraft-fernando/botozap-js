@@ -174,9 +174,8 @@ export async function buildServer(
     {
       capabilities: canReadEvents ? { resources: { subscribe: true } } : {},
       instructions: SERVER_INSTRUCTIONS,
-      // A API v3 do zod acumula um issue por elemento inválido sem teto
-      // (GHSA-mrhx-c7xc-m3w5): um array grande dentro de 1 MiB derruba o
-      // processo. Nenhum input legítimo chega perto disso.
+      // Limita a quantidade de elementos nos argumentos de uma ferramenta, contada
+      // antes da validação.
       maxToolInputElements: MAX_TOOL_INPUT_ELEMENTS,
     },
   );
