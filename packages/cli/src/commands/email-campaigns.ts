@@ -110,6 +110,13 @@ function registerDraft(campaigns: Command): void {
     });
 }
 
+/** A versão lida. Ilegível recusa: ignorada, sairia a versão que outra pessoa acabou de mudar. */
+function toRevision(value: string | undefined): number | undefined {
+  if (value === undefined) return undefined;
+  if (!/^[1-9]\d*$/.test(value)) throw new Error("--revision é um número inteiro, como 3.");
+  return Number(value);
+}
+
 function registerSending(campaigns: Command): void {
   campaigns
     .command("test <id>")
@@ -129,12 +136,12 @@ function registerSending(campaigns: Command): void {
     .option("--now", "começa agora")
     .option("--revision <n>", "só agenda esta versão da campanha")
     .action(async (id: string, opts, cmd: Command) => {
-      // Sem a data, a API começa agora: quem esquece o --at não pode disparar a campanha.
       if (Boolean(opts.at) === Boolean(opts.now)) throw new Error("Informe --at <data> ou --now.");
+      const revision = toRevision(opts.revision);
       const { client, format } = context(cmd);
-      const data = await client.emailCampaigns.schedule(id, { scheduled_at: opts.at, revision: toInt(opts.revision) });
+      const data = await client.emailCampaigns.schedule(id, opts.now ? { start_now: true, revision } : { scheduled_at: String(opts.at), revision });
       if (format === "json") return printJson(data);
-      printLine(opts.now ? "Campanha a caminho: as primeiras 100 pessoas recebem antes do resto." : "Campanha agendada.");
+      printLine(opts.now ? "Campanha a caminho: ela sai em ondas, e as primeiras pessoas recebem antes do resto." : "Campanha agendada.");
       printCampaign(data);
     });
 

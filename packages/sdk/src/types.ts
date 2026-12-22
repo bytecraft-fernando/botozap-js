@@ -840,7 +840,7 @@ export interface EmailCampaign extends Omit<EmailCampaignSummary, "results"> {
     sent_today: number;
     /** De 50 em 50, nos 30 dias depois de uma pausa por voltas. */
     slow: boolean;
-    /** O BotoZap parou o envio do Cliente (`bounce` ou `complaint`); só o suporte libera. */
+    /** O BotoZap parou o envio do Cliente (`bounce`, `complaint` ou `support`); só o suporte libera. */
     held_reason: string | null;
   };
 }

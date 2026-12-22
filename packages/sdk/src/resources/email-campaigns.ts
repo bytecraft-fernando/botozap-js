@@ -31,12 +31,21 @@ export interface UpdateEmailCampaignParams extends EmailCampaignContent {
   revision?: number;
 }
 
-export interface ScheduleEmailCampaignParams {
-  /** ISO 8601 com fuso, como `2026-12-24T09:00:00-03:00`. Sem ele, começa agora. */
-  scheduled_at?: string;
+/**
+ * Um horário, ou `start_now: true` para começar agora. Sem nenhum dos dois, 422
+ * `missing_scheduled_at`: o horário esquecido não dispara a campanha.
+ */
+export type ScheduleEmailCampaignParams = {
   /** Só agenda esta versão; se a campanha mudou, 409 `campaign_changed`. */
   revision?: number;
-}
+} & (
+  | {
+      /** ISO 8601 com fuso, como `2026-12-24T09:00:00-03:00`. */
+      scheduled_at: string;
+      start_now?: never;
+    }
+  | { start_now: true; scheduled_at?: never }
+);
 
 /** A lista de quem recebeu só anda para a frente: não aceita `before`. */
 export interface ListEmailCampaignRecipientsParams extends Omit<CursorParams, "before"> {
@@ -47,7 +56,7 @@ export interface ListEmailCampaignRecipientsParams extends Omit<CursorParams, "b
 /**
  * Campanhas de e-mail (`/v1/email_campaigns`), em prévia e nos planos pagos. Uma
  * campanha nasce em rascunho e, depois de `schedule`, sai em ondas: 100 pessoas
- * primeiro e o resto depois da conferência de voltas e reclamações.
+ * primeiro (50, com `sending.slow`) e o resto depois da conferência de voltas e reclamações.
  */
 export class EmailCampaigns {
   /** @internal Use o recurso que o `BotoZap` já monta, como `client.calendar`. */
@@ -89,8 +98,11 @@ export class EmailCampaigns {
     return this.client.requestItem<{ to: string }>("POST", `${path(id)}/test`, { body: { to } });
   }
 
-  /** Agenda o envio ou, sem `scheduled_at`, começa agora. */
-  schedule(id: string, params: ScheduleEmailCampaignParams = {}): Promise<EmailCampaign> {
+  /**
+   * Agenda para `scheduled_at` ou, com `start_now: true`, começa agora. Depois de um
+   * erro 500, leia a campanha antes de repetir: ela pode já estar agendada.
+   */
+  schedule(id: string, params: ScheduleEmailCampaignParams): Promise<EmailCampaign> {
     return this.client.requestItem<EmailCampaign>("POST", `${path(id)}/schedule`, { body: params });
   }
 
@@ -104,7 +116,7 @@ export class EmailCampaigns {
     return this.client.requestItem<EmailCampaign>("POST", `${path(id)}/pause`);
   }
 
-  /** Continua a campanha pausada. A que parou por reclamações não continua: 403 `campaign_stopped`. */
+  /** Continua a campanha pausada. A que parou por reclamações, ou pela segunda vez por voltas, não continua: 403 `campaign_stopped`. */
   resume(id: string): Promise<EmailCampaign> {
     return this.client.requestItem<EmailCampaign>("POST", `${path(id)}/resume`);
   }

@@ -4147,10 +4147,15 @@ interface UpdateEmailCampaignParams extends EmailCampaignContent {
     name?: string;
     revision?: number;
 }
-interface ScheduleEmailCampaignParams {
-    scheduled_at?: string;
+type ScheduleEmailCampaignParams = {
     revision?: number;
-}
+} & ({
+    scheduled_at: string;
+    start_now?: never;
+} | {
+    start_now: true;
+    scheduled_at?: never;
+});
 interface ListEmailCampaignRecipientsParams extends Omit<CursorParams, "before"> {
     filter?: "all" | "delivered" | "bounced" | "complained" | "unsubscribed" | "clicked" | "problem";
 }
@@ -4165,7 +4170,7 @@ declare class EmailCampaigns {
     sendTest(id: string, to: string): Promise<{
         to: string;
     }>;
-    schedule(id: string, params?: ScheduleEmailCampaignParams): Promise<EmailCampaign>;
+    schedule(id: string, params: ScheduleEmailCampaignParams): Promise<EmailCampaign>;
     unschedule(id: string): Promise<EmailCampaign>;
     pause(id: string): Promise<EmailCampaign>;
     resume(id: string): Promise<EmailCampaign>;

@@ -957,7 +957,7 @@ const conferido = await boto.customers.checkEmailDomain(customerId);
 
 // Campanha de e-mail (prévia; planos pagos): nasce em rascunho e sai em ondas, 100
 // pessoas primeiro. Só recebe quem tem o aceite de Marketing no e-mail; o rodapé
-// com o link de saída entra sozinho. Sem scheduled_at, schedule começa na hora.
+// com o link de saída entra sozinho. Para começar na hora, schedule com start_now: true.
 const campanha = await boto.emailCampaigns.create({
   customer_id: customerId,
   name: "Natal",

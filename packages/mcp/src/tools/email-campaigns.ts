@@ -30,7 +30,7 @@ const content = {
   button_color: z.string().optional().describe("Cor do botão, como #1f5f4f."),
   audience: z
     .discriminatedUnion("kind", [
-      z.object({ kind: z.literal("all") }),
+      z.object({ kind: z.literal("all") }).strict(),
       z.object({ kind: z.literal("field"), key: z.string().max(40), values: z.array(z.string().min(1).max(500)).min(1).max(50) }),
     ])
     .optional()
@@ -122,7 +122,7 @@ function registerSending(register: Register): void {
 
   register(
     "schedule_email_campaign",
-    "Envia a campanha de e-mail a pessoas de verdade: agenda para scheduled_at ou começa já com when = now. Confirme o conteúdo, o público (audience_count) e a hora com quem pediu antes de chamar. Sai em ondas: 100 pessoas primeiro, o resto depois da conferência de voltas e reclamações. Recusas: 422 campaign_incomplete (com o que falta), empty_audience, invalid_scheduled_at e not_future; 409 email_domain_not_active e campaign_changed; 403 email_sending_held, plan_restricted e email_not_enabled. Retorna { data }.",
+    "Envia a campanha de e-mail a pessoas de verdade: agenda para scheduled_at ou começa já com when = now. Confirme o conteúdo, o público (audience_count) e a hora com quem pediu antes de chamar. Sai em ondas: 100 pessoas primeiro (50, com sending.slow), o resto depois da conferência de voltas e reclamações. Recusas: 422 campaign_incomplete (com o que falta), empty_audience, invalid_scheduled_at e not_future; 409 email_domain_not_active e campaign_changed; 403 email_sending_held, plan_restricted e email_not_enabled. Retorna { data }.",
     {
       id,
       when: z.enum(["now", "scheduled"]).describe("now começa já; scheduled pede scheduled_at."),
@@ -131,16 +131,16 @@ function registerSending(register: Register): void {
     },
     emailCampaignResultSchema,
     async (client, args) => {
-      // Sem a data, a API começa agora: o horário esquecido não pode disparar a campanha.
       if ((args.when === "scheduled") !== (args.scheduled_at !== undefined)) throw new Error("Com when = scheduled, informe scheduled_at; com when = now, não informe.");
-      const params = { scheduled_at: args.scheduled_at, revision: args.revision } as ScheduleEmailCampaignParams;
+      const quando = args.when === "now" ? { start_now: true } : { scheduled_at: args.scheduled_at };
+      const params = { ...quando, revision: args.revision } as ScheduleEmailCampaignParams;
       return { data: await client.emailCampaigns.schedule(String(args.id), params) };
     },
   );
 
   register(
     "control_email_campaign",
-    "Controla uma campanha de e-mail: unschedule (desfaz o agendamento e volta a ser rascunho), pause, resume (volta a enviar) ou cancel (encerra: quem ainda não recebeu não recebe mais, sem volta). Fora de hora, 409 wrong_campaign_status; a que parou por reclamações não continua, 403 campaign_stopped. Retorna { data }.",
+    "Controla uma campanha de e-mail: unschedule (desfaz o agendamento e volta a ser rascunho), pause, resume (volta a enviar) ou cancel (encerra: quem ainda não recebeu não recebe mais, sem volta). Fora de hora, 409 wrong_campaign_status; a que parou por reclamações, ou pela segunda vez por voltas, não continua, 403 campaign_stopped. Retorna { data }.",
     { id, action: z.enum(["unschedule", "pause", "resume", "cancel"]) },
     emailCampaignResultSchema,
     async (client, args) => ({ data: await client.emailCampaigns[args.action as "unschedule" | "pause" | "resume" | "cancel"](String(args.id)) }),

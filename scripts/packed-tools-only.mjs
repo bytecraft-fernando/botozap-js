@@ -105,6 +105,7 @@ try {
     `packed tools vs ${baseline.provenance.version} (completo): ${JSON.stringify({ added, removed })}\n`,
   );
   // As ferramentas novas desde a versão publicada da base; quando a base sobe, a lista recomeça.
+  // As das campanhas de e-mail não aparecem: a chave da base não tem os escopos de transmissões.
   assert.deepEqual(added, [
     "ai_credit_check_topup",
     "ai_credit_create_topup",
@@ -115,20 +116,10 @@ try {
     "ai_credit_list_topups",
     "check_email_domain",
     "connect_email_domain",
-    "control_email_campaign",
-    "create_email_campaign",
-    "delete_email_campaign",
     "disconnect_email_domain",
-    "duplicate_email_campaign",
-    "get_email_campaign",
     "get_email_domain",
     "import_demands",
     "import_opportunities",
-    "list_email_campaign_recipients",
-    "list_email_campaigns",
-    "schedule_email_campaign",
-    "test_email_campaign",
-    "update_email_campaign",
   ]);
   assert.deepEqual(removed, []);
   assert.equal(tools.tools.length, oldNames.size + added.length);

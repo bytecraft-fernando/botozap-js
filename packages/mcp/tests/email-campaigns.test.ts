@@ -37,7 +37,7 @@ describe("campanhas de e-mail pelo MCP", () => {
     ["create_email_campaign", { customer_id: CUSTOMER, name: "Natal", blocks: CAMPAIGN.blocks }, { method: "POST", path: "/v1/email_campaigns", body: { customer_id: CUSTOMER, name: "Natal", blocks: CAMPAIGN.blocks } }],
     ["update_email_campaign", { id, subject: "Outro", revision: 1 }, { method: "PATCH", path: PATH, body: { subject: "Outro", revision: 1 } }],
     ["duplicate_email_campaign", { id }, { method: "POST", path: `${PATH}/duplicate`, body: undefined }],
-    ["schedule_email_campaign", { id, when: "now" }, { method: "POST", path: `${PATH}/schedule`, body: {} }],
+    ["schedule_email_campaign", { id, when: "now" }, { method: "POST", path: `${PATH}/schedule`, body: { start_now: true } }],
     ["schedule_email_campaign", { id, when: "scheduled", scheduled_at: "2026-12-24T09:00:00-03:00" }, { method: "POST", path: `${PATH}/schedule`, body: { scheduled_at: "2026-12-24T09:00:00-03:00" } }],
     ["control_email_campaign", { id, action: "pause" }, { method: "POST", path: `${PATH}/pause`, body: undefined }],
     ["control_email_campaign", { id, action: "cancel" }, { method: "POST", path: `${PATH}/cancel`, body: undefined }],

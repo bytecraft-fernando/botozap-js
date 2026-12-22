@@ -47,7 +47,7 @@ describe("email-campaigns", () => {
   });
 
   it("schedule pede --at ou --now, e nunca dispara por esquecimento", async () => {
-    for (const args of [[], ["--at", "2026-12-24T09:00:00-03:00", "--now"]]) {
+    for (const args of [[], ["--at", "2026-12-24T09:00:00-03:00", "--now"], ["--now", "--revision", ""], ["--now", "--revision", "3abc"]]) {
       const result = await cli("schedule", ID, ...args);
       expect(result.error).toBeDefined();
     }
@@ -59,7 +59,7 @@ describe("email-campaigns", () => {
 
   it("schedule --now começa agora", async () => {
     await cli("schedule", ID, "--now");
-    expect(request()).toEqual(["POST", `/v1/email_campaigns/${ID}/schedule`, {}]);
+    expect(request()).toEqual(["POST", `/v1/email_campaigns/${ID}/schedule`, { start_now: true }]);
   });
 
   it.each(["duplicate", "unschedule", "pause", "resume"])("%s chama a rota da ação", async (acao) => {
