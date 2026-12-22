@@ -542,6 +542,7 @@ interface AiAgentConfig<V extends string = never> {
     };
     time_zone?: string;
     business_hours?: AiWindow | null;
+    extra_business_hours?: AiWindow[];
     outside_hours?: "respond" | "wait" | "handoff" | V;
     max_steps?: number;
     token_budget?: number;
