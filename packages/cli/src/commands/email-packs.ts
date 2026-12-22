@@ -38,7 +38,7 @@ export function registerEmailPacks(program: Command): void {
 
   packs
     .command("create")
-    .description("Gera o Pix de um pacote de 10 mil e-mails para o cliente")
+    .description("Gera o Pix de um pacote de 10 mil e-mails (hoje R$ 29) para o cliente")
     .requiredOption("--customer <id>", "id do cliente (obrigatório)")
     .option("--cpf-cnpj <documento>", "de quem paga; só na primeira cobrança da conta")
     .option("--email <email>", "de quem paga; só na primeira cobrança da conta")

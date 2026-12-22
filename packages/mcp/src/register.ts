@@ -280,7 +280,7 @@ export function createRegister(
           // segue o perfil da requisição: assistant em qualquer um omite meta_code.
           const result = errorResult(
             err, requestAuthContext.getStore()?.credential ?? apiKey, assistant(authority) || assistant(currentIdentity),
-            PIX_WRITES.has(name) ? [input.email, input.cpf_cnpj] : [],
+            PIX_WRITES.has(name) ? [input.email, input.cpf_cnpj, String(input.cpf_cnpj ?? "").replace(/\D/g, "")] : [],
           );
           return {
             content: [{ type: "text", text: result.text }],

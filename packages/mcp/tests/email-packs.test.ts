@@ -48,7 +48,7 @@ it("argumento a mais não cobra, e a recusa não repete os dados de quem paga", 
   const { client, captured } = await connectWithFakeApi(() => Response.json({ error: { code: "invalid_document", message: "Recusado: 52998224725" } }, { status: 422 }));
   expect((await client.callTool({ name: "create_email_pack", arguments: { customer_id: CUSTOMER, account_id: CUSTOMER } })).isError).toBe(true);
   expect(captured).toEqual([]);
-  const recusa = await client.callTool({ name: "create_email_pack", arguments: { customer_id: CUSTOMER, cpf_cnpj: "52998224725" } });
+  const recusa = await client.callTool({ name: "create_email_pack", arguments: { customer_id: CUSTOMER, cpf_cnpj: "529.982.247-25" } });
   expect(recusa.isError).toBe(true);
   expect(JSON.stringify(recusa)).not.toContain("52998224725");
 });

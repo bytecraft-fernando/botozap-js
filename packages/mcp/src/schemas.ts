@@ -932,7 +932,7 @@ export const emailCampaignSchema = z
         sent_this_month: contagem,
         included_left: contagem,
         pack_balance: contagem.describe("O que resta dos pacotes comprados; usado depois dos incluídos."),
-        available: contagem.describe("O que o cliente ainda pode enviar no mês."),
+        available: contagem.describe("O que uma campanha nova pode usar neste mês, já sem o que as outras seguram; zero não para a que já está agendada."),
       })
       .strip(),
   })

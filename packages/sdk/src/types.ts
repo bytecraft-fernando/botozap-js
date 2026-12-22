@@ -850,7 +850,7 @@ export interface EmailCampaign extends Omit<EmailCampaignSummary, "results"> {
     included_left: number;
     /** O que resta dos pacotes comprados (`emailPacks`); usado depois dos incluídos, não vence. */
     pack_balance: number;
-    /** O que ainda dá para enviar. Acima disso, agendar e continuar respondem 409 `email_quota_exceeded`. */
+    /** O que uma campanha nova pode usar neste mês, já sem o que as outras seguram. Acima disso, agendar responde 409 `email_quota_exceeded`. */
     available: number;
   };
 }

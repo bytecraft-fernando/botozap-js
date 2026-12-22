@@ -9,7 +9,7 @@ export interface CreateEmailPackParams {
 
 /**
  * Pacotes de e-mails de um Cliente (`/v1/customers/{id}/email_packs`), em prévia e nos
- * planos pagos: 10 mil e-mails por Pix, sem mensalidade, usados depois dos incluídos no
+ * planos pagos: 10 mil e-mails por Pix (hoje R$ 29), sem mensalidade, usados depois dos incluídos no
  * mês. Pedem chave de API com `billing:read` ou `billing:write`; não funcionam por OAuth.
  */
 export class EmailPacks {
@@ -23,8 +23,9 @@ export class EmailPacks {
 
   /**
    * Gera o Pix de um pacote para o Cliente. O pedido repetido em 30 minutos devolve o
-   * mesmo Pix; depois do pagamento, repetir gera outra cobrança. Se a resposta não
-   * chegar, leia `list` antes de repetir.
+   * mesmo Pix, com o mesmo `id`; depois do pagamento, repetir gera outra cobrança. Em
+   * 503 `provider_error` ou sem resposta, repita dentro dos 30 minutos: a lista vazia
+   * não prova que não houve compra. `pix` nulo é o Pix já pago, esperando a confirmação.
    */
   create(customerId: string, params: CreateEmailPackParams = {}): Promise<EmailPackPix> {
     return this.client.requestItem<EmailPackPix>("POST", ofCustomer(customerId), { body: params });

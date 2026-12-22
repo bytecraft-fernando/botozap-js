@@ -457,7 +457,7 @@ botozap email-campaigns test <id> --to voce@loja.com.br
 botozap email-campaigns schedule <id> --at 2026-12-24T09:00:00-03:00
 botozap email-campaigns recipients <id> --filter bounced
 
-# Cada cliente tem 5 mil e-mails por mês; acima disso, um pacote de 10 mil por Pix.
+# Cada cliente tem 5 mil e-mails por mês; acima disso, um pacote de 10 mil por Pix (hoje R$ 29).
 # Pede chave com billing:write. Na primeira cobrança da conta, mande quem paga.
 botozap email-packs create --customer <customerId> --cpf-cnpj 52998224725 --email voce@loja.com.br
 botozap email-packs check <id>

@@ -54,7 +54,7 @@ function registerReading(register: Register): void {
 
   register(
     "get_email_campaign",
-    "Lê uma campanha de e-mail: conteúdo, revision, audience_count (quem recebe hoje; null depois que o envio começa), results, links com os cliques e sending (o ritmo do cliente: daily_limit, sent_today, slow e held_reason) e quota (os e-mails do mês; available é o que ainda dá para enviar). Pausada, pause_reason diz por quê e stopped diz se ela não continua mais. Não medimos aberturas. Retorna { data }.",
+    "Lê uma campanha de e-mail: conteúdo, revision, audience_count (quem recebe hoje; null depois que o envio começa), results, links com os cliques e sending (o ritmo do cliente: daily_limit, sent_today, slow e held_reason) e quota (os e-mails do mês; available é o que uma campanha nova pode usar). Pausada, pause_reason diz por quê e stopped diz se ela não continua mais. Não medimos aberturas. Retorna { data }.",
     { id },
     emailCampaignResultSchema,
     async (client, args) => ({ data: await client.emailCampaigns.get(String(args.id)) }),
