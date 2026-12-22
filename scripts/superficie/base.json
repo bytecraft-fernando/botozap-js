@@ -315,6 +315,7 @@
         "CreateContactParams",
         "CreateCustomerParams",
         "CreateDemand",
+        "CreateEmailContactParams",
         "CreateExportParams",
         "CreateMessageRuleParams",
         "CreateOpportunity",
@@ -3282,10 +3283,16 @@
       "botozap contacts create": {
         "argumentos": [],
         "opcoes": {
+          "--consent-evidence": {
+            "valor": "obrigatório"
+          },
           "--customer-id": {
             "valor": "obrigatório"
           },
           "--display-name": {
+            "valor": "obrigatório"
+          },
+          "--email": {
             "valor": "obrigatório"
           },
           "--phone": {
@@ -3307,8 +3314,7 @@
             "valor": "obrigatório"
           },
           "--wa-id": {
-            "valor": "obrigatório",
-            "exigida": true
+            "valor": "obrigatório"
           }
         }
       },
@@ -3378,7 +3384,8 @@
             "valor": "obrigatório",
             "valores": [
               "whatsapp",
-              "instagram"
+              "instagram",
+              "email"
             ],
             "exigida": true
           },

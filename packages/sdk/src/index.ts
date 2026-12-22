@@ -70,6 +70,7 @@ export type {
 export type {
   ListContactsParams,
   CreateContactParams,
+  CreateEmailContactParams,
   UpdateContactParams,
   InitialConsent,
   RecordConsentParams,
