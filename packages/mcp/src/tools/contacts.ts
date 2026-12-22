@@ -129,7 +129,7 @@ export function registerContactTools(register: Register): void {
 
   register(
     "record_contact_consent",
-    "Registra um consentimento do contato (origem api), por canal e finalidade. Para registrar a recusa use state='revoked'. Só registre o que o contato de fato declarou. Sobre uma recusa do próprio contato responde consent_opted_out (409) e nada é gravado: só ele volta a aceitar (botão do pedido de consentimento, ver request_consent, ou Palavra de volta). Exige scope contacts:write. Retorna { data } com o registro.",
+    "Registra um consentimento do contato (origem api), por canal e finalidade. Para registrar a recusa use state='revoked'. Só registre o que o contato de fato declarou. Sobre uma recusa do próprio contato responde consent_opted_out (409) e nada é gravado: só ele volta a aceitar (no WhatsApp e no Instagram, pelo botão do pedido de consentimento, ver request_consent, ou pela Palavra de volta). Exige scope contacts:write. Retorna { data } com o registro.",
     {
       id: z.string().describe("UUID interno do contato."),
       channel: z.enum(["whatsapp", "instagram", "email"]).describe("Canal do consentimento: o do contato."),
