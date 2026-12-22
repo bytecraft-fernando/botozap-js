@@ -456,7 +456,9 @@ botozap numbers update <id> --label "Recepção"   # --clear-label remove
 # aprovado aplicado e o bloqueio de pagamento já liberado fechado. Quando só parte
 # das conexões falha, a saída lista cada uma com o código e o motivo (no -o json,
 # failures); com reconnect_required, reconecte os números daquela conexão em
-# Configurações › Canais.
+# Configurações › Canais, ou mande ao cliente um link de setup só com o modo da
+# conexão: setup-links create --customer <id> --connection-types coexistence
+# (o número continua no app WhatsApp Business do celular) ou dedicated (não continua).
 botozap numbers sync                       # --customer-id <id> limita a um cliente
 botozap numbers health <phoneNumberId>
 # Forma de pagamento travada na Meta (readiness meta_payment_method): depois de

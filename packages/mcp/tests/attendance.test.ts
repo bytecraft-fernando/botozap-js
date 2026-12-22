@@ -316,6 +316,36 @@ describe("MCP Atendimento: schemas, domínio e transporte real em memória", () 
       );
     },
   );
+  describe("variable_map da Régua", () => {
+    const update = (variable_map: Record<string, string>) => ({
+      name: "update_journey",
+      arguments: { id, customer_id: id, name: "Agenda", version: 3, steps: [{ template_id: other, delay_minutes: 0, variable_map }] },
+    });
+    it.each([201, 4096])("template_variables com %i caracteres chega à API como veio do GET", async (length) => {
+      const { client, fetch } = await connect();
+      const variable_map = { "1": "contact.name", template_variables: "n".repeat(length) };
+      const result = await client.callTool(update(variable_map));
+      expect(result.isError).toBeFalsy();
+      const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+      expect(JSON.parse(String(init.body)).steps[0].variable_map).toEqual(variable_map);
+    });
+    it("a origem de uma posição passa com 200 caracteres", async () => {
+      const { client, fetch } = await connect();
+      expect((await client.callTool(update({ "1": "a".repeat(200) }))).isError).toBeFalsy();
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
+    it.each([
+      ["a origem de uma posição acima de 200", { "1": "a".repeat(201), template_variables: "nome" }],
+      ["template_variables acima de 4.096", { "1": "contact.name", template_variables: "n".repeat(4097) }],
+    ])("recusa %s, em texto e sem ir à API", async (_caso, variable_map) => {
+      const { client, fetch } = await connect();
+      const result = await client.callTool(update(variable_map));
+      expect(result.isError).toBe(true);
+      expect(result.structuredContent).toBeUndefined();
+      expect(JSON.stringify(result.content)).toContain("-32602");
+      expect(fetch).not.toHaveBeenCalled();
+    });
+  });
   it("Agenda separa chave idempotente do body", async () => {
     const { client, fetch } = await connect();
     const result = await client.callTool({

@@ -36,6 +36,13 @@ export interface Journey extends Required<Omit<JourneyConfig<string & {}>, "step
   id: string;
   version: number;
   archived_at: string | null;
+  /**
+   * Por que a Régua está pausada; `null` quando não há motivo gravado. Dois códigos pedem corrigir o
+   * passo com `journeys.update` e retomar com `journeys.control`: `variable_unmapped` (uma variável do
+   * template está sem origem no `variable_map`) e `template_unsupported` (a Régua não preenche esse
+   * template, ou as variáveis dele mudaram na Meta depois que o passo foi salvo). Há outros motivos,
+   * como `manual` e `pending_template`, e a API pode criar novos: trate o desconhecido.
+   */
   pause_reason: string | null;
   environment: "live" | "sandbox" | (string & {});
   catalog_key?: string | null;
