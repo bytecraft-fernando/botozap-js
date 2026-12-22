@@ -100,6 +100,35 @@ it.each(["insufficient_credit", "budget_exceeded"])("ai_knowledge_get e list pre
   expect(list.structuredContent).toEqual({ data: [source] });
 });
 
+it("o rascunho do agente aceita fechar a conversa parada só nos tempos da lista (botozap#2438)", async () => {
+  const { client, fetch } = await connect({ data: { agent_id: id, version_id: id, revision } });
+  const rascunho = (idle_close_hours: unknown) =>
+    client.callTool({ name: "ai_agents_save_draft", arguments: { customer_id: id, id, name: "Atendente", expected_revision: revision, config: { system_prompt: "Atenda o núcleo.", idle_close_hours } } });
+  expect((await rascunho(2)).isError).not.toBe(true);
+  expect(JSON.parse(fetch.mock.calls[0]![1]?.body as string).config).toEqual({ system_prompt: "Atenda o núcleo.", idle_close_hours: 2 });
+  for (const errado of [3, 0, 1.5, "2"]) expect((await rascunho(errado)).isError, JSON.stringify(errado)).toBe(true);
+  expect(fetch).toHaveBeenCalledOnce();
+});
+it("o rascunho do agente aceita a volta da IA depois da equipe só nos tempos da lista", async () => {
+  const { client, fetch } = await connect({ data: { agent_id: id, version_id: id, revision } });
+  const rascunho = (resume_after_team_hours: unknown) =>
+    client.callTool({ name: "ai_agents_save_draft", arguments: { customer_id: id, id, name: "Atendente", expected_revision: revision, config: { system_prompt: "Atenda o Direct.", resume_after_team_hours } } });
+  expect((await rascunho(24)).isError).not.toBe(true);
+  expect(JSON.parse(fetch.mock.calls[0]![1]?.body as string).config).toEqual({ system_prompt: "Atenda o Direct.", resume_after_team_hours: 24 });
+  for (const errado of [3, 0, 1.5, "24"]) expect((await rascunho(errado)).isError, JSON.stringify(errado)).toBe(true);
+  expect(fetch).toHaveBeenCalledOnce();
+});
+it("o rascunho do agente aceita vários horários de atendimento e recusa horário malformado", async () => {
+  const { client, fetch } = await connect({ data: { agent_id: id, version_id: id, revision } });
+  const semana = [1, 2, 3, 4, 5];
+  const rascunho = (extra_business_hours: unknown) =>
+    client.callTool({ name: "ai_agents_save_draft", arguments: { customer_id: id, id, name: "Atendente", expected_revision: revision, config: { business_hours: { start: "06:00", end: "08:00", weekdays: semana }, extra_business_hours } } });
+  const outros = [{ start: "18:00", end: "23:59", weekdays: semana }, { start: "06:00", end: "23:59", weekdays: [0, 6] }];
+  expect((await rascunho(outros)).isError).not.toBe(true);
+  expect(JSON.parse(fetch.mock.calls[0]![1]?.body as string).config.extra_business_hours).toEqual(outros);
+  for (const errado of [[{ start: "18h", end: "23:59", weekdays: semana }], [{ start: "18:00", end: "23:59", weekdays: [] }]]) expect((await rascunho(errado)).isError, JSON.stringify(errado)).toBe(true);
+  expect(fetch).toHaveBeenCalledOnce();
+});
 it("keeps opaque revision, version and nested tools exactly; no implicit activation", async () => {
   const { client, fetch } = await connect({
     data: { agent_id: id, version_id: id, revision },

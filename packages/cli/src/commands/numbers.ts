@@ -13,6 +13,7 @@ import type {
 } from "@botozap/sdk";
 import { YES_FLAG, YES_HELP, collect, confirmDestructive, context, toInt } from "./shared.js";
 import { comValores } from "../valores.js";
+import { printPhoneNumberHealth } from "./numbers-health.js";
 import {
   printJson,
   printTable,
@@ -94,12 +95,15 @@ export function registerNumbers(program: Command): void {
 
   numbers
     .command("health <id>")
-    .description("Verifica a saúde de um número")
+    .description(
+      "Verifica a saúde de um número. Com a saúde da conexão ligada no servidor, mostra também o diagnóstico do " +
+        "Início: a situação, as três pistas (receber, responder e iniciar conversas), como resolver e as verificações",
+    )
     .action(async (id: string, _opts, cmd: Command) => {
       const { client, format } = context(cmd);
       const data = await client.phoneNumbers.health(id);
       if (format === "json") return printJson(data);
-      printDetail(data);
+      printPhoneNumberHealth(data);
     });
 
   numbers
@@ -108,7 +112,9 @@ export function registerNumbers(program: Command): void {
       "Sincroniza com a Meta (o Sincronizar de Canais): número, nome verificado e qualidade, com o nome aprovado " +
         "aplicado nos números que o BotoZap registrou e o bloqueio de pagamento já liberado fechado. Quando só parte " +
         "das conexões falha, lista cada uma com o código e o motivo (failures, no -o json); com reconnect_required, " +
-        "reconecte os números daquela conexão em Configurações › Canais. Quando nenhuma conexão sincroniza: " +
+        "reconecte os números daquela conexão em Configurações › Canais, ou mande ao cliente um link de setup só com " +
+        "o modo da conexão (setup-links create --connection-types coexistence, se o número continua no app WhatsApp " +
+        "Business do celular, ou dedicated, se não). Quando nenhuma conexão sincroniza: " +
         "reconnect_required (409) se todas falharam por acesso; meta_error (502) se alguma falhou por outro erro da Meta",
     )
     .option("--customer-id <id>", "só as conexões deste cliente")

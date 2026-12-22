@@ -96,6 +96,7 @@
         "AiAgentDiagnostic",
         "AiAgentFile",
         "AiAgentFileDetail",
+        "AiAgentFileLookupQuery",
         "AiAgentFilePatch",
         "AiAgentInput",
         "AiAgentSkippedChannel",
@@ -187,6 +188,7 @@
         "AiKnowledgePreview",
         "AiKnowledgeSearchDiagnostics",
         "AiKnowledgeSource",
+        "AiLockableToolId",
         "AiMemory",
         "AiMemoryEntry",
         "AiMemoryEntryEvent",
@@ -271,9 +273,20 @@
         "CommentRuleMetrics",
         "CommentRuleMetricsParams",
         "CommentRuleStatus",
+        "ConnectEmailDomainParams",
         "ConnectionBilling",
         "ConnectionBillingOutcome",
         "ConnectionBillingRefusal",
+        "ConnectionHealthAction",
+        "ConnectionHealthBilling",
+        "ConnectionHealthCheck",
+        "ConnectionHealthCheckCode",
+        "ConnectionHealthCheckStatus",
+        "ConnectionHealthDiagnosis",
+        "ConnectionHealthLocation",
+        "ConnectionHealthPath",
+        "ConnectionHealthPoint",
+        "ConnectionHealthSituation",
         "Consent",
         "ConsentChannel",
         "ConsentOrigin",
@@ -302,6 +315,7 @@
         "CreateContactParams",
         "CreateCustomerParams",
         "CreateDemand",
+        "CreateEmailContactParams",
         "CreateExportParams",
         "CreateMessageRuleParams",
         "CreateOpportunity",
@@ -312,6 +326,9 @@
         "CrmActivity",
         "CrmConversation",
         "CrmFields",
+        "CrmImport",
+        "CrmImportResult",
+        "CrmImportRow",
         "CrmMetadata",
         "CrmQuery",
         "CrmRecord",
@@ -325,6 +342,8 @@
         "DeletedTemplate",
         "Demand",
         "DemandFields",
+        "EmailDomain",
+        "EmailDomainDnsRecord",
         "EnableJourneyModelParams",
         "EventList",
         "EventPaging",
@@ -418,6 +437,7 @@
         "PendingSend",
         "PendingSendMarkResult",
         "PhoneNumber",
+        "PhoneNumberHealth",
         "PhoneNumberSyncFailure",
         "PhoneNumberSyncResult",
         "QrImageFormat",
@@ -511,10 +531,14 @@
         "sendTemplate"
       ],
       "client.customers": [
+        "checkEmailDomain",
+        "connectEmailDomain",
         "create",
         "createSetupLink",
         "delete",
+        "disconnectEmailDomain",
         "get",
+        "getEmailDomain",
         "list",
         "listSetupLinks",
         "update",
@@ -928,6 +952,7 @@
         "conversations",
         "create",
         "get",
+        "import",
         "linkConversation",
         "list",
         "unlinkConversation",
@@ -938,6 +963,7 @@
         "conversations",
         "create",
         "get",
+        "import",
         "linkConversation",
         "list",
         "unlinkConversation",
@@ -2692,9 +2718,21 @@
           "<channel_account_id>"
         ],
         "opcoes": {
+          "--ads-enabled": {
+            "valor": "obrigatório",
+            "valores": [
+              "true",
+              "false"
+            ]
+          },
+          "--ads-instructions": {
+            "valor": "obrigatório"
+          },
           "--agent": {
             "valor": "obrigatório"
           },
+          "--clear-ads-instructions": {},
+          "--clear-instructions": {},
           "--daily-limit": {
             "valor": "obrigatório"
           },
@@ -2703,6 +2741,23 @@
             "valores": [
               "true",
               "false"
+            ]
+          },
+          "--instructions": {
+            "valor": "obrigatório"
+          },
+          "--reply-in-threads": {
+            "valor": "obrigatório",
+            "valores": [
+              "true",
+              "false"
+            ]
+          },
+          "--reply-mode": {
+            "valor": "obrigatório",
+            "valores": [
+              "base",
+              "instructions"
             ]
           }
         }
@@ -2749,6 +2804,13 @@
             "valores": [
               "true",
               "false"
+            ]
+          },
+          "--match-mode": {
+            "valor": "obrigatório",
+            "valores": [
+              "word",
+              "exact"
             ]
           },
           "--media-id": {
@@ -2841,6 +2903,7 @@
           "--clear-delivery-media": {},
           "--clear-delivery-text": {},
           "--clear-dm-button-title": {},
+          "--clear-dm-text": {},
           "--clear-keyword": {},
           "--clear-media-id": {},
           "--clear-non-follower-text": {},
@@ -2880,6 +2943,13 @@
             "valores": [
               "true",
               "false"
+            ]
+          },
+          "--match-mode": {
+            "valor": "obrigatório",
+            "valores": [
+              "word",
+              "exact"
             ]
           },
           "--media-id": {
@@ -3213,10 +3283,16 @@
       "botozap contacts create": {
         "argumentos": [],
         "opcoes": {
+          "--consent-evidence": {
+            "valor": "obrigatório"
+          },
           "--customer-id": {
             "valor": "obrigatório"
           },
           "--display-name": {
+            "valor": "obrigatório"
+          },
+          "--email": {
             "valor": "obrigatório"
           },
           "--phone": {
@@ -3238,8 +3314,7 @@
             "valor": "obrigatório"
           },
           "--wa-id": {
-            "valor": "obrigatório",
-            "exigida": true
+            "valor": "obrigatório"
           }
         }
       },
@@ -3309,7 +3384,8 @@
             "valor": "obrigatório",
             "valores": [
               "whatsapp",
-              "instagram"
+              "instagram",
+              "email"
             ],
             "exigida": true
           },
@@ -3609,6 +3685,14 @@
           }
         }
       },
+      "botozap demands import": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
       "botozap demands link-conversation": {
         "argumentos": [
           "<id>"
@@ -3644,6 +3728,59 @@
         "opcoes": {
           "--input-file": {
             "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap email-domain check": {
+        "argumentos": [],
+        "opcoes": {
+          "--customer": {
+            "valor": "obrigatório",
+            "exigida": true
+          }
+        }
+      },
+      "botozap email-domain connect": {
+        "argumentos": [],
+        "opcoes": {
+          "--customer": {
+            "valor": "obrigatório",
+            "exigida": true
+          },
+          "--domain": {
+            "valor": "obrigatório",
+            "exigida": true
+          },
+          "--from-local-part": {
+            "valor": "obrigatório",
+            "exigida": true
+          },
+          "--from-name": {
+            "valor": "obrigatório",
+            "exigida": true
+          },
+          "--reply-to": {
+            "valor": "obrigatório",
+            "exigida": true
+          }
+        }
+      },
+      "botozap email-domain disconnect": {
+        "argumentos": [],
+        "opcoes": {
+          "--customer": {
+            "valor": "obrigatório",
+            "exigida": true
+          },
+          "--yes": {}
+        }
+      },
+      "botozap email-domain get": {
+        "argumentos": [],
+        "opcoes": {
+          "--customer": {
+            "valor": "obrigatório",
+            "exigida": true
           }
         }
       },
@@ -4362,6 +4499,14 @@
           }
         }
       },
+      "botozap opportunities import": {
+        "argumentos": [],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório"
+          }
+        }
+      },
       "botozap opportunities link-conversation": {
         "argumentos": [
           "<id>"
@@ -4963,8 +5108,10 @@
       "archive_journey",
       "block_contact",
       "cancel_business_slot",
+      "check_email_domain",
       "clear_conversational_automation",
       "configure_radar_stage_rule",
+      "connect_email_domain",
       "control_conversation_agent",
       "control_journey",
       "control_journey_run",
@@ -5005,6 +5152,7 @@
       "delete_template",
       "delete_webhook",
       "disconnect_calendar",
+      "disconnect_email_domain",
       "disconnect_instagram_connection",
       "enable_journey_model",
       "enroll_journey",
@@ -5020,6 +5168,7 @@
       "get_conversational_automation",
       "get_customer",
       "get_demand",
+      "get_email_domain",
       "get_export",
       "get_inbox_tools",
       "get_instagram_comment_ai",
@@ -5040,6 +5189,8 @@
       "get_saved_reply",
       "get_template",
       "get_webhook",
+      "import_demands",
+      "import_opportunities",
       "ingest_media",
       "link_demand_conversation",
       "link_opportunity_conversation",

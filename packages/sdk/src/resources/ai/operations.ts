@@ -2671,7 +2671,7 @@ export const AI_OPERATIONS: readonly AiOperation[] = [
     path: "/ai/uploads",
     shape: "item",
     description:
-      "Prepara upload direto. Envie bytes por PUT na URL assinada com os headers retornados, sem Authorization BotoZap. Guarde upload_id para finalizar a mesma importação. kind=file (foto JPG/PNG, vídeo MP4/MOV ou PDF até 25 MiB, para o agente mandar na conversa) exige name (até 80) e description (quando o agente deve mandar, até 500); caption é opcional (até 1.024 caracteres e 1.000 bytes).",
+      "Prepara upload direto. Envie bytes por PUT na URL assinada com os headers retornados, sem Authorization BotoZap. Guarde upload_id para finalizar a mesma importação. kind=file (foto JPG/PNG, vídeo MP4/MOV ou PDF até 25 MiB, para o agente mandar na conversa) exige name (até 80) e description (quando o agente deve mandar, até 500); caption é opcional (até 1.024 caracteres e 1.000 bytes). lookup=true (só kind=file) sobe como arquivo achado pelo nome: até 5.000 por cliente, nome único (409 file_name_taken), e o agente com file_lookup o procura pelo nome.",
     fields: {
       customer_id: {
         type: "uuid",
@@ -2707,6 +2707,10 @@ export const AI_OPERATIONS: readonly AiOperation[] = [
       },
       caption: {
         type: "string",
+        optional: true,
+      },
+      lookup: {
+        type: "boolean",
         optional: true,
       },
       skill_id: {
@@ -3826,11 +3830,23 @@ export const AI_OPERATIONS: readonly AiOperation[] = [
     path: "/ai/files",
     shape: "item",
     description:
-      "Biblioteca de fotos, vídeos e PDFs que o agente pode mandar na conversa, do mais novo ao mais antigo, com status (processing enquanto converte, ready, failed com last_error).",
+      "Biblioteca de fotos, vídeos e PDFs que o agente pode mandar na conversa, do mais novo ao mais antigo, com status (processing enquanto converte, ready, failed com last_error), sem os achados pelo nome. Com lookup=true e q (até 200 caracteres), busca os achados pelo nome como o agente acha, até limit (1 a 50, padrão 50).",
     fields: {
       customer_id: {
         type: "uuid",
         optional: false,
+      },
+      lookup: {
+        type: "boolean",
+        optional: true,
+      },
+      q: {
+        type: "string",
+        optional: true,
+      },
+      limit: {
+        type: "number",
+        optional: true,
       },
     },
   },

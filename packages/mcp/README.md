@@ -18,9 +18,11 @@ Todas as tools anunciam `outputSchema` e devolvem o resultado em
 `structuredContent`, além do `content[].text` em JSON mantido para clientes
 antigos. Isso inclui paginação por cursor/offset, operações de gestão e os
 `DELETE` sem corpo — estes preservam `null` no texto legado e devolvem
-`{ success: true }` na saída estruturada. Erros preservam `isError` e também
-expõem `{ error: { code, message, status } }` em `structuredContent`, sem
-credenciais.
+`{ success: true }` na saída estruturada. As recusas do serviço preservam
+`isError` e também expõem `{ error: { code, message, status } }` em
+`structuredContent`, sem credenciais. A entrada fora do `inputSchema` é recusada
+antes, pelo protocolo: vem com `isError` e só em texto (`MCP error -32602: …`),
+sem `structuredContent`.
 
 > **Status: candidata da `1.0`** (`1.0.0-rc.N`, na dist-tag `next` do npm). Sem
 > promessa de estabilidade de tools e argumentos até a `1.0.0`; fixe a versão para
@@ -325,6 +327,7 @@ Nomes em inglês (snake_case, melhor para tool-calling); descrições em PT-BR.
 **Mídia** — `send_media_message` (WhatsApp ou Instagram: `to` aceita o IGSID; o Instagram não aceita `caption`; `voice: true` só em `audio` no WhatsApp; `reply_to`), `ingest_media` (só WhatsApp)
 **Clientes** — `list_customers`, `get_customer`, `create_customer`, `update_customer` (inclui `opt_out_keywords`, `opt_in_keywords`, `opt_out_confirmation` e `opt_in_confirmation`), `delete_customer`
 **Links de setup** — `list_setup_links`, `create_setup_link`, `update_setup_link` (um canal por link: `channel` `whatsapp`, o padrão, ou `instagram`, em que `allowed_connection_types` não vale; redirects `https`: concluído → `success_redirect_url` com `status=completed`; link esgotado → `failure_redirect_url` com `status=failed`; cliente volta num erro recuperável → `failure_redirect_url` com `status=cancelled`, link segue válido; todo destino recebe `setup_link_id`; `theme_config` `{ primary_color: '#RRGGBB' }` pinta a página do link com a cor da marca, e no update o objeto substitui o tema inteiro: `null` ou sem `primary_color` voltam às cores padrão)
+**Domínio de e-mail (prévia)** — `get_email_domain`, `connect_email_domain`, `check_email_domain`, `disconnect_email_domain` (o domínio do site do Cliente, de onde saem as campanhas: conectar devolve os `dns_records` a colocar no DNS e o mesmo domínio de novo troca só o remetente; conferir na hora uma vez a cada 10 segundos; `numbers:read`/`numbers:write`, sem sandbox; pelo OAuth, só ler e conferir, porque conectar muda o e-mail que recebe as respostas)
 **Números** — `list_phone_numbers`, `get_phone_number`, `update_phone_number` (só o `label`, nome local), `sync_phone_numbers` (o Sincronizar de Canais: traz da Meta número, nome verificado e qualidade, aplica o nome aprovado nos números que o BotoZap registrou e fecha o bloqueio de pagamento já liberado; `customer_id` limita a um Cliente; quando só parte das conexões falha, `failures` traz cada uma, com `waba_connection_id`, `customer_id`, `code` e `message`, e as que vierem com `code` `reconnect_required` pedem reconectar os números daquela conexão em Canais, ou um link de setup no modo da conexão), `phone_number_health` (token, se a Meta manda as mensagens para o BotoZap e, com a forma de pagamento travada na Meta, se ela já liberou: `checks.meta_payment_method`), `resubscribe_phone_number_webhooks` (volta a receber as mensagens sem refazer a conexão quando o app saiu da conta do WhatsApp; se responder `missing`, por exemplo porque a conta mudou de portfólio na Meta, só o link de setup resolve), `get_phone_number_history_import` e `set_phone_number_history_import` (conversas antigas do app WhatsApp Business em coexistência: 0, 30 ou 180 dias, escolha única por conexão)
 **Configurações do número (WhatsApp)** — `get_phone_number_profile`, `update_phone_number_profile` (contato público do negócio; por OAuth a API responde 403; coexistência 409 `coexistence_not_supported`), `get_conversational_automation`, `update_conversational_automation` (gravar exige plano com automações), `clear_conversational_automation`, `list_qr_codes`, `create_qr_code` (não idempotente), `get_qr_code`, `update_qr_code`, `delete_qr_code` (**sem volta**), `list_blocked_users`, `block_contact` (só quem escreveu nas últimas 24 h), `unblock_contact`. Direto na Meta, sem sandbox, `numbers:read`/`numbers:write`; a foto do perfil fica no SDK/CLI/API
 **Contas de canal** — `list_channel_accounts` (Números do WhatsApp e Contas do Instagram; filtros `channel` e `customer_id`; o bloco `instagram` traz `token_status` da conexão), `get_channel_account` (no catálogo completo, com ou sem UI)
@@ -444,7 +447,7 @@ que não existe.
 | ---------------- | ------------------------------------------------------- |
 | `+5500000000001` | happy path: `sent → delivered → read`, janela sempre aberta |
 | `+5500000000002` | falha: `sent → failed` (erro Meta `131026`)             |
-| `+5500000000003` | `sent → delivered` + resposta inbound simulada (abre a janela de 24h) |
+| `+5500000000003` | `sent → delivered` + resposta inbound simulada (abre a janela de 24h), no máximo uma a cada 5 minutos |
 
 ### Smokes de sandbox
 
@@ -503,7 +506,8 @@ publicada é instalada de novo do registro, sem overrides, com um cliente MCP re
 ## Atendimento, CRM e Agenda
 
 O catálogo inclui respostas compartilhadas, notas/retornos/arquivo/adiamento,
-oportunidades/demandas com histórico e conversas, Radar, réguas e execuções,
+oportunidades/demandas com histórico, conversas e importação em lote
+(`import_opportunities`, `import_demands`, até 500 por chamada), Radar, réguas e execuções,
 Agenda completa e sincronização Google Calendar. Etapas, campos e atribuições
 a membros também podem ser descobertos e gerenciados. Cada operação tem schemas
 de entrada e saída estruturada, com campos de versão exigidos quando aplicável.

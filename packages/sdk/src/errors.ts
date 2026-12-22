@@ -258,7 +258,8 @@ export const PLAN_ERROR_CODES = [
  *
  * - `plan_restricted`, com 403 nas escritas de IA, Agenda, Calendário,
  *   Jornadas e execuções de jornada, Regras de mensagem do Direct, Perguntas e
- *   menu, automação do número e IA dos comentários, ou com 422 no funil (`contactStages` e
+ *   menu, automação do número, IA dos comentários e domínio de e-mail
+ *   (`customers.connectEmailDomain` e `checkEmailDomain`), ou com 422 no funil (`contactStages` e
  *   `contacts.update` com `stage_id`), nas Regras de comentário e nas
  *   transmissões;
  * - `feature_unavailable`, com 403 em todo o CRM (`opportunities`, `demands`) e

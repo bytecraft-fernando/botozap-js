@@ -130,8 +130,8 @@ botozap saved-replies  list | get | create | update | delete
 botozap contacts       list | get | create | update | delete | consents | record-consent
 botozap contact-stages list | create | update | delete | reorder   (etapas do funil)
 botozap contact-fields list | create | update | delete             (campos personalizados)
-botozap opportunities  list | get | create | update | activities | conversations | link-conversation | unlink-conversation
-botozap demands        list | get | create | update | activities | conversations | link-conversation | unlink-conversation
+botozap opportunities  list | get | create | import | update | activities | conversations | link-conversation | unlink-conversation
+botozap demands        list | get | create | import | update | activities | conversations | link-conversation | unlink-conversation
 botozap radar          list | stage-rules | stage-rule      (pendências do CRM)
 botozap journeys       list | catalog | enable-model | get | create | update | delete | control | runs | enroll | get-run | control-run
 botozap appointments   list | get | create | update | delete | history | availability
@@ -143,6 +143,7 @@ botozap ai             conversation-control e os grupos da IA (lista abaixo)
 botozap media          ingest
 botozap customers      list | get | create | update | delete
 botozap setup-links    list | create | update      (--customer <id>)
+botozap email-domain   get | connect | check | disconnect   (--customer <id>; domínio de e-mail, prévia)
 botozap numbers        list | get | update | health | sync | resubscribe-webhooks
 botozap numbers profile get | update | photo        (perfil do WhatsApp)
 botozap numbers prompts get | update | clear        (perguntas prontas e comandos)
@@ -344,6 +345,7 @@ botozap conversations update <id> --status ended
 
 # Criar contato (display_name = nome dado pela empresa; o profile_name vem do canal)
 botozap contacts create --wa-id 5511999999999 --display-name "Maria (loja centro)"
+botozap contacts create --email ana@exemplo.com.br --customer-id <id> --consent-evidence "Cadastro no site em 10/12"   # prévia
 botozap contacts update <id> --clear-display-name
 
 # Consentimento. Pedido na conversa (botões no WhatsApp, respostas rápidas no
@@ -436,6 +438,15 @@ botozap setup-links create --customer <customerId> --primary-color '#0A66C2'
 botozap setup-links update <linkId> --customer <customerId> --primary-color '#E91E63'
 botozap setup-links update <linkId> --customer <customerId> --clear-color
 
+# Domínio de e-mail do cliente, de onde saem as campanhas (prévia; planos pagos).
+# connect mostra os registros a colocar no DNS; check confere na hora (uma vez a
+# cada 10 segundos) e diz se o domínio está pronto. O mesmo domínio de novo troca
+# só o remetente.
+botozap email-domain connect --customer <customerId> --domain loja.com.br \
+  --from-local-part novidades --from-name "Loja" --reply-to contato@loja.com.br
+botozap email-domain check --customer <customerId>
+botozap email-domain disconnect --customer <customerId> --yes
+
 # Números, rótulo local e saúde. A coluna SUSPENSO marca o número acima do teto
 # do Free (1 número), ou de um Cliente suspenso: recebe, mas não envia
 # (402 free_number_cap ou free_cap). Assine ou desconecte o outro número.
@@ -445,7 +456,9 @@ botozap numbers update <id> --label "Recepção"   # --clear-label remove
 # aprovado aplicado e o bloqueio de pagamento já liberado fechado. Quando só parte
 # das conexões falha, a saída lista cada uma com o código e o motivo (no -o json,
 # failures); com reconnect_required, reconecte os números daquela conexão em
-# Configurações › Canais.
+# Configurações › Canais, ou mande ao cliente um link de setup só com o modo da
+# conexão: setup-links create --customer <id> --connection-types coexistence
+# (o número continua no app WhatsApp Business do celular) ou dedicated (não continua).
 botozap numbers sync                       # --customer-id <id> limita a um cliente
 botozap numbers health <phoneNumberId>
 # Forma de pagamento travada na Meta (readiness meta_payment_method): depois de
@@ -570,8 +583,13 @@ O arquivo mantém listas, objetos, null e timestamps precisos sem escape de shel
 ```sh
 botozap saved-replies list --input-file filtros.json -o json
 botozap opportunities create --input-file oportunidade.json -o json
+botozap demands import --input-file planilha.json
 botozap appointments availability --input-file disponibilidade.json -o json
 ```
+
+`import` cria ou atualiza até 500 registros de um arquivo de até 1 MiB, com `customer_id`,
+`rows` e, se quiser, `key_field` e `new_fields`, como em `POST /v1/demands/import`. No terminal,
+diz quantos entraram e cada linha que ficou de fora, com o motivo.
 
 [Contratos e exemplos dos arquivos JSON](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/attendance-release.md).
 

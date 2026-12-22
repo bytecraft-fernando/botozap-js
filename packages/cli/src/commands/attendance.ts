@@ -6,6 +6,10 @@ import type {
   InboxMutation,
   CreateOpportunity,
   CreateDemand,
+  CrmImport,
+  CrmImportResult,
+  DemandFields,
+  OpportunityFields,
   JourneyConfig,
   JourneyEnrollment,
   CrmQuery,
@@ -21,6 +25,15 @@ type Operation = (
   id: string | undefined,
   input: Input,
 ) => Promise<unknown>;
+/** 500 linhas com anotações longas passam dos 256 KB das outras operações. */
+const IMPORT_MAX_BYTES = 1024 * 1024;
+/** O resumo da importação: o que entrou e cada linha que ficou de fora, com o motivo. */
+function printImport(noun: string, result: CrmImportResult) {
+  printLine(`${result.created} ${noun}(s) criada(s) e ${result.updated} atualizada(s).`);
+  if (!result.refused.length) return;
+  printLine(`${result.refused.length} linha(s) ficaram de fora:`);
+  for (const refused of result.refused) printLine(`Linha ${refused.line} (${refused.code}): ${refused.message}`);
+}
 /** JSON files preserve nested fields, null, Unicode and microsecond CAS timestamps. */
 export async function readInput(
   path?: string,
@@ -194,6 +207,7 @@ export function registerAttendance(program: Command) {
     ["operation"],
   );
   for (const resource of ["opportunities", "demands"] as const) {
+    const noun = resource === "opportunities" ? "oportunidade" : "demanda";
     const group = program
       .command(resource)
       .description(
@@ -218,6 +232,17 @@ export function registerAttendance(program: Command) {
           ? c.opportunities.create(p as unknown as CreateOpportunity)
           : c.demands.create(p as unknown as CreateDemand),
       ["customer_id", "contact_id", "title"],
+    );
+    operation(
+      group,
+      "import",
+      "Cria ou atualiza até 500 registros: rows com o contato pelo phone ou contact_id; key_field atualiza em vez de duplicar; new_fields pede contacts:write",
+      (c, _id, p) =>
+        resource === "opportunities"
+          ? c.opportunities.import(p as unknown as CrmImport<OpportunityFields>)
+          : c.demands.import(p as unknown as CrmImport<DemandFields>),
+      ["customer_id", "rows"],
+      { maxBytes: IMPORT_MAX_BYTES, printHuman: (result) => printImport(noun, result as CrmImportResult) },
     );
     operation(
       group,

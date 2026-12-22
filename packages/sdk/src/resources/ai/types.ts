@@ -177,6 +177,10 @@ export type AiToolId =
   | "conversations.reply_options"
   /** Anexa à resposta final fotos, vídeos e PDFs da biblioteca escolhidos em `file_ids` (#1447). Só o agente. */
   | "conversations.attach_files";
+
+/** As leituras que aceitam trava por campo do contato (`tool_conditions`). */
+export type AiLockableToolId = "crm.demands.read" | "crm.opportunities.read";
+
 /**
  * Configuração do agente na ENTRADA (`ai.agents.create` e `saveDraft`): o
  * provedor só pode ser `openai` ou `anthropic`. A leitura devolve
@@ -213,6 +217,12 @@ export interface AiAgentConfig<V extends string = never> {
   };
   time_zone?: string;
   business_hours?: AiWindow | null;
+  /**
+   * Outros horários de atendimento, até 20, além de `business_hours` (obrigatório quando há outros): o agente atende
+   * quando qualquer um está aberto, como manhã e tarde ou outro horário no fim de semana. Fora de todos, vale
+   * `outside_hours`.
+   */
+  extra_business_hours?: AiWindow[];
   outside_hours?: "respond" | "wait" | "handoff" | V;
   max_steps?: number;
   token_budget?: number;
@@ -231,6 +241,25 @@ export interface AiAgentConfig<V extends string = never> {
   /** Arquivos da biblioteca (`ai.files`) que o agente pode mandar, até 40; com `conversations.attach_files` em `tool_ids` (#1447). */
   file_ids?: string[];
   /**
+   * Procura os arquivos achados pelo nome (`lookup: true` no upload, até 5.000 por cliente) que o contato pede pelo
+   * nome, como "lote 313"; com `conversations.attach_files` em `tool_ids`. Vários achados: o agente pergunta qual é.
+   */
+  file_lookup?: boolean;
+  /**
+   * Fechar a conversa parada (botozap#2438): horas sem o contato escrever até o BotoZap fechar na Inbox a conversa que
+   * este agente respondeu por último, como o Fechar da Inbox; se o contato escrever de novo, ela reabre e a IA começa
+   * um atendimento novo. Não fecha com a IA pausada, resposta esperando aprovação, caso aberto, régua, retorno combinado
+   * ou envio saindo. Sem a chave, nada fecha sozinho.
+   */
+  idle_close_hours?: 1 | 2 | 4 | 8 | 12 | 24 | 48 | 72;
+  /**
+   * A IA volta sozinha depois da equipe: horas sem a equipe responder até a IA deste agente voltar na conversa pausada
+   * por uma resposta da equipe (painel, API ou celular) ou pelo Pausar IA. A transferência espera a equipe responder.
+   * Não volta com envio saindo ou incerto e não autoriza o contato no modo Contatos autorizados. Sem a chave, a IA só
+   * volta com Devolver à IA (`resume`).
+   */
+  resume_after_team_hours?: 1 | 2 | 4 | 8 | 12 | 24 | 48 | 72;
+  /**
    * Resposta em áudio no WhatsApp com uma voz da ElevenLabs do Cliente (#2101). `when_audio`: quando a
    * última mensagem do contato é áudio; `always`: toda resposta. `voice_id` vem de `ai.voice.voices`;
    * `voice_name` é só para mostrar. Precisa da chave em `ai.voice.saveKey`. Ligado sem `voice_id`, o
@@ -240,6 +269,19 @@ export interface AiAgentConfig<V extends string = never> {
   /** Opt-in platform skills composed at runtime; Customer copies override them. */
   platform_skills?: "none" | "all" | V;
   memory_enabled?: boolean;
+  /**
+   * Trava por campo do contato, até 30, só nas leituras `crm.demands.read` e
+   * `crm.opportunities.read`: a leitura só roda para o contato da conversa que tem, no campo Sim/Não
+   * `field_key` (de `contactFields`), o valor `equals`; travas da mesma ferramenta valem juntas.
+   * Seguem a trava da leitura do mesmo tipo: `crm.search`, `radar.read` (sem `kind`, as duas),
+   * `radar.propose_reactivation` e a atualização (`crm.demands.write` ou
+   * `crm.opportunities.write` com `id`); criar continua livre. Fora disso a chamada é recusada com
+   * `contact_condition_unmet` e nada é lido. Só o booleano cumpre: campo vazio, apagado ou com texto
+   * não cumpre. As ferramentas do operador não têm trava, mas nem o agente nem o operador gravam ou
+   * propõem gravar em campo usado numa trava (`condition_field_locked`). Campo que não existe ou não
+   * é Sim/Não: 422 `condition_field_invalid` ao salvar o rascunho.
+   */
+  tool_conditions?: { tool_id: AiLockableToolId | V; field_key: string; equals: boolean }[];
   /** Reading OTHER contacts/conversations is an explicit opt-in (contacts.search, radar.read, crm.search require it to publish). */
   data_access?: { other_contacts?: boolean };
   /** Turn closing (promise declaration/checkpoint) and stage suggestion; each adds a BYOK inference per turn. */
@@ -278,9 +320,14 @@ export interface AiAgentConfig<V extends string = never> {
     instructions?: string;
   };
 }
-/** Configuração do agente como a leitura devolve: versões antigas podem ter um provedor descontinuado. */
-export type AiAgentConfigRead = Omit<AiAgentConfig<string & {}>, "provider" | "operator"> & {
+/**
+ * Configuração do agente como a leitura devolve: versões antigas podem ter um provedor descontinuado, e
+ * `idle_close_hours` e `resume_after_team_hours` aceitam outro tempo que a API passe a oferecer numa minor.
+ */
+export type AiAgentConfigRead = Omit<AiAgentConfig<string & {}>, "provider" | "operator" | "idle_close_hours" | "resume_after_team_hours"> & {
   provider?: AiProvider | (string & {});
+  idle_close_hours?: NonNullable<AiAgentConfig["idle_close_hours"]> | (number & {});
+  resume_after_team_hours?: NonNullable<AiAgentConfig["resume_after_team_hours"]> | (number & {});
   operator?: Omit<NonNullable<AiAgentConfig<string & {}>["operator"]>, "provider"> & {
     provider?: AiProvider | null | (string & {});
   };
@@ -1022,6 +1069,8 @@ export type AiArtifactUploadInput = AiScope & {
   description?: string;
   /** kind=file: legenda opcional (até 1.024 caracteres e 1.000 bytes). */
   caption?: string | null;
+  /** kind=file: `true` sobe como arquivo achado pelo nome (até 5.000 por cliente, nome único). Não muda depois. */
+  lookup?: boolean;
   skill_id?: string;
   expected_revision?: string;
 };
@@ -1041,10 +1090,14 @@ export interface AiAgentFile {
   status: "processing" | "ready" | "failed" | (string & {});
   last_error: string | null;
   active: boolean;
+  /** Achado pelo nome: fica fora da lista de escolha, e o agente com `file_lookup` o procura pelo nome. */
+  lookup: boolean;
   revision: string;
   created_at: string;
   updated_at: string;
 }
+/** A busca dos arquivos achados pelo nome, como o agente acha: `q` (até 200) e até `limit` (1 a 50, padrão 50). */
+export type AiAgentFileLookupQuery = { lookup: true; q: string; limit?: number };
 export interface AiAgentFileDetail extends AiAgentFile {
   usages: { agent_id: string; name: string; version_number: number; published: boolean }[];
   /** Link curto para ver o arquivo; null sem armazenamento. Não guarde nem registre. */

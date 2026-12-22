@@ -11,6 +11,8 @@ import type {
   TeamEvent,
   BusinessSlot,
   ConnectionBilling,
+  ConnectionHealthCheck,
+  ConnectionHealthDiagnosis,
   Contact,
   Conversation,
   CursorPaging,
@@ -23,6 +25,7 @@ import type {
   PhoneNumberSyncResult,
   SendResult,
   SetupLink,
+  EmailDomain,
   Template,
   User,
   Webhook,
@@ -256,7 +259,7 @@ export const offsetMetaSchema = z
   })
   .strip() satisfies z.ZodType<OffsetMeta>;
 
-function itemResultSchemaFor<Item extends z.ZodTypeAny>(itemSchema: Item) {
+export function itemResultSchemaFor<Item extends z.ZodTypeAny>(itemSchema: Item) {
   return z.object({ data: itemSchema }).strip();
 }
 
@@ -486,7 +489,7 @@ export const listContactsResultSchema = cursorListResultSchemaFor(contactSchema)
 
 export const contactResultSchema = itemResultSchemaFor(contactSchema);
 
-const consentChannel = openEnum(["whatsapp", "instagram"]);
+const consentChannel = openEnum(["whatsapp", "instagram", "email"]);
 const consentPurpose = openEnum(["marketing", "utility"]);
 
 /** Aviso de create_contact sobre um Consentimento inicial que não valeu. */
@@ -820,6 +823,44 @@ export const listSetupLinksResultSchema = offsetListResultSchemaFor(setupLinkSch
 
 export const setupLinkResultSchema = itemResultSchemaFor(setupLinkSchema);
 
+export const emailDomainSchema = z
+  .object({
+    id: internalUuidSchema.describe("UUID interno da conexão do domínio."),
+    customer_id: internalUuidSchema,
+    domain: z.string().describe("Domínio do site do Cliente, como loja.com.br."),
+    status: openEnum(["pending", "active", "error"])
+      .describe("pending até o DNS ter os registros; active pronto para enviar; error quando a assinatura sumiu do DNS."),
+    sender: z
+      .object({
+        address: z.string().describe("Endereço completo do remetente (local_part@domain)."),
+        local_part: z.string(),
+        name: z.string().describe("Nome que o contato vê."),
+        reply_to: z.string().describe("E-mail que recebe as respostas."),
+      })
+      .strip(),
+    dns_records: z
+      .array(
+        z
+          .object({
+            key: openEnum(["dkim1", "dkim2", "dkim3", "mx", "spf", "dmarc", "proof"])
+              .describe("dkim1 a dkim3 (assinaturas; já vêm ao conectar, ou depois da primeira conferência se o envio não respondeu na hora), mx e spf (retorno), dmarc e proof (prova de posse)."),
+            type: openEnum(["CNAME", "MX", "TXT"]),
+            name: z.string().describe("Nome completo, com o domínio."),
+            value: z.string(),
+            priority: z.number().nullable().describe("Só no MX; null nos outros."),
+            found: z.boolean().describe("Se a última conferência achou o registro no DNS."),
+          })
+          .strip(),
+      )
+      .describe("Registros a colocar no DNS do domínio."),
+    check_until: z.string().describe("Até quando a conferência automática roda (3 dias depois de conectar)."),
+    last_checked_at: z.string().nullable(),
+    verified_at: z.string().nullable(),
+  })
+  .strip() satisfies z.ZodType<OpenEnums<EmailDomain>>;
+
+export const emailDomainResultSchema = itemResultSchemaFor(emailDomainSchema);
+
 export const mediaUploadSchema = z
   .object({
     ingest_id: internalUuidSchema,
@@ -1053,12 +1094,108 @@ export const listFullPhoneNumbersResultSchema = offsetListResultSchemaFor(fullPh
 
 export const getFullPhoneNumberResultSchema = itemResultSchemaFor(fullPhoneNumberSchema);
 
+const CONNECTION_HEALTH_POINTS = ["contact", "channel", "meta", "botozap"] as const;
+const CONNECTION_HEALTH_CHECK_CODES = [
+  "connection", "authorization", "app_permissions", "phone_number_registration", "receiving", "meta_payment_method",
+  "business_initiated", "meta_account", "quality_rating", "messaging_limit", "last_delivery", "templates", "ai_balance",
+  "automations",
+] as const;
+
+const connectionHealthLocationSchema = z
+  .union([
+    z.object({ point: openEnum(CONNECTION_HEALTH_POINTS) }).strip(),
+    z.object({ between: z.array(openEnum(CONNECTION_HEALTH_POINTS)) }).strip(),
+  ])
+  .nullable()
+  .describe("Onde para: { point } (contact, channel, meta ou botozap) ou { between: [dois pontos] }.");
+
+const connectionHealthCheckSchema = z
+  .object({
+    code: openEnum(CONNECTION_HEALTH_CHECK_CODES),
+    group: openEnum(["connection", "sending", "usage"]),
+    status: openEnum(["healthy", "warning", "blocked", "pending", "unknown", "not_applicable"])
+      .describe("unknown: sem leitura recente, nunca quer dizer que está tudo certo."),
+    severity: openEnum(["info", "warning", "critical"]),
+    title: z.string(),
+    result: z.string().describe("O resultado curto, como \"Pendente desde 03/12\"."),
+    description: z.string().nullable(),
+    impact: z.string().nullable(),
+    recommended_action: z.string().nullable(),
+    action_url: z.string().nullable().describe("Só link oficial (Meta ou o painel)."),
+    last_checked_at: z.string().nullable(),
+    last_error_at: z.string().nullable(),
+    evidence_source: z.string(),
+    affected_features: z.array(z.string()).describe("receive, reply, start_conversations, ai_agent ou automations."),
+    can_retry: z.boolean(),
+    resolved_at: z.string().nullable(),
+    location: connectionHealthLocationSchema,
+  })
+  .strip() satisfies z.ZodType<OpenEnums<ConnectionHealthCheck>>;
+
+const connectionHealthDiagnosisSchema = z
+  .object({
+    status: openEnum(["healthy", "warning", "blocked", "unknown"]),
+    situation: z
+      .object({
+        type: z.string(),
+        check: openEnum(CONNECTION_HEALTH_CHECK_CODES).nullable(),
+        title: z.string(),
+        summary: z.string(),
+        description: z.string(),
+        steps: z.array(z.string()),
+        who_acts: z.string().nullable(),
+        note: z.string().nullable(),
+        actions: z.array(
+          z
+            .object({
+              type: openEnum(["open_url", "recheck", "reconnect", "follow_steps"])
+                .describe("recheck é chamar esta mesma tool de novo; reconnect, reconectar em Configurações › Canais."),
+              label: z.string(),
+              url: z.string().nullable(),
+              recommended_action: z.string(),
+            })
+            .strip(),
+        ),
+      })
+      .strip(),
+    paths: z.array(
+      z
+        .object({
+          id: openEnum(["receive", "reply", "start_conversations"]),
+          direction: openEnum(["inbound", "outbound"]).describe("inbound: do contato ao BotoZap; outbound: do BotoZap ao contato."),
+          state: openEnum(["working", "stopped", "warning", "unverified"]),
+          location: connectionHealthLocationSchema,
+          label: z.string(),
+          reason: z.string().nullable(),
+        })
+        .strip(),
+    ),
+    checks: z.array(connectionHealthCheckSchema),
+    billing: z.array(
+      z
+        .object({
+          payer: openEnum(["botozap_subscription", "meta", "ai_balance"]),
+          title: z.string(),
+          description: z.string(),
+          state: z.string(),
+          tone: openEnum(["ok", "attention", "unknown"]),
+          url: z.string(),
+        })
+        .strip(),
+    ),
+  })
+  .strip() satisfies z.ZodType<OpenEnums<ConnectionHealthDiagnosis>>;
+
 export const phoneNumberHealthSchema = z
   .object({
     status: z.string(),
     timestamp: z.string(),
     error: z.string().optional(),
     checks: z.record(z.string(), z.string()).optional(),
+    diagnosis: connectionHealthDiagnosisSchema
+      .nullable()
+      .optional()
+      .describe("Com a saúde da conexão ligada no servidor: o diagnóstico do Início. null quando a leitura falhou (não quer dizer que está tudo bem)."),
   })
   // Health is an intentionally open diagnostic contract in the SDK.
   .passthrough() satisfies z.ZodType<Record<string, unknown>>;
@@ -1480,7 +1617,12 @@ export const listChannelAccountsResultSchema = offsetListResultSchemaFor(channel
 export const instagramCommentAiSchema = z.object({
   enabled: z.boolean(),
   agent_id: internalUuidSchema.nullable(),
-  daily_limit: z.number().int().min(1).max(200),
+  daily_limit: z.number().int().min(1),
+  reply_mode: z.string().optional().describe("base: só perguntas da base e elogios; instructions: segue instructions, só em público."),
+  instructions: z.string().nullable().optional().describe("Orientação para comentários do modo instructions."),
+  reply_in_threads: z.boolean().optional().describe("Responde também dentro dos fios de comentário."),
+  ads_enabled: z.boolean().optional().describe("Responde comentários em anúncio."),
+  ads_instructions: z.string().nullable().optional().describe("Orientação para comentários em anúncio; sem ela, vale instructions."),
   status: z.string(),
   answered_today: z.number().int().nonnegative(),
   reserved_today: z.number().int().nonnegative(),
@@ -1522,7 +1664,8 @@ export const commentRuleSchema = z
     require_follow: z.boolean().optional(),
     non_follower_text: z.string().nullable().optional(),
     next_post_activated_at: z.string().nullable().optional(),
-    dm_text: z.string().describe("Direct enviado a quem comentou."),
+    dm_text: z.string().nullable().describe("Direct enviado a quem comentou; null = regra só pública."),
+    match_mode: z.string().optional().describe("word: o comentário contém a palavra; exact: o comentário inteiro é a palavra."),
     dm_button_title: z.string().nullable().optional(),
     delivery_text: z.string().nullable().optional(),
     delivery_media: z.string().nullable().optional(),

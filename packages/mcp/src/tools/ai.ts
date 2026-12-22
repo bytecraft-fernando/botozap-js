@@ -120,6 +120,11 @@ const agentConfig = z
       .optional(),
     time_zone: text.optional(),
     business_hours: window.nullable().optional(),
+    extra_business_hours: z
+      .array(window)
+      .max(20)
+      .optional()
+      .describe("Outros horários de atendimento, além de business_hours (obrigatório quando há outros): o agente atende quando qualquer um está aberto, como manhã e tarde ou outro horário no fim de semana. Fora de todos, vale outside_hours."),
     outside_hours: z.enum(["respond", "wait", "handoff"]).optional(),
     max_steps: z.number().int().min(1).max(25).optional(),
     token_budget: z.number().int().min(1000).max(500000).optional(),
@@ -145,6 +150,16 @@ const agentConfig = z
     skill_ids: z.array(uuid).max(100).optional(),
     // Arquivos da biblioteca que o agente pode mandar (#1447), com conversations.attach_files em tool_ids.
     file_ids: z.array(uuid).max(40).optional(),
+    // Procura os arquivos achados pelo nome (lookup no upload) que o contato pede pelo nome, com o mesmo attach_files.
+    file_lookup: z.boolean().optional(),
+    idle_close_hours: z
+      .union([z.literal(1), z.literal(2), z.literal(4), z.literal(8), z.literal(12), z.literal(24), z.literal(48), z.literal(72)])
+      .optional()
+      .describe("Fechar a conversa parada (botozap#2438): horas sem o contato escrever até fechar na Inbox a conversa que este agente respondeu por último, como o Fechar da Inbox. Não fecha com a IA pausada, resposta esperando aprovação, caso aberto, régua, retorno combinado ou envio saindo. Sem a chave, nada fecha sozinho."),
+    resume_after_team_hours: z
+      .union([z.literal(1), z.literal(2), z.literal(4), z.literal(8), z.literal(12), z.literal(24), z.literal(48), z.literal(72)])
+      .optional()
+      .describe("A IA volta sozinha depois da equipe: horas sem a equipe responder até a IA deste agente voltar na conversa pausada por uma resposta da equipe (painel, API ou celular) ou pelo Pausar IA. A transferência espera a equipe responder. Não volta com envio saindo ou incerto e não autoriza o contato no modo Contatos autorizados. Sem a chave, a IA só volta com Devolver à IA."),
     voice_reply: z
       .object({
         mode: z.enum(["off", "when_audio", "always"]),
@@ -156,6 +171,21 @@ const agentConfig = z
       .describe("Resposta em áudio no WhatsApp com uma voz da ElevenLabs do Cliente (#2101): when_audio quando a última mensagem do contato é áudio, always em toda resposta. voice_id vem de ai_voice_voices; voice_name é só para mostrar. Precisa da chave em ai_voice_save_key. Ligado sem voice_id, o rascunho salva, mas a publicação pede a voz. O que se copia (link, telefone, código) sai por escrito."),
     platform_skills: z.enum(["none", "all"]).optional(),
     memory_enabled: z.boolean().optional(),
+    tool_conditions: z
+      .array(
+        z
+          .object({
+            tool_id: z.enum(["crm.demands.read", "crm.opportunities.read"]),
+            field_key: z.string().regex(/^(?!__proto__$)[a-z0-9_]{1,40}$/),
+            equals: z.boolean(),
+          })
+          .strict(),
+      )
+      .max(30)
+      .optional()
+      .describe(
+        "Trava por campo do contato, só em crm.demands.read e crm.opportunities.read: a leitura só roda para o contato da conversa que tem, no campo Sim/Não field_key (list_contact_fields, type boolean), o valor equals; travas da mesma ferramenta valem juntas. Seguem a trava da leitura do mesmo tipo: crm.search, radar.read (sem kind, as duas), radar.propose_reactivation e crm.demands.write ou crm.opportunities.write com id (atualização); criar continua livre. Fora disso a chamada é recusada com contact_condition_unmet e nada é lido. Só o booleano cumpre (campo com texto não cumpre). As ferramentas do operador não têm trava, mas nem o agente nem o operador gravam ou propõem gravar em campo usado numa trava (condition_field_locked). Campo que não existe ou não é Sim/Não: condition_field_invalid.",
+      ),
     data_access: z
       .object({ other_contacts: z.boolean().optional() })
       .strict()
@@ -633,7 +663,7 @@ export function registerAiTools(register: Register) {
   // (prepare, PUT na URL assinada, complete), que o SDK faz em ai.files.upload.
   register(
     "ai_files_upload",
-    "POST /ai/uploads (kind=file) + PUT + complete. agents:write; chave live. Sobe foto (JPG/PNG), vídeo (MP4/MOV) ou PDF de até 25 MiB para a biblioteca do agente, com name (até 80), description (quando o agente deve mandar, até 500) e caption opcional. Vídeo do iPhone e foto grande voltam processing e ficam ready depois da conversão. Repetir com os mesmos bytes e dados reaproveita o envio. Use customer_id do cliente autorizado; não confunda com account_id.",
+    "POST /ai/uploads (kind=file) + PUT + complete. agents:write; chave live. Sobe foto (JPG/PNG), vídeo (MP4/MOV) ou PDF de até 25 MiB para a biblioteca do agente, com name (até 80), description (quando o agente deve mandar, até 500) e caption opcional. Vídeo do iPhone e foto grande voltam processing e ficam ready depois da conversão. Repetir com os mesmos bytes e dados reaproveita o envio. lookup=true sobe como arquivo achado pelo nome (até 5.000 por cliente, nome único: 409 file_name_taken), que o agente com file_lookup procura pelo nome, como \"lote 313\". Use customer_id do cliente autorizado; não confunda com account_id.",
     {
       customer_id: schemas.uuid!,
       file_name: z.string().min(1).max(200).describe("Nome do arquivo com a extensão (.jpg, .jpeg, .png, .mp4, .mov ou .pdf), que define o tipo."),
@@ -641,6 +671,7 @@ export function registerAiTools(register: Register) {
       name: z.string().min(1).max(80),
       description: z.string().min(1).max(500),
       caption: z.string().max(1024).optional(),
+      lookup: z.boolean().optional().describe("true: arquivo achado pelo nome. Não muda depois do upload."),
     },
     z.object({ data: z.unknown() }),
     async (client, args) => {
@@ -651,6 +682,7 @@ export function registerAiTools(register: Register) {
         data: await client.ai.files.upload({
           customer_id: String(args.customer_id), file: new Blob([bytes]), file_name: String(args.file_name),
           name: String(args.name), description: String(args.description), caption: args.caption === undefined ? undefined : String(args.caption),
+          lookup: args.lookup === true,
         }),
       };
     },

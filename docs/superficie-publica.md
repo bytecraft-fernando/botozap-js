@@ -9,9 +9,9 @@ SDK fica fora. A versão de cada pacote fica de fora: subir a versão não mexe 
 
 | Pacote | Superfície |
 | --- | --- |
-| `@botozap/sdk` | 486 exports, 61 recursos, 366 métodos |
-| `@botozap/cli` | 353 comandos, 4 opções globais |
-| `@botozap/mcp` | 347 ferramentas no catálogo completo (355 com MCP Apps, 44 no perfil `assistant`), 1 template de resource, 8 resources de UI |
+| `@botozap/sdk` | 506 exports, 61 recursos, 372 métodos |
+| `@botozap/cli` | 359 comandos, 4 opções globais |
+| `@botozap/mcp` | 353 ferramentas no catálogo completo (361 com MCP Apps, 44 no perfil `assistant`), 1 template de resource, 8 resources de UI |
 
 ## SDK
 
@@ -37,8 +37,8 @@ Node `>=22.12`. Entrada única `@botozap/sdk`, em ESM e CJS, com tipos:
 - **Classes (61):** `AgendaConfiguration`, `AgendaExceptions`, `Ai`, `AiAgentsResource`, `AiAlertsResource`, `AiCasesResource`, `AiCommercialProposalsResource`, `AiCredentialsResource`, `AiCreditResource`, `AiEligibilityResource`, `AiEvolutionResource`, `AiExecutionsResource`, `AiFilesResource`, `AiFollowupFlowsResource`, `AiFollowupsResource`, `AiInferencesResource`, `AiKnowledgeResource`, `AiMemoryResource`, `AiNoticesResource`, `AiOperatorResource`, `AiProposalsResource`, `AiProvidersResource`, `AiRoutersResource`, `AiSkillsResource`, `AiStyleAdjustmentsResource`, `AiUploadsResource`, `AiUsageResource`, `AiVoiceResource`, `ApiLogs`, `Appointments`, `BillingResource`, `BillingSlots`, `BotoZap`, `BotoZapError`, `Broadcasts`, `Calendar`, `ChannelAccounts`, `ContactFields`, `ContactStages`, `Contacts`, `Conversations`, `CrmResource`, `Customers`, `Events`, `Exports`, `Inbox`, `Journeys`, `MeResource`, `Media`, `Messages`, `PhoneNumberBlockedUsers`, `PhoneNumberQrCodes`, `PhoneNumbers`, `Radar`, `SavedReplies`, `TeamEvents`, `Templates`, `Usage`, `Users`, `WebhookDeliveries`, `Webhooks`
 - **Funções (7):** `isBusinessPaymentRequired`, `isConsentOptedOut`, `isConsentRevoked`, `isFreeCap`, `isFreeNumberCap`, `isNotConnected`, `isPlanError`
 - **Constantes (7):** `AI_CONFIGURABLE_PURPOSES`, `AI_CREDENTIAL_PROVIDERS`, `AI_OPERATIONS`, `AI_PURPOSES`, `AI_VOICE_MODELS`, `PLAN_ERROR_CODES`, `WEBHOOK_CATEGORIES`
-- **Interfaces (216):** `AccountExport`, `AddRecipientsError`, `AddRecipientsResult`, `AiAgentConfig`, `AiAgentFile`, `AiAgentFileDetail`, `AiConversationCheckpoint`, `AiCreditEntries`, `AiCreditEntry`, `AiCreditOverview`, `AiCreditTopup`, `AiCreditTopupDetail`, `AiCreditTopupPix`, `AiField`, `AiOperation`, `AiPreparedUpload`, `ApiLog`, `Appointment`, `AppointmentAvailability`, `AppointmentExceptionInput`, `AppointmentFields`, `AppointmentHistory`, `AppointmentQuery`, `AppointmentScheduleInput`, `AppointmentServiceInput`, `Assignment`, `AvailabilityQuery`, `Billing`, `BillingGuarantee`, `BlockUserResult`, `BlockedUser`, `BotoZapEvent`, `BotoZapOptions`, `Broadcast`, `BroadcastRecipient`, `BroadcastRecipientInput`, `BusinessSlot`, `CalendarConnection`, `CalendarJob`, `CalendarSelection`, `ChannelAccount`, `ChannelAccountRef`, `CommentRule`, `CommentRuleCounters`, `CommentRuleMetrics`, `CommentRuleMetricsParams`, `ConnectionBilling`, `Consent`, `ConsentRequestResult`, `Contact`, `ContactConsents`, `ContactField`, `ContactStage`, `ContactWarning`, `Conversation`, `ConversationNote`, `ConversationReadResult`, `ConversationReferral`, `ConversationReminder`, `ConversationTypingResult`, `ConversationalAutomation`, `ConversationalCommand`, `CreateAssignmentParams`, `CreateBroadcastParams`, `CreateBusinessSlotOptions`, `CreateCommentRuleParams`, `CreateContactParams`, `CreateCustomerParams`, `CreateExportParams`, `CreateMessageRuleParams`, `CreateQrCodeParams`, `CreateSetupLinkParams`, `CreateTemplateParams`, `CreateWebhookParams`, `CrmActivity`, `CrmConversation`, `CrmFields`, `CrmQuery`, `CursorList`, `CursorPaging`, `CursorParams`, `Customer`, `CustomerBusinessSlot`, `DeleteCommentRuleResult`, `DeleteMessageRuleResult`, `DeletedTemplate`, `DemandFields`, `EnableJourneyModelParams`, `EventList`, `EventPaging`, `ExportDownload`, `HistoryImport`, `InboxState`, `InboxTools`, `InitialConsent`, `InstagramCommentAi`, `InstagramCommentAiAutomation`, `InstagramCommentAiRun`, `InstagramConnection`, `InstagramGenericElement`, `InstagramIceBreaker`, `InstagramInteractiveButtonPayload`, `InstagramInteractiveGenericPayload`, `InteractiveButtonPayload`, `InteractiveCtaUrlPayload`, `InteractiveListPayload`, `Journey`, `JourneyCatalogItem`, `JourneyConfig`, `JourneyEnrollment`, `JourneyModelEnableResult`, `JourneyQuery`, `JourneyRun`, `JourneyStep`, `ListApiLogsParams`, `ListBroadcastsParams`, `ListChannelAccountsParams`, `ListContactsParams`, `ListConversationsParams`, `ListEventsParams`, `ListMessagesParams`, `ListMetaHourlyParams`, `ListPhoneNumbersParams`, `ListRecipientsParams`, `ListTeamEventsParams`, `ListTemplatesParams`, `ListWebhookDeliveriesParams`, `Me`, `MediaAsset`, `MediaUploadResult`, `Message`, `MessageContent`, `MessageEdit`, `MessageReplyTo`, `MessageRule`, `MessageRuleQrParams`, `MessageVersion`, `MessengerProfile`, `MessengerProfileConfig`, `MetaCostCategory`, `MetaCostDay`, `MetaCostEstimate`, `MetaCostGroup`, `MetaCostReport`, `MetaCostSync`, `MetaCostsParams`, `MetaWebhookHour`, `OffsetList`, `OffsetMeta`, `OffsetParams`, `OpportunityFields`, `PendingSend`, `PendingSendMarkResult`, `PhoneNumber`, `PhoneNumberSyncFailure`, `PhoneNumberSyncResult`, `RadarEntry`, `RadarQuery`, `RecordConsentParams`, `ReplyConversationParams`, `ReplyToParam`, `RequestConsentParams`, `RequestOptions`, `SavedReply`, `SavedReplyInput`, `SavedReplyQuery`, `ScheduleBroadcastParams`, `SendAudioParams`, `SendDocumentParams`, `SendImageParams`, `SendInteractiveParams`, `SendLocationParams`, `SendOptions`, `SendReactionParams`, `SendReactionResult`, `SendResult`, `SendTemplateParams`, `SendTextParams`, `SendVideoParams`, `SetHistoryImportParams`, `SetupLink`, `SetupLinkTheme`, `SetupLinkThemeConfig`, `StageRule`, `StageRuleInput`, `SyncPhoneNumbersParams`, `SyncTemplatesParams`, `TeamEvent`, `TeamEventActor`, `TeamEventTarget`, `Template`, `TemplatePayload`, `TemplateSyncResult`, `UnblockUserResult`, `UpdateBroadcastParams`, `UpdateCommentAiParams`, `UpdateContactParams`, `UpdateConversationalAutomationParams`, `UpdateCustomerParams`, `UpdateMessengerProfileParams`, `UpdatePhoneNumberParams`, `UpdateSetupLinkParams`, `UpdateTemplateParams`, `UpdateWebhookParams`, `UpdateWhatsAppProfileParams`, `UploadMediaParams`, `UploadProfilePhotoParams`, `User`, `Webhook`, `WebhookAuthorizationHeaders`, `WebhookChannelHealth`, `WebhookDelivery`, `WebhookDeliveryReplay`, `WebhookSubscription`, `WhatsAppBusinessProfile`, `WhatsAppQrCode`
-- **Tipos (195):** `AgendaRecord`, `AiAgent`, `AiAgentChannelServing`, `AiAgentChannelSync`, `AiAgentConfigRead`, `AiAgentCoverage`, `AiAgentDiagnostic`, `AiAgentFilePatch`, `AiAgentInput`, `AiAgentSkippedChannel`, `AiAgentVersion`, `AiAlert`, `AiAlertBulkFilters`, `AiAlertListItem`, `AiArtifactUploadInput`, `AiAudioPricing`, `AiBinding`, `AiBindingTarget`, `AiBindingTargetRead`, `AiBudget`, `AiBudgetInput`, `AiCapabilitySignal`, `AiCapabilityUsage`, `AiCapabilityUsageList`, `AiCase`, `AiCaseChat`, `AiCaseEvent`, `AiCaseKind`, `AiCaseReply`, `AiCaseReplyInput`, `AiCaseSource`, `AiCatalogItems`, `AiCatalogModel`, `AiCatalogProduct`, `AiCatalogSyncInput`, `AiCatalogSyncResult`, `AiChannelGate`, `AiCommercialDecision`, `AiCommercialEffect`, `AiCommercialJob`, `AiCommercialProposal`, `AiCommercialRequest`, `AiCommercialSettings`, `AiConfigurablePurpose`, `AiContactAuthorization`, `AiCredential`, `AiCreditDirection`, `AiCreditEntriesInput`, `AiCreditPack`, `AiCreditReplies`, `AiCreditTopupInput`, `AiDiagnosticCheck`, `AiDiagnosticStatus`, `AiDraftResult`, `AiEligibilityOverview`, `AiEligibilitySettings`, `AiEnabledProvider`, `AiEnrollment`, `AiEvolution`, `AiEvolutionSource`, `AiExecution`, `AiExecutionCitations`, `AiExecutionSecurity`, `AiFlow`, `AiFlowGraph`, `AiFlowInput`, `AiFlowSettings`, `AiFlowVersion`, `AiFollowupEffect`, `AiFollowupEvent`, `AiFollowupPromise`, `AiFollowupPromiseDetail`, `AiFollowupPromiseStatus`, `AiFollowupQueueFilters`, `AiFollowupQueuePage`, `AiFollowupQueueRow`, `AiGateMode`, `AiInference`, `AiInferenceOrigin`, `AiInferenceOutcome`, `AiInferenceSummary`, `AiInput`, `AiKnowledgeChunk`, `AiKnowledgeCitation`, `AiKnowledgeConversation`, `AiKnowledgeHit`, `AiKnowledgeImport`, `AiKnowledgePreview`, `AiKnowledgeSearchDiagnostics`, `AiKnowledgeSource`, `AiMemory`, `AiMemoryEntry`, `AiMemoryEntryEvent`, `AiMethodName`, `AiModelCatalogSnapshot`, `AiModelCatalogSync`, `AiNoticeCheck`, `AiNoticeEffect`, `AiNoticeField`, `AiNoticeJob`, `AiNoticeSettings`, `AiOperatorMetrics`, `AiOutput`, `AiPage`, `AiPlatformSkill`, `AiPlatformSkillComposition`, `AiProposal`, `AiProvider`, `AiProviderInfo`, `AiProviderModel`, `AiPurpose`, `AiRate`, `AiRateInput`, `AiRecord`, `AiResourceName`, `AiRevision`, `AiRouter`, `AiRouterConfig`, `AiRouterTest`, `AiScope`, `AiSkill`, `AiSkillInput`, `AiSkillNearMiss`, `AiSkillVersion`, `AiSourceKind`, `AiStyleAdjustment`, `AiStyleAdjustmentId`, `AiToolId`, `AiTurnPromise`, `AiUploadReceiptCallback`, `AiUsageSummary`, `AiUsageTokens`, `AiVoice`, `AiVoiceModel`, `AiVoiceSettings`, `AiWindow`, `AppointmentStatus`, `BillingPlan`, `BlockUserParams`, `BotoZapErrorCode`, `CommentAiDeliveryStatus`, `CommentRuleStatus`, `ConnectionBillingOutcome`, `ConnectionBillingRefusal`, `ConsentChannel`, `ConsentOrigin`, `ConsentPurpose`, `ConsentState`, `ConversationEntryPoint`, `CreateAppointment`, `CreateDemand`, `CreateOpportunity`, `CrmMetadata`, `CrmRecord`, `Demand`, `ExportFormat`, `ExportScope`, `ExportStatus`, `FixedRuleMessage`, `HistoryImportStatus`, `HistoryImportWindowDays`, `InboxMutation`, `InboxMutationResult`, `InstagramCommentAiRepliedEvent`, `InstagramInteractiveButton`, `InstagramInteractivePayload`, `InstagramPersistentMenuItem`, `InstagramTokenStatus`, `InteractiveHeader`, `InteractivePayload`, `JourneyCatalogSegment`, `JourneyCatalogTrigger`, `MessageChannel`, `MessageRuleAction`, `MessageRuleTrigger`, `MessageSort`, `MessageSource`, `MessageStatus`, `MetaCostSource`, `MetaCostUnavailableReason`, `Opportunity`, `QrImageFormat`, `QuickReply`, `RadarPage`, `SendFailureDetails`, `SendMediaParams`, `StageColor`, `UpdateAppointment`, `UpdateCommentRuleParams`, `UpdateMessageRuleParams`, `WebhookCategory`, `WebhookChannelHealthStatus`, `WebhookDeliveryStatus`, `WebhookSubscriptionState`, `WhatsAppBusinessVertical`
+- **Interfaces (229):** `AccountExport`, `AddRecipientsError`, `AddRecipientsResult`, `AiAgentConfig`, `AiAgentFile`, `AiAgentFileDetail`, `AiConversationCheckpoint`, `AiCreditEntries`, `AiCreditEntry`, `AiCreditOverview`, `AiCreditTopup`, `AiCreditTopupDetail`, `AiCreditTopupPix`, `AiField`, `AiOperation`, `AiPreparedUpload`, `ApiLog`, `Appointment`, `AppointmentAvailability`, `AppointmentExceptionInput`, `AppointmentFields`, `AppointmentHistory`, `AppointmentQuery`, `AppointmentScheduleInput`, `AppointmentServiceInput`, `Assignment`, `AvailabilityQuery`, `Billing`, `BillingGuarantee`, `BlockUserResult`, `BlockedUser`, `BotoZapEvent`, `BotoZapOptions`, `Broadcast`, `BroadcastRecipient`, `BroadcastRecipientInput`, `BusinessSlot`, `CalendarConnection`, `CalendarJob`, `CalendarSelection`, `ChannelAccount`, `ChannelAccountRef`, `CommentRule`, `CommentRuleCounters`, `CommentRuleMetrics`, `CommentRuleMetricsParams`, `ConnectEmailDomainParams`, `ConnectionBilling`, `ConnectionHealthAction`, `ConnectionHealthBilling`, `ConnectionHealthCheck`, `ConnectionHealthDiagnosis`, `ConnectionHealthPath`, `ConnectionHealthSituation`, `Consent`, `ConsentRequestResult`, `Contact`, `ContactConsents`, `ContactField`, `ContactStage`, `ContactWarning`, `Conversation`, `ConversationNote`, `ConversationReadResult`, `ConversationReferral`, `ConversationReminder`, `ConversationTypingResult`, `ConversationalAutomation`, `ConversationalCommand`, `CreateAssignmentParams`, `CreateBroadcastParams`, `CreateBusinessSlotOptions`, `CreateCommentRuleParams`, `CreateContactParams`, `CreateCustomerParams`, `CreateEmailContactParams`, `CreateExportParams`, `CreateMessageRuleParams`, `CreateQrCodeParams`, `CreateSetupLinkParams`, `CreateTemplateParams`, `CreateWebhookParams`, `CrmActivity`, `CrmConversation`, `CrmFields`, `CrmImport`, `CrmImportResult`, `CrmQuery`, `CursorList`, `CursorPaging`, `CursorParams`, `Customer`, `CustomerBusinessSlot`, `DeleteCommentRuleResult`, `DeleteMessageRuleResult`, `DeletedTemplate`, `DemandFields`, `EmailDomain`, `EmailDomainDnsRecord`, `EnableJourneyModelParams`, `EventList`, `EventPaging`, `ExportDownload`, `HistoryImport`, `InboxState`, `InboxTools`, `InitialConsent`, `InstagramCommentAi`, `InstagramCommentAiAutomation`, `InstagramCommentAiRun`, `InstagramConnection`, `InstagramGenericElement`, `InstagramIceBreaker`, `InstagramInteractiveButtonPayload`, `InstagramInteractiveGenericPayload`, `InteractiveButtonPayload`, `InteractiveCtaUrlPayload`, `InteractiveListPayload`, `Journey`, `JourneyCatalogItem`, `JourneyConfig`, `JourneyEnrollment`, `JourneyModelEnableResult`, `JourneyQuery`, `JourneyRun`, `JourneyStep`, `ListApiLogsParams`, `ListBroadcastsParams`, `ListChannelAccountsParams`, `ListContactsParams`, `ListConversationsParams`, `ListEventsParams`, `ListMessagesParams`, `ListMetaHourlyParams`, `ListPhoneNumbersParams`, `ListRecipientsParams`, `ListTeamEventsParams`, `ListTemplatesParams`, `ListWebhookDeliveriesParams`, `Me`, `MediaAsset`, `MediaUploadResult`, `Message`, `MessageContent`, `MessageEdit`, `MessageReplyTo`, `MessageRule`, `MessageRuleQrParams`, `MessageVersion`, `MessengerProfile`, `MessengerProfileConfig`, `MetaCostCategory`, `MetaCostDay`, `MetaCostEstimate`, `MetaCostGroup`, `MetaCostReport`, `MetaCostSync`, `MetaCostsParams`, `MetaWebhookHour`, `OffsetList`, `OffsetMeta`, `OffsetParams`, `OpportunityFields`, `PendingSend`, `PendingSendMarkResult`, `PhoneNumber`, `PhoneNumberHealth`, `PhoneNumberSyncFailure`, `PhoneNumberSyncResult`, `RadarEntry`, `RadarQuery`, `RecordConsentParams`, `ReplyConversationParams`, `ReplyToParam`, `RequestConsentParams`, `RequestOptions`, `SavedReply`, `SavedReplyInput`, `SavedReplyQuery`, `ScheduleBroadcastParams`, `SendAudioParams`, `SendDocumentParams`, `SendImageParams`, `SendInteractiveParams`, `SendLocationParams`, `SendOptions`, `SendReactionParams`, `SendReactionResult`, `SendResult`, `SendTemplateParams`, `SendTextParams`, `SendVideoParams`, `SetHistoryImportParams`, `SetupLink`, `SetupLinkTheme`, `SetupLinkThemeConfig`, `StageRule`, `StageRuleInput`, `SyncPhoneNumbersParams`, `SyncTemplatesParams`, `TeamEvent`, `TeamEventActor`, `TeamEventTarget`, `Template`, `TemplatePayload`, `TemplateSyncResult`, `UnblockUserResult`, `UpdateBroadcastParams`, `UpdateCommentAiParams`, `UpdateContactParams`, `UpdateConversationalAutomationParams`, `UpdateCustomerParams`, `UpdateMessengerProfileParams`, `UpdatePhoneNumberParams`, `UpdateSetupLinkParams`, `UpdateTemplateParams`, `UpdateWebhookParams`, `UpdateWhatsAppProfileParams`, `UploadMediaParams`, `UploadProfilePhotoParams`, `User`, `Webhook`, `WebhookAuthorizationHeaders`, `WebhookChannelHealth`, `WebhookDelivery`, `WebhookDeliveryReplay`, `WebhookSubscription`, `WhatsAppBusinessProfile`, `WhatsAppQrCode`
+- **Tipos (202):** `AgendaRecord`, `AiAgent`, `AiAgentChannelServing`, `AiAgentChannelSync`, `AiAgentConfigRead`, `AiAgentCoverage`, `AiAgentDiagnostic`, `AiAgentFileLookupQuery`, `AiAgentFilePatch`, `AiAgentInput`, `AiAgentSkippedChannel`, `AiAgentVersion`, `AiAlert`, `AiAlertBulkFilters`, `AiAlertListItem`, `AiArtifactUploadInput`, `AiAudioPricing`, `AiBinding`, `AiBindingTarget`, `AiBindingTargetRead`, `AiBudget`, `AiBudgetInput`, `AiCapabilitySignal`, `AiCapabilityUsage`, `AiCapabilityUsageList`, `AiCase`, `AiCaseChat`, `AiCaseEvent`, `AiCaseKind`, `AiCaseReply`, `AiCaseReplyInput`, `AiCaseSource`, `AiCatalogItems`, `AiCatalogModel`, `AiCatalogProduct`, `AiCatalogSyncInput`, `AiCatalogSyncResult`, `AiChannelGate`, `AiCommercialDecision`, `AiCommercialEffect`, `AiCommercialJob`, `AiCommercialProposal`, `AiCommercialRequest`, `AiCommercialSettings`, `AiConfigurablePurpose`, `AiContactAuthorization`, `AiCredential`, `AiCreditDirection`, `AiCreditEntriesInput`, `AiCreditPack`, `AiCreditReplies`, `AiCreditTopupInput`, `AiDiagnosticCheck`, `AiDiagnosticStatus`, `AiDraftResult`, `AiEligibilityOverview`, `AiEligibilitySettings`, `AiEnabledProvider`, `AiEnrollment`, `AiEvolution`, `AiEvolutionSource`, `AiExecution`, `AiExecutionCitations`, `AiExecutionSecurity`, `AiFlow`, `AiFlowGraph`, `AiFlowInput`, `AiFlowSettings`, `AiFlowVersion`, `AiFollowupEffect`, `AiFollowupEvent`, `AiFollowupPromise`, `AiFollowupPromiseDetail`, `AiFollowupPromiseStatus`, `AiFollowupQueueFilters`, `AiFollowupQueuePage`, `AiFollowupQueueRow`, `AiGateMode`, `AiInference`, `AiInferenceOrigin`, `AiInferenceOutcome`, `AiInferenceSummary`, `AiInput`, `AiKnowledgeChunk`, `AiKnowledgeCitation`, `AiKnowledgeConversation`, `AiKnowledgeHit`, `AiKnowledgeImport`, `AiKnowledgePreview`, `AiKnowledgeSearchDiagnostics`, `AiKnowledgeSource`, `AiLockableToolId`, `AiMemory`, `AiMemoryEntry`, `AiMemoryEntryEvent`, `AiMethodName`, `AiModelCatalogSnapshot`, `AiModelCatalogSync`, `AiNoticeCheck`, `AiNoticeEffect`, `AiNoticeField`, `AiNoticeJob`, `AiNoticeSettings`, `AiOperatorMetrics`, `AiOutput`, `AiPage`, `AiPlatformSkill`, `AiPlatformSkillComposition`, `AiProposal`, `AiProvider`, `AiProviderInfo`, `AiProviderModel`, `AiPurpose`, `AiRate`, `AiRateInput`, `AiRecord`, `AiResourceName`, `AiRevision`, `AiRouter`, `AiRouterConfig`, `AiRouterTest`, `AiScope`, `AiSkill`, `AiSkillInput`, `AiSkillNearMiss`, `AiSkillVersion`, `AiSourceKind`, `AiStyleAdjustment`, `AiStyleAdjustmentId`, `AiToolId`, `AiTurnPromise`, `AiUploadReceiptCallback`, `AiUsageSummary`, `AiUsageTokens`, `AiVoice`, `AiVoiceModel`, `AiVoiceSettings`, `AiWindow`, `AppointmentStatus`, `BillingPlan`, `BlockUserParams`, `BotoZapErrorCode`, `CommentAiDeliveryStatus`, `CommentRuleStatus`, `ConnectionBillingOutcome`, `ConnectionBillingRefusal`, `ConnectionHealthCheckCode`, `ConnectionHealthCheckStatus`, `ConnectionHealthLocation`, `ConnectionHealthPoint`, `ConsentChannel`, `ConsentOrigin`, `ConsentPurpose`, `ConsentState`, `ConversationEntryPoint`, `CreateAppointment`, `CreateDemand`, `CreateOpportunity`, `CrmImportRow`, `CrmMetadata`, `CrmRecord`, `Demand`, `ExportFormat`, `ExportScope`, `ExportStatus`, `FixedRuleMessage`, `HistoryImportStatus`, `HistoryImportWindowDays`, `InboxMutation`, `InboxMutationResult`, `InstagramCommentAiRepliedEvent`, `InstagramInteractiveButton`, `InstagramInteractivePayload`, `InstagramPersistentMenuItem`, `InstagramTokenStatus`, `InteractiveHeader`, `InteractivePayload`, `JourneyCatalogSegment`, `JourneyCatalogTrigger`, `MessageChannel`, `MessageRuleAction`, `MessageRuleTrigger`, `MessageSort`, `MessageSource`, `MessageStatus`, `MetaCostSource`, `MetaCostUnavailableReason`, `Opportunity`, `QrImageFormat`, `QuickReply`, `RadarPage`, `SendFailureDetails`, `SendMediaParams`, `StageColor`, `UpdateAppointment`, `UpdateCommentRuleParams`, `UpdateMessageRuleParams`, `WebhookCategory`, `WebhookChannelHealthStatus`, `WebhookDeliveryStatus`, `WebhookSubscriptionState`, `WhatsAppBusinessVertical`
 
 ### Métodos
 
@@ -66,6 +66,10 @@ Node `>=22.12`. Entrada única `@botozap/sdk`, em ESM e CJS, com tipos:
 - `delete(id: string): Promise<void>`
 - `listSetupLinks(customerId: string, params?: OffsetParams \| undefined): Promise<OffsetList<SetupLink>>`
 - `createSetupLink(customerId: string, params?: CreateSetupLinkParams \| undefined): Promise<SetupLink>`
+- `getEmailDomain(customerId: string): Promise<EmailDomain>`
+- `connectEmailDomain(customerId: string, params: ConnectEmailDomainParams): Promise<EmailDomain>`
+- `checkEmailDomain(customerId: string): Promise<EmailDomain>`
+- `disconnectEmailDomain(customerId: string): Promise<void>`
 - `updateSetupLink(customerId: string, linkId: string, params: UpdateSetupLinkParams): Promise<SetupLink>`
 
 #### `client.templates`
@@ -94,7 +98,7 @@ Node `>=22.12`. Entrada única `@botozap/sdk`, em ESM e CJS, com tipos:
 
 - `list(params?: ListContactsParams \| undefined): Promise<CursorList<Contact>>`
 - `get(id: string): Promise<Contact>`
-- `create(params: CreateContactParams): Promise<Contact>`
+- `create(params: CreateContactParams \| CreateEmailContactParams): Promise<Contact>`
 - `update(id: string, params: UpdateContactParams \| Record<string, unknown>): Promise<Contact>`
 - `delete(id: string): Promise<void>`
 - `listConsents(id: string): Promise<ContactConsents>`
@@ -142,7 +146,7 @@ Node `>=22.12`. Entrada única `@botozap/sdk`, em ESM e CJS, com tipos:
 - `clearConversationalAutomation(id: string): Promise<ConversationalAutomation>`
 - `getHistoryImport(id: string): Promise<HistoryImport>`
 - `setHistoryImport(id: string, params: SetHistoryImportParams): Promise<HistoryImport>`
-- `health(id: string): Promise<Record<string, unknown>>`
+- `health(id: string): Promise<PhoneNumberHealth>`
 - `resubscribeWebhooks(id: string): Promise<WebhookSubscription>`
 
 #### `client.phoneNumbers.qrCodes`
@@ -242,11 +246,11 @@ Node `>=22.12`. Entrada única `@botozap/sdk`, em ESM e CJS, com tipos:
 
 #### `client.ai.files`
 
-- `list(input: AiScope): Promise<AiAgentFile[]>`
+- `list(input: AiScope \| (AiScope & AiAgentFileLookupQuery)): Promise<AiAgentFile[]>`
 - `get(input: AiScope & { id: string; }): Promise<AiAgentFileDetail>`
 - `update(input: AiScope & { expected_revision: string; } & { id: string; } & AiAgentFilePatch): Promise<AiAgentFile>`
 - `remove(input: AiScope & { expected_revision: string; } & { id: string; }): Promise<void>`
-- `upload(input: AiScope & { file: Blob; file_name: string; name: string; description: string; caption?: string \| null \| undefined; onUploadPrepared?: AiUploadReceiptCallback \| undefined; }): Promise<AiAgentFile>`
+- `upload(input: AiScope & { file: Blob; file_name: string; name: string; description: string; caption?: string \| null \| undefined; lookup?: boolean \| undefined; onUploadPrepared?: AiUploadReceiptCallback \| undefined; }): Promise<AiAgentFile>`
 
 #### `client.ai.agents`
 
@@ -521,6 +525,7 @@ Node `>=22.12`. Entrada única `@botozap/sdk`, em ESM e CJS, com tipos:
 - `list(params: CrmQuery): Promise<OffsetList<Opportunity>>`
 - `get(id: string): Promise<Opportunity>`
 - `create(input: OpportunityFields<never> & { customer_id: string; contact_id: string; }): Promise<Opportunity>`
+- `import(input: CrmImport<OpportunityFields<never>>): Promise<CrmImportResult>`
 - `update(id: string, input: Partial<OpportunityFields<never>> & { expected_version: number; }): Promise<Opportunity>`
 - `activities(id: string, params?: Pick<OffsetParams, "page"> \| undefined): Promise<OffsetList<CrmActivity>>`
 - `conversations(id: string, params?: Pick<OffsetParams, "page"> \| undefined): Promise<OffsetList<CrmConversation>>`
@@ -532,6 +537,7 @@ Node `>=22.12`. Entrada única `@botozap/sdk`, em ESM e CJS, com tipos:
 - `list(params: CrmQuery): Promise<OffsetList<Demand>>`
 - `get(id: string): Promise<Demand>`
 - `create(input: DemandFields<never> & { customer_id: string; contact_id: string; }): Promise<Demand>`
+- `import(input: CrmImport<DemandFields<never>>): Promise<CrmImportResult>`
 - `update(id: string, input: Partial<DemandFields<never>> & { expected_version: number; }): Promise<Demand>`
 - `activities(id: string, params?: Pick<OffsetParams, "page"> \| undefined): Promise<OffsetList<CrmActivity>>`
 - `conversations(id: string, params?: Pick<OffsetParams, "page"> \| undefined): Promise<OffsetList<CrmConversation>>`
@@ -805,13 +811,13 @@ Opções globais: `-v, --version`, `--api-key <chave>`, `--api-url <url>`, `-o, 
 | `botozap calendar select` | `<id>` | `--input-file <path>` |
 | `botozap channel-accounts comment-ai get` | `<channel_account_id>` | — |
 | `botozap channel-accounts comment-ai runs` | `<channel_account_id>` | `--page <n>`, `--per-page <n>` |
-| `botozap channel-accounts comment-ai set` | `<channel_account_id>` | `--enabled <bool> (valores: true, false)`, `--agent <id>`, `--daily-limit <n>` |
-| `botozap channel-accounts comment-rules create` | `<channel_account_id>` | `--dm-text <texto>`, `--keyword <palavra>`, `--reply-text <texto>`, `--media-id <id>`, `--keywords <json>`, `--excluded-keywords <json>`, `--reply-variations <json>`, `--live <bool> (valores: true, false)`, `--require-follow <bool> (valores: true, false)`, `--non-follower-text <texto>`, `--clear-non-follower-text`, `--next-post <bool> (valores: true, false)`, `--dm-button-title <texto>`, `--delivery-text <texto>`, `--delivery-media <url>`, `--input-file <path>`, `--input <arquivo>`, `--json <objeto>`, `--stdin`, `--inactive` |
+| `botozap channel-accounts comment-ai set` | `<channel_account_id>` | `--enabled <bool> (valores: true, false)`, `--agent <id>`, `--daily-limit <n>`, `--reply-mode <modo> (valores: base, instructions)`, `--instructions <texto>`, `--clear-instructions`, `--reply-in-threads <bool> (valores: true, false)`, `--ads-enabled <bool> (valores: true, false)`, `--ads-instructions <texto>`, `--clear-ads-instructions` |
+| `botozap channel-accounts comment-rules create` | `<channel_account_id>` | `--dm-text <texto>`, `--keyword <palavra>`, `--match-mode <modo> (valores: word, exact)`, `--reply-text <texto>`, `--media-id <id>`, `--keywords <json>`, `--excluded-keywords <json>`, `--reply-variations <json>`, `--live <bool> (valores: true, false)`, `--require-follow <bool> (valores: true, false)`, `--non-follower-text <texto>`, `--clear-non-follower-text`, `--next-post <bool> (valores: true, false)`, `--dm-button-title <texto>`, `--delivery-text <texto>`, `--delivery-media <url>`, `--input-file <path>`, `--input <arquivo>`, `--json <objeto>`, `--stdin`, `--inactive` |
 | `botozap channel-accounts comment-rules delete` | `<channel_account_id>`, `<rule_id>` | `--yes` |
 | `botozap channel-accounts comment-rules get` | `<channel_account_id>`, `<rule_id>` | — |
 | `botozap channel-accounts comment-rules list` | `<channel_account_id>` | `--page <n>`, `--per-page <n>` |
 | `botozap channel-accounts comment-rules metrics` | `<channel_account_id>`, `<rule_id>` | `--from <iso> (obrigatória)`, `--to <iso> (obrigatória)` |
-| `botozap channel-accounts comment-rules update` | `<channel_account_id>`, `<rule_id>` | `--dm-text <texto>`, `--keyword <palavra>`, `--clear-keyword`, `--reply-text <texto>`, `--clear-reply-text`, `--media-id <id>`, `--clear-media-id`, `--keywords <json>`, `--excluded-keywords <json>`, `--reply-variations <json>`, `--live <bool> (valores: true, false)`, `--require-follow <bool> (valores: true, false)`, `--non-follower-text <texto>`, `--clear-non-follower-text`, `--next-post <bool> (valores: true, false)`, `--active <bool> (valores: true, false)`, `--dm-button-title <texto>`, `--clear-dm-button-title`, `--delivery-text <texto>`, `--clear-delivery-text`, `--delivery-media <url>`, `--clear-delivery-media`, `--input-file <path>`, `--input <arquivo>`, `--json <objeto>`, `--stdin` |
+| `botozap channel-accounts comment-rules update` | `<channel_account_id>`, `<rule_id>` | `--dm-text <texto>`, `--clear-dm-text`, `--keyword <palavra>`, `--clear-keyword`, `--match-mode <modo> (valores: word, exact)`, `--reply-text <texto>`, `--clear-reply-text`, `--media-id <id>`, `--clear-media-id`, `--keywords <json>`, `--excluded-keywords <json>`, `--reply-variations <json>`, `--live <bool> (valores: true, false)`, `--require-follow <bool> (valores: true, false)`, `--non-follower-text <texto>`, `--clear-non-follower-text`, `--next-post <bool> (valores: true, false)`, `--active <bool> (valores: true, false)`, `--dm-button-title <texto>`, `--clear-dm-button-title`, `--delivery-text <texto>`, `--clear-delivery-text`, `--delivery-media <url>`, `--clear-delivery-media`, `--input-file <path>`, `--input <arquivo>`, `--json <objeto>`, `--stdin` |
 | `botozap channel-accounts connection disconnect` | `<channel_account_id>` | `--yes` |
 | `botozap channel-accounts connection get` | `<channel_account_id>` | — |
 | `botozap channel-accounts connection resubscribe` | `<channel_account_id>` | — |
@@ -840,11 +846,11 @@ Opções globais: `-v, --version`, `--api-key <chave>`, `--api-url <url>`, `-o, 
 | `botozap contact-stages reorder` | — | `--input-file <path>` |
 | `botozap contact-stages update` | `<id>` | `--input-file <path>` |
 | `botozap contacts consents` | `<id>` | — |
-| `botozap contacts create` | — | `--wa-id <wa_id> (obrigatória)`, `--profile-name <nome>`, `--display-name <nome>`, `--phone <telefone>`, `--user-id <id>`, `--username <username>`, `--customer-id <id>`, `--phone-number-id <id>`, `--tag <tag>` |
+| `botozap contacts create` | — | `--wa-id <wa_id>`, `--email <endereço>`, `--consent-evidence <texto>`, `--profile-name <nome>`, `--display-name <nome>`, `--phone <telefone>`, `--user-id <id>`, `--username <username>`, `--customer-id <id>`, `--phone-number-id <id>`, `--tag <tag>` |
 | `botozap contacts delete` | `<id>` | `--yes` |
 | `botozap contacts get` | `<id>` | — |
 | `botozap contacts list` | — | `--follows-business <bool> (valores: true, false)`, `--customer-id <id>`, `--profile-name-contains <texto>`, `--wa-id-contains <texto>`, `--has-customer <bool> (valores: true, false)`, `--created-after <data>`, `--created-before <data>`, `--limit <n>`, `--after <cursor>`, `--before <cursor>` |
-| `botozap contacts record-consent` | `<id>` | `--channel <canal> (valores: whatsapp, instagram) (obrigatória)`, `--purpose <finalidade> (valores: marketing, utility) (obrigatória)`, `--state <estado> (valores: granted, revoked) (obrigatória)`, `--evidence <texto>` |
+| `botozap contacts record-consent` | `<id>` | `--channel <canal> (valores: whatsapp, instagram, email) (obrigatória)`, `--purpose <finalidade> (valores: marketing, utility) (obrigatória)`, `--state <estado> (valores: granted, revoked) (obrigatória)`, `--evidence <texto>` |
 | `botozap contacts update` | `<id>` | `--profile-name <nome>`, `--display-name <nome>`, `--clear-display-name`, `--username <username>`, `--tag <tag>`, `--add-tag <tag>`, `--remove-tag <tag>` |
 | `botozap conversations delete` | `<id>` | `--yes` |
 | `botozap conversations get` | `<id>` | — |
@@ -866,10 +872,15 @@ Opções globais: `-v, --version`, `--api-key <chave>`, `--api-url <url>`, `-o, 
 | `botozap demands conversations` | `<id>` | `--input-file <path>` |
 | `botozap demands create` | — | `--input-file <path>` |
 | `botozap demands get` | `<id>` | `--input-file <path>` |
+| `botozap demands import` | — | `--input-file <path>` |
 | `botozap demands link-conversation` | `<id>` | `--input-file <path>` |
 | `botozap demands list` | — | `--input-file <path>` |
 | `botozap demands unlink-conversation` | `<id>` | `--input-file <path>` |
 | `botozap demands update` | `<id>` | `--input-file <path>` |
+| `botozap email-domain check` | — | `--customer <id> (obrigatória)` |
+| `botozap email-domain connect` | — | `--customer <id> (obrigatória)`, `--domain <domínio> (obrigatória)`, `--from-local-part <parte> (obrigatória)`, `--from-name <nome> (obrigatória)`, `--reply-to <email> (obrigatória)` |
+| `botozap email-domain disconnect` | — | `--customer <id> (obrigatória)`, `--yes` |
+| `botozap email-domain get` | — | `--customer <id> (obrigatória)` |
 | `botozap exports create` | — | `--customer-id <id>`, `--format <formato> (padrão: json) (valores: json, csv)` |
 | `botozap exports get` | `<id>` | — |
 | `botozap exports list` | — | — |
@@ -924,6 +935,7 @@ Opções globais: `-v, --version`, `--api-key <chave>`, `--api-url <url>`, `-o, 
 | `botozap opportunities conversations` | `<id>` | `--input-file <path>` |
 | `botozap opportunities create` | — | `--input-file <path>` |
 | `botozap opportunities get` | `<id>` | `--input-file <path>` |
+| `botozap opportunities import` | — | `--input-file <path>` |
 | `botozap opportunities link-conversation` | `<id>` | `--input-file <path>` |
 | `botozap opportunities list` | — | `--input-file <path>` |
 | `botozap opportunities unlink-conversation` | `<id>` | `--input-file <path>` |
@@ -1027,10 +1039,10 @@ só vê as ferramentas dos seus escopos.
 | `ai_executions_get` | `customer_id`, `id`, `agent_id` | — | `data`, `error` | leitura, idempotente | completo |
 | `ai_executions_list` | `customer_id` | `page`, `per_page`, `agent_id`, `status` | `data`, `meta`, `error` | leitura, idempotente | completo |
 | `ai_files_get` | `customer_id`, `id` | — | `data`, `error` | leitura, idempotente | completo |
-| `ai_files_list` | `customer_id` | — | `data`, `error` | leitura, idempotente | completo |
+| `ai_files_list` | `customer_id` | `lookup`, `q`, `limit` | `data`, `error` | leitura, idempotente | completo |
 | `ai_files_remove` | `customer_id`, `id`, `expected_revision` | — | `success`, `error` | destrutiva, idempotente | completo |
 | `ai_files_update` | `customer_id`, `id`, `expected_revision` | `name`, `description`, `caption`, `active` | `data`, `error` | destrutiva, idempotente | completo |
-| `ai_files_upload` | `customer_id`, `file_name`, `file_base64`, `name`, `description` | `caption` | `data`, `error` | fora da Conta | completo |
+| `ai_files_upload` | `customer_id`, `file_name`, `file_base64`, `name`, `description` | `caption`, `lookup` | `data`, `error` | fora da Conta | completo |
 | `ai_followup_flows_control` | `customer_id`, `id`, `expected_revision`, `status` | — | `data`, `error` | destrutiva, idempotente, fora da Conta | completo |
 | `ai_followup_flows_create` | `customer_id`, `name`, `graph`, `settings` | — | `data`, `error` | — | completo |
 | `ai_followup_flows_get` | `customer_id`, `id` | — | `data`, `error` | leitura, idempotente | completo |
@@ -1129,7 +1141,7 @@ só vê as ferramentas dos seus escopos.
 | `ai_style_adjustments_list` | `customer_id` | — | `data`, `error` | leitura, idempotente | completo |
 | `ai_style_adjustments_save` | `customer_id`, `adjustment`, `enabled`, `expected_revision` | — | `data`, `error` | destrutiva, idempotente | completo |
 | `ai_uploads_complete` | `customer_id`, `id` | — | `data`, `error` | fora da Conta | completo |
-| `ai_uploads_prepare` | `customer_id`, `kind`, `file_name`, `mime_type`, `byte_size`, `sha256` | `name`, `description`, `caption`, `skill_id`, `expected_revision` | `data`, `error` | fora da Conta | completo |
+| `ai_uploads_prepare` | `customer_id`, `kind`, `file_name`, `mime_type`, `byte_size`, `sha256` | `name`, `description`, `caption`, `lookup`, `skill_id`, `expected_revision` | `data`, `error` | fora da Conta | completo |
 | `ai_usage_budget` | `customer_id` | — | `data`, `error` | leitura, idempotente | completo |
 | `ai_usage_get` | `customer_id` | `from`, `to`, `agent_id`, `purpose` | `data`, `error` | leitura, idempotente | completo |
 | `ai_usage_rates` | `customer_id` | — | `data`, `error` | leitura, idempotente | completo |
@@ -1145,8 +1157,10 @@ só vê as ferramentas dos seus escopos.
 | `archive_journey` | `id`, `version` | — | `data`, `error` | destrutiva, idempotente, fora da Conta | completo |
 | `block_contact` | `id` | `contact_id`, `user` | `data`, `error` | destrutiva, idempotente, fora da Conta | completo |
 | `cancel_business_slot` | `slot_id` | — | `success`, `error` | destrutiva, idempotente | completo |
+| `check_email_domain` | `customer_id` | — | `data`, `error` | idempotente, fora da Conta | completo |
 | `clear_conversational_automation` | `id` | — | `data`, `error` | destrutiva, idempotente, fora da Conta | completo |
 | `configure_radar_stage_rule` | `stage_id`, `customer_id`, `expected_version`, `cold_hours`, `critical_hours`, `require_owner`, `require_next_step` | — | `data`, `error` | destrutiva, idempotente | completo |
+| `connect_email_domain` | `customer_id`, `domain`, `from_local_part`, `from_name`, `reply_to` | — | `data`, `error` | destrutiva, idempotente | completo |
 | `control_conversation_agent` | `conversation_id`, `action` | — | `data`, `error` | destrutiva, idempotente, fora da Conta | completo, assistant |
 | `control_journey` | `id`, `action`, `version` | — | `data`, `error` | destrutiva, idempotente, fora da Conta | completo |
 | `control_journey_run` | `id`, `input` | — | `data`, `error` | destrutiva, idempotente, fora da Conta | completo |
@@ -1156,15 +1170,15 @@ só vê as ferramentas dos seus escopos.
 | `create_appointment_schedule` | `customer_id`, `owner_user_id`, `time_zone`, `windows` | — | `data`, `error` | — | completo |
 | `create_appointment_service` | `customer_id`, `name`, `duration_minutes`, `slot_minutes`, `buffer_before_minutes`, `buffer_after_minutes`, `minimum_notice_minutes`, `booking_horizon_days`, `active` | `description` | `data`, `error` | — | completo |
 | `create_business_slot` | — | `idempotency_key` | `data`, `error` | — | completo |
-| `create_comment_rule` | `channel_account_id`, `dm_text` | `require_follow`, `non_follower_text`, `live`, `dm_button_title`, `delivery_text`, `delivery_media`, `keywords`, `excluded_keywords`, `reply_variations`, `next_post`, `keyword`, `reply_text`, `media_id`, `is_active` | `data`, `error` | destrutiva, fora da Conta | completo |
-| `create_contact` | `wa_id` | `phone_number_id`, `customer_id`, `profile_name`, `display_name`, `phone`, `user_id`, `username`, `parent_user_id`, `tags` | `data`, `error` | — | completo |
+| `create_comment_rule` | `channel_account_id` | `dm_text`, `require_follow`, `non_follower_text`, `live`, `dm_button_title`, `delivery_text`, `delivery_media`, `keywords`, `excluded_keywords`, `reply_variations`, `next_post`, `match_mode`, `keyword`, `reply_text`, `media_id`, `is_active` | `data`, `error` | destrutiva, fora da Conta | completo |
+| `create_contact` | — | `wa_id`, `email`, `channel_account_id`, `consents`, `phone_number_id`, `customer_id`, `profile_name`, `display_name`, `phone`, `user_id`, `username`, `parent_user_id`, `tags` | `data`, `error` | — | completo |
 | `create_contact_field` | `label` | `type`, `key` | `data`, `error` | — | completo |
 | `create_contact_stage` | `label`, `color` | `customer_id` | `data`, `error` | — | completo |
 | `create_conversation_assignment` | `conversation_id`, `user_id` | `notes` | `data`, `error` | — | completo |
 | `create_customer` | `name` | `external_customer_id` | `data`, `error` | — | completo |
 | `create_demand` | `title`, `customer_id`, `contact_id` | `owner_user_id`, `next_step`, `next_step_at`, `notes`, `metadata`, `opportunity_id`, `status`, `due_at`, `outcome` | `data`, `error` | — | completo |
 | `create_export` | — | `customer_id`, `format` | `data`, `error` | — | completo |
-| `create_journey` | `customer_id`, `name`, `steps` | `status`, `target_kind`, `trigger_kind`, `date_field_key`, `stage_id`, `demand_status`, `offset_days`, `offset_hours`, `yearly`, `stop_on_reply`, `stop_on_exit`, `send_start_hour`, `send_end_hour` | `data`, `error` | destrutiva, fora da Conta | completo |
+| `create_journey` | `customer_id`, `name`, `steps` | `status`, `target_kind`, `trigger_kind`, `appointment_service_id`, `date_field_key`, `stage_id`, `demand_status`, `offset_days`, `offset_hours`, `yearly`, `stop_on_reply`, `stop_on_exit`, `send_start_hour`, `send_end_hour` | `data`, `error` | destrutiva, fora da Conta | completo |
 | `create_message_rule` | `channel_account_id`, `name`, `trigger`, `actions` | `require_follow`, `non_follower_text`, `keywords`, `excluded_keywords`, `story_contains`, `ref`, `ad_id`, `priority`, `is_active` | `data`, `error` | destrutiva, fora da Conta | completo |
 | `create_opportunity` | `title`, `customer_id`, `contact_id` | `owner_user_id`, `next_step`, `next_step_at`, `notes`, `metadata`, `stage_id`, `status`, `value_cents`, `currency`, `outcome_reason` | `data`, `error` | — | completo |
 | `create_qr_code` | `id`, `prefilled_message` | `image_format` | `data`, `error` | fora da Conta | completo |
@@ -1187,6 +1201,7 @@ só vê as ferramentas dos seus escopos.
 | `delete_template` | `id` | — | `data`, `error` | destrutiva, idempotente, fora da Conta | completo |
 | `delete_webhook` | `id` | — | `success`, `error` | destrutiva, idempotente | completo |
 | `disconnect_calendar` | `id` | — | `success`, `error` | destrutiva, idempotente, fora da Conta | completo |
+| `disconnect_email_domain` | `customer_id` | — | `success`, `error` | destrutiva, idempotente | completo |
 | `disconnect_instagram_connection` | `channel_account_id` | — | `data`, `error` | destrutiva, idempotente, fora da Conta | completo |
 | `enable_journey_model` | `key`, `customer_id` | `waba_connection_id`, `phone_number_id` | `data`, `error` | destrutiva, idempotente, fora da Conta | completo |
 | `enroll_journey` | `id`, `contact_id`, `occurrence_key` | `due_at`, `opportunity_id`, `demand_id`, `appointment_id` | `data`, `error` | destrutiva, fora da Conta | completo |
@@ -1202,6 +1217,7 @@ só vê as ferramentas dos seus escopos.
 | `get_conversational_automation` | `id` | — | `data`, `error` | leitura, idempotente | completo |
 | `get_customer` | `id` | — | `data`, `error` | leitura, idempotente | completo, assistant |
 | `get_demand` | `id` | — | `data`, `error` | leitura, idempotente | completo, assistant |
+| `get_email_domain` | `customer_id` | — | `data`, `error` | leitura, idempotente | completo |
 | `get_export` | `id` | — | `data`, `error` | leitura, idempotente | completo |
 | `get_inbox_tools` | `conversation_id` | `page`, `per_page` | `data`, `error` | leitura, idempotente | completo |
 | `get_instagram_comment_ai` | `channel_account_id` | — | `data`, `error` | leitura, idempotente | completo |
@@ -1222,6 +1238,8 @@ só vê as ferramentas dos seus escopos.
 | `get_saved_reply` | `id` | — | `data`, `error` | leitura, idempotente | completo |
 | `get_template` | `id` | — | `data`, `error` | leitura, idempotente | completo, assistant |
 | `get_webhook` | `id` | — | `data`, `error` | leitura, idempotente | completo |
+| `import_demands` | `customer_id`, `rows` | `key_field`, `new_fields` | `data`, `error` | destrutiva | completo |
+| `import_opportunities` | `customer_id`, `rows` | `key_field`, `new_fields` | `data`, `error` | destrutiva | completo |
 | `ingest_media` | `phone_number_id`, `source` | `filename`, `mime_type`, `delivery` | `data`, `error` | fora da Conta | completo |
 | `link_demand_conversation` | `id`, `conversation_id` | — | `data`, `error` | — | completo |
 | `link_opportunity_conversation` | `id`, `conversation_id` | — | `data`, `error` | — | completo |
@@ -1308,7 +1326,7 @@ só vê as ferramentas dos seus escopos.
 | `update_appointment_exception` | `id`, `expected_revision` | `customer_id`, `owner_user_id`, `local_date`, `start_minute`, `end_minute`, `kind`, `reason` | `data`, `error` | destrutiva, idempotente | completo |
 | `update_appointment_schedule` | `id`, `expected_revision` | `customer_id`, `owner_user_id`, `time_zone`, `windows` | `data`, `error` | destrutiva, idempotente | completo |
 | `update_appointment_service` | `id`, `expected_revision` | `customer_id`, `name`, `description`, `duration_minutes`, `slot_minutes`, `buffer_before_minutes`, `buffer_after_minutes`, `minimum_notice_minutes`, `booking_horizon_days`, `active` | `data`, `error` | destrutiva, idempotente | completo |
-| `update_comment_rule` | `channel_account_id`, `rule_id` | `dm_text`, `require_follow`, `non_follower_text`, `live`, `dm_button_title`, `delivery_text`, `delivery_media`, `keywords`, `excluded_keywords`, `reply_variations`, `next_post`, `keyword`, `reply_text`, `media_id`, `is_active` | `data`, `error` | destrutiva, idempotente, fora da Conta | completo |
+| `update_comment_rule` | `channel_account_id`, `rule_id` | `dm_text`, `require_follow`, `non_follower_text`, `live`, `dm_button_title`, `delivery_text`, `delivery_media`, `keywords`, `excluded_keywords`, `reply_variations`, `next_post`, `match_mode`, `keyword`, `reply_text`, `media_id`, `is_active` | `data`, `error` | destrutiva, idempotente, fora da Conta | completo |
 | `update_contact` | `id` | `profile_name`, `display_name`, `username`, `tags`, `add_tags`, `remove_tags` | `data`, `error` | destrutiva, idempotente | completo |
 | `update_contact_field` | `id` | `label`, `position` | `data`, `error` | destrutiva, idempotente | completo |
 | `update_contact_stage` | `id` | `customer_id`, `label`, `color`, `position`, `on_reply_stage_id` | `data`, `error` | destrutiva, idempotente | completo |
@@ -1317,9 +1335,9 @@ só vê as ferramentas dos seus escopos.
 | `update_conversational_automation` | `id` | `prompts`, `commands` | `data`, `error` | destrutiva, idempotente, fora da Conta | completo |
 | `update_customer` | `id` | `name`, `external_customer_id`, `opt_out_keywords`, `opt_in_keywords`, `opt_out_confirmation`, `opt_in_confirmation` | `data`, `error` | destrutiva, idempotente | completo |
 | `update_demand` | `id`, `expected_version` | `title`, `owner_user_id`, `next_step`, `next_step_at`, `notes`, `metadata`, `opportunity_id`, `status`, `due_at`, `outcome` | `data`, `error` | destrutiva, idempotente | completo |
-| `update_instagram_comment_ai` | `channel_account_id` | `enabled`, `agent_id`, `daily_limit` | `data`, `error` | destrutiva, idempotente, fora da Conta | completo |
+| `update_instagram_comment_ai` | `channel_account_id` | `enabled`, `agent_id`, `daily_limit`, `reply_mode`, `instructions`, `reply_in_threads`, `ads_enabled`, `ads_instructions` | `data`, `error` | destrutiva, idempotente, fora da Conta | completo |
 | `update_instagram_messenger_profile` | `channel_account_id` | `ice_breakers`, `persistent_menu` | `data`, `error` | destrutiva, idempotente, fora da Conta | completo |
-| `update_journey` | `id`, `customer_id`, `name`, `steps`, `version` | `status`, `target_kind`, `trigger_kind`, `date_field_key`, `stage_id`, `demand_status`, `offset_days`, `offset_hours`, `yearly`, `stop_on_reply`, `stop_on_exit`, `send_start_hour`, `send_end_hour` | `data`, `error` | destrutiva, idempotente, fora da Conta | completo |
+| `update_journey` | `id`, `customer_id`, `name`, `steps`, `version` | `status`, `target_kind`, `trigger_kind`, `appointment_service_id`, `date_field_key`, `stage_id`, `demand_status`, `offset_days`, `offset_hours`, `yearly`, `stop_on_reply`, `stop_on_exit`, `send_start_hour`, `send_end_hour` | `data`, `error` | destrutiva, idempotente, fora da Conta | completo |
 | `update_message_rule` | `channel_account_id`, `rule_id` | `name`, `trigger`, `actions`, `require_follow`, `non_follower_text`, `keywords`, `excluded_keywords`, `story_contains`, `ref`, `ad_id`, `priority`, `is_active` | `data`, `error` | destrutiva, idempotente, fora da Conta | completo |
 | `update_opportunity` | `id`, `expected_version` | `title`, `owner_user_id`, `next_step`, `next_step_at`, `notes`, `metadata`, `stage_id`, `status`, `value_cents`, `currency`, `outcome_reason` | `data`, `error` | destrutiva, idempotente | completo |
 | `update_phone_number` | `id`, `label` | — | `data`, `error` | destrutiva, idempotente | completo |

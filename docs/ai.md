@@ -415,6 +415,32 @@ if (source.status === "failed" && source.last_error === "insufficient_credit") {
 }
 ```
 
+## Trava por campo do contato
+
+As leituras `crm.demands.read` e `crm.opportunities.read` podem exigir que a equipe tenha marcado
+campos Sim/Não do contato antes. Com a trava abaixo, `crm.demands.read` só lê as demandas de quem tem
+os dois campos em Sim; para os outros, a chamada é recusada com `contact_condition_unmet` e o agente
+não recebe nenhuma demanda. Seguem a trava da leitura do mesmo tipo: `crm.search`, `radar.read` (sem
+`kind`, as duas), `radar.propose_reactivation` e a atualização (`crm.demands.write` com `id`). Criar
+uma demanda nova continua liberado. A trava confere o contato da conversa: com
+`data_access.other_contacts` ligado, a busca e o Radar trazem também demandas de outros contatos.
+
+```ts
+await bz.ai.agents.saveDraft({customer_id: customerId, id: agentId, name: 'Atendente', expected_revision,
+  config: {...config, tool_conditions: [
+    {tool_id: 'crm.demands.read', field_key: 'identidade_verificada', equals: true},
+    {tool_id: 'crm.demands.read', field_key: 'autorizacao_de_consulta', equals: true},
+  ]}});
+```
+
+O campo tem de existir em `contactFields` com `type: "boolean"`; se não, o rascunho volta 422
+`condition_field_invalid`. Só o booleano cumpre: campo vazio, apagado ou gravado como texto
+(`"true"`, `"Sim"`) não cumpre, então marque com `true` ou `false`. O agente não grava nem propõe
+gravar em campo usado numa trava (`contacts.update` e `contacts.propose_update` recusam com
+`condition_field_locked`): quem marca é a equipe, pelo painel, pela importação ou por
+`contacts.update` da API. As ferramentas do operador não têm trava, mas ele também não grava nesses
+campos. No MCP, a mesma chave em `ai_agents_save_draft`.
+
 ## Documentos e pacotes de skill
 
 ```ts

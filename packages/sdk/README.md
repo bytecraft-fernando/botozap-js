@@ -24,7 +24,7 @@ responde `201` com `sandbox: true` e `wamid.sandbox.<...>`, e os eventos
 simulados percorrem o pipeline real (webhook assinado com retry). Números
 mágicos: `+5500000000001` (sent→delivered→read, janela de 24h sempre aberta),
 `+5500000000002` (falha `131026`), `+5500000000003` (delivered + resposta
-inbound que abre a janela real).
+inbound que abre a janela real, no máximo uma a cada 5 minutos).
 
 A chave sandbox só vê os dados do sandbox, e usa:
 
@@ -938,6 +938,22 @@ const linkCor = await boto.customers.createSetupLink(customerId, {
   theme_config: { primary_color: "#0A66C2" },
 });
 // linkCor.theme_config → { primary_color: "#0a66c2" } (minúsculas)
+
+// Domínio de e-mail do Cliente, de onde saem as campanhas (prévia; planos
+// pagos). connectEmailDomain devolve os dns_records a colocar no DNS; a
+// conferência roda sozinha por 3 dias, ou na hora com checkEmailDomain (uma vez a
+// cada 10 segundos; antes, 429 checked_recently com Retry-After em
+// error.headers). Fora da prévia, 403 email_not_enabled, que não é recusa de
+// plano.
+const dominio = await boto.customers.connectEmailDomain(customerId, {
+  domain: "loja.com.br",
+  from_local_part: "novidades",
+  from_name: "Loja",
+  reply_to: "contato@loja.com.br",
+});
+// dominio.dns_records → [{ key, type, name, value, priority, found }, ...]
+const conferido = await boto.customers.checkEmailDomain(customerId);
+// conferido.status === "active" quando os registros estão no lugar
 // No update, o objeto substitui o tema inteiro: null, {} ou sem primary_color
 // voltam às cores padrão.
 await boto.customers.updateSetupLink(customerId, linkCor.id, { theme_config: null });
@@ -978,6 +994,12 @@ respostas pessoais pertencem à sessão do Painel. Autorize Google Calendar no
 Painel antes de gerenciar conexões pelo SDK.
 
 Exemplo: `client.savedReplies.update(id, { body, expected_updated_at: row.updated_at })`.
+Importar planilha: `client.demands.import({ customer_id, key_field, new_fields, rows })` (e
+`client.opportunities.import`) cria ou atualiza até 500 registros, cada um com o contato pelo
+`phone` ou pelo `contact_id`. Com `key_field`, a linha com o mesmo valor no mesmo contato
+atualiza o registro em vez de criar outro. A recusa vem por linha em `refused`, sem desfazer
+as outras. A importação não cria contato, e `new_fields` pede também `contacts:write` e a
+chave de produção.
 Modelos prontos de Régua: `client.journeys.catalog()` lista os modelos da galeria
 e `client.journeys.enableModel(key, { customer_id })` liga um no Cliente (cria e
 submete o template; a Régua liga sozinha quando a Meta aprova).

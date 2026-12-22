@@ -127,6 +127,15 @@ write(["update_customer", "update_setup_link"], "customers:write", false,
 write(["delete_customer"], "customers:write", false,
   { destructiveHint: true, idempotentHint: true, openWorldHint: false });
 read(["get_channel_account"], "numbers:read", false);
+read(["get_email_domain"], "numbers:read", false);
+// Conectar de novo troca o remetente e o e-mail que recebe as respostas; pelo OAuth, só no painel.
+write(["connect_email_domain"], "numbers:write", false,
+  { destructiveHint: true, idempotentHint: true, openWorldHint: false });
+// Lê o DNS do domínio do cliente, fora do BotoZap, e ativa o domínio quando acha os registros.
+write(["check_email_domain"], "numbers:write", false,
+  { destructiveHint: false, idempotentHint: true, openWorldHint: true });
+write(["disconnect_email_domain"], "numbers:write", false,
+  { destructiveHint: true, idempotentHint: true, openWorldHint: false });
 read(["get_instagram_comment_ai", "list_instagram_comment_ai_runs"], "agents:read", false);
 write(["update_instagram_comment_ai"], "agents:write", false,
   { destructiveHint: true, idempotentHint: true, openWorldHint: true });
@@ -280,6 +289,9 @@ write(["mutate_inbox_tools"], "inbox:write", true,
 read(["list_opportunities", "get_opportunity", "list_opportunity_activities", "list_opportunity_conversations", "list_demands", "get_demand", "list_demand_activities", "list_demand_conversations", "list_radar", "list_radar_stage_rules"], "crm:read", true);
 write(["create_opportunity", "create_demand"], "crm:write", true,
   { destructiveHint: false, idempotentHint: false, openWorldHint: false });
+// Com key_field, a linha atualiza o registro que já existe; sem ela, importar de novo duplica.
+write(["import_opportunities", "import_demands"], "crm:write", true,
+  { destructiveHint: true, idempotentHint: false, openWorldHint: false });
 write(["update_opportunity", "update_demand", "unlink_opportunity_conversation", "unlink_demand_conversation"], "crm:write", true,
   { destructiveHint: true, idempotentHint: true, openWorldHint: false });
 // A regra da etapa vale para o Cliente nos dois ambientes: a API recusa a chave sandbox (403).

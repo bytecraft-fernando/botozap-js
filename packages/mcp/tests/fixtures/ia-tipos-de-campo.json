@@ -268,7 +268,10 @@
     "id": "uuid"
   },
   "files.list": {
-    "customer_id": "uuid"
+    "customer_id": "uuid",
+    "limit": "number",
+    "lookup": "boolean",
+    "q": "string"
   },
   "files.remove": {
     "customer_id": "uuid",
@@ -827,6 +830,7 @@
     "expected_revision": "revision",
     "file_name": "string",
     "kind": "knowledge|skill|file",
+    "lookup": "boolean",
     "mime_type": "string",
     "name": "string",
     "sha256": "sha256",

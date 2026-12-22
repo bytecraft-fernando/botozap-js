@@ -150,7 +150,7 @@ interface Contact {
     warnings?: ContactWarning[];
     [key: string]: unknown;
 }
-type ConsentChannel = "whatsapp" | "instagram";
+type ConsentChannel = "whatsapp" | "instagram" | "email";
 type ConsentPurpose = "marketing" | "utility";
 type ConsentState = "granted" | "revoked";
 type ConsentOrigin = "manual" | "import" | "api" | "keyword" | "conversation_button" | "contact_keyword" | "template_button" | "meta_opt_out" | "owner_declaration" | (string & {});
@@ -360,6 +360,30 @@ interface MediaAsset {
 interface SetupLinkTheme {
     primary_color: string;
 }
+interface EmailDomainDnsRecord {
+    key: "dkim1" | "dkim2" | "dkim3" | "mx" | "spf" | "dmarc" | "proof" | (string & {});
+    type: "CNAME" | "MX" | "TXT" | (string & {});
+    name: string;
+    value: string;
+    priority: number | null;
+    found: boolean;
+}
+interface EmailDomain {
+    id: string;
+    customer_id: string;
+    domain: string;
+    status: "pending" | "active" | "error" | (string & {});
+    sender: {
+        address: string;
+        local_part: string;
+        name: string;
+        reply_to: string;
+    };
+    dns_records: EmailDomainDnsRecord[];
+    check_until: string;
+    last_checked_at: string | null;
+    verified_at: string | null;
+}
 interface SetupLink {
     id: string;
     channel: "whatsapp" | "instagram" | (string & {});
@@ -494,6 +518,7 @@ type AiWindow = {
     weekdays: number[];
 };
 type AiToolId = "contacts.read" | "contacts.update" | "conversations.read" | "conversations.note" | "crm.opportunities.read" | "crm.opportunities.write" | "crm.demands.read" | "crm.demands.write" | "crm.stages.read" | "crm.stages.write" | "agenda.availability" | "agenda.propose" | "agenda.appointments.read" | "agenda.appointments.reschedule" | "agenda.appointments.cancel" | "knowledge.search" | "memory.read" | "memory.propose" | "skills.read" | "followups.enroll" | "followups.pause" | "followups.cancel" | "cases.open" | "cases.update" | "followups.schedule" | "followups.list" | "handoff" | "alerts.create" | "contacts.search" | "contacts.get" | "contacts.propose_update" | "conversations.list" | "conversations.get" | "conversations.history" | "conversations.assign" | "team.members.read" | "inbox.queue.read" | "tags.read" | "tags.manage" | "saved_replies.read" | "saved_replies.render" | "automations.read" | "automations.runs.read" | "radar.read" | "radar.propose_reactivation" | "catalog.products.search" | "privacy.consent.read" | "knowledge.sources.read" | "proposals.read" | "cases.read" | "crm.search" | "agenda.schedule.read" | "agenda.appointments.confirm" | "cases.note" | "cases.close" | "conversations.reply_options" | "conversations.attach_files";
+type AiLockableToolId = "crm.demands.read" | "crm.opportunities.read";
 interface AiAgentConfig<V extends string = never> {
     system_prompt?: string;
     provider?: AiEnabledProvider;
@@ -517,6 +542,7 @@ interface AiAgentConfig<V extends string = never> {
     };
     time_zone?: string;
     business_hours?: AiWindow | null;
+    extra_business_hours?: AiWindow[];
     outside_hours?: "respond" | "wait" | "handoff" | V;
     max_steps?: number;
     token_budget?: number;
@@ -533,6 +559,9 @@ interface AiAgentConfig<V extends string = never> {
     knowledge_source_ids?: string[];
     skill_ids?: string[];
     file_ids?: string[];
+    file_lookup?: boolean;
+    idle_close_hours?: 1 | 2 | 4 | 8 | 12 | 24 | 48 | 72;
+    resume_after_team_hours?: 1 | 2 | 4 | 8 | 12 | 24 | 48 | 72;
     voice_reply?: {
         mode: "off" | "when_audio" | "always" | V;
         voice_id?: string | null;
@@ -540,6 +569,11 @@ interface AiAgentConfig<V extends string = never> {
     };
     platform_skills?: "none" | "all" | V;
     memory_enabled?: boolean;
+    tool_conditions?: {
+        tool_id: AiLockableToolId | V;
+        field_key: string;
+        equals: boolean;
+    }[];
     data_access?: {
         other_contacts?: boolean;
     };
@@ -582,8 +616,10 @@ interface AiAgentConfig<V extends string = never> {
         instructions?: string;
     };
 }
-type AiAgentConfigRead = Omit<AiAgentConfig<string & {}>, "provider" | "operator"> & {
+type AiAgentConfigRead = Omit<AiAgentConfig<string & {}>, "provider" | "operator" | "idle_close_hours" | "resume_after_team_hours"> & {
     provider?: AiProvider | (string & {});
+    idle_close_hours?: NonNullable<AiAgentConfig["idle_close_hours"]> | (number & {});
+    resume_after_team_hours?: NonNullable<AiAgentConfig["resume_after_team_hours"]> | (number & {});
     operator?: Omit<NonNullable<AiAgentConfig<string & {}>["operator"]>, "provider"> & {
         provider?: AiProvider | null | (string & {});
     };
@@ -1290,6 +1326,7 @@ type AiArtifactUploadInput = AiScope & {
     name?: string;
     description?: string;
     caption?: string | null;
+    lookup?: boolean;
     skill_id?: string;
     expected_revision?: string;
 };
@@ -1306,10 +1343,16 @@ interface AiAgentFile {
     status: "processing" | "ready" | "failed" | (string & {});
     last_error: string | null;
     active: boolean;
+    lookup: boolean;
     revision: string;
     created_at: string;
     updated_at: string;
 }
+type AiAgentFileLookupQuery = {
+    lookup: true;
+    q: string;
+    limit?: number;
+};
 interface AiAgentFileDetail extends AiAgentFile {
     usages: {
         agent_id: string;
@@ -2896,7 +2939,7 @@ declare class AiStyleAdjustmentsResource {
 }
 declare class AiFilesResource {
     private readonly client;
-    list(input: AiScope): Promise<AiAgentFile[]>;
+    list(input: AiScope | (AiScope & AiAgentFileLookupQuery)): Promise<AiAgentFile[]>;
     get(input: AiScope & {
         id: string;
     }): Promise<AiAgentFileDetail>;
@@ -2912,6 +2955,7 @@ declare class AiFilesResource {
         name: string;
         description: string;
         caption?: string | null;
+        lookup?: boolean;
         onUploadPrepared?: AiUploadReceiptCallback;
     }): Promise<AiAgentFile>;
 }
@@ -3536,6 +3580,36 @@ interface CrmConversation {
     conversation_id: string;
     [key: string]: unknown;
 }
+type CrmImportRow<F extends CrmFields> = F & ({
+    phone: string;
+    contact_id?: never;
+} | {
+    contact_id: string;
+    phone?: never;
+});
+interface CrmImport<F extends CrmFields> {
+    customer_id: string;
+    key_field?: string;
+    new_fields?: {
+        key: string;
+        label: string;
+    }[];
+    rows: CrmImportRow<F>[];
+}
+interface CrmImportResult {
+    created: number;
+    updated: number;
+    refused: {
+        line: number;
+        code: "invalid_row" | "contact_not_found" | "contact_ambiguous" | "key_missing" | "key_repeated" | "duplicate_key" | "invalid_record" | (string & {});
+        message: string;
+    }[];
+    records: {
+        line: number;
+        id: string;
+        outcome: "created" | "updated" | (string & {});
+    }[];
+}
 declare class CrmResource<F extends CrmFields, R> {
     private readonly client;
     private readonly path;
@@ -3545,6 +3619,7 @@ declare class CrmResource<F extends CrmFields, R> {
         customer_id: string;
         contact_id: string;
     }): Promise<R>;
+    import(input: CrmImport<F>): Promise<CrmImportResult>;
     update(id: string, input: Partial<F> & {
         expected_version: number;
     }): Promise<R>;
@@ -3840,6 +3915,12 @@ interface UpdateSetupLinkParams {
     expires_at?: string;
     theme_config?: SetupLinkThemeConfig | null;
 }
+interface ConnectEmailDomainParams {
+    domain: string;
+    from_local_part: string;
+    from_name: string;
+    reply_to: string;
+}
 declare class Customers {
     private readonly client;
     list(params?: OffsetParams): Promise<OffsetList<Customer>>;
@@ -3849,6 +3930,10 @@ declare class Customers {
     delete(id: string): Promise<void>;
     listSetupLinks(customerId: string, params?: OffsetParams): Promise<OffsetList<SetupLink>>;
     createSetupLink(customerId: string, params?: CreateSetupLinkParams): Promise<SetupLink>;
+    getEmailDomain(customerId: string): Promise<EmailDomain>;
+    connectEmailDomain(customerId: string, params: ConnectEmailDomainParams): Promise<EmailDomain>;
+    checkEmailDomain(customerId: string): Promise<EmailDomain>;
+    disconnectEmailDomain(customerId: string): Promise<void>;
     updateSetupLink(customerId: string, linkId: string, params: UpdateSetupLinkParams): Promise<SetupLink>;
 }
 interface Template {
@@ -3979,6 +4064,15 @@ interface CreateContactParams {
     consents?: InitialConsent[];
     [key: string]: unknown;
 }
+interface CreateEmailContactParams {
+    email: string;
+    customer_id?: string;
+    channel_account_id?: string;
+    display_name?: string | null;
+    metadata?: Record<string, unknown>;
+    tags?: string[];
+    consents?: InitialConsent[];
+}
 interface UpdateContactParams {
     profile_name?: string;
     display_name?: string | null;
@@ -3995,7 +4089,7 @@ declare class Contacts {
     private readonly client;
     list(params?: ListContactsParams): Promise<CursorList<Contact>>;
     get(id: string): Promise<Contact>;
-    create(params: CreateContactParams): Promise<Contact>;
+    create(params: CreateContactParams | CreateEmailContactParams): Promise<Contact>;
     update(id: string, params: UpdateContactParams | Record<string, unknown>): Promise<Contact>;
     delete(id: string): Promise<void>;
     listConsents(id: string): Promise<ContactConsents>;
@@ -4180,6 +4274,81 @@ type WebhookSubscriptionState = "subscribed" | "missing" | "unknown";
 interface WebhookSubscription {
     webhook_subscription: WebhookSubscriptionState | (string & {});
 }
+type ConnectionHealthCheckStatus = "healthy" | "warning" | "blocked" | "pending" | "unknown" | "not_applicable";
+type ConnectionHealthCheckCode = "connection" | "authorization" | "app_permissions" | "phone_number_registration" | "receiving" | "meta_payment_method" | "business_initiated" | "meta_account" | "quality_rating" | "messaging_limit" | "last_delivery" | "templates" | "ai_balance" | "automations";
+type ConnectionHealthPoint = "contact" | "channel" | "meta" | "botozap";
+type ConnectionHealthLocation = {
+    point: ConnectionHealthPoint | (string & {});
+} | {
+    between: Array<ConnectionHealthPoint | (string & {})>;
+};
+interface ConnectionHealthCheck {
+    code: ConnectionHealthCheckCode | (string & {});
+    group: "connection" | "sending" | "usage" | (string & {});
+    status: ConnectionHealthCheckStatus | (string & {});
+    severity: "info" | "warning" | "critical" | (string & {});
+    title: string;
+    result: string;
+    description: string | null;
+    impact: string | null;
+    recommended_action: string | null;
+    action_url: string | null;
+    last_checked_at: string | null;
+    last_error_at: string | null;
+    evidence_source: string;
+    affected_features: string[];
+    can_retry: boolean;
+    resolved_at: string | null;
+    location: ConnectionHealthLocation | null;
+}
+interface ConnectionHealthPath {
+    id: "receive" | "reply" | "start_conversations" | (string & {});
+    direction: "inbound" | "outbound" | (string & {});
+    state: "working" | "stopped" | "warning" | "unverified" | (string & {});
+    location: ConnectionHealthLocation | null;
+    label: string;
+    reason: string | null;
+}
+interface ConnectionHealthAction {
+    type: "open_url" | "recheck" | "reconnect" | "follow_steps" | (string & {});
+    label: string;
+    url: string | null;
+    recommended_action: string;
+}
+interface ConnectionHealthSituation {
+    type: string;
+    check: ConnectionHealthCheckCode | (string & {}) | null;
+    title: string;
+    summary: string;
+    description: string;
+    steps: string[];
+    who_acts: string | null;
+    note: string | null;
+    actions: ConnectionHealthAction[];
+}
+interface ConnectionHealthBilling {
+    payer: "botozap_subscription" | "meta" | "ai_balance" | (string & {});
+    title: string;
+    description: string;
+    state: string;
+    tone: "ok" | "attention" | "unknown" | (string & {});
+    url: string;
+}
+interface ConnectionHealthDiagnosis {
+    status: "healthy" | "warning" | "blocked" | "unknown" | (string & {});
+    situation: ConnectionHealthSituation;
+    paths: ConnectionHealthPath[];
+    checks: ConnectionHealthCheck[];
+    billing: ConnectionHealthBilling[];
+}
+interface PhoneNumberHealth {
+    status: string;
+    timestamp: string;
+    error?: string;
+    checks?: Record<string, string>;
+    diagnosis?: ConnectionHealthDiagnosis | null;
+    [key: string]: unknown;
+}
 type HistoryImportWindowDays = 0 | 30 | 180;
 interface HistoryImport {
     phone_id: string;
@@ -4249,7 +4418,7 @@ declare class PhoneNumbers {
     clearConversationalAutomation(id: string): Promise<ConversationalAutomation>;
     getHistoryImport(id: string): Promise<HistoryImport>;
     setHistoryImport(id: string, params: SetHistoryImportParams): Promise<HistoryImport>;
-    health(id: string): Promise<Record<string, unknown>>;
+    health(id: string): Promise<PhoneNumberHealth>;
     resubscribeWebhooks(id: string): Promise<WebhookSubscription>;
 }
 type InstagramTokenStatus = "ok" | "expiring" | "expired" | "invalid" | "revoked" | "unknown" | (string & {});
@@ -4313,6 +4482,11 @@ interface InstagramCommentAi {
     enabled: boolean;
     agent_id: string | null;
     daily_limit: number;
+    reply_mode?: "base" | "instructions" | (string & {});
+    instructions?: string | null;
+    reply_in_threads?: boolean;
+    ads_enabled?: boolean;
+    ads_instructions?: string | null;
     status: "inactive" | "active" | "testing" | "paused" | (string & {});
     answered_today: number;
     reserved_today: number;
@@ -4324,6 +4498,11 @@ interface UpdateCommentAiParams {
     enabled?: boolean;
     agent_id?: string | null;
     daily_limit?: number;
+    reply_mode?: "base" | "instructions";
+    instructions?: string | null;
+    reply_in_threads?: boolean;
+    ads_enabled?: boolean;
+    ads_instructions?: string | null;
 }
 type CommentAiDeliveryStatus = "pending" | "sending" | "sent" | "failed" | "unknown" | "skipped" | (string & {});
 interface InstagramCommentAiRun {
@@ -4354,7 +4533,8 @@ interface CommentRule {
     next_post?: boolean;
     live?: boolean;
     next_post_activated_at?: string | null;
-    dm_text: string;
+    dm_text: string | null;
+    match_mode?: "word" | "exact" | (string & {});
     require_follow?: boolean;
     non_follower_text?: string | null;
     dm_button_title?: string | null;
@@ -4371,7 +4551,8 @@ interface CommentRule {
     [key: string]: unknown;
 }
 interface CreateCommentRuleParams {
-    dm_text: string;
+    dm_text?: string | null;
+    match_mode?: "word" | "exact";
     require_follow?: boolean;
     non_follower_text?: string | null;
     dm_button_title?: string | null;
@@ -4883,4 +5064,4 @@ declare function isConsentRevoked(error: unknown): error is BotoZapError & {
 declare function isNotConnected(error: unknown): error is BotoZapError & {
     readonly code: "not_connected";
 };
-export { AI_CONFIGURABLE_PURPOSES, AI_CREDENTIAL_PROVIDERS, AI_OPERATIONS, AI_PURPOSES, AI_VOICE_MODELS, type AccountExport, type AddRecipientsError, type AddRecipientsResult, AgendaConfiguration, AgendaExceptions, type AgendaRecord, Ai, type AiAgent, type AiAgentChannelServing, type AiAgentChannelSync, type AiAgentConfig, type AiAgentConfigRead, type AiAgentCoverage, type AiAgentDiagnostic, type AiAgentFile, type AiAgentFileDetail, type AiAgentFilePatch, type AiAgentInput, type AiAgentSkippedChannel, type AiAgentVersion, AiAgentsResource, type AiAlert, type AiAlertBulkFilters, type AiAlertListItem, AiAlertsResource, type AiArtifactUploadInput, type AiAudioPricing, type AiBinding, type AiBindingTarget, type AiBindingTargetRead, type AiBudget, type AiBudgetInput, type AiCapabilitySignal, type AiCapabilityUsage, type AiCapabilityUsageList, type AiCase, type AiCaseChat, type AiCaseEvent, type AiCaseKind, type AiCaseReply, type AiCaseReplyInput, type AiCaseSource, AiCasesResource, type AiCatalogItems, type AiCatalogModel, type AiCatalogProduct, type AiCatalogSyncInput, type AiCatalogSyncResult, type AiChannelGate, type AiCommercialDecision, type AiCommercialEffect, type AiCommercialJob, type AiCommercialProposal, AiCommercialProposalsResource, type AiCommercialRequest, type AiCommercialSettings, type AiConfigurablePurpose, type AiContactAuthorization, type AiConversationCheckpoint, type AiCredential, AiCredentialsResource, type AiCreditDirection, type AiCreditEntries, type AiCreditEntriesInput, type AiCreditEntry, type AiCreditOverview, type AiCreditPack, type AiCreditReplies, AiCreditResource, type AiCreditTopup, type AiCreditTopupDetail, type AiCreditTopupInput, type AiCreditTopupPix, type AiDiagnosticCheck, type AiDiagnosticStatus, type AiDraftResult, type AiEligibilityOverview, AiEligibilityResource, type AiEligibilitySettings, type AiEnabledProvider, type AiEnrollment, type AiEvolution, AiEvolutionResource, type AiEvolutionSource, type AiExecution, type AiExecutionCitations, type AiExecutionSecurity, AiExecutionsResource, type AiField, AiFilesResource, type AiFlow, type AiFlowGraph, type AiFlowInput, type AiFlowSettings, type AiFlowVersion, type AiFollowupEffect, type AiFollowupEvent, AiFollowupFlowsResource, type AiFollowupPromise, type AiFollowupPromiseDetail, type AiFollowupPromiseStatus, type AiFollowupQueueFilters, type AiFollowupQueuePage, type AiFollowupQueueRow, AiFollowupsResource, type AiGateMode, type AiInference, type AiInferenceOrigin, type AiInferenceOutcome, type AiInferenceSummary, AiInferencesResource, type AiInput, type AiKnowledgeChunk, type AiKnowledgeCitation, type AiKnowledgeConversation, type AiKnowledgeHit, type AiKnowledgeImport, type AiKnowledgePreview, AiKnowledgeResource, type AiKnowledgeSearchDiagnostics, type AiKnowledgeSource, type AiMemory, type AiMemoryEntry, type AiMemoryEntryEvent, AiMemoryResource, type AiMethodName, type AiModelCatalogSnapshot, type AiModelCatalogSync, type AiNoticeCheck, type AiNoticeEffect, type AiNoticeField, type AiNoticeJob, type AiNoticeSettings, AiNoticesResource, type AiOperation, type AiOperatorMetrics, AiOperatorResource, type AiOutput, type AiPage, type AiPlatformSkill, type AiPlatformSkillComposition, type AiPreparedUpload, type AiProposal, AiProposalsResource, type AiProvider, type AiProviderInfo, type AiProviderModel, AiProvidersResource, type AiPurpose, type AiRate, type AiRateInput, type AiRecord, type AiResourceName, type AiRevision, type AiRouter, type AiRouterConfig, type AiRouterTest, AiRoutersResource, type AiScope, type AiSkill, type AiSkillInput, type AiSkillNearMiss, type AiSkillVersion, AiSkillsResource, type AiSourceKind, type AiStyleAdjustment, type AiStyleAdjustmentId, AiStyleAdjustmentsResource, type AiToolId, type AiTurnPromise, type AiUploadReceiptCallback, AiUploadsResource, AiUsageResource, type AiUsageSummary, type AiUsageTokens, type AiVoice, type AiVoiceModel, AiVoiceResource, type AiVoiceSettings, type AiWindow, type ApiLog, ApiLogs, type Appointment, type AppointmentAvailability, type AppointmentExceptionInput, type AppointmentFields, type AppointmentHistory, type AppointmentQuery, type AppointmentScheduleInput, type AppointmentServiceInput, type AppointmentStatus, Appointments, type Assignment, type AvailabilityQuery, type Billing, type BillingGuarantee, type BillingPlan, BillingResource, BillingSlots, type BlockUserParams, type BlockUserResult, type BlockedUser, BotoZap, BotoZapError, type BotoZapErrorCode, type BotoZapEvent, type BotoZapOptions, type Broadcast, type BroadcastRecipient, type BroadcastRecipientInput, Broadcasts, type BusinessSlot, Calendar, type CalendarConnection, type CalendarJob, type CalendarSelection, type ChannelAccount, type ChannelAccountRef, ChannelAccounts, type CommentAiDeliveryStatus, type CommentRule, type CommentRuleCounters, type CommentRuleMetrics, type CommentRuleMetricsParams, type CommentRuleStatus, type ConnectionBilling, type ConnectionBillingOutcome, type ConnectionBillingRefusal, type Consent, type ConsentChannel, type ConsentOrigin, type ConsentPurpose, type ConsentRequestResult, type ConsentState, type Contact, type ContactConsents, type ContactField, ContactFields, type ContactStage, ContactStages, type ContactWarning, Contacts, type Conversation, type ConversationEntryPoint, type ConversationNote, type ConversationReadResult, type ConversationReferral, type ConversationReminder, type ConversationTypingResult, type ConversationalAutomation, type ConversationalCommand, Conversations, type CreateAppointment, type CreateAssignmentParams, type CreateBroadcastParams, type CreateBusinessSlotOptions, type CreateCommentRuleParams, type CreateContactParams, type CreateCustomerParams, type CreateDemand, type CreateExportParams, type CreateMessageRuleParams, type CreateOpportunity, type CreateQrCodeParams, type CreateSetupLinkParams, type CreateTemplateParams, type CreateWebhookParams, type CrmActivity, type CrmConversation, type CrmFields, type CrmMetadata, type CrmQuery, type CrmRecord, CrmResource, type CursorList, type CursorPaging, type CursorParams, type Customer, type CustomerBusinessSlot, Customers, type DeleteCommentRuleResult, type DeleteMessageRuleResult, type DeletedTemplate, type Demand, type DemandFields, type EnableJourneyModelParams, type EventList, type EventPaging, Events, type ExportDownload, type ExportFormat, type ExportScope, type ExportStatus, Exports, type FixedRuleMessage, type HistoryImport, type HistoryImportStatus, type HistoryImportWindowDays, Inbox, type InboxMutation, type InboxMutationResult, type InboxState, type InboxTools, type InitialConsent, type InstagramCommentAi, type InstagramCommentAiAutomation, type InstagramCommentAiRepliedEvent, type InstagramCommentAiRun, type InstagramConnection, type InstagramGenericElement, type InstagramIceBreaker, type InstagramInteractiveButton, type InstagramInteractiveButtonPayload, type InstagramInteractiveGenericPayload, type InstagramInteractivePayload, type InstagramPersistentMenuItem, type InstagramTokenStatus, type InteractiveButtonPayload, type InteractiveCtaUrlPayload, type InteractiveHeader, type InteractiveListPayload, type InteractivePayload, type Journey, type JourneyCatalogItem, type JourneyCatalogSegment, type JourneyCatalogTrigger, type JourneyConfig, type JourneyEnrollment, type JourneyModelEnableResult, type JourneyQuery, type JourneyRun, type JourneyStep, Journeys, type ListApiLogsParams, type ListBroadcastsParams, type ListChannelAccountsParams, type ListContactsParams, type ListConversationsParams, type ListEventsParams, type ListMessagesParams, type ListMetaHourlyParams, type ListPhoneNumbersParams, type ListRecipientsParams, type ListTeamEventsParams, type ListTemplatesParams, type ListWebhookDeliveriesParams, type Me, MeResource, Media, type MediaAsset, type MediaUploadResult, type Message, type MessageChannel, type MessageContent, type MessageEdit, type MessageReplyTo, type MessageRule, type MessageRuleAction, type MessageRuleQrParams, type MessageRuleTrigger, type MessageSort, type MessageSource, type MessageStatus, type MessageVersion, Messages, type MessengerProfile, type MessengerProfileConfig, type MetaCostCategory, type MetaCostDay, type MetaCostEstimate, type MetaCostGroup, type MetaCostReport, type MetaCostSource, type MetaCostSync, type MetaCostUnavailableReason, type MetaCostsParams, type MetaWebhookHour, type OffsetList, type OffsetMeta, type OffsetParams, type Opportunity, type OpportunityFields, PLAN_ERROR_CODES, type PendingSend, type PendingSendMarkResult, type PhoneNumber, PhoneNumberBlockedUsers, PhoneNumberQrCodes, type PhoneNumberSyncFailure, type PhoneNumberSyncResult, PhoneNumbers, type QrImageFormat, type QuickReply, Radar, type RadarEntry, type RadarPage, type RadarQuery, type RecordConsentParams, type ReplyConversationParams, type ReplyToParam, type RequestConsentParams, type RequestOptions, SavedReplies, type SavedReply, type SavedReplyInput, type SavedReplyQuery, type ScheduleBroadcastParams, type SendAudioParams, type SendDocumentParams, type SendFailureDetails, type SendImageParams, type SendInteractiveParams, type SendLocationParams, type SendMediaParams, type SendOptions, type SendReactionParams, type SendReactionResult, type SendResult, type SendTemplateParams, type SendTextParams, type SendVideoParams, type SetHistoryImportParams, type SetupLink, type SetupLinkTheme, type SetupLinkThemeConfig, type StageColor, type StageRule, type StageRuleInput, type SyncPhoneNumbersParams, type SyncTemplatesParams, type TeamEvent, type TeamEventActor, type TeamEventTarget, TeamEvents, type Template, type TemplatePayload, type TemplateSyncResult, Templates, type UnblockUserResult, type UpdateAppointment, type UpdateBroadcastParams, type UpdateCommentAiParams, type UpdateCommentRuleParams, type UpdateContactParams, type UpdateConversationalAutomationParams, type UpdateCustomerParams, type UpdateMessageRuleParams, type UpdateMessengerProfileParams, type UpdatePhoneNumberParams, type UpdateSetupLinkParams, type UpdateTemplateParams, type UpdateWebhookParams, type UpdateWhatsAppProfileParams, type UploadMediaParams, type UploadProfilePhotoParams, Usage, type User, Users, WEBHOOK_CATEGORIES, type Webhook, type WebhookAuthorizationHeaders, type WebhookCategory, type WebhookChannelHealth, type WebhookChannelHealthStatus, WebhookDeliveries, type WebhookDelivery, type WebhookDeliveryReplay, type WebhookDeliveryStatus, type WebhookSubscription, type WebhookSubscriptionState, Webhooks, type WhatsAppBusinessProfile, type WhatsAppBusinessVertical, type WhatsAppQrCode, isBusinessPaymentRequired, isConsentOptedOut, isConsentRevoked, isFreeCap, isFreeNumberCap, isNotConnected, isPlanError };
+export { AI_CONFIGURABLE_PURPOSES, AI_CREDENTIAL_PROVIDERS, AI_OPERATIONS, AI_PURPOSES, AI_VOICE_MODELS, type AccountExport, type AddRecipientsError, type AddRecipientsResult, AgendaConfiguration, AgendaExceptions, type AgendaRecord, Ai, type AiAgent, type AiAgentChannelServing, type AiAgentChannelSync, type AiAgentConfig, type AiAgentConfigRead, type AiAgentCoverage, type AiAgentDiagnostic, type AiAgentFile, type AiAgentFileDetail, type AiAgentFileLookupQuery, type AiAgentFilePatch, type AiAgentInput, type AiAgentSkippedChannel, type AiAgentVersion, AiAgentsResource, type AiAlert, type AiAlertBulkFilters, type AiAlertListItem, AiAlertsResource, type AiArtifactUploadInput, type AiAudioPricing, type AiBinding, type AiBindingTarget, type AiBindingTargetRead, type AiBudget, type AiBudgetInput, type AiCapabilitySignal, type AiCapabilityUsage, type AiCapabilityUsageList, type AiCase, type AiCaseChat, type AiCaseEvent, type AiCaseKind, type AiCaseReply, type AiCaseReplyInput, type AiCaseSource, AiCasesResource, type AiCatalogItems, type AiCatalogModel, type AiCatalogProduct, type AiCatalogSyncInput, type AiCatalogSyncResult, type AiChannelGate, type AiCommercialDecision, type AiCommercialEffect, type AiCommercialJob, type AiCommercialProposal, AiCommercialProposalsResource, type AiCommercialRequest, type AiCommercialSettings, type AiConfigurablePurpose, type AiContactAuthorization, type AiConversationCheckpoint, type AiCredential, AiCredentialsResource, type AiCreditDirection, type AiCreditEntries, type AiCreditEntriesInput, type AiCreditEntry, type AiCreditOverview, type AiCreditPack, type AiCreditReplies, AiCreditResource, type AiCreditTopup, type AiCreditTopupDetail, type AiCreditTopupInput, type AiCreditTopupPix, type AiDiagnosticCheck, type AiDiagnosticStatus, type AiDraftResult, type AiEligibilityOverview, AiEligibilityResource, type AiEligibilitySettings, type AiEnabledProvider, type AiEnrollment, type AiEvolution, AiEvolutionResource, type AiEvolutionSource, type AiExecution, type AiExecutionCitations, type AiExecutionSecurity, AiExecutionsResource, type AiField, AiFilesResource, type AiFlow, type AiFlowGraph, type AiFlowInput, type AiFlowSettings, type AiFlowVersion, type AiFollowupEffect, type AiFollowupEvent, AiFollowupFlowsResource, type AiFollowupPromise, type AiFollowupPromiseDetail, type AiFollowupPromiseStatus, type AiFollowupQueueFilters, type AiFollowupQueuePage, type AiFollowupQueueRow, AiFollowupsResource, type AiGateMode, type AiInference, type AiInferenceOrigin, type AiInferenceOutcome, type AiInferenceSummary, AiInferencesResource, type AiInput, type AiKnowledgeChunk, type AiKnowledgeCitation, type AiKnowledgeConversation, type AiKnowledgeHit, type AiKnowledgeImport, type AiKnowledgePreview, AiKnowledgeResource, type AiKnowledgeSearchDiagnostics, type AiKnowledgeSource, type AiLockableToolId, type AiMemory, type AiMemoryEntry, type AiMemoryEntryEvent, AiMemoryResource, type AiMethodName, type AiModelCatalogSnapshot, type AiModelCatalogSync, type AiNoticeCheck, type AiNoticeEffect, type AiNoticeField, type AiNoticeJob, type AiNoticeSettings, AiNoticesResource, type AiOperation, type AiOperatorMetrics, AiOperatorResource, type AiOutput, type AiPage, type AiPlatformSkill, type AiPlatformSkillComposition, type AiPreparedUpload, type AiProposal, AiProposalsResource, type AiProvider, type AiProviderInfo, type AiProviderModel, AiProvidersResource, type AiPurpose, type AiRate, type AiRateInput, type AiRecord, type AiResourceName, type AiRevision, type AiRouter, type AiRouterConfig, type AiRouterTest, AiRoutersResource, type AiScope, type AiSkill, type AiSkillInput, type AiSkillNearMiss, type AiSkillVersion, AiSkillsResource, type AiSourceKind, type AiStyleAdjustment, type AiStyleAdjustmentId, AiStyleAdjustmentsResource, type AiToolId, type AiTurnPromise, type AiUploadReceiptCallback, AiUploadsResource, AiUsageResource, type AiUsageSummary, type AiUsageTokens, type AiVoice, type AiVoiceModel, AiVoiceResource, type AiVoiceSettings, type AiWindow, type ApiLog, ApiLogs, type Appointment, type AppointmentAvailability, type AppointmentExceptionInput, type AppointmentFields, type AppointmentHistory, type AppointmentQuery, type AppointmentScheduleInput, type AppointmentServiceInput, type AppointmentStatus, Appointments, type Assignment, type AvailabilityQuery, type Billing, type BillingGuarantee, type BillingPlan, BillingResource, BillingSlots, type BlockUserParams, type BlockUserResult, type BlockedUser, BotoZap, BotoZapError, type BotoZapErrorCode, type BotoZapEvent, type BotoZapOptions, type Broadcast, type BroadcastRecipient, type BroadcastRecipientInput, Broadcasts, type BusinessSlot, Calendar, type CalendarConnection, type CalendarJob, type CalendarSelection, type ChannelAccount, type ChannelAccountRef, ChannelAccounts, type CommentAiDeliveryStatus, type CommentRule, type CommentRuleCounters, type CommentRuleMetrics, type CommentRuleMetricsParams, type CommentRuleStatus, type ConnectEmailDomainParams, type ConnectionBilling, type ConnectionBillingOutcome, type ConnectionBillingRefusal, type ConnectionHealthAction, type ConnectionHealthBilling, type ConnectionHealthCheck, type ConnectionHealthCheckCode, type ConnectionHealthCheckStatus, type ConnectionHealthDiagnosis, type ConnectionHealthLocation, type ConnectionHealthPath, type ConnectionHealthPoint, type ConnectionHealthSituation, type Consent, type ConsentChannel, type ConsentOrigin, type ConsentPurpose, type ConsentRequestResult, type ConsentState, type Contact, type ContactConsents, type ContactField, ContactFields, type ContactStage, ContactStages, type ContactWarning, Contacts, type Conversation, type ConversationEntryPoint, type ConversationNote, type ConversationReadResult, type ConversationReferral, type ConversationReminder, type ConversationTypingResult, type ConversationalAutomation, type ConversationalCommand, Conversations, type CreateAppointment, type CreateAssignmentParams, type CreateBroadcastParams, type CreateBusinessSlotOptions, type CreateCommentRuleParams, type CreateContactParams, type CreateCustomerParams, type CreateDemand, type CreateEmailContactParams, type CreateExportParams, type CreateMessageRuleParams, type CreateOpportunity, type CreateQrCodeParams, type CreateSetupLinkParams, type CreateTemplateParams, type CreateWebhookParams, type CrmActivity, type CrmConversation, type CrmFields, type CrmImport, type CrmImportResult, type CrmImportRow, type CrmMetadata, type CrmQuery, type CrmRecord, CrmResource, type CursorList, type CursorPaging, type CursorParams, type Customer, type CustomerBusinessSlot, Customers, type DeleteCommentRuleResult, type DeleteMessageRuleResult, type DeletedTemplate, type Demand, type DemandFields, type EmailDomain, type EmailDomainDnsRecord, type EnableJourneyModelParams, type EventList, type EventPaging, Events, type ExportDownload, type ExportFormat, type ExportScope, type ExportStatus, Exports, type FixedRuleMessage, type HistoryImport, type HistoryImportStatus, type HistoryImportWindowDays, Inbox, type InboxMutation, type InboxMutationResult, type InboxState, type InboxTools, type InitialConsent, type InstagramCommentAi, type InstagramCommentAiAutomation, type InstagramCommentAiRepliedEvent, type InstagramCommentAiRun, type InstagramConnection, type InstagramGenericElement, type InstagramIceBreaker, type InstagramInteractiveButton, type InstagramInteractiveButtonPayload, type InstagramInteractiveGenericPayload, type InstagramInteractivePayload, type InstagramPersistentMenuItem, type InstagramTokenStatus, type InteractiveButtonPayload, type InteractiveCtaUrlPayload, type InteractiveHeader, type InteractiveListPayload, type InteractivePayload, type Journey, type JourneyCatalogItem, type JourneyCatalogSegment, type JourneyCatalogTrigger, type JourneyConfig, type JourneyEnrollment, type JourneyModelEnableResult, type JourneyQuery, type JourneyRun, type JourneyStep, Journeys, type ListApiLogsParams, type ListBroadcastsParams, type ListChannelAccountsParams, type ListContactsParams, type ListConversationsParams, type ListEventsParams, type ListMessagesParams, type ListMetaHourlyParams, type ListPhoneNumbersParams, type ListRecipientsParams, type ListTeamEventsParams, type ListTemplatesParams, type ListWebhookDeliveriesParams, type Me, MeResource, Media, type MediaAsset, type MediaUploadResult, type Message, type MessageChannel, type MessageContent, type MessageEdit, type MessageReplyTo, type MessageRule, type MessageRuleAction, type MessageRuleQrParams, type MessageRuleTrigger, type MessageSort, type MessageSource, type MessageStatus, type MessageVersion, Messages, type MessengerProfile, type MessengerProfileConfig, type MetaCostCategory, type MetaCostDay, type MetaCostEstimate, type MetaCostGroup, type MetaCostReport, type MetaCostSource, type MetaCostSync, type MetaCostUnavailableReason, type MetaCostsParams, type MetaWebhookHour, type OffsetList, type OffsetMeta, type OffsetParams, type Opportunity, type OpportunityFields, PLAN_ERROR_CODES, type PendingSend, type PendingSendMarkResult, type PhoneNumber, PhoneNumberBlockedUsers, type PhoneNumberHealth, PhoneNumberQrCodes, type PhoneNumberSyncFailure, type PhoneNumberSyncResult, PhoneNumbers, type QrImageFormat, type QuickReply, Radar, type RadarEntry, type RadarPage, type RadarQuery, type RecordConsentParams, type ReplyConversationParams, type ReplyToParam, type RequestConsentParams, type RequestOptions, SavedReplies, type SavedReply, type SavedReplyInput, type SavedReplyQuery, type ScheduleBroadcastParams, type SendAudioParams, type SendDocumentParams, type SendFailureDetails, type SendImageParams, type SendInteractiveParams, type SendLocationParams, type SendMediaParams, type SendOptions, type SendReactionParams, type SendReactionResult, type SendResult, type SendTemplateParams, type SendTextParams, type SendVideoParams, type SetHistoryImportParams, type SetupLink, type SetupLinkTheme, type SetupLinkThemeConfig, type StageColor, type StageRule, type StageRuleInput, type SyncPhoneNumbersParams, type SyncTemplatesParams, type TeamEvent, type TeamEventActor, type TeamEventTarget, TeamEvents, type Template, type TemplatePayload, type TemplateSyncResult, Templates, type UnblockUserResult, type UpdateAppointment, type UpdateBroadcastParams, type UpdateCommentAiParams, type UpdateCommentRuleParams, type UpdateContactParams, type UpdateConversationalAutomationParams, type UpdateCustomerParams, type UpdateMessageRuleParams, type UpdateMessengerProfileParams, type UpdatePhoneNumberParams, type UpdateSetupLinkParams, type UpdateTemplateParams, type UpdateWebhookParams, type UpdateWhatsAppProfileParams, type UploadMediaParams, type UploadProfilePhotoParams, Usage, type User, Users, WEBHOOK_CATEGORIES, type Webhook, type WebhookAuthorizationHeaders, type WebhookCategory, type WebhookChannelHealth, type WebhookChannelHealthStatus, WebhookDeliveries, type WebhookDelivery, type WebhookDeliveryReplay, type WebhookDeliveryStatus, type WebhookSubscription, type WebhookSubscriptionState, Webhooks, type WhatsAppBusinessProfile, type WhatsAppBusinessVertical, type WhatsAppQrCode, isBusinessPaymentRequired, isConsentOptedOut, isConsentRevoked, isFreeCap, isFreeNumberCap, isNotConnected, isPlanError };

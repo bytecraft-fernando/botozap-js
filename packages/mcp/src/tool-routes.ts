@@ -28,6 +28,10 @@ routes(["delete_customer"], "DELETE /v1/customers/:id");
 routes(["list_setup_links"], "GET /v1/customers/:id/setup_links");
 routes(["create_setup_link"], "POST /v1/customers/:id/setup_links");
 routes(["update_setup_link"], "PATCH /v1/customers/:id/setup_links/:linkId");
+routes(["get_email_domain"], "GET /v1/customers/:id/email_domain");
+routes(["connect_email_domain"], "POST /v1/customers/:id/email_domain");
+routes(["check_email_domain"], "POST /v1/customers/:id/email_domain/check");
+routes(["disconnect_email_domain"], "DELETE /v1/customers/:id/email_domain");
 routes(["list_phone_numbers"], "GET /v1/phone_numbers");
 routes(["get_phone_number"], "GET /v1/phone_numbers/:id");
 routes(["update_phone_number"], "PATCH /v1/phone_numbers/:id");
@@ -100,6 +104,7 @@ for (const [plural, singular] of [["opportunities", "opportunity"], ["demands", 
   routes([`list_${plural}`], `GET /v1/${plural}`);
   routes([`get_${singular}`], `GET /v1/${plural}/:id`);
   routes([`create_${singular}`], `POST /v1/${plural}`);
+  routes([`import_${plural}`], `POST /v1/${plural}/import`);
   routes([`update_${singular}`], `PATCH /v1/${plural}/:id`);
   routes([`list_${singular}_activities`], `GET /v1/${plural}/:id/activities`);
   routes([`list_${singular}_conversations`], `GET /v1/${plural}/:id/conversations`);

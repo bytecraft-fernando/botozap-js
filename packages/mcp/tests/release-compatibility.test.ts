@@ -48,7 +48,13 @@ const PUBLICADA = {
  * velha. Quando a base sobe de versão, sai daqui o que a versão nova já publicou.
  * Na base 0.30.0, a lista recomeçou vazia: as da fase 2 da botozap#423 saíram nela.
  */
-const MUDANCAS_DE_PROPOSITO: Array<{ quebra: string; motivo: string; onde: string }> = [];
+const MOTIVO_REGRA_SO_PUBLICA = "Regra de comentário só com resposta pública (botozap #2567): a API devolve dm_text null para ela desde 21/12/2026; sem o null, list/get da regra quebravam na validação da saída.";
+const MUDANCAS_DE_PROPOSITO: Array<{ quebra: string; motivo: string; onde: string }> = [
+  { quebra: "create_comment_rule saída: $.data.dm_text: tipo novo: null", motivo: MOTIVO_REGRA_SO_PUBLICA, onde: "botozap #2567" },
+  { quebra: "get_comment_rule saída: $.data.dm_text: tipo novo: null", motivo: MOTIVO_REGRA_SO_PUBLICA, onde: "botozap #2567" },
+  { quebra: "list_comment_rules saída: $.data[].dm_text: tipo novo: null", motivo: MOTIVO_REGRA_SO_PUBLICA, onde: "botozap #2567" },
+  { quebra: "update_comment_rule saída: $.data.dm_text: tipo novo: null", motivo: MOTIVO_REGRA_SO_PUBLICA, onde: "botozap #2567" },
+];
 
 const base = JSON.parse(readFileSync(new URL("./fixtures/mcp-publicado.json", import.meta.url), "utf8")) as Base;
 const mcp = { buildServer, Client, InMemoryTransport };
