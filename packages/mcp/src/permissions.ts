@@ -127,6 +127,15 @@ write(["update_customer", "update_setup_link"], "customers:write", false,
 write(["delete_customer"], "customers:write", false,
   { destructiveHint: true, idempotentHint: true, openWorldHint: false });
 read(["get_channel_account"], "numbers:read", false);
+read(["get_email_domain"], "numbers:read", false);
+// Conectar de novo troca o remetente e o e-mail que recebe as respostas; pelo OAuth, só no painel.
+write(["connect_email_domain"], "numbers:write", false,
+  { destructiveHint: true, idempotentHint: true, openWorldHint: false });
+// Lê o DNS do domínio do cliente, fora do BotoZap, e ativa o domínio quando acha os registros.
+write(["check_email_domain"], "numbers:write", false,
+  { destructiveHint: false, idempotentHint: true, openWorldHint: true });
+write(["disconnect_email_domain"], "numbers:write", false,
+  { destructiveHint: true, idempotentHint: true, openWorldHint: false });
 read(["get_instagram_comment_ai", "list_instagram_comment_ai_runs"], "agents:read", false);
 write(["update_instagram_comment_ai"], "agents:write", false,
   { destructiveHint: true, idempotentHint: true, openWorldHint: true });

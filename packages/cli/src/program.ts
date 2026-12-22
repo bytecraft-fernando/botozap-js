@@ -13,6 +13,7 @@ import { registerContacts } from "./commands/contacts.js";
 import { registerMedia } from "./commands/media.js";
 import { registerCustomers } from "./commands/customers.js";
 import { registerSetupLinks } from "./commands/setup-links.js";
+import { registerEmailDomain } from "./commands/email-domain.js";
 import { registerNumbers } from "./commands/numbers.js";
 import { registerChannelAccounts } from "./commands/channel-accounts.js";
 import { registerTemplates } from "./commands/templates.js";
@@ -76,6 +77,7 @@ export function createProgram(): Command {
   registerMedia(program);
   registerCustomers(program);
   registerSetupLinks(program);
+  registerEmailDomain(program);
   registerNumbers(program);
   registerChannelAccounts(program);
   registerTemplates(program);

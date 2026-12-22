@@ -46,6 +46,7 @@ export type {
   CreateSetupLinkParams,
   UpdateSetupLinkParams,
   SetupLinkThemeConfig,
+  ConnectEmailDomainParams,
 } from "./resources/customers.js";
 export type {
   Template,
@@ -222,6 +223,8 @@ export type {
   MediaAsset,
   SetupLink,
   SetupLinkTheme,
+  EmailDomain,
+  EmailDomainDnsRecord,
   BotoZapEvent,
   InstagramCommentAiAutomation,
   InstagramCommentAiRepliedEvent,

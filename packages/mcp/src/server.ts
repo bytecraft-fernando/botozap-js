@@ -23,6 +23,7 @@ import { registerConversationTools } from "./tools/conversations.js";
 import { registerContactTools } from "./tools/contacts.js";
 import { registerMediaTools } from "./tools/media.js";
 import { registerCustomerTools } from "./tools/customers.js";
+import { registerEmailDomainTools } from "./tools/email-domain.js";
 import { registerNumberSettingsTools, registerPhoneNumberTools } from "./tools/phone-numbers.js";
 import { registerChannelAccountTools, registerGetChannelAccount } from "./tools/channel-accounts.js";
 import { registerTemplateTools } from "./tools/templates.js";
@@ -195,6 +196,7 @@ export async function buildServer(
   registerContactTools(register);
   registerMediaTools(register);
   registerCustomerTools(register);
+  registerEmailDomainTools(register);
   registerPhoneNumberTools(register);
   registerNumberSettingsTools(register);
   registerChannelAccountTools(register);
