@@ -120,6 +120,11 @@ const agentConfig = z
       .optional(),
     time_zone: text.optional(),
     business_hours: window.nullable().optional(),
+    extra_business_hours: z
+      .array(window)
+      .max(20)
+      .optional()
+      .describe("Outros horários de atendimento, além de business_hours (obrigatório quando há outros): o agente atende quando qualquer um está aberto, como manhã e tarde ou outro horário no fim de semana. Fora de todos, vale outside_hours."),
     outside_hours: z.enum(["respond", "wait", "handoff"]).optional(),
     max_steps: z.number().int().min(1).max(25).optional(),
     token_budget: z.number().int().min(1000).max(500000).optional(),
