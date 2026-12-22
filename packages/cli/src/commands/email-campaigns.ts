@@ -23,6 +23,7 @@ function printCampaign(c: EmailCampaign): void {
     unsubscribed: c.results.unsubscribed,
     clicked: c.results.clicked,
     sent_today: `${c.sending.sent_today} de ${c.sending.daily_limit}`,
+    emails_available: c.quota?.available,
   });
   if (c.sending.held_reason) printLine("O envio de e-mail deste cliente está parado. Fale com o suporte.");
 }

@@ -15,6 +15,7 @@ import { registerCustomers } from "./commands/customers.js";
 import { registerSetupLinks } from "./commands/setup-links.js";
 import { registerEmailDomain } from "./commands/email-domain.js";
 import { registerEmailCampaigns } from "./commands/email-campaigns.js";
+import { registerEmailPacks } from "./commands/email-packs.js";
 import { registerNumbers } from "./commands/numbers.js";
 import { registerChannelAccounts } from "./commands/channel-accounts.js";
 import { registerTemplates } from "./commands/templates.js";
@@ -80,6 +81,7 @@ export function createProgram(): Command {
   registerSetupLinks(program);
   registerEmailDomain(program);
   registerEmailCampaigns(program);
+  registerEmailPacks(program);
   registerNumbers(program);
   registerChannelAccounts(program);
   registerTemplates(program);

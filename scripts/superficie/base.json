@@ -46,6 +46,7 @@
         "CrmResource",
         "Customers",
         "EmailCampaigns",
+        "EmailPacks",
         "Events",
         "Exports",
         "Inbox",
@@ -318,6 +319,7 @@
         "CreateDemand",
         "CreateEmailCampaignParams",
         "CreateEmailContactParams",
+        "CreateEmailPackParams",
         "CreateExportParams",
         "CreateMessageRuleParams",
         "CreateOpportunity",
@@ -353,6 +355,8 @@
         "EmailCampaignSummary",
         "EmailDomain",
         "EmailDomainDnsRecord",
+        "EmailPack",
+        "EmailPackPix",
         "EnableJourneyModelParams",
         "EventList",
         "EventPaging",
@@ -591,6 +595,13 @@
         "sendTest",
         "unschedule",
         "update"
+      ],
+      "client.emailPacks": [
+        "check",
+        "create",
+        "get",
+        "getPix",
+        "list"
       ],
       "client.contacts": [
         "create",
@@ -3946,6 +3957,48 @@
           }
         }
       },
+      "botozap email-packs check": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap email-packs create": {
+        "argumentos": [],
+        "opcoes": {
+          "--cpf-cnpj": {
+            "valor": "obrigatório"
+          },
+          "--customer": {
+            "valor": "obrigatório",
+            "exigida": true
+          },
+          "--email": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap email-packs get": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap email-packs list": {
+        "argumentos": [],
+        "opcoes": {
+          "--customer": {
+            "valor": "obrigatório",
+            "exigida": true
+          }
+        }
+      },
+      "botozap email-packs pix": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {}
+      },
       "botozap exports create": {
         "argumentos": [],
         "opcoes": {
@@ -5271,6 +5324,7 @@
       "block_contact",
       "cancel_business_slot",
       "check_email_domain",
+      "check_email_pack",
       "clear_conversational_automation",
       "configure_radar_stage_rule",
       "connect_email_domain",
@@ -5292,6 +5346,7 @@
       "create_customer",
       "create_demand",
       "create_email_campaign",
+      "create_email_pack",
       "create_export",
       "create_journey",
       "create_message_rule",
@@ -5336,6 +5391,8 @@
       "get_demand",
       "get_email_campaign",
       "get_email_domain",
+      "get_email_pack",
+      "get_email_pack_pix",
       "get_export",
       "get_inbox_tools",
       "get_instagram_comment_ai",
@@ -5385,6 +5442,7 @@
       "list_demands",
       "list_email_campaign_recipients",
       "list_email_campaigns",
+      "list_email_packs",
       "list_exports",
       "list_instagram_comment_ai_runs",
       "list_journey_models",

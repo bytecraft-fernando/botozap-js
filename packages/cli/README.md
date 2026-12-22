@@ -145,6 +145,7 @@ botozap customers      list | get | create | update | delete
 botozap setup-links    list | create | update      (--customer <id>)
 botozap email-domain   get | connect | check | disconnect   (--customer <id>; domínio de e-mail, prévia)
 botozap email-campaigns list | get | create | update | delete | duplicate | test | schedule | unschedule | pause | resume | cancel | recipients   (campanhas de e-mail, prévia)
+botozap email-packs    list | create (--customer <id>) | get | pix | check   (pacotes de 10 mil e-mails por Pix, prévia)
 botozap numbers        list | get | update | health | sync | resubscribe-webhooks
 botozap numbers profile get | update | photo        (perfil do WhatsApp)
 botozap numbers prompts get | update | clear        (perguntas prontas e comandos)
@@ -455,6 +456,11 @@ botozap email-campaigns create --customer <customerId> --name "Natal" --input-fi
 botozap email-campaigns test <id> --to voce@loja.com.br
 botozap email-campaigns schedule <id> --at 2026-12-24T09:00:00-03:00
 botozap email-campaigns recipients <id> --filter bounced
+
+# Cada cliente tem 5 mil e-mails por mês; acima disso, um pacote de 10 mil por Pix.
+# Pede chave com billing:write. Na primeira cobrança da conta, mande quem paga.
+botozap email-packs create --customer <customerId> --cpf-cnpj 52998224725 --email voce@loja.com.br
+botozap email-packs check <id>
 
 # Números, rótulo local e saúde. A coluna SUSPENSO marca o número acima do teto
 # do Free (1 número), ou de um Cliente suspenso: recebe, mas não envia

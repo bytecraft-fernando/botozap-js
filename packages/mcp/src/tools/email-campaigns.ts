@@ -54,7 +54,7 @@ function registerReading(register: Register): void {
 
   register(
     "get_email_campaign",
-    "Lê uma campanha de e-mail: conteúdo, revision, audience_count (quem recebe hoje; null depois que o envio começa), results, links com os cliques e sending (o ritmo do cliente: daily_limit, sent_today, slow e held_reason). Pausada, pause_reason diz por quê e stopped diz se ela não continua mais. Não medimos aberturas. Retorna { data }.",
+    "Lê uma campanha de e-mail: conteúdo, revision, audience_count (quem recebe hoje; null depois que o envio começa), results, links com os cliques e sending (o ritmo do cliente: daily_limit, sent_today, slow e held_reason) e quota (os e-mails do mês; available é o que ainda dá para enviar). Pausada, pause_reason diz por quê e stopped diz se ela não continua mais. Não medimos aberturas. Retorna { data }.",
     { id },
     emailCampaignResultSchema,
     async (client, args) => ({ data: await client.emailCampaigns.get(String(args.id)) }),
@@ -122,7 +122,7 @@ function registerSending(register: Register): void {
 
   register(
     "schedule_email_campaign",
-    "Envia a campanha de e-mail a pessoas de verdade: agenda para scheduled_at ou começa já com when = now. Confirme o conteúdo, o público (audience_count) e a hora com quem pediu antes de chamar. Sai em ondas: 100 pessoas primeiro (50, com sending.slow), o resto depois da conferência de voltas e reclamações. Recusas: 422 campaign_incomplete (com o que falta), empty_audience, invalid_scheduled_at e not_future; 409 email_domain_not_active e campaign_changed; 403 email_sending_held, plan_restricted e email_not_enabled. Retorna { data }.",
+    "Envia a campanha de e-mail a pessoas de verdade: agenda para scheduled_at ou começa já com when = now. Confirme o conteúdo, o público (audience_count) e a hora com quem pediu antes de chamar. Sai em ondas: 100 pessoas primeiro (50, com sending.slow), o resto depois da conferência de voltas e reclamações. Recusas: 422 campaign_incomplete (com o que falta), empty_audience, invalid_scheduled_at e not_future; 409 email_domain_not_active, campaign_changed e email_quota_exceeded (o público não cabe no saldo do cliente: menos gente, outro mês ou create_email_pack); 403 email_sending_held, plan_restricted e email_not_enabled. Retorna { data }.",
     {
       id,
       when: z.enum(["now", "scheduled"]).describe("now começa já; scheduled pede scheduled_at."),
@@ -140,7 +140,7 @@ function registerSending(register: Register): void {
 
   register(
     "control_email_campaign",
-    "Controla uma campanha de e-mail: unschedule (desfaz o agendamento e volta a ser rascunho), pause, resume (volta a enviar) ou cancel (encerra: quem ainda não recebeu não recebe mais, sem volta). Fora de hora, 409 wrong_campaign_status; a que parou por reclamações, ou pela segunda vez por voltas, não continua, 403 campaign_stopped. Retorna { data }.",
+    "Controla uma campanha de e-mail: unschedule (desfaz o agendamento e volta a ser rascunho), pause, resume (volta a enviar) ou cancel (encerra: quem ainda não recebeu não recebe mais, sem volta). Fora de hora, 409 wrong_campaign_status; a que parou por reclamações, ou pela segunda vez por voltas, não continua, 403 campaign_stopped; sem saldo de e-mails, resume responde 409 email_quota_exceeded. Retorna { data }.",
     { id, action: z.enum(["unschedule", "pause", "resume", "cancel"]) },
     emailCampaignResultSchema,
     async (client, args) => ({ data: await client.emailCampaigns[args.action as "unschedule" | "pause" | "resume" | "cancel"](String(args.id)) }),

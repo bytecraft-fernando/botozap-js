@@ -64,6 +64,9 @@ export function imageToolResult(data: Record<string, unknown>, image: ArrayBuffe
   return { ...structuredToolResult(data, data), content: [{ type: "image", mimeType: "image/png", data: base64 }] };
 }
 
+/** As escritas da recarga da IA e do pacote de e-mails: geram ou conferem cobrança. */
+const PIX_WRITES = new Set(["ai_credit_create_topup", "ai_credit_check_topup", "create_email_pack", "check_email_pack"]);
+
 /** Resultado compatível de uma operação que concluiu sem corpo HTTP. */
 export function emptyOperationResult(): StructuredToolResult {
   return structuredToolResult(null, { success: true });
@@ -213,10 +216,9 @@ export function createRegister(
     const registeredOutput = outputFor(name, fullOutputSchema, currentIdentity);
     const handler = maybeHandler ?? (outputOrHandler as ToolHandler<Record<string, unknown>>);
     // Com o mapa de campos, o SDK descarta chaves desconhecidas antes do handler.
-    // Nas escritas da recarga isso poderia cobrar a Conta da chave apesar de um account_id extra.
+    // Nas escritas que cobram isso poderia cobrar a Conta da chave apesar de um account_id extra.
     const shape = inputFor(name, inputSchema, currentIdentity);
-    const creditWrite = name === "ai_credit_create_topup" || name === "ai_credit_check_topup";
-    const registeredInput = creditWrite ? z.object(shape).strict() : shape;
+    const registeredInput = PIX_WRITES.has(name) ? z.object(shape).strict() : shape;
     const tool = server.registerTool<AnyZodObject, typeof registeredInput>(
       name,
       {
@@ -278,7 +280,7 @@ export function createRegister(
           // segue o perfil da requisição: assistant em qualquer um omite meta_code.
           const result = errorResult(
             err, requestAuthContext.getStore()?.credential ?? apiKey, assistant(authority) || assistant(currentIdentity),
-            name === "ai_credit_create_topup" ? [input.email, input.cpf_cnpj] : [],
+            PIX_WRITES.has(name) ? [input.email, input.cpf_cnpj] : [],
           );
           return {
             content: [{ type: "text", text: result.text }],

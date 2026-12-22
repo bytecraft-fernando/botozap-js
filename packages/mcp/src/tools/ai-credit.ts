@@ -22,9 +22,14 @@ const withImage = topup.extend({
   pix: z.object({ payload: z.string(), encoded_image: z.string() }).nullable(),
 });
 
-/** O fallback textual e a saída estruturada recebem só o copia e cola. */
 export function topupPixResult(value: unknown): ReturnType<typeof imageToolResult> | z.infer<typeof topupPixOutput> {
-  const { pix, ...rest } = withImage.parse(value);
+  return pixResult(withImage.parse(value));
+}
+
+/** O copia e cola no texto e no estruturado; o QR, só no bloco de imagem. */
+export function pixResult<T extends { pix: { payload: string; encoded_image: string } | null }>(
+  { pix, ...rest }: T,
+): ReturnType<typeof imageToolResult> | { data: Omit<T, "pix"> & { pix: null } } {
   if (!pix) return { data: { ...rest, pix: null } };
   return imageToolResult({ data: { ...rest, pix: { payload: pix.payload } } }, pix.encoded_image);
 }

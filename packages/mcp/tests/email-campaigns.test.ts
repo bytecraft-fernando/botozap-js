@@ -11,6 +11,7 @@ const CAMPAIGN = {
   created_at: "2026-12-22T12:00:00+00:00", updated_at: "2026-12-22T12:00:00+00:00", blocks: [{ type: "text", text: "Chegou!" }], audience_count: 12, links: [],
   results: { sent: 0, delivered: 0, bounced: 0, bounced_permanent: 0, complained: 0, unsubscribed: 0, clicked: 0, total: 0, pending: 0, failed: 0, skipped: 0, unknown: 0 },
   sending: { daily_limit: 1000, sent_today: 0, slow: false, held_reason: null },
+  quota: { monthly_limit: 5000, sent_this_month: 0, included_left: 5000, pack_balance: 0, available: 5000 },
 };
 const id = CAMPAIGN.id;
 const PATH = `/v1/email_campaigns/${id}`;
@@ -63,7 +64,7 @@ describe("campanhas de e-mail pelo MCP", () => {
       id, contact_id: null, email: "ana@exemplo.com.br", name: null, status: "sent", detail: null, sent_at: null, delivered_at: null, clicked_at: null,
       bounced_at: null, bounce_type: null, complained_at: null, unsubscribed_at: null, unsubscribe_reason: null,
     };
-    const { blocks: _blocks, audience_count: _pessoas, links: _links, sending: _ritmo, ...resumo } = CAMPAIGN;
+    const { blocks: _blocks, audience_count: _pessoas, links: _links, sending: _ritmo, quota: _cota, ...resumo } = CAMPAIGN;
     const { sent, delivered, bounced, complained, unsubscribed, clicked } = CAMPAIGN.results;
     const naLista = { ...resumo, results: { sent, delivered, bounced, complained, unsubscribed, clicked } };
     const { client } = await connectWithFakeApi((method, path) => {

@@ -809,7 +809,7 @@ export interface EmailCampaignSummary {
   finished_at: string | null;
   paused_at: string | null;
   /** Por que pausou: `manual`, `bounce` (voltas), `complaint` (reclamações), `domain`, `tenant` (o provedor parou o domínio), `plan` ou `content`. */
-  pause_reason: "manual" | "bounce" | "complaint" | "domain" | "tenant" | "plan" | "content" | (string & {}) | null;
+  pause_reason: "manual" | "bounce" | "complaint" | "domain" | "tenant" | "plan" | "content" | "quota" | (string & {}) | null;
   /** Parou de vez: não continua mais. */
   stopped: boolean;
   /** Quando sai a próxima onda. */
@@ -843,6 +843,33 @@ export interface EmailCampaign extends Omit<EmailCampaignSummary, "results"> {
     /** O BotoZap parou o envio do Cliente (`bounce`, `complaint` ou `support`); só o suporte libera. */
     held_reason: string | null;
   };
+  /** Os e-mails do Cliente no mês do calendário de São Paulo, somando todas as campanhas dele. */
+  quota: {
+    monthly_limit: number;
+    sent_this_month: number;
+    included_left: number;
+    /** O que resta dos pacotes comprados (`emailPacks`); usado depois dos incluídos, não vence. */
+    pack_balance: number;
+    /** O que ainda dá para enviar. Acima disso, agendar e continuar respondem 409 `email_quota_exceeded`. */
+    available: number;
+  };
+}
+
+/** A compra de um pacote de e-mails. */
+export interface EmailPack {
+  id: string;
+  /** `null` quando o Cliente foi excluído depois. */
+  customer_id: string | null;
+  emails: number;
+  amount_cents: number;
+  status: "open" | "paid" | "expired" | "refunded" | "failed" | (string & {});
+  /** O Pix vale 24 horas. */
+  expires_at: string;
+}
+
+export interface EmailPackPix extends EmailPack {
+  /** `payload` é o copia e cola; `encoded_image`, o QR em PNG base64. */
+  pix: { payload: string; encoded_image: string } | null;
 }
 
 /** Uma pessoa da campanha e o que aconteceu com o e-mail dela. */
