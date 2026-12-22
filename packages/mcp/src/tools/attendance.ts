@@ -167,8 +167,9 @@ const journey = {
   status: z.enum(["active", "paused"]).optional(),
   target_kind: z.enum(["contact", "opportunity", "demand"]).optional(),
   trigger_kind: z
-    .enum(["contact_date", "stage_entered", "appointment", "demand_status"])
-    .optional(),
+    .enum(["contact_date", "stage_entered", "appointment", "demand_status", "manual"])
+    .optional()
+    .describe("manual: nenhum evento dispara; o contato entra por enroll_journey, e o alvo é contact."),
   appointment_service_id: nullableUuid.describe("Serviço da Agenda que dispara a régua quando trigger_kind é appointment. Sem ele, ou null, valem todos os serviços: na edição, repita o de get_journey."),
   date_field_key: optionalText(200),
   stage_id: nullableUuid,
@@ -611,7 +612,7 @@ export function registerAttendanceTools(register: Register): void {
       id: uuid,
       contact_id: uuid,
       occurrence_key: z.string().min(1).max(200),
-      due_at: instant.optional(),
+      due_at: instant.optional().describe("Horário do primeiro passo; padrão agora. Na régua manual, a espera do primeiro passo conta a partir dele."),
       opportunity_id: nullableUuid,
       demand_id: nullableUuid,
       appointment_id: nullableUuid,

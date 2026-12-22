@@ -612,6 +612,25 @@ function argumentosDeTipo(simbolo) {
 }
 
 /**
+ * Argumentos da conferência de resposta. O parâmetro que abre os campos de enum
+ * (`V extends string = never`, como no `JourneyConfig`) vai como `string & {}`,
+ * que é como a resposta usa o tipo (COMPATIBILITY.md). Com o padrão `never`, a
+ * conferência tomaria a entrada por resposta e recusaria o valor novo que a
+ * entrada pode ganhar numa minor. O que a resposta devolve com ele continua
+ * conferido no tipo e nos métodos que o usam.
+ */
+function argumentosDeResposta(ts, simbolo, argumentos) {
+  const parametros = simbolo.declarations?.[0]?.typeParameters ?? [];
+  const lista = argumentos ? argumentos.slice(1, -1).split(", ") : [];
+  for (const parametro of parametros.slice(lista.length)) {
+    const abreEnum = parametro.default?.kind === ts.SyntaxKind.NeverKeyword && parametro.constraint?.kind === ts.SyntaxKind.StringKeyword;
+    if (!abreEnum) break;
+    lista.push("string & {}");
+  }
+  return lista.length ? `<${lista.join(", ")}>` : "";
+}
+
+/**
  * Sentido do tipo pelo uso na base. O que nenhum método, função, construtor ou
  * constante alcança segue o nome: `*Params`, `*Input`, `*Options`, `*Query`,
  * `Create*` e `Update*` são entrada; o resto é resposta.
@@ -654,7 +673,8 @@ function asercoes(ts, checker, { simbolos, atuais, marcas, metodos, metodosAtuai
         continue;
       }
       for (const sentido of sentidoDoTipo(marcas, nome)) {
-        if (sentido === RESPOSTA) conferir(`${nome} (resposta: o tipo novo tem de caber no antigo)`, `Larga.${nome}${argumentos}`, novo);
+        const resposta = argumentosDeResposta(ts, simbolo, argumentos);
+        if (sentido === RESPOSTA) conferir(`${nome} (resposta: o tipo novo tem de caber no antigo)`, `Larga.${nome}${resposta}`, `Novo.${nome}${resposta}`);
         else conferir(`${nome} (entrada: o tipo antigo tem de caber no novo)`, novo, antigo);
       }
       continue;
