@@ -1,6 +1,7 @@
 import type { BotoZap } from "../client.js";
 import type {
   Customer,
+  EmailDomain,
   OffsetList,
   OffsetParams,
   SetupLink,
@@ -123,6 +124,21 @@ export interface UpdateSetupLinkParams {
   theme_config?: SetupLinkThemeConfig | null;
 }
 
+/** Corpo de `POST /v1/customers/:id/email_domain`. */
+export interface ConnectEmailDomainParams {
+  /** O domínio do site do Cliente, como `loja.com.br` (sem `www.` nem `https://`). */
+  domain: string;
+  /**
+   * O que vem antes do @ no remetente, como `novidades`: letras, números, ponto,
+   * hífen, sublinhado e `+`, até 64 caracteres. Vai em minúsculas.
+   */
+  from_local_part: string;
+  /** O nome que o contato vê como remetente (até 80 caracteres). */
+  from_name: string;
+  /** O e-mail que recebe as respostas (até 254 caracteres). */
+  reply_to: string;
+}
+
 function enc(id: string): string {
   return encodeURIComponent(id);
 }
@@ -202,6 +218,61 @@ export class Customers {
       `/customers/${enc(customerId)}/setup_links`,
       { body: params },
     );
+  }
+
+  /**
+   * O domínio de e-mail do Cliente, com o remetente e os registros a colocar no
+   * DNS. Sem domínio, lança `BotoZapError` com `code: "email_domain_not_found"`
+   * (404). Escopo `numbers:read`.
+   */
+  getEmailDomain(customerId: string): Promise<EmailDomain> {
+    return this.client.requestItem<EmailDomain>("GET", `/customers/${enc(customerId)}/email_domain`);
+  }
+
+  /**
+   * Conecta o domínio do site do Cliente com o remetente e devolve os
+   * `dns_records` a colocar no DNS. A conferência roda sozinha por 3 dias, ou na
+   * hora por {@link Customers.checkEmailDomain}. O mesmo domínio de novo troca
+   * só o remetente. Recusas (`BotoZapError`, pelo `code`):
+   *
+   * - 422: `free_mailbox_domain` (caixa gratuita, como `gmail.com`),
+   *   `platform_domain`, `invalid_domain` e `invalid_request` (remetente fora do
+   *   formato);
+   * - 409: `domain_taken` (em outra conta), `domain_in_other_customer`,
+   *   `customer_has_domain` (desconecte antes) e `domain_busy` (desconectado há
+   *   pouco);
+   * - 403: `plan_restricted` no Free e `email_not_enabled` na Conta fora da
+   *   prévia (assinar não libera);
+   * - 429: `too_many_connections` (10 por hora), com `Retry-After` em `headers`.
+   *
+   * Pelo acesso OAuth, só pelo painel (`forbidden_oauth_action`): conectar
+   * muda o e-mail que recebe as respostas. Escopo `numbers:write`.
+   */
+  connectEmailDomain(customerId: string, params: ConnectEmailDomainParams): Promise<EmailDomain> {
+    return this.client.requestItem<EmailDomain>("POST", `/customers/${enc(customerId)}/email_domain`, {
+      body: params,
+    });
+  }
+
+  /**
+   * Confere o DNS agora, como o botão do painel, e devolve o domínio depois da
+   * conferência (`status` vira `active` quando os registros estão no lugar). Uma
+   * conferência a cada 10 segundos: antes, 429 `checked_recently`; mais de 10 em
+   * um minuto, 429 `too_many_checks` (os dois com `Retry-After` em `headers`).
+   * DNS mudo: 503 `dns_unanswered`; envio fora do ar: 503 `check_unavailable`;
+   * tente de novo em alguns minutos. Escopo `numbers:write`.
+   */
+  checkEmailDomain(customerId: string): Promise<EmailDomain> {
+    return this.client.requestItem<EmailDomain>("POST", `/customers/${enc(customerId)}/email_domain/check`);
+  }
+
+  /**
+   * Desconecta o domínio de e-mail do Cliente: as campanhas deixam de sair dele.
+   * Responde 204 (sem corpo). Pelo acesso OAuth, só pelo painel. Escopo
+   * `numbers:write`.
+   */
+  disconnectEmailDomain(customerId: string): Promise<void> {
+    return this.client.request<void>("DELETE", `/customers/${enc(customerId)}/email_domain`);
   }
 
   /**

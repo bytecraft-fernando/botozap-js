@@ -25,6 +25,7 @@ import type {
   PhoneNumberSyncResult,
   SendResult,
   SetupLink,
+  EmailDomain,
   Template,
   User,
   Webhook,
@@ -821,6 +822,44 @@ export const setupLinkSchema = z
 export const listSetupLinksResultSchema = offsetListResultSchemaFor(setupLinkSchema);
 
 export const setupLinkResultSchema = itemResultSchemaFor(setupLinkSchema);
+
+export const emailDomainSchema = z
+  .object({
+    id: internalUuidSchema.describe("UUID interno da conexão do domínio."),
+    customer_id: internalUuidSchema,
+    domain: z.string().describe("Domínio do site do Cliente, como loja.com.br."),
+    status: openEnum(["pending", "active", "error"])
+      .describe("pending até o DNS ter os registros; active pronto para enviar; error quando a assinatura sumiu do DNS."),
+    sender: z
+      .object({
+        address: z.string().describe("Endereço completo do remetente (local_part@domain)."),
+        local_part: z.string(),
+        name: z.string().describe("Nome que o contato vê."),
+        reply_to: z.string().describe("E-mail que recebe as respostas."),
+      })
+      .strip(),
+    dns_records: z
+      .array(
+        z
+          .object({
+            key: openEnum(["dkim1", "dkim2", "dkim3", "mx", "spf", "dmarc", "proof"])
+              .describe("dkim1 a dkim3 (assinaturas, depois da primeira conferência), mx e spf (retorno), dmarc e proof (prova de posse)."),
+            type: openEnum(["CNAME", "MX", "TXT"]),
+            name: z.string().describe("Nome completo, com o domínio."),
+            value: z.string(),
+            priority: z.number().nullable().describe("Só no MX; null nos outros."),
+            found: z.boolean().describe("Se a última conferência achou o registro no DNS."),
+          })
+          .strip(),
+      )
+      .describe("Registros a colocar no DNS do domínio."),
+    check_until: z.string().describe("Até quando a conferência automática roda (3 dias depois de conectar)."),
+    last_checked_at: z.string().nullable(),
+    verified_at: z.string().nullable(),
+  })
+  .strip() satisfies z.ZodType<OpenEnums<EmailDomain>>;
+
+export const emailDomainResultSchema = itemResultSchemaFor(emailDomainSchema);
 
 export const mediaUploadSchema = z
   .object({

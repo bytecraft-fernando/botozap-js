@@ -44,9 +44,9 @@ export function printJson(value: unknown): void {
 /**
  * JSON de operação sem corpo de resposta (204): `{ "success": true }`, como no
  * MCP. `field` mantém o campo que o comando já imprimia (`deleted`,
- * `canceled`), que continua valendo.
+ * `canceled`), que continua valendo, ou diz o que aconteceu (`disconnected`).
  */
-export function printSuccess(field?: "deleted" | "canceled"): void {
+export function printSuccess(field?: "deleted" | "canceled" | "disconnected"): void {
   printJson(field ? { success: true, [field]: true } : { success: true });
 }
 

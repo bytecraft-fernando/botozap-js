@@ -113,6 +113,10 @@ try {
     "ai_credit_get_topup",
     "ai_credit_get_topup_pix",
     "ai_credit_list_topups",
+    "check_email_domain",
+    "connect_email_domain",
+    "disconnect_email_domain",
+    "get_email_domain",
     "import_demands",
     "import_opportunities",
   ]);

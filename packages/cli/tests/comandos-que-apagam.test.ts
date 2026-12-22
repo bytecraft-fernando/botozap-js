@@ -50,6 +50,7 @@ const CONFIRMED = [
   "botozap conversations delete",
   "botozap contacts delete",
   "botozap customers delete",
+  "botozap email-domain disconnect",
   "botozap numbers prompts clear",
   "botozap numbers qr delete",
   "botozap channel-accounts connection disconnect",

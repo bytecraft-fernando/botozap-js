@@ -143,6 +143,7 @@ botozap ai             conversation-control e os grupos da IA (lista abaixo)
 botozap media          ingest
 botozap customers      list | get | create | update | delete
 botozap setup-links    list | create | update      (--customer <id>)
+botozap email-domain   get | connect | check | disconnect   (--customer <id>; domínio de e-mail, prévia)
 botozap numbers        list | get | update | health | sync | resubscribe-webhooks
 botozap numbers profile get | update | photo        (perfil do WhatsApp)
 botozap numbers prompts get | update | clear        (perguntas prontas e comandos)
@@ -435,6 +436,15 @@ botozap setup-links create --customer <customerId> --channel instagram \
 botozap setup-links create --customer <customerId> --primary-color '#0A66C2'
 botozap setup-links update <linkId> --customer <customerId> --primary-color '#E91E63'
 botozap setup-links update <linkId> --customer <customerId> --clear-color
+
+# Domínio de e-mail do cliente, de onde saem as campanhas (prévia; planos pagos).
+# connect mostra os registros a colocar no DNS; check confere na hora (uma vez a
+# cada 10 segundos) e diz se o domínio está pronto. O mesmo domínio de novo troca
+# só o remetente.
+botozap email-domain connect --customer <customerId> --domain loja.com.br \
+  --from-local-part novidades --from-name "Loja" --reply-to contato@loja.com.br
+botozap email-domain check --customer <customerId>
+botozap email-domain disconnect --customer <customerId> --yes
 
 # Números, rótulo local e saúde. A coluna SUSPENSO marca o número acima do teto
 # do Free (1 número), ou de um Cliente suspenso: recebe, mas não envia

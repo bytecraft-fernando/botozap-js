@@ -938,6 +938,22 @@ const linkCor = await boto.customers.createSetupLink(customerId, {
   theme_config: { primary_color: "#0A66C2" },
 });
 // linkCor.theme_config → { primary_color: "#0a66c2" } (minúsculas)
+
+// Domínio de e-mail do Cliente, de onde saem as campanhas (prévia; planos
+// pagos). connectEmailDomain devolve os dns_records a colocar no DNS; a
+// conferência roda sozinha por 3 dias, ou na hora com checkEmailDomain (uma vez a
+// cada 10 segundos; antes, 429 checked_recently com Retry-After em
+// error.headers). Fora da prévia, 403 email_not_enabled, que não é recusa de
+// plano.
+const dominio = await boto.customers.connectEmailDomain(customerId, {
+  domain: "loja.com.br",
+  from_local_part: "novidades",
+  from_name: "Loja",
+  reply_to: "contato@loja.com.br",
+});
+// dominio.dns_records → [{ key, type, name, value, priority, found }, ...]
+const conferido = await boto.customers.checkEmailDomain(customerId);
+// conferido.status === "active" quando os registros estão no lugar
 // No update, o objeto substitui o tema inteiro: null, {} ou sem primary_color
 // voltam às cores padrão.
 await boto.customers.updateSetupLink(customerId, linkCor.id, { theme_config: null });

@@ -728,6 +728,54 @@ export interface SetupLinkTheme {
  * (ver `/v1/customers/:id/setup_links`): a `url` embute o token opaco; o token
  * cru nunca é exposto separadamente.
  */
+/** Um registro a colocar no DNS do domínio de e-mail (veja {@link EmailDomain}). */
+export interface EmailDomainDnsRecord {
+  /**
+   * Qual registro é: as 3 assinaturas (`dkim1` a `dkim3`, que só aparecem depois
+   * da primeira conferência), o `mx` e o `spf` do endereço de retorno, o
+   * `dmarc` e a prova de posse (`proof`).
+   */
+  key: "dkim1" | "dkim2" | "dkim3" | "mx" | "spf" | "dmarc" | "proof" | (string & {});
+  type: "CNAME" | "MX" | "TXT" | (string & {});
+  /** O nome completo, com o domínio (o painel de DNS pode pedir só a parte antes dele). */
+  name: string;
+  value: string;
+  /** Só no `MX`; `null` nos outros. */
+  priority: number | null;
+  /** Se a última conferência achou o registro no DNS. */
+  found: boolean;
+}
+
+/**
+ * O domínio de e-mail do Cliente, de onde saem as campanhas
+ * (`/v1/customers/:id/email_domain`). O e-mail marketing está em prévia.
+ */
+export interface EmailDomain {
+  id: string;
+  customer_id: string;
+  /** O domínio do site, como `loja.com.br`. */
+  domain: string;
+  /**
+   * `pending` até o DNS ter os registros, `active` pronto para enviar, `error`
+   * quando a assinatura sumiu do DNS.
+   */
+  status: "pending" | "active" | "error" | (string & {});
+  sender: {
+    /** O endereço completo do remetente: `local_part@domain`. */
+    address: string;
+    local_part: string;
+    /** O nome que o contato vê. */
+    name: string;
+    /** O e-mail que recebe as respostas. */
+    reply_to: string;
+  };
+  dns_records: EmailDomainDnsRecord[];
+  /** Até quando a conferência automática roda (3 dias depois de conectar). */
+  check_until: string;
+  last_checked_at: string | null;
+  verified_at: string | null;
+}
+
 export interface SetupLink {
   id: string;
   /** Canal que o link conecta (cada link conecta um canal só). */
