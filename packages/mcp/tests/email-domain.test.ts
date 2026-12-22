@@ -69,6 +69,15 @@ describe("domínio de e-mail pelo MCP", () => {
     ]);
   });
 
+  it("apara as pontas como a API, antes de medir", async () => {
+    const { client, captured } = await connectWithFakeApi(() => Response.json({ data: DOMAIN }, { status: 201 }));
+    await client.listTools();
+    const nome = "n".repeat(80);
+    const result = await client.callTool({ name: "connect_email_domain", arguments: { customer_id: CUSTOMER, ...SENDER, from_name: ` ${nome}\n` } });
+    expect(result.isError).not.toBe(true);
+    expect(captured).toEqual([{ method: "POST", path: PATH, body: { ...SENDER, from_name: nome } }]);
+  });
+
   it("recusa antes da API o pedido fora do contrato", async () => {
     const { client, captured } = await connectWithFakeApi(() => Response.json({ data: DOMAIN }));
     for (const args of [

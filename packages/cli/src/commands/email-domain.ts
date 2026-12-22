@@ -3,6 +3,9 @@ import type { EmailDomain } from "@botozap/sdk";
 import { YES_FLAG, YES_HELP, confirmDestructive, context } from "./shared.js";
 import { printDetail, printJson, printLine, printSuccess, printTable } from "../output.js";
 
+/** Nome e valor vão inteiros: quem copia da tela cola no DNS, e o pedaço cortado não prova nada. */
+const INTEIRO = 512;
+
 /** O domínio, o remetente e os registros a colocar no DNS, cada um com o que a última conferência achou. */
 function printEmailDomain(data: EmailDomain): void {
   printDetail({
@@ -19,8 +22,8 @@ function printEmailDomain(data: EmailDomain): void {
   printTable(data.dns_records as unknown as Record<string, unknown>[], [
     { header: "REGISTRO", key: "key" },
     { header: "TIPO", key: "type" },
-    { header: "NOME", key: "name" },
-    { header: "VALOR", key: "value" },
+    { header: "NOME", key: "name", max: INTEIRO },
+    { header: "VALOR", key: "value", max: INTEIRO },
     { header: "PRIORIDADE", key: "priority", format: (v) => (v === null || v === undefined ? "" : String(v)) },
     { header: "ACHADO", key: "found", format: (v) => (v === true ? "sim" : "não") },
   ]);
@@ -71,7 +74,13 @@ export function registerEmailDomain(program: Command): void {
       const { client, format } = context(cmd);
       const data = await client.customers.checkEmailDomain(opts.customer);
       if (format === "json") return printJson(data);
-      printLine(data.status === "active" ? "Domínio pronto para enviar." : "Ainda faltam registros no DNS.");
+      printLine(
+        data.status === "active"
+          ? "Domínio pronto para enviar."
+          : data.dns_records.every((r) => r.found)
+            ? "Os registros estão no DNS; falta o envio confirmar o domínio."
+            : "Ainda faltam registros no DNS.",
+      );
       printEmailDomain(data);
     });
 

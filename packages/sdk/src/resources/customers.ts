@@ -260,7 +260,8 @@ export class Customers {
    * conferência a cada 10 segundos: antes, 429 `checked_recently`; mais de 10 em
    * um minuto, 429 `too_many_checks` (os dois com `Retry-After` em `headers`).
    * DNS mudo: 503 `dns_unanswered`; envio fora do ar: 503 `check_unavailable`;
-   * tente de novo em alguns minutos. Escopo `numbers:write`.
+   * tente de novo em alguns minutos. Como ao conectar, 403 `plan_restricted` no
+   * Free e `email_not_enabled` fora da prévia. Escopo `numbers:write`.
    */
   checkEmailDomain(customerId: string): Promise<EmailDomain> {
     return this.client.requestItem<EmailDomain>("POST", `/customers/${enc(customerId)}/email_domain/check`);

@@ -722,18 +722,13 @@ export interface SetupLinkTheme {
   primary_color: string;
 }
 
-/**
- * Link de setup de um cliente (Embedded Signup no WhatsApp, login do Instagram
- * no Instagram). Shape do contrato
- * (ver `/v1/customers/:id/setup_links`): a `url` embute o token opaco; o token
- * cru nunca é exposto separadamente.
- */
 /** Um registro a colocar no DNS do domínio de e-mail (veja {@link EmailDomain}). */
 export interface EmailDomainDnsRecord {
   /**
-   * Qual registro é: as 3 assinaturas (`dkim1` a `dkim3`, que só aparecem depois
-   * da primeira conferência), o `mx` e o `spf` do endereço de retorno, o
-   * `dmarc` e a prova de posse (`proof`).
+   * Qual registro é: as 3 assinaturas (`dkim1` a `dkim3`, que já vêm ao
+   * conectar; se o envio não respondeu na hora, depois da primeira
+   * conferência), o `mx` e o `spf` do endereço de retorno, o `dmarc` e a prova
+   * de posse (`proof`).
    */
   key: "dkim1" | "dkim2" | "dkim3" | "mx" | "spf" | "dmarc" | "proof" | (string & {});
   type: "CNAME" | "MX" | "TXT" | (string & {});
@@ -776,6 +771,12 @@ export interface EmailDomain {
   verified_at: string | null;
 }
 
+/**
+ * Link de setup de um cliente (Embedded Signup no WhatsApp, login do Instagram
+ * no Instagram). Shape do contrato
+ * (ver `/v1/customers/:id/setup_links`): a `url` embute o token opaco; o token
+ * cru nunca é exposto separadamente.
+ */
 export interface SetupLink {
   id: string;
   /** Canal que o link conecta (cada link conecta um canal só). */

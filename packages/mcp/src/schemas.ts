@@ -843,7 +843,7 @@ export const emailDomainSchema = z
         z
           .object({
             key: openEnum(["dkim1", "dkim2", "dkim3", "mx", "spf", "dmarc", "proof"])
-              .describe("dkim1 a dkim3 (assinaturas, depois da primeira conferência), mx e spf (retorno), dmarc e proof (prova de posse)."),
+              .describe("dkim1 a dkim3 (assinaturas; já vêm ao conectar, ou depois da primeira conferência se o envio não respondeu na hora), mx e spf (retorno), dmarc e proof (prova de posse)."),
             type: openEnum(["CNAME", "MX", "TXT"]),
             name: z.string().describe("Nome completo, com o domínio."),
             value: z.string(),

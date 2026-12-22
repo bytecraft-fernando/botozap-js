@@ -14,7 +14,8 @@ const DOMAIN = {
   sender: { address: "novidades@loja.com.br", local_part: "novidades", name: "Loja", reply_to: "contato@loja.com.br" },
   dns_records: [
     { key: "mx", type: "MX", name: "envio.loja.com.br", value: "feedback-smtp.us-east-1.amazonses.com", priority: 10, found: false },
-    { key: "proof", type: "TXT", name: "_botozap.loja.com.br", value: "botozap-verificacao=abc", priority: null, found: true },
+    { key: "proof", type: "TXT", name: "_botozap.loja.com.br", value: `botozap-verificacao=${"p".repeat(32)}`, priority: null, found: true },
+    { key: "dkim1", type: "CNAME", name: `${"k".repeat(32)}._domainkey.loja.com.br`, value: `${"k".repeat(32)}.dkim.amazonses.com`, priority: null, found: false },
   ],
   check_until: "2026-12-25T12:00:00.000Z",
   last_checked_at: null,
@@ -52,6 +53,10 @@ describe("email-domain", () => {
     expect(result.stdout).toContain("Loja <novidades@loja.com.br>");
     expect(result.stdout).toContain("feedback-smtp.us-east-1.amazonses.com");
     expect(result.stdout).toContain("_botozap.loja.com.br");
+    // Inteiros, do tamanho real: o valor cortado na tela não prova nada no DNS.
+    expect(result.stdout).toContain(`botozap-verificacao=${"p".repeat(32)}`);
+    expect(result.stdout).toContain(`${"k".repeat(32)}._domainkey.loja.com.br`);
+    expect(result.stdout).toContain(`${"k".repeat(32)}.dkim.amazonses.com`);
   });
 
   it("connect pede o remetente inteiro antes de chamar a API", async () => {
@@ -71,6 +76,15 @@ describe("email-domain", () => {
     const result = await run(registerEmailDomain, ["email-domain", "check", "--customer", CUSTOMER, ...API]);
     expect(request()).toEqual({ method: "POST", path: `/v1/customers/${CUSTOMER}/email_domain/check`, body: undefined });
     expect(result.stdout).toContain("Domínio pronto para enviar.");
+  });
+
+  it("check diz o que falta: registro no DNS ou o envio confirmar", async () => {
+    const tudoAchado = DOMAIN.dns_records.map((r) => ({ ...r, found: true }));
+    fetch.mockImplementationOnce(async () => Response.json({ data: { ...DOMAIN, dns_records: tudoAchado } }));
+    const confirmando = await run(registerEmailDomain, ["email-domain", "check", "--customer", CUSTOMER, ...API]);
+    expect(confirmando.stdout).toContain("Os registros estão no DNS; falta o envio confirmar o domínio.");
+    const faltando = await run(registerEmailDomain, ["email-domain", "check", "--customer", CUSTOMER, ...API]);
+    expect(faltando.stdout).toContain("Ainda faltam registros no DNS.");
   });
 
   it("disconnect com --yes desconecta; em JSON, success e disconnected", async () => {
