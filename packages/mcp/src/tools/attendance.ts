@@ -169,6 +169,7 @@ const journey = {
   trigger_kind: z
     .enum(["contact_date", "stage_entered", "appointment", "demand_status"])
     .optional(),
+  appointment_service_id: nullableUuid.describe("Serviço da Agenda que dispara a régua quando trigger_kind é appointment. Sem ele, ou null, valem todos os serviços: na edição, repita o de get_journey."),
   date_field_key: optionalText(200),
   stage_id: nullableUuid,
   demand_status: z
@@ -539,7 +540,7 @@ export function registerAttendanceTools(register: Register): void {
   );
   register(
     "get_journey",
-    "Lê configuração completa, passos e version; journeys:read. pause_reason diz por que a régua está pausada: variable_unmapped (uma variável do template está sem origem no variable_map) e template_unsupported (a régua não preenche esse template, ou as variáveis dele mudaram na Meta) pedem corrigir o passo com update_journey e retomar com control_journey. Outros motivos podem aparecer.",
+    "Lê configuração completa, passos e version; journeys:read. pause_reason diz por que a régua está pausada: variable_unmapped (uma variável do template está sem origem no variable_map) e template_unsupported (a régua não preenche esse template, ou ele mudou na Meta depois que o passo foi salvo) pedem corrigir o passo com update_journey, sem template_variables se o template mudou, e retomar com control_journey. Outros motivos podem aparecer.",
     { id: uuid, customer_id: uuid.optional() },
     item,
     async (c, a) => ({
@@ -559,7 +560,7 @@ export function registerAttendanceTools(register: Register): void {
   );
   register(
     "update_journey",
-    "Substitui configuração completa com version atual; journeys:write. O variable_map copiado de get_journey traz template_variables, que o servidor confere: se as variáveis do template mudaram na Meta desde que o passo foi salvo, ele recusa com 422 validation_error e nada muda. Nesse caso, confira a origem de cada posição e mande o variable_map sem template_variables.",
+    "Substitui configuração completa com version atual; journeys:write. O variable_map copiado de get_journey traz template_variables, que o servidor confere: se o template mudou na Meta desde que o passo foi salvo, ele recusa com 422 validation_error e nada muda. No template por nome ({{nome}}), conta a troca de nome ou de ordem das variáveis; no template por número ({{1}}), qualquer edição do texto do corpo. Nesse caso, confira a origem de cada posição e mande o variable_map sem template_variables.",
     { id: uuid, ...journey, version },
     item,
     async (c, a) => {

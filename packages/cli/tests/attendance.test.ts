@@ -65,6 +65,8 @@ it("Régua usa PUT completo e não PATCH", async () => {
   const input = {
     customer_id: "customer",
     name: "Retorno",
+    trigger_kind: "appointment",
+    appointment_service_id: "service",
     steps: [{ template_id: "t", delay_minutes: 0 }],
     version: 2,
   };

@@ -273,15 +273,16 @@ O que está em prévia já funciona, mas o formato ainda pode mudar: nome, parâ
 flags, campos da resposta e códigos de erro. Na 1.x, essa mudança sai numa minor, sem esperar uma
 major e sem passar por [Descontinuação](#descontinuação), e o CHANGELOG diz o que mudou. A API
 que atende a prévia pode mudar junto, sem o prazo de 12 meses. Se você usa uma prévia, fixe a
-versão exata e atualize os três pacotes juntos.
+versão exata e atualize os três pacotes juntos. No MCP remoto do BotoZap não há versão para fixar:
+a mudança chega direto.
 
 Hoje estão em prévia o domínio de e-mail do Cliente e o contato de e-mail, que depende dele:
 
 | Pacote | Domínio de e-mail | Contato de e-mail |
 | --- | --- | --- |
-| SDK | `customers.getEmailDomain`, `connectEmailDomain`, `checkEmailDomain` e `disconnectEmailDomain`, com os tipos `EmailDomain`, `EmailDomainDnsRecord` e `ConnectEmailDomainParams` | `contacts.create` com `CreateEmailContactParams`, e o canal `email` nos consentimentos (`ConsentChannel`) |
-| CLI | `botozap email-domain get`, `connect`, `check` e `disconnect` | `botozap contacts create --email`, com `--consent-evidence`, e `botozap contacts record-consent --channel email` |
-| MCP | `get_email_domain`, `connect_email_domain`, `check_email_domain` e `disconnect_email_domain` | `create_contact` com `email`, e o canal `email` em `consents` e em `record_contact_consent` |
+| SDK | `customers.getEmailDomain`, `connectEmailDomain`, `checkEmailDomain` e `disconnectEmailDomain`, com os tipos `EmailDomain`, `EmailDomainDnsRecord` e `ConnectEmailDomainParams` | `contacts.create` com `CreateEmailContactParams`, o contato de e-mail em `contacts.get` e `contacts.list` (o endereço vem no `wa_id`), e o canal `email` nos consentimentos (`ConsentChannel`), ao gravar e em `contacts.listConsents` |
+| CLI | `botozap email-domain get`, `connect`, `check` e `disconnect` | `botozap contacts create --email`, com `--consent-evidence`, o contato de e-mail em `botozap contacts get` e `list`, `botozap contacts record-consent --channel email` e o canal `email` em `botozap contacts consents` |
+| MCP | `get_email_domain`, `connect_email_domain`, `check_email_domain` e `disconnect_email_domain` | `create_contact` com `email`, o contato de e-mail em `get_contact` e `list_contacts`, e o canal `email` em `consents`, `record_contact_consent` e `list_contact_consents` |
 
 O contato e o consentimento do WhatsApp e do Instagram, nos mesmos métodos, comandos e
 ferramentas, seguem o contrato normal.
@@ -363,6 +364,8 @@ Estas mudanças podem sair numa patch ou minor, sempre com o motivo no CHANGELOG
   passa a aceitar nessa mesma versão. É a única mudança na resposta da API em que, fora de uma
   major, um campo que já existia passa a vir `null`, porque a alternativa seria o dado sumir sem
   aviso.
+- **Prévia.** O que está na lista [em prévia](#em-prévia) pode mudar de nome ou de
+  formato numa minor. Vale para o SDK, a CLI, o catálogo do MCP e a API que os atende.
 
 ## Runtimes
 

@@ -316,6 +316,23 @@ describe("MCP Atendimento: schemas, domínio e transporte real em memória", () 
       );
     },
   );
+  it.each([
+    ["create_journey", {}, "POST", "/journeys"],
+    ["update_journey", { id, version: 3 }, "PUT", `/journeys/${id}`],
+  ])("%s leva appointment_service_id à API, com o serviço ou null", async (name, extra, method, path) => {
+    for (const appointment_service_id of [other, null]) {
+      const { client, fetch } = await connect();
+      const result = await client.callTool({
+        name,
+        arguments: { ...extra, customer_id: id, name: "Consulta", trigger_kind: "appointment", appointment_service_id, steps: [{ template_id: other, delay_minutes: 0 }] },
+      });
+      expect(result.isError).toBeFalsy();
+      const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+      expect(new URL(url).pathname).toBe(`/v1${path}`);
+      expect(init.method).toBe(method);
+      expect(JSON.parse(String(init.body))).toMatchObject({ trigger_kind: "appointment", appointment_service_id });
+    }
+  });
   describe("variable_map da Régua", () => {
     const update = (variable_map: Record<string, string>) => ({
       name: "update_journey",
