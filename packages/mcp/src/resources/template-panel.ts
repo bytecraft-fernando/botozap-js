@@ -1,10 +1,10 @@
-import { z } from "zod";
-import { createElicitInput } from "@openai/mcp-extensions/server";
+import { z } from "zod/v3";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Register } from "../register.js";
 import { BotoZapError } from "../client.js";
 import { templateFields, templateUnsupportedReason } from "../template-preview.js";
 import { registerScreenResource } from "./screen-resource.js";
+import { requestTextForm, type TextFormField } from "./openai-elicitation.js";
 export function registerTemplatePanel(server: McpServer, register: Register) {
   registerScreenResource(server, register, "template");
   register("stage_review_template", "Abre revisão de template aprovado para uma conversa. Não envia mensagem.",
@@ -29,9 +29,7 @@ export function registerTemplatePanel(server: McpServer, register: Register) {
       const variables = Object.fromEntries(fields.map(f => [f.key, values[f.key] ?? '']));
       const capabilities = server.server.getClientCapabilities() as { extensions?: Record<string, any> } | undefined;
       if (!capabilities?.extensions?.["openai/elicitation"]?.form || !fields.length || fields.some(f => f.kind !== 'text' || values[f.key+'__format'] && values[f.key+'__format'] !== 'text')) return { supported: false, action: "unsupported", variables };
-      const result = await createElicitInput(server)({ mode: "form", message: "Revise os valores que o cliente verá no template aprovado.", requestedSchema: {
-        type: "object", properties: Object.fromEntries(fields.map(f => [f.key, { type: "string", title: `${f.section} · ${f.variable}`, minLength: 1, maxLength: f.max, ...(variables[f.key] ? { "x-openai-suggestions": [{ const: variables[f.key]!, title: variables[f.key]! }] } : {}) }])), required: fields.map(f => f.key),
-      } });
-      return { supported: true, action: result.action, variables: result.action === "accept" ? result.content as Record<string,string> : variables };
+      const result = await requestTextForm(server, "Revise os valores que o cliente verá no template aprovado.", Object.fromEntries(fields.map((f): [string, TextFormField] => [f.key, { type: "string", title: `${f.section} · ${f.variable}`, minLength: 1, maxLength: f.max, ...(variables[f.key] ? { "x-openai-suggestions": [{ const: variables[f.key]!, title: variables[f.key]! }] } : {}) }])));
+      return { supported: true, action: result.action, variables: result.action === "accept" ? result.content : variables };
     });
 }

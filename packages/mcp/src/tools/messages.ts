@@ -1,6 +1,6 @@
 import { registerSendIntent, sendIntentKey } from "../send-intent.js";
 /** Ferramentas de mensagens: envio, listagem e leitura. */
-import { z } from "zod";
+import { z } from "zod/v3";
 import type { InteractivePayload, ListMessagesParams } from "@botozap/sdk";
 import type { Register } from "../register.js";
 import {

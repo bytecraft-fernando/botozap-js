@@ -1,7 +1,7 @@
 /**
  * Teto de elementos nos argumentos de tools/call (SDK 1.32 `maxToolInputElements`).
  *
- * O zod 3 acumula um issue por elemento inválido sem limite (GHSA-mrhx-c7xc-m3w5)
+ * A API v3 do zod acumula um issue por elemento inválido sem limite (GHSA-mrhx-c7xc-m3w5)
  * e o SDK < 1.32 validava qualquer tamanho dentro do corpo de 1 MiB
  * (GHSA-46jr-4wx8-v453). O teto barra o array antes do zod e antes da API.
  */

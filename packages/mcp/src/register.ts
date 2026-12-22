@@ -18,7 +18,7 @@ import { requestAuthContext } from "./auth-context.js";
 import type { ApiIdentity } from "./server.js";
 import type { McpServer, RegisteredTool } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { z, type AnyZodObject, type ZodRawShape } from "zod";
+import { z, type AnyZodObject, type ZodRawShape } from "zod/v3";
 import { BotoZapError, type Client } from "./client.js";
 import {
   compatibleOutputSchema,

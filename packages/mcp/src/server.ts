@@ -8,7 +8,7 @@ import { registerReviewPanel } from "./resources/review-panel.js";
 import { requestAuthContext, type RequestAuthContext } from "./auth-context.js";
 import { createRequire } from "node:module";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { z } from "zod";
+import { z } from "zod/v3";
 import { BotoZapError, createClient, DEFAULT_API_URL, isApiRefusal } from "./client.js";
 import { createRegister } from "./register.js";
 import { EVENT_RESOURCE_POLICY, GET_PROFILE_ANNOTATIONS, isToolAllowed, toolAnnotations } from "./permissions.js";
@@ -174,7 +174,7 @@ export async function buildServer(
     {
       capabilities: canReadEvents ? { resources: { subscribe: true } } : {},
       instructions: SERVER_INSTRUCTIONS,
-      // O zod 3 acumula um issue por elemento inválido sem teto
+      // A API v3 do zod acumula um issue por elemento inválido sem teto
       // (GHSA-mrhx-c7xc-m3w5): um array grande dentro de 1 MiB derruba o
       // processo. Nenhum input legítimo chega perto disso.
       maxToolInputElements: MAX_TOOL_INPUT_ELEMENTS,

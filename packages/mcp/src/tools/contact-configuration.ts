@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/v3";
 import type { StageColor, ContactField } from "@botozap/sdk";
 import { emptyOperationResult, type Register } from "../register.js";
 const uuid = z.string().uuid(),

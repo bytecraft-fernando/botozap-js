@@ -1,7 +1,7 @@
 import {BotoZapError} from '../client.js';
 import { sendIntentKey } from "../send-intent.js";
 /** Ferramentas de conversas: listar, ler e atualizar status. */
-import { z } from "zod";
+import { z } from "zod/v3";
 import type { ListConversationsParams, RequestConsentParams } from "@botozap/sdk";
 import { emptyOperationResult, type Register } from "../register.js";
 import {

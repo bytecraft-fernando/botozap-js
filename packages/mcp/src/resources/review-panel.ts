@@ -9,9 +9,8 @@ import { randomUUID } from "node:crypto";
 /** Optional conversation review panel. No credential is embedded in its resource. */
 import { registerAppResource } from "@modelcontextprotocol/ext-apps/server";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { OpenAIUiToolMetadata } from "@openai/mcp-extensions/server";
 import { BotoZapError } from "../client.js";
-import { z } from "zod";
+import { z } from "zod/v3";
 import type { Register } from "../register.js";
 import { registerGetChannelAccount } from "../tools/channel-accounts.js";
 import { fullStageReviewReplyResultSchema, listCustomersResultSchema } from "../schemas.js";
@@ -20,7 +19,7 @@ export const radarToolMetadata = () => uiToolMetadata('radar-cards');
 export const replyToolMetadata = () => uiToolMetadata('reply');
 export const reviewToolMetadata = () => ({
   ...uiToolMetadata('review'),
-  "openai/ui": { entrypoints: [{ type: "thread" }] } satisfies OpenAIUiToolMetadata,
+  "openai/ui": { entrypoints: [{ type: "thread" }] },
 });
 
 export function registerReviewPanel(server: McpServer, register: Register): void {

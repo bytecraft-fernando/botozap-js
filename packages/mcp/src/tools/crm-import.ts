@@ -3,7 +3,7 @@
  * (`POST /v1/{opportunities,demands}/import`). Tudo o que se faz no painel se faz pela API e
  * pelo MCP: o botão Importar planilha de Oportunidades e demandas manda o mesmo corpo.
  */
-import { z } from "zod";
+import { z } from "zod/v3";
 import type { CreateDemand, CreateOpportunity, CrmImport, CrmImportResult, DemandFields, OpportunityFields } from "@botozap/sdk";
 import type { Register } from "../register.js";
 import { itemResultSchemaFor, openEnum, type OpenEnums } from "../schemas.js";

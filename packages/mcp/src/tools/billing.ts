@@ -1,5 +1,5 @@
 /** Ferramentas de plano e slots adicionais (só chave de API). */
-import { z } from "zod";
+import { z } from "zod/v3";
 import { emptyOperationResult, type Register } from "../register.js";
 import {
   billingResultSchema,
