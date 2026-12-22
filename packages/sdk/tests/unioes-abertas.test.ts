@@ -46,6 +46,8 @@ const FECHADOS_NA_RESPOSTA = [
   "AiCreditReplies.kind",
   "AiEvolutionSource.status",
   "AiFlowSettings.kind",
+  "EmailCampaignAudience.kind",
+  "EmailCampaignBlock.type",
   "ExportScope.type",
   "FixedRuleMessage.type",
   "InstagramCommentAiRepliedEvent.type",

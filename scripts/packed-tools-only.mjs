@@ -105,6 +105,7 @@ try {
     `packed tools vs ${baseline.provenance.version} (completo): ${JSON.stringify({ added, removed })}\n`,
   );
   // As ferramentas novas desde a versão publicada da base; quando a base sobe, a lista recomeça.
+  // As das campanhas de e-mail não aparecem: a chave da base não tem os escopos de transmissões.
   assert.deepEqual(added, [
     "ai_credit_check_topup",
     "ai_credit_create_topup",

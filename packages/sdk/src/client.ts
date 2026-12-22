@@ -21,6 +21,7 @@ import { Messages } from "./resources/messages.js";
 import { Customers } from "./resources/customers.js";
 import { Templates } from "./resources/templates.js";
 import { Broadcasts } from "./resources/broadcasts.js";
+import { EmailCampaigns } from "./resources/email-campaigns.js";
 import { Contacts } from "./resources/contacts.js";
 import { Conversations } from "./resources/conversations.js";
 import { Webhooks } from "./resources/webhooks.js";
@@ -70,6 +71,7 @@ export class BotoZap {
   readonly customers: Customers;
   readonly templates: Templates;
   readonly broadcasts: Broadcasts;
+  readonly emailCampaigns: EmailCampaigns;
   readonly contacts: Contacts;
   readonly conversations: Conversations;
   readonly webhooks: Webhooks;
@@ -135,6 +137,7 @@ export class BotoZap {
     this.customers = new Customers(this);
     this.templates = new Templates(this);
     this.broadcasts = new Broadcasts(this);
+    this.emailCampaigns = new EmailCampaigns(this);
     this.contacts = new Contacts(this);
     this.conversations = new Conversations(this);
     this.webhooks = new Webhooks(this);
