@@ -115,10 +115,20 @@ try {
     "ai_credit_list_topups",
     "check_email_domain",
     "connect_email_domain",
+    "control_email_campaign",
+    "create_email_campaign",
+    "delete_email_campaign",
     "disconnect_email_domain",
+    "duplicate_email_campaign",
+    "get_email_campaign",
     "get_email_domain",
     "import_demands",
     "import_opportunities",
+    "list_email_campaign_recipients",
+    "list_email_campaigns",
+    "schedule_email_campaign",
+    "test_email_campaign",
+    "update_email_campaign",
   ]);
   assert.deepEqual(removed, []);
   assert.equal(tools.tools.length, oldNames.size + added.length);

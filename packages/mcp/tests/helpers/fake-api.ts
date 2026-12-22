@@ -15,10 +15,10 @@ afterEach(async () => {
 
 /**
  * Servidor MCP ligado a uma API falsa: `responder` devolve a resposta de cada
- * chamada pelo método HTTP, e `captured` guarda método, caminho e corpo.
+ * chamada pelo método HTTP e pelo caminho, e `captured` guarda método, caminho e corpo.
  */
 export async function connectWithFakeApi(
-  responder: (method: string) => Response,
+  responder: (method: string, path: string) => Response,
   identity: ApiIdentity = fullAccessIdentity,
 ) {
   const captured: Captured[] = [];
@@ -26,7 +26,7 @@ export async function connectWithFakeApi(
     const url = new URL(String(input));
     const method = init?.method ?? "GET";
     captured.push({ method, path: url.pathname, body: init?.body ? JSON.parse(String(init.body)) : undefined });
-    return responder(method);
+    return responder(method, url.pathname);
   });
   const server = await buildServer({ apiKey: "bz_live_fake_api_test", baseUrl: "https://api.test/v1", fetch }, identity);
   const client = new Client({ name: "fake-api-test", version: "1" }, { jsonSchemaValidator: validadorSobDemanda() });

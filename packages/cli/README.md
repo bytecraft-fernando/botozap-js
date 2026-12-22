@@ -144,6 +144,7 @@ botozap media          ingest
 botozap customers      list | get | create | update | delete
 botozap setup-links    list | create | update      (--customer <id>)
 botozap email-domain   get | connect | check | disconnect   (--customer <id>; domínio de e-mail, prévia)
+botozap email-campaigns list | get | create | update | delete | duplicate | test | schedule | unschedule | pause | resume | cancel | recipients   (campanhas de e-mail, prévia)
 botozap numbers        list | get | update | health | sync | resubscribe-webhooks
 botozap numbers profile get | update | photo        (perfil do WhatsApp)
 botozap numbers prompts get | update | clear        (perguntas prontas e comandos)
@@ -446,6 +447,14 @@ botozap email-domain connect --customer <customerId> --domain loja.com.br \
   --from-local-part novidades --from-name "Loja" --reply-to contato@loja.com.br
 botozap email-domain check --customer <customerId>
 botozap email-domain disconnect --customer <customerId> --yes
+
+# Campanhas de e-mail (prévia; planos pagos). O conteúdo vai num arquivo JSON com
+# subject, preheader, blocks, button_color e audience. schedule pede --at ou --now;
+# a campanha sai em ondas, 100 pessoas primeiro. cancel e delete pedem --yes.
+botozap email-campaigns create --customer <customerId> --name "Natal" --input-file natal.json
+botozap email-campaigns test <id> --to voce@loja.com.br
+botozap email-campaigns schedule <id> --at 2026-12-24T09:00:00-03:00
+botozap email-campaigns recipients <id> --filter bounced
 
 # Números, rótulo local e saúde. A coluna SUSPENSO marca o número acima do teto
 # do Free (1 número), ou de um Cliente suspenso: recebe, mas não envia

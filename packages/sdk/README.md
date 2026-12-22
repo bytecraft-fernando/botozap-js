@@ -954,6 +954,27 @@ const dominio = await boto.customers.connectEmailDomain(customerId, {
 // dominio.dns_records → [{ key, type, name, value, priority, found }, ...]
 const conferido = await boto.customers.checkEmailDomain(customerId);
 // conferido.status === "active" quando os registros estão no lugar
+
+// Campanha de e-mail (prévia; planos pagos): nasce em rascunho e sai em ondas, 100
+// pessoas primeiro. Só recebe quem tem o aceite de Marketing no e-mail; o rodapé
+// com o link de saída entra sozinho. Sem scheduled_at, schedule começa na hora.
+const campanha = await boto.emailCampaigns.create({
+  customer_id: customerId,
+  name: "Natal",
+  subject: "Oi, {{nome}}",
+  blocks: [
+    { type: "text", text: "Chegou a coleção de Natal." },
+    { type: "button", text: "Ver", url: "https://loja.com.br/natal" },
+  ],
+});
+await boto.emailCampaigns.sendTest(campanha.id, "voce@loja.com.br"); // só para a equipe
+await boto.emailCampaigns.schedule(campanha.id, {
+  scheduled_at: "2026-12-24T09:00:00-03:00",
+  revision: campanha.revision,
+});
+const { results } = await boto.emailCampaigns.get(campanha.id);
+// results → { sent, delivered, bounced, complained, unsubscribed, clicked, ... }
+
 // No update, o objeto substitui o tema inteiro: null, {} ou sem primary_color
 // voltam às cores padrão.
 await boto.customers.updateSetupLink(customerId, linkCor.id, { theme_config: null });
