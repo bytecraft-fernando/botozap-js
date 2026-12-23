@@ -4,6 +4,7 @@ import { loadUiResources } from './resources/versioned-ui.js';
  * e registra todos os grupos de ferramentas. Extraído de `index.ts` para que o
  * smoke test possa montar o servidor sem abrir o transporte stdio.
  */
+import { openScreensByPreviousAddress } from "./resources/previous-screens.js";
 import { registerReviewPanel } from "./resources/review-panel.js";
 import { requestAuthContext, type RequestAuthContext } from "./auth-context.js";
 import { createRequire } from "node:module";
@@ -174,7 +175,6 @@ export async function buildServer(
       version: VERSION,
     },
     {
-      capabilities: canReadEvents ? { resources: { subscribe: true } } : {},
       instructions: SERVER_INSTRUCTIONS,
       // Limita a quantidade de elementos nos argumentos de uma ferramenta, contada
       // antes da validação.
@@ -182,7 +182,13 @@ export async function buildServer(
     },
   );
 
-  if (options.uiEnabled) await loadUiResources();
+  if (options.uiEnabled) {
+    await loadUiResources();
+    openScreensByPreviousAddress(server);
+  }
+  // Fora das opções do construtor: declarada lá, o SDK instalaria a leitura de
+  // resources antes da regra dos endereços anteriores.
+  if (canReadEvents) server.server.registerCapabilities({ resources: { subscribe: true } });
   const register = createRegister(server, client, options.apiKey, identity, { uiEnabled: options.uiEnabled });
   permissionRefreshers.set(server, register.updateIdentity);
 
