@@ -28,6 +28,14 @@ export function uiContent(view: UiView) {
   if(!content)throw new Error('UI resources must be loaded before registration.');
   return content;
 }
+/** O endereço que `versionedUiContent` monta, em qualquer versão da tela. */
+const screenUri=/^ui:\/\/botozap\/([a-z-]+)\/[a-f0-9]{10}\.html$/;
+/** O endereço atual da tela pedida; `undefined` se o pedido não é o endereço de uma tela. */
+export function currentScreenUri(uri: string): string | undefined {
+  const name=screenUri.exec(uri)?.[1];
+  const view=views.find(candidate=>candidate===name);
+  return view&&uiContent(view).uri;
+}
 export function uiToolMetadata(view: UiView) {
   const uri=uiContent(view).uri;
   return {ui:{resourceUri:uri,visibility:['model','app']},'openai/outputTemplate':uri};
