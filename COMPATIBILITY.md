@@ -1,8 +1,8 @@
 # Política de compatibilidade
 
 Vale para `@botozap/sdk`, `@botozap/cli` e `@botozap/mcp` a partir da versão **1.0.0**.
-Até lá, nas versões `0.x` e nas candidatas da 1.0 (`1.0.0-rc.N`), uma versão nova pode quebrar, e
-a recomendação continua sendo fixar a versão exata.
+As versões `0.x` e as candidatas (`X.Y.Z-rc.N`) ficam fora dela: nelas, uma versão nova pode
+quebrar, e a recomendação é fixar a versão exata.
 
 Esta página responde quatro perguntas: o que você atualiza sem mexer na integração, o que só
 muda numa versão major, quais versões do Node têm suporte e o que fica fora dos pacotes (o
@@ -361,9 +361,9 @@ Estas mudanças podem sair numa patch ou minor, sempre com o motivo no CHANGELOG
 - **Meta.** Quando a Meta tira um recurso do ar, a API passa a responder com erro documentado,
   e o método e a ferramenta continuam existindo até a próxima major. Um campo que perde o dado
   continua na resposta, passa a vir `null` e é descontinuado. Se o tipo não aceitava `null`,
-  passa a aceitar nessa mesma versão. É a única mudança na resposta da API em que, fora de uma
-  major, um campo que já existia passa a vir `null`, porque a alternativa seria o dado sumir sem
-  aviso.
+  passa a aceitar nessa mesma versão. Fora da [prévia](#em-prévia), é a única mudança na
+  resposta da API em que, sem uma major, um campo que já existia passa a vir `null`, porque a
+  alternativa seria o dado sumir sem aviso.
 - **Prévia.** O que está na lista [em prévia](#em-prévia) pode mudar de nome ou de
   formato numa minor. Vale para o SDK, a CLI, o catálogo do MCP e a API que os atende.
 
