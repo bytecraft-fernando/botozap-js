@@ -4,13 +4,11 @@ Monorepo das ferramentas públicas do [BotoZap](https://botozap.com.br) — a
 plataforma dev-first multi-tenant sobre a WhatsApp Cloud API oficial. O core da
 plataforma é fechado; o que vive aqui é a camada que ajuda quem integra.
 
-> **Status: candidata da `1.0`.** Os pacotes estão publicados no npm: a
-> `latest` é a última `0.x`, e a candidata (`1.0.0-rc.N`) sai na `next`.
-> A [API REST](https://botozap.com.br/docs) continua sendo a interface oficial
-> e estável, e tudo aqui é um envelope fino sobre ela. Até a `1.0.0`, candidatas
-> incluídas, **não há promessa de estabilidade de API**; se algo faltar ou
-> quebrar nos pacotes, o fallback é sempre a API REST direto. O que vale a
-> partir da `1.0.0` está na [política de compatibilidade](./COMPATIBILITY.md).
+> **Status: estável.** Os três pacotes estão na `1.x`, na dist-tag `latest` do npm, e seguem a
+> [política de compatibilidade](./COMPATIBILITY.md): dentro da `1.x`, quem segue o contrato
+> atualiza sem quebrar. O que está [em prévia](./COMPATIBILITY.md#em-prévia) ainda pode mudar.
+> A [API REST](https://botozap.com.br/docs) é a interface oficial. Se algo faltar nos pacotes,
+> chame a API direto.
 
 **Node suportado:** `>=22.12`, validado em CI no 22.12 e na versão mais
 recente das linhas 22, 24 e 26 (typecheck, testes, build, imports ESM/CJS,
@@ -75,8 +73,7 @@ atual. Nos projetos ESM e CJS, também executa os contratos de runtime (erros,
 `dist/index.cjs`, com `fetch` falso e sem rede. Os dois gates usam o `dist`:
 rode depois do `pnpm build`.
 
-Versionamento com [Changesets](./.changeset), no modo pre enquanto durar a
-candidata da `1.0`. A publicação continua sendo uma ação manual posterior
+Versionamento com [Changesets](./.changeset). A publicação é uma ação manual posterior
 aos gates; o CI nunca recebe token npm. O roteiro está em
 [`docs/publicacao.md`](./docs/publicacao.md): `pnpm release:preparar` empacota os
 três pacotes uma vez e roda os gates nesses arquivos, `pnpm release:publicar`
@@ -93,11 +90,10 @@ com o `gate:superficie`, que confere essa superfície contra a base de
 `scripts/superficie/`: nada sai nem muda, inclusive a forma dos tipos do SDK e os
 valores que cada flag aceita. Nas quatro rodadas do CI medidas em dezembro de 2026, ele
 levou de 3,9 a 7,4 s por perna. O que entra vai para a base com
-`node scripts/superficie-publica.mjs --acrescentar`. Entre candidatas da 1.0,
-documente uma quebra deliberada no guia de migração e no changeset e registre-a
-com `node scripts/superficie-publica.mjs --regerar --motivo "…"`. O motivo e as
-diferenças ficam em `scripts/superficie/regeneracoes.md`. A trava da série estável
-continua igual. A partir da 1.0.0, a regeneração só cabe numa nova major.
+`node scripts/superficie-publica.mjs --acrescentar`. Tirar ou mudar
+algo da base só cabe numa nova major, com
+`node scripts/superficie-publica.mjs --regerar --motivo "…"`, no guia de migração e no
+changeset. O motivo e as diferenças ficam em `scripts/superficie/regeneracoes.md`.
 
 ### Apps MCP contra uma API local
 

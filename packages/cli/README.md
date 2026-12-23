@@ -9,9 +9,9 @@ rede passa por ele.
 
 > Requer **Node ≥ 22.12**. Projeto usa **pnpm** (nunca npm/npx/yarn/bun).
 
-> **Status: candidata da `1.0`** (`1.0.0-rc.N`, na dist-tag `next` do npm). Sem
-> promessa de estabilidade de comandos/flags até a `1.0.0`; a partir dela vale a
-> [política de compatibilidade](https://github.com/bytecraft-fernando/botozap-js/blob/main/COMPATIBILITY.md).
+> **Status: estável.** Comandos, flags e a saída com `-o json` seguem a
+> [política de compatibilidade](https://github.com/bytecraft-fernando/botozap-js/blob/main/COMPATIBILITY.md)
+> em toda a `1.x`, exceto o que ela lista em prévia.
 > O que mudou antes da `1.0` está no
 > [guia de migração para a 1.0](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/migracao-1.0.md). A [API REST](https://botozap.com.br/docs)
 > é a interface oficial e estável — se algo faltar na CLI, chame

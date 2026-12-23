@@ -4,12 +4,12 @@ SDK oficial da [BotoZap](https://botozap.com.br) para Node.js. Envie mensagens e
 
 O core da plataforma é fechado. Este cliente é a camada pública sobre a API HTTP: um envelope fino, tipado, sem dependências de runtime.
 
-## Status: candidata da `1.0`
+## Status: estável
 
-- Esta é a candidata da `1.0` (`1.0.0-rc.N`, na dist-tag `next` do npm). A
-  [política de compatibilidade](https://github.com/bytecraft-fernando/botozap-js/blob/main/COMPATIBILITY.md)
-  vale a partir da `1.0.0`; até lá, **não há promessa de estabilidade de API**.
-  Fixe a versão exata no seu `package.json`.
+- O pacote segue a
+  [política de compatibilidade](https://github.com/bytecraft-fernando/botozap-js/blob/main/COMPATIBILITY.md):
+  dentro da `1.x`, quem segue o contrato atualiza sem quebrar. Ela lista o que ainda está em prévia
+  e a exceção da correção de tipo.
 - A [API REST](https://botozap.com.br/docs) é a interface oficial e estável —
   se algo faltar ou quebrar no SDK, o fallback é sempre chamar
   `https://botozap.com.br/api/v1` direto (o SDK é um envelope fino sobre ela).

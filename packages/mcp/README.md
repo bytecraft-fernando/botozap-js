@@ -24,9 +24,9 @@ antigos. Isso inclui paginação por cursor/offset, operações de gestão e os
 antes, pelo protocolo: vem com `isError` e só em texto (`MCP error -32602: …`),
 sem `structuredContent`.
 
-> **Status: candidata da `1.0`** (`1.0.0-rc.N`, na dist-tag `next` do npm). Sem
-> promessa de estabilidade de tools e argumentos até a `1.0.0`; fixe a versão para
-> integrações reproduzíveis. A partir da `1.0.0` vale a [política de compatibilidade](https://github.com/bytecraft-fernando/botozap-js/blob/main/COMPATIBILITY.md).
+> **Status: estável.** Ferramentas, argumentos e saídas seguem a
+> [política de compatibilidade](https://github.com/bytecraft-fernando/botozap-js/blob/main/COMPATIBILITY.md)
+> em toda a `1.x`, exceto o que ela lista em prévia. Para integrações reproduzíveis, use um lockfile.
 
 ## Requisitos
 
