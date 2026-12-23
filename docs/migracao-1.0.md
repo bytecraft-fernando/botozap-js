@@ -1,13 +1,13 @@
 # Migração para a 1.0
 
 O que muda entre as versões `0.x` e a `1.0` de cada pacote, e o que fazer na sua integração.
-Além das mudanças da série `0.x`, quem usa a IA no SDK precisa conferir os tipos
-do roteador e do teto mesmo se já usa a `1.0.0-rc.0`. A partir da `1.0.0` estável,
-vale a [política de compatibilidade](../COMPATIBILITY.md).
+Quem já está no SDK 0.33.0 ou no MCP 0.30.0 confere só a seção "Na 1.0.0" do pacote
+([SDK](#na-100) e [MCP](#na-100-1)). Quem vem de uma versão anterior lê também as mudanças da
+série `0.x`. A partir da `1.0.0`, vale a [política de compatibilidade](../COMPATIBILITY.md).
 
 ## SDK (`@botozap/sdk`)
 
-### Depois da 1.0.0-rc.0
+### Na 1.0.0
 
 **A credencial do classificador pode ser nula.** Em `AiRouter`,
 `classifier.credential_id` passou de `string` para `string | null`. Na Conta
@@ -348,6 +348,14 @@ botozap messages send --input-file ./mensagem.json
 O pacote publicado passa a levar o `CHANGELOG.md`. Nada a fazer.
 
 ## MCP (`@botozap/mcp`)
+
+### Na 1.0.0
+
+Na saída das ferramentas de regra de comentário, `dm_text` pode vir `null` quando a regra só tem
+resposta pública. **O que fazer:** quem gera tipos a partir do `outputSchema` gera de novo e trata o
+`null`.
+
+### Na 0.30.0
 
 Tudo abaixo sai junto, na `0.30.0`: quem vem da `0.28.0` (a última publicada antes) ou da
 `0.29.0` encontra as mesmas mudanças. Nenhum argumento ou campo de saída sai, e nenhuma
