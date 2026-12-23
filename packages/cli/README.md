@@ -451,8 +451,7 @@ botozap email-domain disconnect --customer <customerId> --yes
 
 # Campanhas de e-mail (prévia; planos pagos). O conteúdo vai num arquivo JSON com
 # subject, preheader, blocks, button_color e audience: {"kind":"all"} (com except_tags,
-# menos quem tem a tag) ou {"kind":"selection","tags":["vip"]}. O except_tags
-# e o público selection pedem a 1.1. schedule pede --at ou --now;
+# menos quem tem a tag) ou {"kind":"selection","tags":["vip"]}. schedule pede --at ou --now;
 # a campanha sai em ondas, 100 pessoas primeiro. cancel e delete pedem --yes.
 botozap email-campaigns create --customer <customerId> --name "Natal" --input-file natal.json
 botozap email-campaigns test <id> --to voce@loja.com.br
