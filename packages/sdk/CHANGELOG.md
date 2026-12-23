@@ -1,5 +1,133 @@
 # @botozap/sdk
 
+## 1.0.0
+
+### Major Changes
+
+- 5d92d2f: SDK, CLI e MCP na 1.0 (botozap#423). A partir da 1.0.0, vale para os três a [política de compatibilidade](https://github.com/bytecraft-fernando/botozap-js/blob/main/COMPATIBILITY.md): ela diz o que muda numa patch, o que muda numa minor e o que só muda numa 2.0. A maior parte das mudanças que quebram saiu antes, no SDK 0.33.0, na CLI 0.28.0 e no MCP 0.30.0. Quem já está nessas versões confere três tipos do SDK antes de atualizar: `AiRouter.classifier.credential_id` e `CommentRule.dm_text` podem vir `null`, e a resposta de `ai.usage.saveBudget` tem tipo próprio. Quem gera tipos a partir do `outputSchema` do MCP também passa a receber `null` em `dm_text`. O que ajustar, desde essas ou de versões anteriores, está no [guia de migração](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/migracao-1.0.md).
+
+### Minor Changes
+
+- 55b1d67: Arquivos achados pelo nome (botozap#2423): uma segunda biblioteca de arquivos do agente, de até 5.000 por cliente, que o agente procura pelo nome que o contato disse, como "lote 313". SDK: `ai.files.upload` aceita `lookup: true` (nome repetido volta 409 `file_name_taken`); `ai.files.list` aceita `lookup: true`, `q` (até 200 caracteres) e `limit` (1 a 50) para buscar como o agente acha, com o tipo `AiAgentFileLookupQuery` (exportado); `AiAgentFile` traz `lookup`; a configuração da versão aceita `file_lookup`. Sem `lookup`, a lista e o upload seguem como antes.
+
+  MCP: `ai_files_upload` aceita `lookup`, `ai_files_list` aceita `lookup`, `q` e `limit`, e o rascunho do agente aceita `file_lookup`.
+
+  CLI: `ai files upload` aceita `lookup` no JSON de entrada, e `ai files list` aceita `lookup`, `q` e `limit`.
+
+- 37d6efe: Campanhas de e-mail do Cliente (prévia; planos pagos), como em `/v1/email_campaigns`. SDK: o recurso `emailCampaigns`, com `list`, `get`, `create`, `update`, `delete`, `duplicate`, `sendTest`, `schedule`, `unschedule`, `pause`, `resume`, `cancel` e `listRecipients`. O conteúdo vai em `blocks` (título, texto, imagem, botão e divisória), o público em `audience`, e `schedule` pede `scheduled_at` ou `start_now: true`.
+
+  CLI: `botozap email-campaigns list | get | create | update | delete | duplicate | test | schedule | unschedule | pause | resume | cancel | recipients`. `schedule` pede `--at` ou `--now`; `delete` e `cancel` pedem `--yes`.
+
+  MCP: `list_email_campaigns`, `get_email_campaign`, `list_email_campaign_recipients`, `create_email_campaign`, `update_email_campaign`, `duplicate_email_campaign`, `delete_email_campaign`, `test_email_campaign`, `schedule_email_campaign` e `control_email_campaign`, com `broadcasts:read` e `broadcasts:write`, sem sandbox.
+
+- 5fd480a: Busca e diagnóstico do conhecimento reconhecem `422 insufficient_credit`
+  (saldo disponível insuficiente) e `422 budget_exceeded` (a operação excederia
+  o limite mensal do Cliente). Corrija o saldo ou o limite antes de repetir.
+  Se a indexação falhar, aguarde as tentativas da fila e releia a fonte. Só
+  reindexe se `status` continuar `failed` e `last_error` indicar a mesma recusa.
+  Em `503 embedding_unavailable`, aguarde alguns minutos antes de repetir a busca.
+- de3e57d: Contato de e-mail (prévia; planos pagos), como em `POST /v1/contacts` com `email` no lugar de `wa_id`: nasce no domínio de e-mail ativo do Cliente. SDK: `contacts.create` aceita também `CreateEmailContactParams` (exportado), e `ConsentChannel` ganha `email` (um `switch` exaustivo sobre ele passa a pedir esse caso). O `granted` no canal `email` exige `evidence`: onde e quando a pessoa pediu para receber.
+
+  CLI: `botozap contacts create --email <endereço>`, com `--consent-evidence` para gravar o aceite de Marketing; `--wa-id` segue obrigatório sem `--email`. `contacts record-consent` aceita `--channel email`.
+
+  MCP: `create_contact` aceita `email`, `channel_account_id` e `consents`, e `record_contact_consent` aceita o canal `email`.
+
+- 7316d4f: Consulte o saldo e o extrato do crédito de IA, inclusive o gasto por Cliente, com `agents:read`.
+  As sete operações de `client.ai.credit`, `botozap ai credit` e `ai_credit_*` também permitem listar, gerar e consultar recargas por Pix e conferir o pagamento com chave live e escopo de cobrança. O MCP entrega o QR como imagem e o copia e cola em texto.
+
+  Só se reaproveita uma recarga da mesma Conta e valor criada há menos de
+  30 minutos e ainda em preparação, envio, pendente ou com resultado incerto.
+  Após o pagamento, repetir pode gerar outra cobrança. Em 429, 502 ou queda de
+  rede, consulte a recarga pelo ID, a lista de abertas ou o extrato antes de
+  criar de novo.
+
+- cd511d4: Domínio de e-mail do Cliente, de onde saem as campanhas do e-mail marketing (prévia; planos pagos), como em `/v1/customers/:id/email_domain`. SDK: `customers.getEmailDomain`, `connectEmailDomain` (o domínio do site e o remetente: `from_local_part`, `from_name` e `reply_to`; o mesmo domínio de novo troca só o remetente), `checkEmailDomain` (confere o DNS na hora, uma vez a cada 10 segundos) e `disconnectEmailDomain`, com os tipos `EmailDomain`, `EmailDomainDnsRecord` e `ConnectEmailDomainParams` exportados. Fora da prévia, a API responde 403 `email_not_enabled`, que `isPlanError` não trata como plano; no Free, 403 `plan_restricted`.
+
+  CLI: `botozap email-domain get | connect | check | disconnect` com `--customer`; `disconnect` pede `--yes`.
+
+  MCP: `get_email_domain`, `connect_email_domain`, `check_email_domain` e `disconnect_email_domain`, com `numbers:read` e `numbers:write`, sem sandbox. Pelo OAuth, só ler e conferir.
+
+- 9f2daec: Fechar a conversa parada (botozap#2438): a configuração da versão do agente aceita `idle_close_hours` (1, 2, 4, 8, 12, 24, 48 ou 72), as horas sem o contato escrever até o BotoZap fechar na Inbox a conversa que o agente respondeu por último. É o mesmo Fechar da Inbox: se o contato escrever de novo, a conversa reabre e a IA começa um atendimento novo. Não fecha com a IA pausada, resposta esperando aprovação, caso aberto, régua, retorno combinado ou envio saindo. Sem a chave, nada fecha sozinho.
+
+  MCP: o rascunho do agente (`ai_agents_save_draft`) aceita `idle_close_hours` e recusa outro tempo.
+
+- 9237c7a: Regra de comentário só com resposta pública e modo exatamente igual (botozap #2567), e IA de comentários no jeito do cliente (botozap #2569).
+
+  SDK: `CommentRule.dm_text` passa a `string | null` (ajuste de tipos antes da 1.0.0, no [guia de migração](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/migracao-1.0.md)), e `CreateCommentRuleParams.dm_text` fica opcional quando a regra tem resposta pública. `match_mode` (`word` ou `exact`) na leitura, na criação e na edição. `InstagramCommentAi` e `UpdateCommentAiParams` ganham `reply_mode`, `instructions`, `reply_in_threads`, `ads_enabled` e `ads_instructions`; `daily_limit` vai de 1 a 2000.
+
+  MCP: `create_comment_rule` aceita a regra sem `dm_text` e `match_mode`; `update_comment_rule` aceita `dm_text: null` e `match_mode`; a saída das regras aceita `dm_text: null` (antes, listar uma regra só pública quebrava na validação da saída). `update_instagram_comment_ai` aceita os campos novos e `daily_limit` até 2000, e a saída de `get_instagram_comment_ai` deixa de quebrar com teto acima de 200.
+
+  CLI: `comment-rules create` aceita a regra sem `--dm-text` com resposta pública e `--match-mode`; `comment-rules update` aceita `--clear-dm-text` e `--match-mode`; `comment-ai set` aceita `--reply-mode`, `--instructions`, `--clear-instructions`, `--reply-in-threads`, `--ads-enabled`, `--ads-instructions`, `--clear-ads-instructions` e `--daily-limit` até 2000.
+
+- 877ec5d: A IA volta sozinha depois da equipe: a configuração da versão do agente aceita `resume_after_team_hours` (1, 2, 4, 8, 12, 24, 48 ou 72), as horas sem a equipe responder até a IA voltar na conversa pausada por uma resposta da equipe (painel, API ou celular) ou pelo Pausar IA. A transferência espera a equipe responder. Não volta com envio saindo ou incerto e não autoriza o contato no modo Contatos autorizados. Sem a chave, a IA só volta com Devolver à IA.
+
+  MCP: o rascunho do agente (`ai_agents_save_draft`) aceita `resume_after_team_hours` e recusa outro tempo.
+
+- 6d80e09: Importar planilha no CRM (`demands.import` e `opportunities.import`, `botozap demands import` e `botozap opportunities import`, ferramentas `import_demands` e `import_opportunities`): o botão Importar planilha de Oportunidades e demandas pela API (`POST /v1/{demands,opportunities}/import`). Cria ou atualiza até 500 registros numa chamada, cada um ligado ao contato do Cliente achado pelo telefone (só contatos do WhatsApp) ou pelo `contact_id`. Com `key_field`, a linha com o mesmo valor no mesmo contato atualiza o registro em vez de criar outro; `new_fields` cria como Texto os campos que faltam (pede também `contacts:write` e a chave de produção). Devolve `created`, `updated`, `records` e `refused`, uma linha por recusa com `line`, `code` e `message`, sem desfazer as outras.
+- dd2dc92: As conversas de `conversations.list`, `get` e `update` no SDK e de `list_conversations`, `get_conversation` e `update_conversation` no catálogo completo do MCP trazem `agent_paused_reason`. O campo distingue resposta pelo app do WhatsApp Business ou pelo Instagram (`app_echo`), envio ou tentativa pelo painel ou pela API ou pausa manual (`panel`) e transferência da IA para a equipe (`handoff`). Sem pausa ou sem motivo gravado, vem `null`.
+
+  A CLI mostra o motivo junto à data da pausa. O SDK, o MCP e a CLI com `-o json` preservam códigos novos da API. Trate-os como `null`, como faz a CLI na saída em texto.
+
+- ba89c95: A cota de e-mails do Cliente e o pacote avulso (prévia; planos pagos). A campanha traz `quota`, com o que resta no mês (`available`), e `pause_reason` pode ser `quota`. Agendar ou continuar sem saldo responde 409 `email_quota_exceeded`.
+
+  SDK: o recurso `emailPacks`, com `list`, `create`, `get`, `getPix` e `check`. CLI: `botozap email-packs list | create | get | pix | check`. MCP: `list_email_packs`, `create_email_pack`, `get_email_pack`, `get_email_pack_pix` e `check_email_pack`. Pedem chave de API com `billing:read` ou `billing:write`; não funcionam por OAuth nem no sandbox.
+
+- 7099059: Régua com gatilho manual (`trigger_kind: "manual"`), como na API desde 22/12/2026: nenhum evento dispara a régua, o contato entra quando alguém o inscreve, e o alvo é `contact`. SDK: `manual` em `JourneyConfig.trigger_kind`. MCP: `manual` no `trigger_kind` de `create_journey` e `update_journey`. Na régua manual, a espera do primeiro passo conta a partir do `due_at` da inscrição (`journeys.enroll` e `enroll_journey`).
+- c971809: **Ajuste de tipos antes da 1.0.0.** No SDK, `AiRouter.classifier.credential_id` passa de `string` para `string | null`. Confira a credencial antes de usá-la. Na Conta marcada no crédito, o classificador usa a chave da plataforma e pode voltar com modelo vazio. SDK, CLI e MCP aceitam criar e atualizar o roteador com o classificador ausente, nulo, vazio ou completo. Omitir ao atualizar mantém o gravado se o provedor ainda estiver no catálogo. Se foi descontinuado, a API limpa modelo e credencial. Na Conta sem a marca, o classificador continua obrigatório e completo.
+
+  O teto mensal do Cliente aceita `monthly_limit_brl` só na Conta no crédito. Em `warn` e `block`, informe ao menos um limite. O campo `monthly_limit_usd` continua obrigatório, inclusive em `off`. Para manter o teto em dólar ao mudar o de reais, reenvie o valor do GET. Enviar `null` apaga o teto em dólar. Omitir `monthly_limit_brl` mantém o teto em reais. A leitura traz também `spent_brl` e `reserved_brl`. Para tipar a gravação sem esses totais, use `AiOutput<"usage", "saveBudget">` no lugar de `AiBudget`. Veja o [guia de migração](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/migracao-1.0.md).
+
+- 32558f6: Saúde da conexão (botozap#2515): `phoneNumbers.health` passa a devolver o tipo `PhoneNumberHealth`, com `diagnosis` quando o servidor tem a saúde da conexão ligada. É o mesmo diagnóstico do quadro do Início do painel:
+
+  - a situação em destaque, com os passos e os botões;
+  - as três pistas (`receive`, `reply` e `start_conversations`), com onde cada uma para;
+  - as verificações (o saldo da IA só com o escopo `agents:read`);
+  - quem cobra o quê (a assinatura do BotoZap só com `billing:read`; o saldo da IA só com `agents:read`).
+
+  `diagnosis` vem `null` quando não dá para dizer agora: a leitura falhou, a Meta não respondeu ou o acesso do número não está guardado. Isso não quer dizer que está tudo certo. O tipo novo cabe no antigo (`Record<string, unknown>`): quem já lia a resposta continua funcionando.
+
+  MCP: `phone_number_health` anuncia e valida `diagnosis` na saída estruturada, com as listas abertas para valor novo.
+
+  CLI: `numbers health` mostra o diagnóstico em texto: a situação, as pistas, como resolver e as verificações. No `-o json`, a resposta sai inteira.
+
+- e2b91ac: Sincronizar números: a resposta parcial diz quais conexões falharam (botozap#2173). SDK: `phoneNumbers.sync` traz `failures`, uma linha por conexão que não sincronizou, da mais antiga para a mais nova, vazia quando todas sincronizam; `failed` continua igual a `failures.length`. Cada item é um `PhoneNumberSyncFailure` (exportado) com `waba_connection_id` e `customer_id` (os mesmos de `phoneNumbers.list`), `code` e `message`, em português. O `code` é `reconnect_required` (reconecte os números daquela conexão em Configurações › Canais, ou mande ao Cliente um link de setup com `allowed_connection_types` só no modo da conexão, como faz o Reconectar do painel) ou `meta_error` (sincronize de novo depois), e aceita outro texto, para um código novo da API não quebrar a compilação. A recusa de quando nenhuma conexão sincroniza não mudou: 409 `reconnect_required` ou 502 `meta_error`.
+
+  MCP: `sync_phone_numbers` passa `failures` adiante, que o esquema de saída declara, com o `code` aberto a valor novo. A descrição manda olhar `failures` e reconectar os números das conexões com `code` `reconnect_required`, ou mandar ao Cliente um link de setup no modo da conexão.
+
+  CLI: `numbers sync` lista na saída em texto cada conexão que falhou, com o código e o motivo, e a ajuda cita `failures`, que o `-o json` já imprime.
+
+- aaeede6: Trava por campo do contato na configuração do agente (`tool_conditions`), nas leituras `crm.demands.read` e `crm.opportunities.read`. A leitura só roda para o contato da conversa que tem, no campo Sim/Não escolhido, o valor pedido. A busca no CRM, o Radar, a proposta de retomada e a atualização do mesmo tipo seguem a mesma trava; criar continua livre. Fora disso a chamada é recusada com `contact_condition_unmet`, e o agente não recebe nenhuma demanda (ou oportunidade). O agente também não grava nem propõe gravar em campo usado numa trava.
+
+  SDK: `AiAgentConfig.tool_conditions`, até 30 itens `{ tool_id, field_key, equals }`, opcional, e o tipo `AiLockableToolId`.
+
+  MCP: `ai_agents_save_draft` aceita a chave, que o esquema estrito recusava.
+
+  A API responde 422 `condition_field_invalid` quando o campo não existe ou não é Sim/Não.
+
+- 5e5a9a7: Vários horários de atendimento: a configuração da versão do agente aceita `extra_business_hours`, até 20 horários além de `business_hours`. O agente atende quando qualquer um está aberto, como manhã e tarde ou outro horário no fim de semana; fora de todos, vale `outside_hours`.
+
+  MCP: o rascunho do agente (`ai_agents_save_draft`) aceita `extra_business_hours`.
+
+- ab9b90f: Mensagem editada e apagada (botozap#2160, #2162 e #2165). SDK: `messages.get` traz `versions`, o que a mensagem dizia antes de cada edição, da mais antiga à mais nova; cada item é um `MessageVersion` (exportado) com `type`, `content`, `replaced_at` e `edited_by` (`contact` ou `team`). A lista vem vazia quando a mensagem nunca foi editada, e com `content.edited.count` maior que o tamanho dela, alguma versão não ficou guardada. A marca `content.edited` vale também no WhatsApp, não só no Instagram. O JSDoc de `Conversation.last_message` cita `revoked_at`, e o de `BotoZapEvent.type` cita `whatsapp.message.contact_edited` (o conteúdo novo em `data.edit.content` e o anterior em `data.edit.previous_content`, quando a BotoZap já tinha a mensagem) e `whatsapp.message.contact_revoked` (`data.message.revoked_at`, sem o conteúdo apagado).
+
+  MCP: no catálogo completo, `get_message` passa `versions` adiante, e `get_conversation` e `list_conversations` passam `last_message.revoked_at`, que o esquema de saída descartava. A descrição de `get_message` explica `versions`. A definição do perfil `assistant` (app do ChatGPT) não muda.
+
+  CLI: a ajuda de `messages get` cita `versions`, que o comando já imprime.
+
+### Patch Changes
+
+- 02959e5: MCP: `create_journey` e `update_journey` ganham `appointment_service_id`, o serviço da Agenda que dispara a Régua. Antes, as duas descartavam o campo sem erro, e a Régua de um serviço editada por `update_journey` passava a valer para todos. Se você editou pelo MCP uma Régua ligada a um serviço, confira o `appointment_service_id` dela.
+
+  MCP: `create_journey` e `update_journey` aceitam `template_variables` do `variable_map` com até 4.096 caracteres. A chave tinha o teto de 200 das origens, e por isso copiar o `variable_map` de `get_journey` falhava em template com muitas variáveis. As origens de cada posição continuam com até 200 caracteres. A descrição de `update_journey` explica o 422 de quando o template mudou na Meta, e a de `get_journey` explica `pause_reason`.
+
+  SDK: a documentação de `Journey.pause_reason` cita `variable_unmapped` e `template_unsupported`.
+
+  CLI: a ajuda de `numbers sync` e o README citam o link de setup como outro jeito de resolver `reconnect_required`.
+
+  Política de compatibilidade: o domínio de e-mail do Cliente (os quatro métodos de `customers`, `botozap email-domain` e as quatro ferramentas do MCP) e o contato de e-mail (criação, leitura e o canal `email` nos consentimentos) estão em prévia, e o formato pode mudar numa minor da 1.x. No MCP remoto, a mudança chega direto. O README do MCP e a política também dizem que a entrada fora do `inputSchema` é recusada pelo protocolo, só em texto.
+
+- f2dcacb: README: o contato de teste `+5500000000003` do sandbox responde no máximo uma vez a cada 5 minutos (botozap#2522), para um fluxo que responde sozinho não ficar conversando com o sandbox sem parar. Dentro do intervalo o envio segue `delivered`, só sem a resposta.
+
 ## 1.0.0-rc.1
 
 ### Minor Changes
