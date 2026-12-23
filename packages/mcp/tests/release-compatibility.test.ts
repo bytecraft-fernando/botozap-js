@@ -37,8 +37,8 @@ type Base = {
  * Sobe a cada versão publicada: o README da pasta diz como.
  */
 const PUBLICADA = {
-  version: "1.0.0",
-  sha256: "fe78503ef403ff27499ba637388af9876cb958f28408b4d0ef5cbbdbedd4cde4",
+  version: "1.1.0",
+  sha256: "16704a133f12bd9fbc9d705c8bb8f88277cb28fc89334f636c1b91b621d29975",
 };
 
 /**
@@ -46,7 +46,7 @@ const PUBLICADA = {
  * com o motivo e onde estão escritas. Qualquer outra diferença derruba o teste,
  * e cada uma desta lista tem de continuar acontecendo, para não sobrar exceção
  * velha. Quando a base sobe de versão, sai daqui o que a versão nova já publicou.
- * Na base 1.0.0, a lista recomeçou vazia: o `dm_text` null da regra de comentário saiu nela.
+ * Na base 1.1.0, a lista continua vazia: contra a 1.0.0, ela só acrescentou.
  */
 const MUDANCAS_DE_PROPOSITO: Array<{ quebra: string; motivo: string; onde: string }> = [];
 
