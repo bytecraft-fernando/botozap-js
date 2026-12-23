@@ -878,9 +878,12 @@ const emailCampaignBase = {
   preheader: z.string(),
   button_color: z.string(),
   audience: z
-    .object({ kind: openEnum(["all", "field"]), key: z.string().optional(), values: z.array(z.string()).optional() })
+    .object({
+      kind: openEnum(["all", "field", "selection"]), key: z.string().optional(), values: z.array(z.string()).optional(),
+      except_tags: z.array(z.string()).optional(), tags: z.array(z.string()).optional(), contact_ids: z.array(z.string()).optional(),
+    })
     .strip()
-    .describe("Quem recebe: all, ou field com a chave (key) e os valores do campo do contato."),
+    .describe("Quem recebe: all (menos quem tem uma das except_tags), field com a chave (key) e os valores do campo do contato, ou selection com as tags e os contatos escolhidos."),
   status: openEnum(["draft", "scheduled", "sending", "paused", "completed", "canceled"]),
   revision: z.number().int().describe("Muda a cada gravação do rascunho."),
   scheduled_at: instante,

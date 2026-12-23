@@ -23,6 +23,8 @@ const block = z.discriminatedUnion("type", [
   z.object({ type: z.literal("divider") }),
 ]);
 
+const tags = z.array(z.string().min(1).max(40)).max(50);
+
 const content = {
   subject: z.string().max(200).optional().describe("Assunto, numa linha. {{nome}} e {{chave_do_campo}} viram os dados do contato."),
   preheader: z.string().max(200).optional().describe("O texto que aparece depois do assunto na caixa de entrada."),
@@ -30,11 +32,12 @@ const content = {
   button_color: z.string().optional().describe("Cor do botão, como #1f5f4f."),
   audience: z
     .discriminatedUnion("kind", [
-      z.object({ kind: z.literal("all") }).strict(),
+      z.object({ kind: z.literal("all"), except_tags: tags.optional() }).strict(),
+      z.object({ kind: z.literal("selection"), tags: tags.optional(), contact_ids: z.array(z.string().uuid()).max(500).optional() }).strict(),
       z.object({ kind: z.literal("field"), key: z.string().max(40), values: z.array(z.string().min(1).max(500)).min(1).max(50) }),
     ])
     .optional()
-    .describe("Quem recebe: all ou os contatos com um destes valores num campo. Só recebe quem tem o aceite de Marketing no e-mail."),
+    .describe("Quem recebe: all (com except_tags, menos quem tem uma destas tags), selection (quem tem uma das tags, mais os contact_ids) ou field (os contatos com um destes valores num campo). Só recebe quem tem o aceite de Marketing no e-mail."),
 };
 
 function registerReading(register: Register): void {

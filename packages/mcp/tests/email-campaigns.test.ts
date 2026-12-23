@@ -36,6 +36,8 @@ describe("campanhas de e-mail pelo MCP", () => {
   it.each([
     ["get_email_campaign", { id }, { method: "GET", path: PATH, body: undefined }],
     ["create_email_campaign", { customer_id: CUSTOMER, name: "Natal", blocks: CAMPAIGN.blocks }, { method: "POST", path: "/v1/email_campaigns", body: { customer_id: CUSTOMER, name: "Natal", blocks: CAMPAIGN.blocks } }],
+    ["update_email_campaign", { id, audience: { kind: "selection", tags: ["vip"], contact_ids: [CUSTOMER] } }, { method: "PATCH", path: PATH, body: { audience: { kind: "selection", tags: ["vip"], contact_ids: [CUSTOMER] } } }],
+    ["update_email_campaign", { id, audience: { kind: "all", except_tags: ["fornecedor"] } }, { method: "PATCH", path: PATH, body: { audience: { kind: "all", except_tags: ["fornecedor"] } } }],
     ["update_email_campaign", { id, subject: "Outro", revision: 1 }, { method: "PATCH", path: PATH, body: { subject: "Outro", revision: 1 } }],
     ["duplicate_email_campaign", { id }, { method: "POST", path: `${PATH}/duplicate`, body: undefined }],
     ["schedule_email_campaign", { id, when: "now" }, { method: "POST", path: `${PATH}/schedule`, body: { start_now: true } }],
@@ -49,6 +51,14 @@ describe("campanhas de e-mail pelo MCP", () => {
     expect(result.isError).not.toBe(true);
     expect(result.structuredContent).toEqual({ data: CAMPAIGN });
     expect(captured).toEqual([pedido]);
+  });
+
+  it("o público escolhido volta inteiro na resposta", async () => {
+    const audience = { kind: "selection", tags: ["vip"], contact_ids: [CUSTOMER] };
+    const { client } = await connectWithFakeApi(() => Response.json({ data: { ...CAMPAIGN, audience } }));
+    await client.listTools();
+    const result = await client.callTool({ name: "get_email_campaign", arguments: { id } });
+    expect(result.structuredContent).toEqual({ data: { ...CAMPAIGN, audience } });
   });
 
   it("agendar sem dizer a hora, ou com hora e agora juntos, não chega à API", async () => {
