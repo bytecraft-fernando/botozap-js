@@ -104,26 +104,19 @@ e atualiza versões e CHANGELOGs. Publique depois do merge, com o CI verde no co
 commit com changeset pendente: fora do modo pre, qualquer `.changeset/*.md` além do README; no modo pre,
 o changeset que não está no `.changeset/pre.json`.
 
-A `main` está no modo pre da 1.0: o PR do rc (#161) levou o SDK, a CLI e o MCP à `1.0.0-rc.0`, que
-sai na `next`. Na `latest` estão o SDK 0.33.0, a CLI 0.28.0 e o MCP 0.30.0, publicados em 12/12/2026, os
-primeiros por este roteiro. O SDK 0.32.0, a CLI 0.27.0 e o MCP 0.29.0, versionados em 04/12/2026, não
-foram ao npm: o que eles traziam saiu na 0.33.0, na 0.28.0 e na 0.30.0. Os blocos deles continuam nos
-CHANGELOGs, e quem atualiza das versões publicadas antes delas (SDK 0.31.0, CLI 0.26.0 e MCP 0.28.0)
-lê os dois blocos.
+A `main` está na `1.0.0` (PR #183), que sai na `latest`. Antes dela, a `latest` tinha o SDK 0.33.0, a
+CLI 0.28.0 e o MCP 0.30.0, e a `next` teve a `1.0.0-rc.0` e a `1.0.0-rc.1`. O que entrou depois da `rc.1` sai direto na
+`1.0.0`. O SDK 0.32.0, a CLI 0.27.0 e o MCP 0.29.0 não foram ao npm: o que eles traziam saiu na 0.33.0, na
+0.28.0 e na 0.30.0.
 
-O rc da 1.0 segue o modo pre:
+Para uma candidata da próxima major:
 
-1. O PR do rc rodou `pnpm changeset pre enter rc` e acrescentou o changeset da versão
-   (`.changeset/versao-1-0.md`, `major` nos três). O `pnpm changeset version` gerou a `1.0.0-rc.0`.
-2. Ainda em modo pre, cada `pnpm changeset version` com changesets novos gera o rc seguinte (`rc.1`,
-   `rc.2`).
-3. Para a versão final, rode `pnpm changeset pre exit` e o `pnpm changeset version`, que gera a `1.0.0`.
-   Esse `version` também grava `"version": null` no `package.json` e um `CHANGELOG.md` com `## null` nos
-   dois exemplos privados sem versão (`examples/mcp-sandbox` e `examples/webhook-receiver`): tire isso à
-   mão no PR da 1.0.0.
-
-O `.changeset/pre.json` fica no repositório enquanto o modo pre durar, e os changesets consumidos ficam
-na pasta até o `pre exit`.
+1. `pnpm changeset pre enter rc`, o changeset `major` e o `pnpm changeset version` geram a `rc.0`.
+2. Em modo pre, cada `pnpm changeset version` com changesets novos gera o rc seguinte. O
+   `.changeset/pre.json` e os changesets consumidos ficam na pasta.
+3. `pnpm changeset pre exit` e `pnpm changeset version` geram a versão final. Esse `version` também
+   grava `"version": null` no `package.json` e um `CHANGELOG.md` com `## null` nos exemplos privados sem
+   versão (`examples/mcp-sandbox` e `examples/webhook-receiver`): tire isso no mesmo commit.
 
 ### 1. Checkout
 
@@ -138,6 +131,17 @@ npm whoami
 Confira que o `git status` não mostra nada e que o `npm whoami` responde com a conta que publica os
 pacotes. Sem login, rode `npm login` antes.
 
+Se a `main` já andou, publique de um clone separado, parado no commit da versão. O publicar exige uma
+branch local chamada `main` no commit preparado, e não compara com a origin:
+
+```sh
+git clone https://github.com/bytecraft-fernando/botozap-js.git <pasta>
+cd <pasta>
+git checkout -B main <commit da versão>
+```
+
+Não rode `git pull` nesse clone.
+
 ### 2. Ensaio
 
 ```sh
@@ -151,7 +155,7 @@ Ele trabalha numa cópia do commit atual, e o seu checkout não muda. Publica po
 - **next:** um rc sintético, feito na mesma cópia pelo modo pre (`pre enter rc`, um changeset `major` dos
   três e o `version`). O `pre.json` e as versões ficam só na cópia.
 
-Com a `main` no modo pre, como agora, o caminho latest publica o rc da `main`, e o next, o rc seguinte,
+Com a `main` no modo pre, o caminho latest publica o rc da `main`, e o next, o rc seguinte,
 sem o `pre enter`. Nesse modo, a conferência da versão estável na `latest`, descrita abaixo, não acontece:
 o caminho latest publica a `rc.0` num Verdaccio vazio, que põe a `latest` nela, e o next prova que a
 `rc.1` não muda essa `latest`. No npm, quem confere que o rc não muda a `latest` estável é o publicar:
