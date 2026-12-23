@@ -1,5 +1,5 @@
 /** Campanhas de e-mail do Cliente (`/v1/email_campaigns`, prévia). */
-import { z } from "zod";
+import { z } from "zod/v3";
 import type {
   CreateEmailCampaignParams, ListEmailCampaignRecipientsParams, ListEmailCampaignsParams, ScheduleEmailCampaignParams, UpdateEmailCampaignParams,
 } from "@botozap/sdk";

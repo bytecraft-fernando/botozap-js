@@ -1,5 +1,5 @@
 /** Pacotes de e-mails do Cliente (`/v1/customers/{id}/email_packs`, prévia). É dinheiro: só chave de API. */
-import { z } from "zod";
+import { z } from "zod/v3";
 import type { CreateEmailPackParams } from "@botozap/sdk";
 import type { Register } from "../register.js";
 import { emailPackListResultSchema, emailPackPixResultSchema, emailPackResultSchema } from "../schemas.js";
