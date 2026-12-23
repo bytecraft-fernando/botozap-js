@@ -3,8 +3,8 @@
 ## `mcp-publicado.json`: a última versão publicada
 
 O `tools/list` do `@botozap/mcp` publicado, coletado em memória a partir do tarball do npm,
-sem chamar a API. Hoje é a **1.0.0** (sha256
-`fe78503ef403ff27499ba637388af9876cb958f28408b4d0ef5cbbdbedd4cde4`), a última no npm.
+sem chamar a API. Hoje é a **1.1.0** (sha256
+`16704a133f12bd9fbc9d705c8bb8f88277cb28fc89334f636c1b91b621d29975`), a última no npm.
 
 O arquivo guarda:
 
@@ -70,7 +70,8 @@ não as do gerador de JSON Schema. Depois de gerar, no `release-compatibility.te
 A base sobe a cada versão publicada do MCP, num PR próprio, depois do `release:verificar`.
 Entre uma versão e a outra, a lista `MUDANCAS_DE_PROPOSITO` do teste guarda cada diferença de
 propósito contra a base, e a lista `added` do gate de tarballs, cada ferramenta nova desde ela.
-Na base 1.0.0, as duas recomeçaram vazias, porque o que elas guardavam saiu nessa versão.
+Na base 1.1.0, as duas continuam vazias: contra a 1.0.0, ela só acrescentou campos e valores ao
+público das campanhas de e-mail, sem ferramenta nova.
 
 ## `release-0.6.0-tools.json`: a base antiga
 
