@@ -105,8 +105,8 @@ commit com changeset pendente: fora do modo pre, qualquer `.changeset/*.md` alé
 o changeset que não está no `.changeset/pre.json`.
 
 A `main` está na `1.1.0` (PR #187), que sai na `latest`. Antes dela, a `latest` tinha a `1.0.0` nos três
-pacotes, que saiu do PR #183. O SDK 0.32.0, a CLI 0.27.0 e o MCP 0.29.0 não foram ao npm: o que eles traziam saiu na 0.33.0, na
-0.28.0 e na 0.30.0.
+pacotes, que saiu do PR #183. O SDK 0.32.0, a CLI 0.27.0 e o MCP 0.29.0 não foram ao npm: o que eles
+traziam saiu na 0.33.0, na 0.28.0 e na 0.30.0.
 
 Para uma candidata da próxima major:
 

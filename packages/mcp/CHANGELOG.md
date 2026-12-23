@@ -1,5 +1,22 @@
 # @botozap/mcp
 
+## 1.1.0
+
+### Minor Changes
+
+- Campanha de e-mail (prévia; planos pagos): duas formas novas de escolher o público em `audience`. `{ kind: "all", except_tags }` envia a todos, menos a quem tem uma das tags. `{ kind: "selection", tags, contact_ids }` envia a quem tem uma das tags e aos contatos escolhidos (até 500), sem repetir. Só recebe quem deu o aceite de Marketing no e-mail.
+
+  SDK: os dois formatos nos tipos, em `EmailCampaignAudience`. Um `switch` que confere com `never` todos os valores de `audience.kind` passa a pedir o caso `selection`. CLI: o README descreve os dois formatos no `audience` do `--input-file` de `botozap email-campaigns create` e `update`; a 1.0.0 já os enviava. MCP: os dois formatos em `create_email_campaign` e `update_email_campaign`, e na saída das ferramentas de campanha.
+
+### Patch Changes
+
+- 4a7ccc6: **Correção: atualize se você lê ou regrava o público de campanhas de e-mail pelo MCP 1.0.0.** Nessa versão, a campanha para todos menos quem tem certas tags (`except_tags`) aparecia como `{ "kind": "all" }`, sem a exclusão. Regravar esse público com `update_email_campaign` apagava a exclusão, e a campanha passava a incluir quem estava de fora. A campanha com público escolhido (`selection`) aparecia sem as tags e sem os contatos.
+
+  A partir da 1.1.0, as ferramentas de campanha mostram o público inteiro, e `update_email_campaign` aceita de volta o que elas mostram. Se você regravou o público de uma campanha pelo MCP 1.0.0, confira-o antes de agendar.
+
+- Updated dependencies
+  - @botozap/sdk@1.1.0
+
 ## 1.0.0
 
 ### Major Changes
