@@ -779,8 +779,14 @@ export type EmailCampaignBlock =
   | { type: "button"; text: string; url: string }
   | { type: "divider" };
 
-/** Quem recebe: todos com o aceite, ou os que têm um destes valores num campo do contato. */
-export type EmailCampaignAudience = { kind: "all" } | { kind: "field"; key: string; values: string[] };
+/**
+ * Quem recebe, sempre entre os que deram o aceite: todos (menos quem tem uma das `except_tags`), os que têm um destes
+ * valores num campo do contato, ou quem tem uma das `tags` mais os contatos de `contact_ids` (até 500), sem repetir.
+ */
+export type EmailCampaignAudience =
+  | { kind: "all"; except_tags?: string[] }
+  | { kind: "field"; key: string; values: string[] }
+  | { kind: "selection"; tags?: string[]; contact_ids?: string[] };
 
 /** Os números de uma campanha. Não medimos aberturas. */
 export interface EmailCampaignNumbers {

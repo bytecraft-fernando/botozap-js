@@ -966,6 +966,8 @@ const campanha = await boto.emailCampaigns.create({
     { type: "text", text: "Chegou a coleção de Natal." },
     { type: "button", text: "Ver", url: "https://loja.com.br/natal" },
   ],
+  // Quem tem a tag. Para todos, menos uma tag: { kind: "all", except_tags: ["fornecedor"] }.
+  audience: { kind: "selection", tags: ["clientes de dezembro"] },
 });
 await boto.emailCampaigns.sendTest(campanha.id, "voce@loja.com.br"); // só para a equipe
 await boto.emailCampaigns.schedule(campanha.id, {
