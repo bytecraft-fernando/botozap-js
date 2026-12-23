@@ -1,9 +1,10 @@
 # Migração para a 1.0
 
 O que muda entre as versões `0.x` e a `1.0` de cada pacote, e o que fazer na sua integração.
-Quem já está no SDK 0.33.0 ou no MCP 0.30.0 confere só a seção "Na 1.0.0" do pacote
-([SDK](#na-100) e [MCP](#na-100-1)). Quem vem de uma versão anterior lê também as mudanças da
-série `0.x`. A partir da `1.0.0`, vale a [política de compatibilidade](../COMPATIBILITY.md).
+Quem já está no SDK 0.33.0, na CLI 0.28.0 ou no MCP 0.30.0 confere só a seção "Na 1.0.0" do
+pacote ([SDK](#na-100), [CLI](#na-100-1) e [MCP](#na-100-2)). Quem vem de uma versão anterior lê
+também as mudanças da série `0.x`. A partir da `1.0.0`, vale a
+[política de compatibilidade](../COMPATIBILITY.md).
 
 ## SDK (`@botozap/sdk`)
 
@@ -42,6 +43,28 @@ string. Na criação, `dm_text` ficou opcional: sem ele, a regra precisa de `rep
 const regra = await boto.channelAccounts.getCommentRule(canal, id);
 if (regra.dm_text !== null) mostrarDirect(regra.dm_text);
 ```
+
+**Quatro tipos fechados ganharam valor.** O código que cobre todos os casos de um deles, como um
+`Record<ConsentChannel, string>` ou um `switch` sem `default`, deixa de compilar até tratar o
+valor novo. Isso vale mesmo para quem não usa o recurso.
+
+| Tipo | Valor novo |
+| --- | --- |
+| `ConsentChannel` | `email`, o canal do contato de e-mail, [em prévia](../COMPATIBILITY.md#em-prévia) |
+| `JourneyConfig["trigger_kind"]` | `manual`, a Régua que nenhum evento dispara |
+| `AiOperation["scope"]`, do catálogo `AI_OPERATIONS` | `billing:read` e `billing:write` |
+| `AiResourceName` | `credit` |
+
+```ts
+const nomes: Record<ConsentChannel, string> = {
+  whatsapp: "WhatsApp",
+  instagram: "Instagram",
+  email: "E-mail",
+};
+```
+
+`contacts.create` passou a aceitar também `CreateEmailContactParams`. Quem só chama o método não
+muda nada. Quem tira o tipo do parâmetro dele usa `CreateContactParams` direto.
 
 Acréscimos, sem ajuste: `match_mode` (`word` ou `exact`) na regra de comentário, e na IA
 de comentários `reply_mode`, `instructions`, `reply_in_threads`, `ads_enabled` e
@@ -222,6 +245,18 @@ não tem método, use `client.request()`, que segue no contrato.
 
 ## CLI (`@botozap/cli`)
 
+### Na 1.0.0
+
+Comandos e flags da 0.28.0 continuam iguais. Com `-o json`, dois campos podem vir `null`:
+
+- `dm_text`, na regra de comentário que só tem resposta pública;
+- `classifier.credential_id`, no roteador da Conta que usa crédito de IA.
+
+O `null` vem da API, então a 0.28.0 já o recebe. **O que fazer:** no script que lê um desses campos
+como texto, trate o `null`.
+
+### Na 0.28.0
+
 Tudo abaixo sai junto, na `0.28.0`: quem vem da `0.26.0` (a última publicada antes) ou da
 `0.27.0` encontra as mesmas mudanças. As que quebram algo vêm primeiro, depois o que só acrescenta;
 as descontinuadas, no fim, continuam funcionando até a 2.0.
@@ -354,6 +389,19 @@ O pacote publicado passa a levar o `CHANGELOG.md`. Nada a fazer.
 Na saída das ferramentas de regra de comentário, `dm_text` pode vir `null` quando a regra só tem
 resposta pública. **O que fazer:** quem gera tipos a partir do `outputSchema` gera de novo e trata o
 `null`.
+
+**Confira a Régua ligada a um serviço da Agenda.** Até a 0.30.0, `create_journey` e
+`update_journey` descartavam o `appointment_service_id` sem avisar, e a Régua passava a valer para
+todos os serviços. **O que fazer:** se você criou ou editou uma dessas Réguas pelo MCP, leia o
+`appointment_service_id` em `get_journey`. Se ele veio `null` e a Régua devia valer para um serviço
+só, envie o serviço em `update_journey`, com o resto da configuração que você leu.
+
+**Modo HTTP: dois limites novos, por segurança.** O corpo de um `POST` com mais de 20.000
+elementos recebe `413`, e o corpo acima de 1 MiB, que já era recusado, passa a receber a mesma
+resposta. O texto de erro que o servidor monta tem teto de 8.192 caracteres e termina com um aviso
+quando é cortado. O stdio não muda. **O que fazer:** nada, se as chamadas ficam abaixo disso. Um
+lote JSON-RPC conta inteiro: divida o que passar do limite. Os detalhes estão no
+[README do MCP](../packages/mcp/README.md#streamable-http-operador-da-plataforma).
 
 ### Na 0.30.0
 
