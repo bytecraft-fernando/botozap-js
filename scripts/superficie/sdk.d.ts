@@ -404,10 +404,15 @@ type EmailCampaignBlock = {
 };
 type EmailCampaignAudience = {
     kind: "all";
+    except_tags?: string[];
 } | {
     kind: "field";
     key: string;
     values: string[];
+} | {
+    kind: "selection";
+    tags?: string[];
+    contact_ids?: string[];
 };
 interface EmailCampaignNumbers {
     sent: number;
