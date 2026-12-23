@@ -1,5 +1,5 @@
 /** Ferramentas de números de telefone (WABA): listar, ler, rótulo local e saúde. */
-import { z } from "zod";
+import { z } from "zod/v3";
 import type {
   BlockUserParams,
   HistoryImportWindowDays,

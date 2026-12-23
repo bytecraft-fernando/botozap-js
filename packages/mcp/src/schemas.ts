@@ -1,5 +1,5 @@
 /** Schemas de saída compartilhados pelas tools MCP estruturadas. */
-import { z, type AnyZodObject } from "zod";
+import { z, type AnyZodObject } from "zod/v3";
 import type {
   AccountExport,
   ApiLog,

@@ -1,5 +1,5 @@
 /** Ferramentas diversas: logs de API e usuários da conta. */
-import { z } from "zod";
+import { z } from "zod/v3";
 import type { ListApiLogsParams, ListMetaHourlyParams, ListTeamEventsParams } from "@botozap/sdk";
 import type { OffsetParams } from "@botozap/sdk";
 import type { Register } from "../register.js";

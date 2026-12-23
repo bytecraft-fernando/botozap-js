@@ -7,7 +7,7 @@
  * posição no catálogo também — com UI ela é registrada pelo painel de revisão;
  * sem UI, pelo servidor no mesmo ponto (ver server.ts).
  */
-import { z } from "zod";
+import { z } from "zod/v3";
 import type {
   CreateCommentRuleParams,
   UpdateCommentAiParams,

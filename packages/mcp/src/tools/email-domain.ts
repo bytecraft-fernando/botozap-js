@@ -1,5 +1,5 @@
 /** Domínio de e-mail do Cliente, de onde saem as campanhas (`/v1/customers/:id/email_domain`, prévia). */
-import { z } from "zod";
+import { z } from "zod/v3";
 import { emptyOperationResult, type Register } from "../register.js";
 import { emailDomainResultSchema, emptyOperationResultSchema } from "../schemas.js";
 

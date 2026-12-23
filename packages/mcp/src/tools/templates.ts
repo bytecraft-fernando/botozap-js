@@ -1,5 +1,5 @@
 /** Ferramentas de templates de mensagem. */
-import { z } from "zod";
+import { z } from "zod/v3";
 import type { CreateTemplateParams, ListTemplatesParams } from "@botozap/sdk";
 import type { Register } from "../register.js";
 import {

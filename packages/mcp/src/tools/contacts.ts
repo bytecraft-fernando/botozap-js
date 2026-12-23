@@ -1,5 +1,5 @@
 /** Ferramentas de contatos (end users do WhatsApp): CRUD. */
-import { z } from "zod";
+import { z } from "zod/v3";
 import type { ListContactsParams, CreateContactParams, RecordConsentParams } from "@botozap/sdk";
 import { emptyOperationResult, type Register } from "../register.js";
 import {

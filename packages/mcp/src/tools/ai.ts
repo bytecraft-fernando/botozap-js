@@ -1,4 +1,4 @@
-import { z, type ZodTypeAny } from "zod";
+import { z, type ZodTypeAny } from "zod/v3";
 import {
   AI_CONFIGURABLE_PURPOSES,
   AI_CREDENTIAL_PROVIDERS,

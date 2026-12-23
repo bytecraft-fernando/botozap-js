@@ -1,4 +1,4 @@
-import type {AnyZodObject,ZodRawShape} from 'zod';
+import type {AnyZodObject,ZodRawShape} from 'zod/v3';
 import type {ApiIdentity} from './server.js';
 import {toolAnnotations,type ToolPolicy} from './permissions.js';
 import {FREE_CUSTOMER_NOTE,FREE_NUMBER_NOTE,FREE_SEND_NOTE} from './free-plan-notes.js';

@@ -1,5 +1,5 @@
 /** Ferramentas de exportação de dados da Conta (`/v1/exports`). */
-import { z } from "zod";
+import { z } from "zod/v3";
 import type { CreateExportParams } from "@botozap/sdk";
 import type { Register } from "../register.js";
 import { exportResultSchema, listExportsResultSchema } from "../schemas.js";

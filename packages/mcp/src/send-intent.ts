@@ -1,6 +1,6 @@
 /** A send intent is created before the side effect, so host retries retain its key. */
 import { randomUUID } from "node:crypto";
-import { z } from "zod";
+import { z } from "zod/v3";
 import type { Register } from "./register.js";
 
 export const sendIntentKey = z.string().min(8).max(200).regex(/^[!-~]+$/)

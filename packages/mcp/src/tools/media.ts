@@ -1,6 +1,6 @@
 import { sendIntentKey } from "../send-intent.js";
 /** Ferramentas de envio e ingest de mídia a partir de uma URL. */
-import { z } from "zod";
+import { z } from "zod/v3";
 import type { UploadMediaParams } from "@botozap/sdk";
 import type { Register } from "../register.js";
 import { FREE_SEND_NOTE } from "../free-plan-notes.js";

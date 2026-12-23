@@ -1,5 +1,5 @@
 /** Ferramentas de webhooks (assinaturas de eventos de saída) e entregas. */
-import { z } from "zod";
+import { z } from "zod/v3";
 import type {
   CreateWebhookParams,
   CursorParams,

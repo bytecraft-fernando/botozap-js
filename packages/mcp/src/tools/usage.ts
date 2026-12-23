@@ -1,5 +1,5 @@
 /** Ferramentas de uso e custos da conta. */
-import { z } from "zod";
+import { z } from "zod/v3";
 import type { MetaCostsParams } from "@botozap/sdk";
 import type { Register } from "../register.js";
 import { metaCostsResultSchema } from "../schemas.js";
