@@ -556,7 +556,7 @@ catch (err) {
 
 ### Consentimento e recusa
 
-Cada contato tem um consentimento por canal (`whatsapp` ou `instagram`) e
+Cada contato tem um consentimento por canal (`whatsapp`, `instagram` ou, em prévia, `email`) e
 finalidade (`marketing` ou `utility`), com a origem de cada registro: `manual`,
 `import`, `api`, `keyword` (Palavra de saída), `conversation_button` (botão do
 pedido de consentimento), `contact_keyword` (Palavra de volta), `template_button`
