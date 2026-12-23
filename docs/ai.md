@@ -1,6 +1,6 @@
 # IA no SDK, na CLI e no MCP
 
-Esta candidata acompanha a API `/api/v1/ai`. A Conta pode usar credenciais próprias
+Este guia acompanha a API `/api/v1/ai`. A Conta pode usar credenciais próprias
 do Cliente (BYOK) ou estar marcada para usar crédito de IA em reais. A API identifica a
 Conta pela chave. Consulte o saldo em `client.ai.credit.get()`. As estimativas de
 `ai.usage` e os limites locais são separados desse saldo. Os exemplos de roteamento
@@ -402,8 +402,12 @@ nesse intervalo, a fila pode concluir a indexação.
 
 Depois de corrigir o saldo ou o limite, aguarde as tentativas da fila e releia
 a fonte. Só chame `reindex` se a falha persistir. Reindexar uma fonte pronta
-cria outra versão. Confira também `last_error`, que pode ser nulo ou trazer
-outro código. Neste exemplo, a recusa anterior foi `insufficient_credit`.
+cria outra versão. O `reindex` recusa três fontes: a importada de conversa
+(`422 conversation_review_required`; revise e importe a conversa de novo), o
+catálogo que a sincronização esvaziou (`422 invalid_import`; envie os produtos de
+novo) e a da Agenda sem serviço ativo (`422 catalog_empty`; ative um serviço
+antes). Confira também `last_error`, que pode ser nulo ou trazer outro código.
+Neste exemplo, a recusa anterior foi `insufficient_credit`.
 
 ```ts
 const knowledge = client.ai.knowledge;
