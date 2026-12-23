@@ -136,6 +136,22 @@ write(["check_email_domain"], "numbers:write", false,
   { destructiveHint: false, idempotentHint: true, openWorldHint: true });
 write(["disconnect_email_domain"], "numbers:write", false,
   { destructiveHint: true, idempotentHint: true, openWorldHint: false });
+read(["list_email_campaigns", "get_email_campaign", "list_email_campaign_recipients"], "broadcasts:read", false);
+write(["create_email_campaign", "duplicate_email_campaign"], "broadcasts:write", false,
+  { destructiveHint: false, idempotentHint: false, openWorldHint: false });
+write(["update_email_campaign", "delete_email_campaign"], "broadcasts:write", false,
+  { destructiveHint: true, idempotentHint: true, openWorldHint: false });
+write(["test_email_campaign"], "broadcasts:write", false,
+  { destructiveHint: false, idempotentHint: false, openWorldHint: true });
+// Agendar manda e-mail a pessoas; continuar também, e encerrar não tem volta.
+write(["schedule_email_campaign", "control_email_campaign"], "broadcasts:write", false,
+  { destructiveHint: true, idempotentHint: true, openWorldHint: true });
+// O pacote de e-mails, como a recarga da IA: só chave de API. Comprar gera a cobrança, que só vale se alguém pagar.
+read(["list_email_packs", "get_email_pack", "get_email_pack_pix"], "billing:read", false);
+write(["create_email_pack"], "billing:write", false,
+  { destructiveHint: false, idempotentHint: false, openWorldHint: true });
+write(["check_email_pack"], "billing:write", false,
+  { destructiveHint: false, idempotentHint: true, openWorldHint: true });
 read(["get_instagram_comment_ai", "list_instagram_comment_ai_runs"], "agents:read", false);
 write(["update_instagram_comment_ai"], "agents:write", false,
   { destructiveHint: true, idempotentHint: true, openWorldHint: true });

@@ -954,6 +954,35 @@ const dominio = await boto.customers.connectEmailDomain(customerId, {
 // dominio.dns_records → [{ key, type, name, value, priority, found }, ...]
 const conferido = await boto.customers.checkEmailDomain(customerId);
 // conferido.status === "active" quando os registros estão no lugar
+
+// Campanha de e-mail (prévia; planos pagos): nasce em rascunho e sai em ondas, 100
+// pessoas primeiro. Só recebe quem tem o aceite de Marketing no e-mail; o rodapé
+// com o link de saída entra sozinho. Para começar na hora, schedule com start_now: true.
+const campanha = await boto.emailCampaigns.create({
+  customer_id: customerId,
+  name: "Natal",
+  subject: "Oi, {{nome}}",
+  blocks: [
+    { type: "text", text: "Chegou a coleção de Natal." },
+    { type: "button", text: "Ver", url: "https://loja.com.br/natal" },
+  ],
+});
+await boto.emailCampaigns.sendTest(campanha.id, "voce@loja.com.br"); // só para a equipe
+await boto.emailCampaigns.schedule(campanha.id, {
+  scheduled_at: "2026-12-24T09:00:00-03:00",
+  revision: campanha.revision,
+});
+const { results } = await boto.emailCampaigns.get(campanha.id);
+// results → { sent, delivered, bounced, complained, unsubscribed, clicked, ... }
+
+// Cada Cliente tem 5 mil e-mails por mês (quota). Se o público não cabe no saldo,
+// schedule responde 409 email_quota_exceeded: compre um pacote de 10 mil por Pix (hoje R$ 29), com
+// uma chave que tenha billing:write. Na primeira cobrança da Conta, mande cpf_cnpj e email.
+const pacote = await boto.emailPacks.create(customerId);
+// pacote.pix → { payload (copia e cola), encoded_image (QR em PNG base64) }
+const compra = await boto.emailPacks.get(pacote.id);
+// compra.status → "open", "paid", "expired", "refunded" ou "failed"
+
 // No update, o objeto substitui o tema inteiro: null, {} ou sem primary_color
 // voltam às cores padrão.
 await boto.customers.updateSetupLink(customerId, linkCor.id, { theme_config: null });
@@ -1043,6 +1072,15 @@ em dólar ao gravar o de reais, reenvie o valor do GET. Enviar
 const cliente = { customer_id: "11111111-1111-4111-8111-111111111111" };
 const { monthly_limit_brl, spent_brl, reserved_brl } = await client.ai.usage.budget(cliente);
 ```
+
+`client.ai.knowledge.search` e `searchDiagnostics` lançam `BotoZapError` com
+status 422 por saldo disponível insuficiente (`insufficient_credit`) ou porque
+a operação excederia o limite mensal do Cliente (`budget_exceeded`, inclusive
+com chave própria). Corrija antes de repetir. Em `503 embedding_unavailable`
+ou `503 unavailable`, aguarde alguns minutos. O SDK faz uma tentativa por chamada.
+Se a indexação falhar por saldo ou limite, aguarde as tentativas da fila após
+a correção. Releia a fonte com `get` ou `list` e chame `reindex` só se `status`
+continuar `failed` e `last_error` indicar a mesma recusa.
 
 [Contratos e exemplos IA](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/ai.md).
 

@@ -771,6 +771,128 @@ export interface EmailDomain {
   verified_at: string | null;
 }
 
+/** Um bloco do e-mail de uma campanha. A imagem é um PNG, JPG ou GIF num endereço público. */
+export type EmailCampaignBlock =
+  | { type: "title"; text: string }
+  | { type: "text"; text: string }
+  | { type: "image"; url: string; alt?: string; link?: string }
+  | { type: "button"; text: string; url: string }
+  | { type: "divider" };
+
+/** Quem recebe: todos com o aceite, ou os que têm um destes valores num campo do contato. */
+export type EmailCampaignAudience = { kind: "all" } | { kind: "field"; key: string; values: string[] };
+
+/** Os números de uma campanha. Não medimos aberturas. */
+export interface EmailCampaignNumbers {
+  sent: number;
+  delivered: number;
+  bounced: number;
+  complained: number;
+  unsubscribed: number;
+  clicked: number;
+}
+
+/** Uma campanha de e-mail na lista, sem os blocos (`/v1/email_campaigns`). */
+export interface EmailCampaignSummary {
+  id: string;
+  customer_id: string;
+  name: string;
+  subject: string;
+  preheader: string;
+  button_color: string;
+  audience: EmailCampaignAudience;
+  status: "draft" | "scheduled" | "sending" | "paused" | "completed" | "canceled" | (string & {});
+  /** Muda a cada gravação do rascunho; serve para não passar por cima de outra pessoa. */
+  revision: number;
+  scheduled_at: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  paused_at: string | null;
+  /** Por que pausou: `manual`, `bounce` (voltas), `complaint` (reclamações), `domain`, `tenant` (o provedor parou o domínio), `plan` ou `content`. */
+  pause_reason: "manual" | "bounce" | "complaint" | "domain" | "tenant" | "plan" | "content" | "quota" | (string & {}) | null;
+  /** Parou de vez: não continua mais. */
+  stopped: boolean;
+  /** Quando sai a próxima onda. */
+  next_wave_at: string | null;
+  created_at: string;
+  updated_at: string;
+  results: EmailCampaignNumbers;
+}
+
+/** A campanha inteira, com o conteúdo, os cliques e o ritmo do envio. */
+export interface EmailCampaign extends Omit<EmailCampaignSummary, "results"> {
+  blocks: EmailCampaignBlock[];
+  /** Quem recebe hoje; `null` depois que o envio começa. */
+  audience_count: number | null;
+  results: EmailCampaignNumbers & {
+    /** As voltas de endereço que não existe. */
+    bounced_permanent: number;
+    total: number;
+    pending: number;
+    failed: number;
+    skipped: number;
+    unknown: number;
+  };
+  links: { label: string; url: string; clicks: number }[];
+  /** O ritmo do Cliente, somando todas as campanhas dele. */
+  sending: {
+    daily_limit: number;
+    sent_today: number;
+    /** De 50 em 50, nos 30 dias depois de uma pausa por voltas. */
+    slow: boolean;
+    /** O BotoZap parou o envio do Cliente (`bounce`, `complaint` ou `support`); só o suporte libera. */
+    held_reason: string | null;
+  };
+  /** Os e-mails do Cliente no mês do calendário de São Paulo, somando todas as campanhas dele. */
+  quota: {
+    monthly_limit: number;
+    sent_this_month: number;
+    included_left: number;
+    /** O que resta dos pacotes comprados (`emailPacks`); usado depois dos incluídos, não vence. */
+    pack_balance: number;
+    /** O que uma campanha nova pode usar neste mês, já sem o que as outras seguram. Acima disso, agendar responde 409 `email_quota_exceeded`. */
+    available: number;
+  };
+}
+
+/** A compra de um pacote de e-mails. */
+export interface EmailPack {
+  id: string;
+  /** `null` quando o Cliente foi excluído depois. */
+  customer_id: string | null;
+  emails: number;
+  amount_cents: number;
+  status: "open" | "paid" | "expired" | "refunded" | "failed" | (string & {});
+  /** O Pix vale 24 horas. */
+  expires_at: string;
+}
+
+export interface EmailPackPix extends EmailPack {
+  /** `payload` é o copia e cola; `encoded_image`, o QR em PNG base64. */
+  pix: { payload: string; encoded_image: string } | null;
+}
+
+/** Uma pessoa da campanha e o que aconteceu com o e-mail dela. */
+export interface EmailCampaignRecipient {
+  id: string;
+  /** `null` quando o contato foi apagado depois. */
+  contact_id: string | null;
+  email: string | null;
+  name: string | null;
+  status: string;
+  /** Por que não saiu, quando não saiu. */
+  detail: string | null;
+  sent_at: string | null;
+  delivered_at: string | null;
+  clicked_at: string | null;
+  bounced_at: string | null;
+  bounce_type: "permanent" | "transient" | (string & {}) | null;
+  complained_at: string | null;
+  unsubscribed_at: string | null;
+  /** O motivo que a pessoa escolheu ao sair, quando escolheu. */
+  unsubscribe_reason: string | null;
+}
+
 /**
  * Link de setup de um cliente (Embedded Signup no WhatsApp, login do Instagram
  * no Instagram). Shape do contrato

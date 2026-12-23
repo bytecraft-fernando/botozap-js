@@ -144,6 +144,8 @@ botozap media          ingest
 botozap customers      list | get | create | update | delete
 botozap setup-links    list | create | update      (--customer <id>)
 botozap email-domain   get | connect | check | disconnect   (--customer <id>; domínio de e-mail, prévia)
+botozap email-campaigns list | get | create | update | delete | duplicate | test | schedule | unschedule | pause | resume | cancel | recipients   (campanhas de e-mail, prévia)
+botozap email-packs    list | create (--customer <id>) | get | pix | check   (pacotes de 10 mil e-mails por Pix, prévia)
 botozap numbers        list | get | update | health | sync | resubscribe-webhooks
 botozap numbers profile get | update | photo        (perfil do WhatsApp)
 botozap numbers prompts get | update | clear        (perguntas prontas e comandos)
@@ -447,6 +449,19 @@ botozap email-domain connect --customer <customerId> --domain loja.com.br \
 botozap email-domain check --customer <customerId>
 botozap email-domain disconnect --customer <customerId> --yes
 
+# Campanhas de e-mail (prévia; planos pagos). O conteúdo vai num arquivo JSON com
+# subject, preheader, blocks, button_color e audience. schedule pede --at ou --now;
+# a campanha sai em ondas, 100 pessoas primeiro. cancel e delete pedem --yes.
+botozap email-campaigns create --customer <customerId> --name "Natal" --input-file natal.json
+botozap email-campaigns test <id> --to voce@loja.com.br
+botozap email-campaigns schedule <id> --at 2026-12-24T09:00:00-03:00
+botozap email-campaigns recipients <id> --filter bounced
+
+# Cada cliente tem 5 mil e-mails por mês; acima disso, um pacote de 10 mil por Pix (hoje R$ 29).
+# Pede chave com billing:write. Na primeira cobrança da conta, mande quem paga.
+botozap email-packs create --customer <customerId> --cpf-cnpj 52998224725 --email voce@loja.com.br
+botozap email-packs check <id>
+
 # Números, rótulo local e saúde. A coluna SUSPENSO marca o número acima do teto
 # do Free (1 número), ou de um Cliente suspenso: recebe, mas não envia
 # (402 free_number_cap ou free_cap). Assine ou desconecte o outro número.
@@ -637,6 +652,15 @@ em dólar ao gravar o de reais, reenvie o valor do GET. Enviar
 Para ler o teto, os gastos e as reservas, salve
 `{"customer_id":"11111111-1111-4111-8111-111111111111"}` como `cliente.json` e rode
 `botozap ai usage budget --input-file cliente.json -o json`.
+
+`botozap ai knowledge search` e `search-diagnostics` mostram HTTP 422, o código
+e a mensagem no stderr. Com `-o json`, leia `error.status`, `error.code` e
+`error.message`. Em `insufficient_credit`, adicione saldo. Em `budget_exceeded`,
+aumente o limite mensal do Cliente, inclusive com chave própria. Após corrigir
+uma falha de indexação por saldo ou limite, aguarde as tentativas da fila e
+releia a fonte com `get` ou `list` em `-o json`. Use `reindex` só se `status`
+continuar `failed` e `last_error` indicar a mesma recusa. Em `503 embedding_unavailable`
+ou `503 unavailable`, aguarde alguns minutos antes de repetir a busca.
 
 [Contratos e exemplos IA](https://github.com/bytecraft-fernando/botozap-js/blob/main/docs/ai.md).
 

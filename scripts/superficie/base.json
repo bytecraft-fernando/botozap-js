@@ -45,6 +45,8 @@
         "Conversations",
         "CrmResource",
         "Customers",
+        "EmailCampaigns",
+        "EmailPacks",
         "Events",
         "Exports",
         "Inbox",
@@ -315,7 +317,9 @@
         "CreateContactParams",
         "CreateCustomerParams",
         "CreateDemand",
+        "CreateEmailCampaignParams",
         "CreateEmailContactParams",
+        "CreateEmailPackParams",
         "CreateExportParams",
         "CreateMessageRuleParams",
         "CreateOpportunity",
@@ -342,8 +346,17 @@
         "DeletedTemplate",
         "Demand",
         "DemandFields",
+        "EmailCampaign",
+        "EmailCampaignAudience",
+        "EmailCampaignBlock",
+        "EmailCampaignContent",
+        "EmailCampaignNumbers",
+        "EmailCampaignRecipient",
+        "EmailCampaignSummary",
         "EmailDomain",
         "EmailDomainDnsRecord",
+        "EmailPack",
+        "EmailPackPix",
         "EnableJourneyModelParams",
         "EventList",
         "EventPaging",
@@ -393,6 +406,8 @@
         "ListChannelAccountsParams",
         "ListContactsParams",
         "ListConversationsParams",
+        "ListEmailCampaignRecipientsParams",
+        "ListEmailCampaignsParams",
         "ListEventsParams",
         "ListMessagesParams",
         "ListMetaHourlyParams",
@@ -454,6 +469,7 @@
         "SavedReplyInput",
         "SavedReplyQuery",
         "ScheduleBroadcastParams",
+        "ScheduleEmailCampaignParams",
         "SendAudioParams",
         "SendDocumentParams",
         "SendFailureDetails",
@@ -491,6 +507,7 @@
         "UpdateContactParams",
         "UpdateConversationalAutomationParams",
         "UpdateCustomerParams",
+        "UpdateEmailCampaignParams",
         "UpdateMessageRuleParams",
         "UpdateMessengerProfileParams",
         "UpdatePhoneNumberParams",
@@ -563,6 +580,28 @@
         "schedule",
         "send",
         "update"
+      ],
+      "client.emailCampaigns": [
+        "cancel",
+        "create",
+        "delete",
+        "duplicate",
+        "get",
+        "list",
+        "listRecipients",
+        "pause",
+        "resume",
+        "schedule",
+        "sendTest",
+        "unschedule",
+        "update"
+      ],
+      "client.emailPacks": [
+        "check",
+        "create",
+        "get",
+        "getPix",
+        "list"
       ],
       "client.contacts": [
         "create",
@@ -3731,6 +3770,140 @@
           }
         }
       },
+      "botozap email-campaigns cancel": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--yes": {}
+        }
+      },
+      "botozap email-campaigns create": {
+        "argumentos": [],
+        "opcoes": {
+          "--customer": {
+            "valor": "obrigatório",
+            "exigida": true
+          },
+          "--input-file": {
+            "valor": "obrigatório"
+          },
+          "--name": {
+            "valor": "obrigatório",
+            "exigida": true
+          }
+        }
+      },
+      "botozap email-campaigns delete": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--yes": {}
+        }
+      },
+      "botozap email-campaigns duplicate": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap email-campaigns get": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap email-campaigns list": {
+        "argumentos": [],
+        "opcoes": {
+          "--after": {
+            "valor": "obrigatório"
+          },
+          "--before": {
+            "valor": "obrigatório"
+          },
+          "--customer": {
+            "valor": "obrigatório"
+          },
+          "--limit": {
+            "valor": "obrigatório"
+          },
+          "--status": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap email-campaigns pause": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap email-campaigns recipients": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--after": {
+            "valor": "obrigatório"
+          },
+          "--filter": {
+            "valor": "obrigatório"
+          },
+          "--limit": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap email-campaigns resume": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap email-campaigns schedule": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--at": {
+            "valor": "obrigatório"
+          },
+          "--now": {},
+          "--revision": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap email-campaigns test": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--to": {
+            "valor": "obrigatório",
+            "exigida": true
+          }
+        }
+      },
+      "botozap email-campaigns unschedule": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap email-campaigns update": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {
+          "--input-file": {
+            "valor": "obrigatório",
+            "exigida": true
+          }
+        }
+      },
       "botozap email-domain check": {
         "argumentos": [],
         "opcoes": {
@@ -3783,6 +3956,48 @@
             "exigida": true
           }
         }
+      },
+      "botozap email-packs check": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap email-packs create": {
+        "argumentos": [],
+        "opcoes": {
+          "--cpf-cnpj": {
+            "valor": "obrigatório"
+          },
+          "--customer": {
+            "valor": "obrigatório",
+            "exigida": true
+          },
+          "--email": {
+            "valor": "obrigatório"
+          }
+        }
+      },
+      "botozap email-packs get": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {}
+      },
+      "botozap email-packs list": {
+        "argumentos": [],
+        "opcoes": {
+          "--customer": {
+            "valor": "obrigatório",
+            "exigida": true
+          }
+        }
+      },
+      "botozap email-packs pix": {
+        "argumentos": [
+          "<id>"
+        ],
+        "opcoes": {}
       },
       "botozap exports create": {
         "argumentos": [],
@@ -5109,10 +5324,12 @@
       "block_contact",
       "cancel_business_slot",
       "check_email_domain",
+      "check_email_pack",
       "clear_conversational_automation",
       "configure_radar_stage_rule",
       "connect_email_domain",
       "control_conversation_agent",
+      "control_email_campaign",
       "control_journey",
       "control_journey_run",
       "conversation_typing",
@@ -5128,6 +5345,8 @@
       "create_conversation_assignment",
       "create_customer",
       "create_demand",
+      "create_email_campaign",
+      "create_email_pack",
       "create_export",
       "create_journey",
       "create_message_rule",
@@ -5145,6 +5364,7 @@
       "delete_contact_stage",
       "delete_conversation",
       "delete_customer",
+      "delete_email_campaign",
       "delete_instagram_messenger_profile",
       "delete_message_rule",
       "delete_qr_code",
@@ -5154,6 +5374,7 @@
       "disconnect_calendar",
       "disconnect_email_domain",
       "disconnect_instagram_connection",
+      "duplicate_email_campaign",
       "enable_journey_model",
       "enroll_journey",
       "get_appointment",
@@ -5168,7 +5389,10 @@
       "get_conversational_automation",
       "get_customer",
       "get_demand",
+      "get_email_campaign",
       "get_email_domain",
+      "get_email_pack",
+      "get_email_pack_pix",
       "get_export",
       "get_inbox_tools",
       "get_instagram_comment_ai",
@@ -5216,6 +5440,9 @@
       "list_demand_activities",
       "list_demand_conversations",
       "list_demands",
+      "list_email_campaign_recipients",
+      "list_email_campaigns",
+      "list_email_packs",
       "list_exports",
       "list_instagram_comment_ai_runs",
       "list_journey_models",
@@ -5254,6 +5481,7 @@
       "resubscribe_instagram_connection",
       "resubscribe_phone_number_webhooks",
       "retry_calendar_job",
+      "schedule_email_campaign",
       "select_calendar",
       "send_media_message",
       "send_message",
@@ -5261,6 +5489,7 @@
       "sync_instagram_messenger_profile",
       "sync_phone_numbers",
       "sync_templates",
+      "test_email_campaign",
       "test_webhook",
       "unblock_contact",
       "unlink_demand_conversation",
@@ -5278,6 +5507,7 @@
       "update_conversational_automation",
       "update_customer",
       "update_demand",
+      "update_email_campaign",
       "update_instagram_comment_ai",
       "update_instagram_messenger_profile",
       "update_journey",

@@ -25,7 +25,11 @@ import type {
   PhoneNumberSyncResult,
   SendResult,
   SetupLink,
+  EmailCampaign,
+  EmailCampaignRecipient,
+  EmailCampaignSummary,
   EmailDomain,
+  EmailPack,
   Template,
   User,
   Webhook,
@@ -860,6 +864,118 @@ export const emailDomainSchema = z
   .strip() satisfies z.ZodType<OpenEnums<EmailDomain>>;
 
 export const emailDomainResultSchema = itemResultSchemaFor(emailDomainSchema);
+
+const instante = z.string().nullable();
+const contagem = z.number().int().nonnegative();
+const emailCampaignNumbers = { sent: contagem, delivered: contagem, bounced: contagem, complained: contagem, unsubscribed: contagem, clicked: contagem };
+
+// O público e os blocos variam pelo `kind` e pelo `type`: um formato só, aberto, aceita o que a API acrescentar.
+const emailCampaignBase = {
+  id: internalUuidSchema.describe("UUID interno da campanha."),
+  customer_id: internalUuidSchema,
+  name: z.string(),
+  subject: z.string(),
+  preheader: z.string(),
+  button_color: z.string(),
+  audience: z
+    .object({ kind: openEnum(["all", "field"]), key: z.string().optional(), values: z.array(z.string()).optional() })
+    .strip()
+    .describe("Quem recebe: all, ou field com a chave (key) e os valores do campo do contato."),
+  status: openEnum(["draft", "scheduled", "sending", "paused", "completed", "canceled"]),
+  revision: z.number().int().describe("Muda a cada gravação do rascunho."),
+  scheduled_at: instante,
+  started_at: instante,
+  finished_at: instante,
+  paused_at: instante,
+  pause_reason: openEnum(["manual", "bounce", "complaint", "domain", "tenant", "plan", "content", "quota"]).nullable()
+    .describe("Por que pausou: bounce (voltas), complaint (reclamações), tenant (o provedor parou o domínio), quota (acabaram os e-mails do cliente)."),
+  stopped: z.boolean().describe("Parou de vez: não continua mais."),
+  next_wave_at: instante.describe("Quando sai a próxima onda."),
+  created_at: z.string(),
+  updated_at: z.string(),
+};
+
+export const emailCampaignSummarySchema = z
+  .object({ ...emailCampaignBase, results: z.object(emailCampaignNumbers).strip() })
+  .strip() satisfies z.ZodType<OpenEnums<Omit<EmailCampaignSummary, "audience">>>;
+
+export const emailCampaignSchema = z
+  .object({
+    ...emailCampaignBase,
+    blocks: z.array(
+      z
+        .object({
+          type: openEnum(["title", "text", "image", "button", "divider"]),
+          text: z.string().optional(),
+          url: z.string().optional(),
+          alt: z.string().optional(),
+          link: z.string().optional(),
+        })
+        .strip(),
+    ),
+    audience_count: contagem.nullable().describe("Quem recebe hoje; null depois que o envio começa."),
+    results: z
+      .object({ ...emailCampaignNumbers, bounced_permanent: contagem, total: contagem, pending: contagem, failed: contagem, skipped: contagem, unknown: contagem })
+      .strip(),
+    links: z.array(z.object({ label: z.string(), url: z.string(), clicks: contagem }).strip()),
+    sending: z
+      .object({
+        daily_limit: contagem,
+        sent_today: contagem,
+        slow: z.boolean().describe("De 50 em 50, depois de uma pausa por voltas."),
+        held_reason: z.string().nullable().describe("O BotoZap parou o envio do cliente; só o suporte libera."),
+      })
+      .strip(),
+    quota: z
+      .object({
+        monthly_limit: contagem,
+        sent_this_month: contagem,
+        included_left: contagem,
+        pack_balance: contagem.describe("O que resta dos pacotes comprados; usado depois dos incluídos."),
+        available: contagem.describe("O que uma campanha nova pode usar neste mês, já sem o que as outras seguram; zero não para a que já está agendada."),
+      })
+      .strip(),
+  })
+  .strip() satisfies z.ZodType<OpenEnums<Omit<EmailCampaign, "audience" | "blocks">>>;
+
+export const emailCampaignRecipientSchema = z
+  .object({
+    id: internalUuidSchema,
+    contact_id: internalUuidSchema.nullable(),
+    email: z.string().nullable(),
+    name: z.string().nullable(),
+    status: z.string(),
+    detail: z.string().nullable().describe("Por que não saiu, quando não saiu."),
+    sent_at: instante,
+    delivered_at: instante,
+    clicked_at: instante,
+    bounced_at: instante,
+    bounce_type: openEnum(["permanent", "transient"]).nullable(),
+    complained_at: instante,
+    unsubscribed_at: instante,
+    unsubscribe_reason: z.string().nullable(),
+  })
+  .strip() satisfies z.ZodType<OpenEnums<EmailCampaignRecipient>>;
+
+const emailPackSchema = z
+  .object({
+    id: internalUuidSchema,
+    customer_id: internalUuidSchema.nullable(),
+    emails: contagem,
+    amount_cents: contagem,
+    status: openEnum(["open", "paid", "expired", "refunded", "failed"]),
+    expires_at: z.string(),
+  })
+  .strip() satisfies z.ZodType<OpenEnums<EmailPack>>;
+
+export const emailPackResultSchema = itemResultSchemaFor(emailPackSchema);
+export const emailPackListResultSchema = itemResultSchemaFor(z.array(emailPackSchema));
+export const emailPackPixResultSchema = itemResultSchemaFor(emailPackSchema.extend({ pix: z.object({ payload: z.string() }).strip().nullable() }));
+
+export const emailCampaignResultSchema = itemResultSchemaFor(emailCampaignSchema);
+export const emailCampaignListResultSchema = cursorListResultSchemaFor(emailCampaignSummarySchema);
+export const emailCampaignRecipientsResultSchema = cursorListResultSchemaFor(emailCampaignRecipientSchema);
+export const emailCampaignTestResultSchema = itemResultSchemaFor(z.object({ to: z.string() }).strip());
 
 export const mediaUploadSchema = z
   .object({

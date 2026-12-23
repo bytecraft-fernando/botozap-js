@@ -276,13 +276,13 @@ que atende a prévia pode mudar junto, sem o prazo de 12 meses. Se você usa uma
 versão exata e atualize os três pacotes juntos. No MCP remoto do BotoZap não há versão para fixar:
 a mudança chega direto.
 
-Hoje estão em prévia o domínio de e-mail do Cliente e o contato de e-mail, que depende dele:
+Hoje estão em prévia o domínio de e-mail do Cliente, o contato de e-mail, as campanhas de e-mail e os pacotes de e-mails, que dependem dele:
 
-| Pacote | Domínio de e-mail | Contato de e-mail |
-| --- | --- | --- |
-| SDK | `customers.getEmailDomain`, `connectEmailDomain`, `checkEmailDomain` e `disconnectEmailDomain`, com os tipos `EmailDomain`, `EmailDomainDnsRecord` e `ConnectEmailDomainParams` | `contacts.create` com `CreateEmailContactParams`, o contato de e-mail em `contacts.get` e `contacts.list` (o endereço vem no `wa_id`), e o canal `email` nos consentimentos (`ConsentChannel`), ao gravar e em `contacts.listConsents` |
-| CLI | `botozap email-domain get`, `connect`, `check` e `disconnect` | `botozap contacts create --email`, com `--consent-evidence`, o contato de e-mail em `botozap contacts get` e `list`, `botozap contacts record-consent --channel email` e o canal `email` em `botozap contacts consents` |
-| MCP | `get_email_domain`, `connect_email_domain`, `check_email_domain` e `disconnect_email_domain` | `create_contact` com `email`, o contato de e-mail em `get_contact` e `list_contacts`, e o canal `email` em `consents`, `record_contact_consent` e `list_contact_consents` |
+| Pacote | Domínio de e-mail | Contato de e-mail | Campanha e pacote |
+| --- | --- | --- | --- |
+| SDK | `customers.getEmailDomain`, `connectEmailDomain`, `checkEmailDomain` e `disconnectEmailDomain`, com os tipos `EmailDomain`, `EmailDomainDnsRecord` e `ConnectEmailDomainParams` | `contacts.create` com `CreateEmailContactParams`, o contato de e-mail em `contacts.get` e `contacts.list` (o endereço vem no `wa_id`), e o canal `email` nos consentimentos (`ConsentChannel`), ao gravar e em `contacts.listConsents` | o recurso `emailCampaigns` (`EmailCampaigns`), com os tipos `EmailCampaign*`, `CreateEmailCampaignParams`, `UpdateEmailCampaignParams`, `ScheduleEmailCampaignParams`, `ListEmailCampaignsParams` e `ListEmailCampaignRecipientsParams`; e o recurso `emailPacks` (`EmailPacks`), com `EmailPack`, `EmailPackPix` e `CreateEmailPackParams` |
+| CLI | `botozap email-domain get`, `connect`, `check` e `disconnect` | `botozap contacts create --email`, com `--consent-evidence`, o contato de e-mail em `botozap contacts get` e `list`, `botozap contacts record-consent --channel email` e o canal `email` em `botozap contacts consents` | todo `botozap email-campaigns` e `botozap email-packs` |
+| MCP | `get_email_domain`, `connect_email_domain`, `check_email_domain` e `disconnect_email_domain` | `create_contact` com `email`, o contato de e-mail em `get_contact` e `list_contacts`, e o canal `email` em `consents`, `record_contact_consent` e `list_contact_consents` | as dez ferramentas com `email_campaign` no nome e as cinco com `email_pack` |
 
 O contato e o consentimento do WhatsApp e do Instagram, nos mesmos métodos, comandos e
 ferramentas, seguem o contrato normal.

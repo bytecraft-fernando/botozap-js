@@ -333,6 +333,16 @@ describe("MCP Atendimento: schemas, domínio e transporte real em memória", () 
       expect(JSON.parse(String(init.body))).toMatchObject({ trigger_kind: "appointment", appointment_service_id });
     }
   });
+  it("create_journey aceita a régua manual, que só recebe o contato por enroll_journey", async () => {
+    const { client, fetch } = await connect();
+    const result = await client.callTool({
+      name: "create_journey",
+      arguments: { customer_id: id, name: "Cobrar resposta", target_kind: "contact", trigger_kind: "manual", steps: [{ template_id: other, delay_minutes: 0 }] },
+    });
+    expect(result.isError).toBeFalsy();
+    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toMatchObject({ target_kind: "contact", trigger_kind: "manual" });
+  });
   describe("variable_map da Régua", () => {
     const update = (variable_map: Record<string, string>) => ({
       name: "update_journey",

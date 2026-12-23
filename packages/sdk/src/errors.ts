@@ -87,7 +87,11 @@ export function invalidRequest(message: string): BotoZapError {
  * `provider_not_enabled` (422, provedor descontinuado: o catálogo aceita só
  * `openai` e `anthropic`; vale na credencial nova, ao ativar ou trocar a chave,
  * revalidar, nos vínculos de provedor e ao salvar agente com provedor
- * descontinuado). Conexão: `not_connected` (409, número desconectado ou sem
+ * descontinuado). Busca no conhecimento e diagnóstico: `insufficient_credit`
+ * (422, saldo disponível insuficiente) e `budget_exceeded` (422, a operação
+ * excederia o limite mensal do Cliente, inclusive com chave própria) exigem correção. Em 503
+ * `embedding_unavailable` ou `unavailable`, aguarde antes de repetir.
+ * Conexão: `not_connected` (409, número desconectado ou sem
  * token no envio, na mídia, no pedido de consentimento, em transmissão e ao criar template). Acesso:
  * `ip_not_allowed` (403, chave com lista de IPs autorizados e chamada de outro
  * IP), `admin_required` (403, registro de atividades só para Administrador),
@@ -177,6 +181,9 @@ export type BotoZapErrorCode =
   | "free_cap"
   | "feature_unavailable"
   | "provider_not_enabled"
+  | "insufficient_credit"
+  | "budget_exceeded"
+  | "embedding_unavailable"
   | "consent_opted_out"
   | "consent_revoked"
   | "outside_window"
@@ -252,7 +259,8 @@ export const PLAN_ERROR_CODES = [
  * - `plan_restricted`, com 403 nas escritas de IA, Agenda, Calendário,
  *   Jornadas e execuções de jornada, Regras de mensagem do Direct, Perguntas e
  *   menu, automação do número, IA dos comentários e domínio de e-mail
- *   (`customers.connectEmailDomain` e `checkEmailDomain`), ou com 422 no funil (`contactStages` e
+ *   (`customers.connectEmailDomain` e `checkEmailDomain`) e campanhas de e-mail
+ *   (`emailCampaigns` e `emailPacks.create`), ou com 422 no funil (`contactStages` e
  *   `contacts.update` com `stage_id`), nas Regras de comentário e nas
  *   transmissões;
  * - `feature_unavailable`, com 403 em todo o CRM (`opportunities`, `demands`) e
