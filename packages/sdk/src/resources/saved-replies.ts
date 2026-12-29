@@ -1,19 +1,32 @@
 import type { BotoZap } from "../client.js";
 import type { OffsetList, OffsetParams } from "../types.js";
+/**
+ * Uma mensagem da resposta: um texto, ou um arquivo da biblioteca do Cliente (`client.ai.files`) com a legenda. As
+ * variáveis `{{nome}}` e `{{primeiro_nome}}` valem no texto e na legenda.
+ */
+export type SavedReplyMessage =
+  | { type: "text"; text: string }
+  | { type: "file"; file_id: string; caption?: string | null };
 /** Only shared replies are exposed to account API keys. Personal replies stay in the authenticated dashboard. */
 export interface SavedReply {
   id: string;
   customer_id: string | null;
   owner_user_id: null;
   title: string;
+  /** O texto; na resposta com `messages`, os textos e as legendas juntos. */
   body: string;
+  /** As mensagens, na ordem em que saem; `null` na resposta de um texto só. */
+  messages: SavedReplyMessage[] | null;
   shortcut: string | null;
   created_at: string;
   updated_at: string;
 }
 export interface SavedReplyInput {
   title: string;
-  body: string;
+  /** Um texto só, até 4096 caracteres. Envie `body` ou `messages`. */
+  body?: string;
+  /** De 1 a 10 mensagens, no lugar de `body`. Com arquivo, `customer_id` é obrigatório. */
+  messages?: SavedReplyMessage[];
   shortcut?: string | null;
   customer_id?: string | null;
 }

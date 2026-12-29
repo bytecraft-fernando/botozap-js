@@ -167,9 +167,9 @@ export function registerAttendance(program: Command) {
   operation(
     saved,
     "create",
-    "Cria resposta: title, body, shortcut, customer_id",
+    "Cria resposta: title, body ou messages (até 10, texto ou arquivo), shortcut, customer_id",
     (c, _id, p) => c.savedReplies.create(p as unknown as SavedReplyInput),
-    ["title", "body"],
+    ["title"],
   );
   operation(
     saved,

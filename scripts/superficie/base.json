@@ -467,6 +467,7 @@
         "RequestOptions",
         "SavedReply",
         "SavedReplyInput",
+        "SavedReplyMessage",
         "SavedReplyQuery",
         "ScheduleBroadcastParams",
         "ScheduleEmailCampaignParams",

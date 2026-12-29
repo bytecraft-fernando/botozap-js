@@ -85,6 +85,13 @@ obrigatórios; `-o json` fornece saída para scripts. Exemplo de arquivo para
 {"title":"Apresentação","body":"Olá {{primeiro_nome}}!","expected_updated_at":"2026-09-22T03:05:06.123456+00:00"}
 ```
 
+Uma resposta com várias mensagens ou arquivos usa `messages` no lugar de `body`. O `file_id` é de um arquivo da
+biblioteca do mesmo Cliente (`botozap ai files`, `client.ai.files`):
+
+```json
+{"title":"Boas-vindas","customer_id":"UUID","messages":[{"type":"text","text":"Oi, {{primeiro_nome}}!"},{"type":"file","file_id":"UUID","caption":"Nossa sala"}]}
+```
+
 ## Checklist de release
 
 - [ ] Servidor com migrations/scopes correspondentes e testes de isolamento.
