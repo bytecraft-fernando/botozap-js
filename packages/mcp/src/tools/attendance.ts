@@ -47,9 +47,26 @@ const cursor = z.object({
     previous: z.string().nullable(),
   }),
 });
+const savedMessage = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("text"), text: z.string().min(1).max(4096) }).strict(),
+  z.object({ type: z.literal("file"), file_id: uuid, caption: optionalText(1024) }).strict(),
+]);
 const saved = {
   title: z.string().min(1).max(80),
-  body: z.string().min(1).max(4096),
+  body: z
+    .string()
+    .min(1)
+    .max(4096)
+    .optional()
+    .describe("Um texto só. Envie body ou messages, não os dois."),
+  messages: z
+    .array(savedMessage)
+    .min(1)
+    .max(10)
+    .optional()
+    .describe(
+      "Várias mensagens ou arquivos, na ordem em que saem. file_id é de ai_files_list ou ai_files_upload, do mesmo customer_id, que passa a ser obrigatório.",
+    ),
   shortcut: z.string().max(40).nullable().optional(),
   customer_id: nullableUuid,
 };
@@ -225,7 +242,7 @@ export function registerAttendanceTools(register: Register): void {
   );
   register(
     "create_saved_reply",
-    "Cria resposta compartilhada. Variáveis permitidas: {{nome}}, {{primeiro_nome}}. saved_replies:write.",
+    "Cria resposta compartilhada: um texto (body) ou até 10 mensagens com texto, imagem, vídeo ou PDF (messages). Não envia nada. Variáveis permitidas: {{nome}}, {{primeiro_nome}}. saved_replies:write.",
     saved,
     item,
     async (c, a) => ({
@@ -234,7 +251,7 @@ export function registerAttendanceTools(register: Register): void {
   );
   register(
     "update_saved_reply",
-    "Edita resposta com CAS; copie expected_updated_at integral da última leitura. saved_replies:write.",
+    "Edita resposta com CAS; messages troca a lista inteira e body volta para um texto só. Copie expected_updated_at integral da última leitura. saved_replies:write.",
     {
       id: uuid,
       ...z.object(saved).partial().shape,

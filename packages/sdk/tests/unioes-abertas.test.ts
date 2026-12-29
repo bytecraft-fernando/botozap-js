@@ -59,6 +59,7 @@ const FECHADOS_NA_RESPOSTA = [
   "JourneyCatalogTrigger.kind",
   "MessageRuleAction.type",
   "QuickReply.content_type",
+  "SavedReplyMessage.type",
 ];
 
 /**

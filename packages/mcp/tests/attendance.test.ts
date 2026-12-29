@@ -36,6 +36,13 @@ const cases: Array<[string, Record<string, unknown>, string, string, unknown]> =
       { title: "Olá", expected_updated_at: stamp },
     ],
     [
+      "create_saved_reply",
+      { title: "Olá", customer_id: id, messages: [{ type: "text", text: "Oi" }, { type: "file", file_id: other, caption: "Sala" }] },
+      "POST",
+      "/saved-replies",
+      { title: "Olá", customer_id: id, messages: [{ type: "text", text: "Oi" }, { type: "file", file_id: other, caption: "Sala" }] },
+    ],
+    [
       "mutate_inbox_tools",
       {
         conversation_id: id,
