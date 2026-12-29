@@ -1,5 +1,16 @@
 # @botozap/mcp
 
+## 1.2.0
+
+### Minor Changes
+
+- cd5008e: Resposta rápida com várias mensagens e com imagem, vídeo ou PDF: `messages` no lugar de `body`, com até 10 mensagens.
+
+### Patch Changes
+
+- Updated dependencies [cd5008e]
+  - @botozap/sdk@1.2.0
+
 ## 1.1.0
 
 ### Minor Changes
