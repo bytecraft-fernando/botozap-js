@@ -31,14 +31,14 @@ export interface ReplyToParam {
 export type Known<T> = T extends string ? (string extends T ? never : T) : T;
 
 /** Canal de uma mensagem/Conta de canal. Valores novos podem surgir. */
-export type MessageChannel = "whatsapp" | "instagram" | (string & {});
+export type MessageChannel = "whatsapp" | "instagram" | "messenger" | (string & {});
 
 /**
  * Retorno de POST /v1/messages. Esta rota responde o objeto DIRETO (sem o
  * envelope `{ data }`), por isso o método `messages.send` devolve `SendResult`
  * cru. Todas as OUTRAS rotas de item vêm embrulhadas em `{ data }` (helper `ok`).
  *
- * No WhatsApp o identificador da Meta é `wamid`. Fora dele (Instagram) `wamid`
+ * No WhatsApp o identificador da Meta é `wamid`. Fora dele (Instagram e Messenger) `wamid`
  * vem `null` e o identificador do canal é `external_id` (o `mid` da Meta),
  * acompanhado de `channel`. Ramifique por `channel`/`external_id`, não pela
  * presença de `wamid`.
@@ -312,7 +312,7 @@ export interface Contact {
 }
 
 /** Canal de um Consentimento. */
-export type ConsentChannel = "whatsapp" | "instagram" | "email";
+export type ConsentChannel = "whatsapp" | "instagram" | "messenger" | "email";
 
 /** Finalidade de um Consentimento: `marketing` (promoções) ou `utility` (avisos e serviço). */
 export type ConsentPurpose = "marketing" | "utility";
@@ -423,7 +423,7 @@ export interface ChannelAccountRef {
   /** UUID interno da Conta de canal (serve de `from` no envio). */
   id: string;
   channel: MessageChannel;
-  /** Telefone formatado no WhatsApp, @username no Instagram; pode ser nulo. */
+  /** Telefone formatado no WhatsApp, @username no Instagram, nome da Página no Messenger; pode ser nulo. */
   display: string | null;
 }
 
@@ -438,14 +438,14 @@ export interface Conversation {
    * Sem pausa ou sem motivo registrado, vem `null`. Trate valor novo como `null`.
    */
   agent_paused_reason: "app_echo" | "panel" | "handoff" | (string & {}) | null;
-  /** Canal da Conversa (`whatsapp` ou `instagram`). */
+  /** Canal da Conversa (`whatsapp`, `instagram` ou `messenger`). */
   channel?: MessageChannel;
-  /** Conta de canal por onde a Conversa acontece (Número ou Conta do Instagram). */
+  /** Conta de canal por onde a Conversa acontece (Número, Conta do Instagram ou Página do Facebook). */
   channel_account?: ChannelAccountRef | null;
   /** UUID interno do Número da própria Conversa; `null` fora do WhatsApp. */
   phone_number_id?: string | null;
   contact?: {
-    /** Identidade canônica do Contato: telefone ou BSUID no WhatsApp, IGSID no Instagram. */
+    /** Identidade canônica do Contato: telefone ou BSUID no WhatsApp, IGSID no Instagram, PSID no Messenger. */
     wa_id?: string | null;
     phone?: string | null;
     [key: string]: unknown;
@@ -625,7 +625,7 @@ export interface BotoZapEvent {
   message_id: string | null;
   /**
    * Identificador da mensagem no canal de origem: o `wamid` no WhatsApp, o
-   * `mid` no Instagram. Pode ser `null` em Eventos sem mensagem.
+   * `mid` no Instagram e no Messenger. Pode ser `null` em Eventos sem mensagem.
    */
   external_id: string | null;
   /** UUID interno da Mensagem; pode ser null em status de Broadcast. */
@@ -901,23 +901,24 @@ export interface EmailCampaignRecipient {
 
 /**
  * Link de setup de um cliente (Embedded Signup no WhatsApp, login do Instagram
- * no Instagram). Shape do contrato
+ * no Instagram, janela do Facebook no Messenger). Shape do contrato
  * (ver `/v1/customers/:id/setup_links`): a `url` embute o token opaco; o token
  * cru nunca é exposto separadamente.
  */
 export interface SetupLink {
   id: string;
   /** Canal que o link conecta (cada link conecta um canal só). */
-  channel: "whatsapp" | "instagram" | (string & {});
+  channel: "whatsapp" | "instagram" | "messenger" | (string & {});
   status: string;
   /**
-   * Andamento da conexão. Apesar do nome, vale para os dois canais: num link do
-   * Instagram passa a `completed` quando a conta do Instagram conecta.
+   * Andamento da conexão. Apesar do nome, vale para todos os canais: num link do
+   * Instagram ou do Messenger passa a `completed` quando a conta ou a Página
+   * conecta.
    */
   whatsapp_setup_status: string;
-  /** `/whatsapp/setup/<token>` ou `/instagram/setup/<token>`, conforme o canal. */
+  /** `/whatsapp/setup/<token>`, `/instagram/setup/<token>` ou `/messenger/setup/<token>`, conforme o canal. */
   url: string;
-  /** Modos do WhatsApp; sempre `[]` em links do Instagram. */
+  /** Modos do WhatsApp; sempre `[]` em links do Instagram e do Messenger. */
   allowed_connection_types: string[];
   /**
    * Legado: `null` em links novos. A página do link é sempre em português,

@@ -154,7 +154,7 @@ export function registerChannelAccounts(program: Command): void {
   accounts
     .command("list")
     .description("Lista Contas de canal (paginação por offset)")
-    .option("--channel <canal>", "whatsapp | instagram")
+    .option("--channel <canal>", "whatsapp | instagram | messenger")
     .option("--customer-id <id>", "filtra por cliente")
     .option("--page <n>", "página")
     .option("--per-page <n>", "itens por página")

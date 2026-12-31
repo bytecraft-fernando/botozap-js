@@ -62,7 +62,7 @@ const NUMBER_ENVIRONMENT_NOTE =
 
 const AGENT_PAUSE_NOTE =
   "agent_paused_at indica quando a IA pausou. Em agent_paused_reason, app_echo indica que alguém respondeu fora do BotoZap, " +
-  "pelo app do WhatsApp Business (channel=whatsapp) ou direto pelo Instagram (channel=instagram). " +
+  "pelo app do WhatsApp Business (channel=whatsapp) direto pelo Instagram (channel=instagram) ou pela Página do Facebook (channel=messenger). " +
   "panel indica que uma mensagem foi enviada ou tentada pelo painel ou pela API, ou alguém pausou a IA. " +
   "handoff indica que a IA passou a conversa para a equipe. null indica conversa sem pausa ou pausa antiga sem motivo gravado. " +
   "Trate valor desconhecido como null, sem motivo.";

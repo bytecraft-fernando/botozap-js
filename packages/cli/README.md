@@ -1,7 +1,7 @@
 # @botozap/cli
 
 CLI dev-first para a **API pública do BotoZap** — a plataforma multi-tenant sobre a
-WhatsApp Cloud API oficial, também com o Instagram. Envie mensagens, gerencie contatos,
+WhatsApp Cloud API oficial, também com o Instagram e o Messenger. Envie mensagens, gerencie contatos,
 clientes, números, templates e webhooks direto do terminal ou de scripts.
 
 A CLI é uma casca fina sobre o SDK oficial [`@botozap/sdk`](../sdk) — toda chamada de
@@ -261,7 +261,8 @@ Em `get` e `update`, o motivo aparece junto de `agent_paused_at`.
 Com `-o json`, a CLI preserva o código original em `agent_paused_reason`.
 
 - `app_echo` indica que alguém respondeu pelo app do WhatsApp Business
-  (`channel=whatsapp`) ou direto pelo Instagram (`channel=instagram`).
+  (`channel=whatsapp`), direto pelo Instagram (`channel=instagram`) ou pela Página
+  do Facebook (`channel=messenger`).
 - `panel` indica envio ou tentativa pelo painel ou pela API, ou pausa manual da IA.
 - `handoff` indica que a IA passou a conversa para a equipe.
 - `null` indica conversa sem pausa ou pausa antiga sem motivo gravado.
@@ -297,7 +298,7 @@ botozap messages send --to 17841400000000123 --text "Tenho estes horários:" \
   --quick-reply "9h=sabado_09" --quick-reply "10h30=sabado_1030"
 botozap messages send-media --to 17841400000000123 --type image --link https://exemplo.com/foto.jpg
 botozap messages react --to 17841400000000123 --message-id <mid> --emoji ❤️
-# Opções de resposta: só Instagram, só com --text, até 13 (título ≤ 20 caracteres),
+# Opções de resposta: só Instagram e Messenger, só com --text, até 13 (título ≤ 20 caracteres),
 # dentro da janela de 24h. Formato completo (content_type user_email/user_phone_number):
 botozap messages send --to 17841400000000123 --text "Qual seu e-mail?" \
   --quick-replies-json '[{"content_type":"user_email"}]'
@@ -432,7 +433,11 @@ botozap setup-links create --customer <customerId> \
 botozap setup-links create --customer <customerId> --channel instagram \
   --success-redirect-url "https://seu-app.com/instagram/ok"
 
-# Cor da sua marca na página do link (os dois canais, temas claro e escuro; a
+# Link do Messenger: quem administra a Página do Facebook entra com o Facebook e
+# marca só a Página deste cliente. Também sem --connection-types.
+botozap setup-links create --customer <customerId> --channel messenger
+
+# Cor da sua marca na página do link (todos os canais, temas claro e escuro; a
 # página ajusta a luminosidade só o necessário para o texto ficar legível). Use
 # aspas: sem elas, o shell lê o # como comentário. --clear-color volta às cores
 # padrão; as duas opções juntas são recusadas.

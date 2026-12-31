@@ -556,7 +556,7 @@ catch (err) {
 
 ### Consentimento e recusa
 
-Cada contato tem um consentimento por canal (`whatsapp`, `instagram` ou, em prévia, `email`) e
+Cada contato tem um consentimento por canal (`whatsapp`, `instagram`, `messenger` ou, em prévia, `email`) e
 finalidade (`marketing` ou `utility`), com a origem de cada registro: `manual`,
 `import`, `api`, `keyword` (Palavra de saída), `conversation_button` (botão do
 pedido de consentimento), `contact_keyword` (Palavra de volta), `template_button`
@@ -616,7 +616,7 @@ if (conversa.agent_paused_at) {
 
 | `agent_paused_reason` | O que aconteceu |
 | --- | --- |
-| `app_echo` | Alguém respondeu fora do BotoZap, pelo app do WhatsApp Business (`channel: "whatsapp"`) ou direto pelo Instagram (`channel: "instagram"`). |
+| `app_echo` | Alguém respondeu fora do BotoZap, pelo app do WhatsApp Business (`channel: "whatsapp"`) direto pelo Instagram (`channel: "instagram"`) ou pela Página do Facebook (`channel: "messenger"`). |
 | `panel` | Uma mensagem foi enviada ou tentada pelo painel ou pela API, ou alguém pausou a IA. |
 | `handoff` | A IA passou a conversa para a equipe. |
 | `null` | A conversa não está pausada ou a pausa não tem motivo gravado. |
@@ -807,7 +807,7 @@ são exportadas para tipar ou usar em `instanceof`, e criar uma à mão (`new Ca
 contrato.
 
 - `messages` — enviar texto (com `quick_replies` no Instagram), template e mídia por link, **listar** e buscar por id; `reply_to` (responder citando) em todos os envios menos reação, `voice: true` em áudio (mensagem de voz); leituras trazem `reply_to`, `played_at` e `transcription`
-- `customers` — listar, buscar, criar, **atualizar** (nome, id externo e Palavras de saída/volta com os textos de confirmação), **remover**, e **links de setup** (listar/criar/atualizar; `channel` `whatsapp` ou `instagram`, um canal por link)
+- `customers` — listar, buscar, criar, **atualizar** (nome, id externo e Palavras de saída/volta com os textos de confirmação), **remover**, e **links de setup** (listar/criar/atualizar; `channel` `whatsapp`, `instagram` ou `messenger`, um canal por link)
 - `templates` — listar, buscar, **criar**, **atualizar** (`opt_out_buttons`)
 - `broadcasts` — criar, destinatários, agendar, enviar, cancelar
 - `contacts` — listar, buscar, criar, atualizar, remover, **`listConsents`/`recordConsent`**; `display_name` é o nome que a empresa dá ao Contato (1–200 caracteres; `null` limpa), separado do `profile_name` que vem do canal
@@ -917,13 +917,15 @@ const link = await boto.customers.createSetupLink(customerId, {
 // Envie link.url ao Cliente. No sucesso, confirme o número em phoneNumbers.list:
 // uma conexão concluída ainda pode ter pendência de registro.
 
-// Cada link conecta um canal só: channel "whatsapp" (padrão) ou "instagram"
-// (outro valor → 422 invalid_channel). No Instagram, o Cliente confirma que a
+// Cada link conecta um canal só: channel "whatsapp" (padrão), "instagram"
+// ou "messenger" (outro valor → 422 invalid_channel). No Instagram, o Cliente confirma que a
 // conta é profissional e que as mensagens estão liberadas e entra com o
-// Instagram. allowed_connection_types não vale (enviar → 422
+// Instagram; no Messenger, quem administra a Página do Facebook entra com o
+// Facebook e marca só a Página dele. allowed_connection_types não vale (enviar → 422
 // invalid_connection_types); o link volta com allowed_connection_types: [] e
-// url em /instagram/setup/<token>. whatsapp_setup_status vale para os dois
-// canais e passa a completed quando a conta do Instagram conecta.
+// url em /instagram/setup/<token> ou /messenger/setup/<token>.
+// whatsapp_setup_status vale para todos os canais e passa a completed quando a
+// conta do Instagram ou a Página conecta.
 const linkIg = await boto.customers.createSetupLink(customerId, {
   channel: "instagram",
   success_redirect_url: "https://seu-app.com/instagram/ok", // status=completed
@@ -931,7 +933,7 @@ const linkIg = await boto.customers.createSetupLink(customerId, {
 });
 // linkIg.channel === "instagram"
 
-// Cor da sua marca na página do link (os dois canais, temas claro e escuro). Só
+// Cor da sua marca na página do link (todos os canais, temas claro e escuro). Só
 // primary_color (#RRGGBB) é aplicada; as outras chaves do formato da Kapso são
 // aceitas e ignoradas. Cor inválida → 422 invalid_theme_config.
 const linkCor = await boto.customers.createSetupLink(customerId, {

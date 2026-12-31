@@ -1,4 +1,4 @@
-import { contactLabel, contactAddress, formatPhone } from '../ui-helpers.js';
+import { channelLabel, contactLabel, contactAddress, formatPhone, hasTemplates } from '../ui-helpers.js';
 import './template.css';
 import { templateFieldName, technicalTemplateField, templateModelSummary } from './template-language.js';
 import type { Bridge } from '../panel.js';
@@ -192,7 +192,7 @@ export function mountTemplate(root: HTMLElement, bridge: Bridge, initial?: Row) 
         }
     }
     async function load(data: Row) {
-        context = data; if(data.conversation?.channel==='instagram'){ui.main.querySelector('h1')!.textContent='Responder no Instagram';ui.main.querySelector('.eyebrow')!.textContent='Instagram';ui.content.replaceChildren(node('h2','Templates aprovados são do WhatsApp'),node('p','No Instagram, responda pela conversa ou abra o painel BotoZap.'));ui.actions.replaceChildren();ui.state('Instagram');return;}
+        context = data; if(data.conversation&&!hasTemplates(data.conversation)){const canal=channelLabel(data.conversation);ui.main.querySelector('h1')!.textContent=`Responder no ${canal}`;ui.main.querySelector('.eyebrow')!.textContent=canal;ui.content.replaceChildren(node('h2','Templates aprovados são do WhatsApp'),node('p',`No ${canal}, responda pela conversa ou abra o painel BotoZap.`));ui.actions.replaceChildren();ui.state(canal);return;}
         destination = JSON.stringify([data.conversation.id, data.conversation.contact_id, data.conversation.phone_number_id, data.conversation.contact?.wa_id, data.conversation.contact?.phone]);
         skeleton(ui.content);
         try {

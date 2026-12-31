@@ -12,7 +12,7 @@ import {
 export function registerSetupLinks(program: Command): void {
   const links = program
     .command("setup-links")
-    .description("Links de configuração de um cliente (um canal por link: WhatsApp ou Instagram)");
+    .description("Links de configuração de um cliente (um canal por link: WhatsApp, Instagram ou Messenger)");
 
   links
     .command("list")
@@ -45,7 +45,7 @@ export function registerSetupLinks(program: Command): void {
       new Option(
         "--channel <canal>",
         "canal que o link conecta (padrão na API: whatsapp)",
-      ).choices(["whatsapp", "instagram"]),
+      ).choices(["whatsapp", "instagram", "messenger"]),
     )
     .option(
       "--connection-types <lista>",
@@ -72,9 +72,10 @@ export function registerSetupLinks(program: Command): void {
       `
 Cada link conecta um canal só. No Instagram (--channel instagram), o cliente
 confirma que a conta é profissional e que as mensagens estão liberadas e entra
-com o Instagram; --connection-types não vale (a API responde 422
-invalid_connection_types) e, numa falha, a página oferece voltar com
-status=cancelled.
+com o Instagram. No Messenger (--channel messenger), quem administra a Página
+do Facebook entra com o Facebook e marca só a Página do cliente. Nos dois,
+--connection-types não vale (a API responde 422 invalid_connection_types) e,
+numa falha, a página oferece voltar com status=cancelled.
 
 Redirecionamentos (só em estado final do link):
   concluído                        -> success_redirect_url, status=completed

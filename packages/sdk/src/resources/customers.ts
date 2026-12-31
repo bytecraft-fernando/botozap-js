@@ -69,20 +69,24 @@ export interface SetupLinkThemeConfig {
  * confirma que a conta é profissional e que as mensagens estão liberadas e
  * entra com o Instagram; sucesso vai para `success_redirect_url` com
  * `status=completed` e, numa falha, a página oferece voltar para
- * `failure_redirect_url` com `status=cancelled`.
+ * `failure_redirect_url` com `status=cancelled`. No do Messenger, quem administra
+ * a Página do Facebook entra com o Facebook e marca só a Página do Cliente, com
+ * os mesmos destinos.
  */
 export interface CreateSetupLinkParams {
   /**
-   * Canal que o link conecta: "whatsapp" (padrão) ou "instagram". Outro valor
-   * responde `422 invalid_channel`. O link do Instagram volta com
-   * `allowed_connection_types: []` e `url` em `/instagram/setup/<token>`.
+   * Canal que o link conecta: "whatsapp" (padrão), "instagram" ou
+   * "messenger". Outro valor
+   * responde `422 invalid_channel`. Os do Instagram e do Messenger
+   * voltam com `allowed_connection_types: []` e `url` em
+   * `/instagram/setup/<token>` e `/messenger/setup/<token>`.
    */
-  channel?: "whatsapp" | "instagram";
+  channel?: "whatsapp" | "instagram" | "messenger";
   /**
    * Só WhatsApp. Tipos de conexão liberados: "dedicated" e/ou "coexistence"
    * (padrão "dedicated"). Uma lista sem nenhum tipo válido responde
    * `422 invalid_connection_types`; tipos desconhecidos ao lado de válidos são
-   * ignorados. Com `channel: "instagram"`, enviar a lista responde
+   * ignorados. Nos outros canais, enviar a lista responde
    * `422 invalid_connection_types`.
    */
   allowed_connection_types?: string[];

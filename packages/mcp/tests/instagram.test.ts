@@ -82,9 +82,9 @@ describe("MCP — Instagram", () => {
     expect(calls[0]!.body).toEqual({ to: IGSID, from: ACCOUNT, type: "image", image: { link: "https://cdn.test/a.jpg" } });
   });
 
-  it("reply_to_conversation responde pelo Instagram com a Conta de canal como origem", async () => {
+  it.each(["instagram", "messenger"])("reply_to_conversation responde pelo %s com a Conta de canal como origem", async (channel) => {
     const { client, calls } = await connect([
-      { body: { data: { id: CONVERSATION, channel: "instagram", channel_account: { id: ACCOUNT, channel: "instagram", display: "@loja" }, phone_number_id: null, contact: { wa_id: IGSID, phone: null } } } },
+      { body: { data: { id: CONVERSATION, channel, channel_account: { id: ACCOUNT, channel, display: "Loja" }, phone_number_id: null, contact: { wa_id: IGSID, phone: null } } } },
       { status: 201, body: igReceipt() },
     ]);
     const result = await client.callTool({ name: "reply_to_conversation", arguments: { conversation_id: CONVERSATION, text: { body: "Olá!" } } });

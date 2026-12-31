@@ -2800,6 +2800,7 @@ exports[`MCP — output schemas e structured content > anuncia schemas não vazi
               "enum": [
                 "whatsapp",
                 "instagram",
+                "messenger",
               ],
               "type": "string",
             },

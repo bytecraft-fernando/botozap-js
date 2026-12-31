@@ -874,7 +874,7 @@ Opções globais: `-v, --version`, `--api-key <chave>`, `--api-url <url>`, `-o, 
 | `botozap contacts delete` | `<id>` | `--yes` |
 | `botozap contacts get` | `<id>` | — |
 | `botozap contacts list` | — | `--follows-business <bool> (valores: true, false)`, `--customer-id <id>`, `--profile-name-contains <texto>`, `--wa-id-contains <texto>`, `--has-customer <bool> (valores: true, false)`, `--created-after <data>`, `--created-before <data>`, `--limit <n>`, `--after <cursor>`, `--before <cursor>` |
-| `botozap contacts record-consent` | `<id>` | `--channel <canal> (valores: whatsapp, instagram, email) (obrigatória)`, `--purpose <finalidade> (valores: marketing, utility) (obrigatória)`, `--state <estado> (valores: granted, revoked) (obrigatória)`, `--evidence <texto>` |
+| `botozap contacts record-consent` | `<id>` | `--channel <canal> (valores: whatsapp, instagram, messenger, email) (obrigatória)`, `--purpose <finalidade> (valores: marketing, utility) (obrigatória)`, `--state <estado> (valores: granted, revoked) (obrigatória)`, `--evidence <texto>` |
 | `botozap contacts update` | `<id>` | `--profile-name <nome>`, `--display-name <nome>`, `--clear-display-name`, `--username <username>`, `--tag <tag>`, `--add-tag <tag>`, `--remove-tag <tag>` |
 | `botozap conversations delete` | `<id>` | `--yes` |
 | `botozap conversations get` | `<id>` | — |
@@ -990,7 +990,7 @@ Opções globais: `-v, --version`, `--api-key <chave>`, `--api-url <url>`, `-o, 
 | `botozap saved-replies get` | `<id>` | `--input-file <path>` |
 | `botozap saved-replies list` | — | `--input-file <path>` |
 | `botozap saved-replies update` | `<id>` | `--input-file <path>` |
-| `botozap setup-links create` | — | `--customer <id> (obrigatória)`, `--channel <canal> (valores: whatsapp, instagram)`, `--connection-types <lista>`, `--language <código>`, `--success-redirect-url <url>`, `--failure-redirect-url <url>`, `--primary-color <hex>` |
+| `botozap setup-links create` | — | `--customer <id> (obrigatória)`, `--channel <canal> (valores: whatsapp, instagram, messenger)`, `--connection-types <lista>`, `--language <código>`, `--success-redirect-url <url>`, `--failure-redirect-url <url>`, `--primary-color <hex>` |
 | `botozap setup-links list` | — | `--customer <id> (obrigatória)`, `--page <n>`, `--per-page <n>` |
 | `botozap setup-links update` | `<linkId>` | `--customer <id> (obrigatória)`, `--status <status>`, `--expires-at <data>`, `--primary-color <hex>`, `--clear-color` |
 | `botozap status` | — | — |
