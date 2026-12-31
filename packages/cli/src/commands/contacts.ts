@@ -191,7 +191,7 @@ export function registerContacts(program: Command): void {
       "Registra um consentimento do contato (origem api). Sobre uma recusa do próprio contato " +
         "responde consent_opted_out (409) e nada é gravado: só ele volta a aceitar",
     )
-    .addOption(new Option("--channel <canal>", "whatsapp | instagram | email").choices(["whatsapp", "instagram", "email"]).makeOptionMandatory())
+    .addOption(new Option("--channel <canal>", "whatsapp | instagram | messenger | email").choices(["whatsapp", "instagram", "messenger", "email"]).makeOptionMandatory())
     .addOption(new Option("--purpose <finalidade>", "marketing | utility").choices(["marketing", "utility"]).makeOptionMandatory())
     .addOption(new Option("--state <estado>", "granted (aceitou) | revoked (recusou)").choices(["granted", "revoked"]).makeOptionMandatory())
     .option("--evidence <texto>", "evidência do consentimento (até 500 caracteres; obrigatória no granted de email)")

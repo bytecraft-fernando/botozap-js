@@ -7,7 +7,7 @@ interface ReplyToParam {
     message_id: string;
 }
 type Known<T> = T extends string ? (string extends T ? never : T) : T;
-type MessageChannel = "whatsapp" | "instagram" | (string & {});
+type MessageChannel = "whatsapp" | "instagram" | "messenger" | (string & {});
 interface SendResult {
     id: string | null;
     wamid: string | null;
@@ -150,7 +150,7 @@ interface Contact {
     warnings?: ContactWarning[];
     [key: string]: unknown;
 }
-type ConsentChannel = "whatsapp" | "instagram" | "email";
+type ConsentChannel = "whatsapp" | "instagram" | "messenger" | "email";
 type ConsentPurpose = "marketing" | "utility";
 type ConsentState = "granted" | "revoked";
 type ConsentOrigin = "manual" | "import" | "api" | "keyword" | "conversation_button" | "contact_keyword" | "template_button" | "meta_opt_out" | "owner_declaration" | (string & {});
@@ -505,7 +505,7 @@ interface EmailCampaignRecipient {
 }
 interface SetupLink {
     id: string;
-    channel: "whatsapp" | "instagram" | (string & {});
+    channel: "whatsapp" | "instagram" | "messenger" | (string & {});
     status: string;
     whatsapp_setup_status: string;
     url: string;
@@ -4032,7 +4032,7 @@ interface SetupLinkThemeConfig {
     [key: string]: unknown;
 }
 interface CreateSetupLinkParams {
-    channel?: "whatsapp" | "instagram";
+    channel?: "whatsapp" | "instagram" | "messenger";
     allowed_connection_types?: string[];
     language?: string;
     success_redirect_url?: string;

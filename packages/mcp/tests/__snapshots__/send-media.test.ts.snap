@@ -91,6 +91,7 @@ exports[`MCP — send_media_message > anuncia o contrato de mídia e seus limite
             "enum": [
               "whatsapp",
               "instagram",
+              "messenger",
             ],
             "type": "string",
           },

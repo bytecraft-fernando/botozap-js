@@ -343,12 +343,12 @@ const fetchStub = (async (input: unknown, init?: RequestInit) => {
     const theme = body.theme_config?.primary_color
       ? { theme_config: { primary_color: String(body.theme_config.primary_color).toLowerCase() } }
       : {};
-    if (body.channel === "instagram") {
+    if (body.channel === "instagram" || body.channel === "messenger") {
       return jsonResponse(201, {
         data: {
           ...setupLink,
-          channel: "instagram",
-          url: "https://botozap.com.br/instagram/setup/token-opaco",
+          channel: body.channel,
+          url: `https://botozap.com.br/${body.channel}/setup/token-opaco`,
           allowed_connection_types: [],
           language: null,
           ...theme,
@@ -883,15 +883,15 @@ describe("MCP — output schemas e structured content", () => {
     });
   });
 
-  it("create_setup_link aceita channel instagram, explica o canal e devolve channel", async () => {
+  it.each(["instagram", "messenger"])("create_setup_link aceita channel %s, explica o canal e devolve channel", async (channel) => {
     const client = await connect();
     const discovery = await client.listTools();
     const tool = discovery.tools.find((t) => t.name === "create_setup_link");
     const channelInput = (tool?.inputSchema.properties as Record<string, { enum?: string[] }>)
       .channel;
-    expect(channelInput?.enum).toEqual(["whatsapp", "instagram"]);
+    expect(channelInput?.enum).toEqual(["whatsapp", "instagram", "messenger"]);
     expect(tool?.inputSchema.required ?? []).not.toContain("channel");
-    expect(tool?.description).toContain("instagram");
+    expect(tool?.description).toContain(channel);
     expect(tool?.description).toContain("allowed_connection_types não vale");
     const outputLink = (
       tool?.outputSchema?.properties as Record<string, { properties?: Record<string, unknown>; required?: string[] }>
@@ -901,16 +901,16 @@ describe("MCP — output schemas e structured content", () => {
 
     const result = await client.callTool({
       name: "create_setup_link",
-      arguments: { customer_id: CUSTOMER_ID, channel: "instagram" },
+      arguments: { customer_id: CUSTOMER_ID, channel },
     });
     expect(result.isError).toBeFalsy();
     expect(calls.at(-1)).toEqual({
       method: "POST",
       path: `/customers/${CUSTOMER_ID}/setup_links`,
-      body: { channel: "instagram" },
+      body: { channel },
     });
     const data = (result.structuredContent as { data: Record<string, unknown> }).data;
-    expect(data.channel).toBe("instagram");
+    expect(data.channel).toBe(channel);
     expect(data.allowed_connection_types).toEqual([]);
 
     const invalid = await client.callTool({
@@ -918,7 +918,7 @@ describe("MCP — output schemas e structured content", () => {
       arguments: { customer_id: CUSTOMER_ID, channel: "telegram" },
     });
     expect(invalid.isError).toBe(true);
-    expect(calls.at(-1)?.body).toEqual({ channel: "instagram" });
+    expect(calls.at(-1)?.body).toEqual({ channel });
   });
 
   it("create_contact/update_contact repassam display_name; null limpa", async () => {

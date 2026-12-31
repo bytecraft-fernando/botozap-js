@@ -44,7 +44,7 @@ export function registerConversationTools(register: Register): void {
       const id = String(args.conversation_id);
       const conversation = await client.conversations.get(id);
       const channelId=(conversation.channel_account as {id?:string}|null)?.id;
-      const from=conversation.channel==='instagram'?channelId:conversation.phone_number_id;
+      const from=(conversation.channel??'whatsapp')==='whatsapp'?conversation.phone_number_id:channelId;
       const to=conversation.contact?.wa_id||conversation.contact?.phone;
       if(!from||!to)throw new BotoZapError('conversation_recipient_unavailable','Conversa sem origem ou destinatário utilizável.',422);
       const quote=typeof args.reply_to_message_id==='string'?{reply_to:{message_id:args.reply_to_message_id}}:{};

@@ -107,9 +107,9 @@ export function registerGetChannelAccount(register: Register): void {
 export function registerChannelAccountTools(register: Register): void {
   register(
     "list_channel_accounts",
-    "Lista as Contas de canal da conta — Números do WhatsApp e Contas do Instagram lado a lado (paginação offset: { data, meta }). O `id` (UUID) serve de `from` no envio e de `channel_account_id` em list_conversations; `external_id` é o id na Meta. Filtros opcionais por canal e cliente.",
+    "Lista as Contas de canal da conta — Números do WhatsApp, Contas do Instagram e Páginas do Facebook (Messenger) lado a lado (paginação offset: { data, meta }). O `id` (UUID) serve de `from` no envio e de `channel_account_id` em list_conversations; `external_id` é o id na Meta. Filtros opcionais por canal e cliente.",
     {
-      channel: z.enum(["whatsapp", "instagram"]).optional().describe("Filtra pelo canal."),
+      channel: z.enum(["whatsapp", "instagram", "messenger"]).optional().describe("Filtra pelo canal."),
       customer_id: z.string().uuid().optional().describe("Filtra pelas Contas de canal de um cliente."),
       page,
       per_page: perPage,

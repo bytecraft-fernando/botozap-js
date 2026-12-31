@@ -25,6 +25,18 @@ export function contactLabel(contact: Record<string,any>|undefined): string {
   const username=string(contact?.username).replace(/^@/,'');
   return username?`@${username}`:formatPhone(contact?.phone)||'Contato';
 }
-export function channelLabel(conversation: Record<string,any>): string {return conversation.channel==='instagram'?'Instagram':'WhatsApp';}
+const CHANNEL_LABELS: Record<string,string> = {whatsapp:'WhatsApp',instagram:'Instagram',messenger:'Messenger'};
+const channelOf = (conversation: Record<string,any>): string => string(conversation.channel)||'whatsapp';
+export function channelLabel(conversation: Record<string,any>): string {return CHANNEL_LABELS[channelOf(conversation)]??channelOf(conversation);}
+/** Canais em que estas telas respondem; um canal novo segue no painel até entrar aqui. */
+export function repliesHere(conversation: Record<string,any>): boolean {return channelOf(conversation) in CHANNEL_LABELS;}
+/** Template aprovado é do WhatsApp; nos outros canais, só o contato reabre a conversa. */
+export function hasTemplates(conversation: Record<string,any>): boolean {return channelOf(conversation)==='whatsapp';}
+/** A conta que atende a conversa: o Número no WhatsApp, a Conta de canal nos outros. */
+export function conversationAccount(conversation: Record<string,any>): {tool:'get_phone_number'|'get_channel_account';id:string}|null {
+  const own=hasTemplates(conversation);
+  const id=string(own?conversation.phone_number_id:conversation.channel_account?.id);
+  return id?{tool:own?'get_phone_number':'get_channel_account',id}:null;
+}
 export function contactAddress(contact: Record<string,any>|undefined): string {const username=string(contact?.username).replace(/^@/,'');const address=username?`@${username}`:formatPhone(contact?.phone);return address===contactLabel(contact)?'':address;}
 export function channelOrigin(c: Record<string,any>): string {return string(c.channel_account?.display)||formatPhone(c.display_phone_number)||channelLabel(c);}

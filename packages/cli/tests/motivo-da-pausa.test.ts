@@ -11,6 +11,7 @@ afterEach(() => vi.unstubAllGlobals());
 it.each([
   ["whatsapp", "app_echo", "Motivo: alguém respondeu pelo app do WhatsApp Business."],
   ["instagram", "app_echo", "Motivo: alguém respondeu direto pelo Instagram, fora do BotoZap."],
+  ["messenger", "app_echo", "Motivo: alguém respondeu direto pela Página do Facebook, fora do BotoZap."],
   ["whatsapp", "panel", "Motivo: uma mensagem foi enviada ou tentada pelo painel ou pela API, ou alguém pausou a IA."],
   ["instagram", "handoff", "Motivo: a IA passou a conversa para a equipe."],
   ["whatsapp", null, ""],

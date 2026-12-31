@@ -56,16 +56,16 @@ describe("setup-links create", () => {
     });
   });
 
-  it("sends --channel instagram as channel", async () => {
+  it.each(["instagram", "messenger"])("sends --channel %s as channel", async (channel) => {
     const result = await run(registerSetupLinks, [
       "setup-links", "create", "--customer", customerId,
-      "--channel", "instagram",
+      "--channel", channel,
       "--success-redirect-url", "https://parceiro.example/ok",
       ...json,
     ]);
     expect(result.error).toBeUndefined();
     expect(request().body).toEqual({
-      channel: "instagram",
+      channel,
       success_redirect_url: "https://parceiro.example/ok",
     });
   });

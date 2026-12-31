@@ -1,7 +1,7 @@
 import { messagePreview, alertCopy, groupInbox } from '../../src/agent-inbox.js';
 import { externalLink } from '../pending-link.js';
 import { mountReview, type Bridge } from '../panel.js';
-import { relative, quantity, contactLabel, formatPhone } from '../ui-helpers.js';
+import { relative, quantity, contactLabel, conversationAccount, formatPhone } from '../ui-helpers.js';
 import { shell,node,button,call,skeleton,type Row } from './screen-kit.js';
 export function mountCases(root:HTMLElement,bridge:Bridge) {
   const ui=shell(root,'Atendimento com IA','O agente precisa de você');skeleton(ui.content);
@@ -26,8 +26,9 @@ export function mountCases(root:HTMLElement,bridge:Bridge) {
     try {
       const conversation=(await call(bridge,'get_conversation',{id:row.conversation_id})).data;
       if(token!==selection)return;
-      if(conversation.id!==row.conversation_id||(!conversation.phone_number_id&&conversation.channel!=='instagram'))throw new Error('Conversa sem canal de revisão disponível.');
-      const number=(await call(bridge,conversation.channel==='instagram'?'get_channel_account':'get_phone_number',{id:conversation.channel==='instagram'?conversation.channel_account?.id:conversation.phone_number_id})).data;
+      const account=conversationAccount(conversation);
+      if(conversation.id!==row.conversation_id||!account)throw new Error('Conversa sem canal de revisão disponível.');
+      const number=(await call(bridge,account.tool,{id:account.id})).data;
       if(token!==selection)return;
       if(!number.customer_id||!(row.customer_ids?.length?row.customer_ids:[context.customer_id]).includes(number.customer_id))throw new Error('Conversa fora do negócio selecionado.');
       delete root.dataset.actionPlacement;activeReview=mountReview(root,bridge);root.dataset.focus='conversation';activeReview.setMode(mode==='fullscreen'?'fullscreen':'inline');

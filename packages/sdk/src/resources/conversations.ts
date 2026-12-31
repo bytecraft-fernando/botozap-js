@@ -159,7 +159,7 @@ export class Conversations {
 
   /**
    * Responde uma Conversa sem o chamador precisar combinar Contato e origem.
-   * No WhatsApp a origem é o Número da Conversa; no Instagram, a Conta de
+   * No WhatsApp a origem é o Número da Conversa; nos outros canais, a Conta de
    * canal (`channel_account.id`). A leitura e o envio usam a mesma chave; o
    * POST /messages revalida Conta, ambiente, identidade, janela, quota e
    * billing antes de chamar a Meta.
@@ -170,16 +170,14 @@ export class Conversations {
     options: SendOptions = {},
   ): Promise<SendResult> {
     const conversation = await this.get(id);
-    const from =
-      conversation.channel === "instagram"
-        ? conversation.channel_account?.id
-        : conversation.phone_number_id;
+    const onWhatsApp = (conversation.channel ?? "whatsapp") === "whatsapp";
+    const from = onWhatsApp ? conversation.phone_number_id : conversation.channel_account?.id;
     if (typeof from !== "string" || !from.trim()) {
       throw new BotoZapError(
         "malformed_response",
-        conversation.channel === "instagram"
-          ? "Conversa do Instagram sem UUID da Conta de canal de origem."
-          : "Conversa sem UUID interno do Número de origem.",
+        onWhatsApp
+          ? "Conversa sem UUID interno do Número de origem."
+          : "Conversa sem UUID da Conta de canal de origem.",
         0,
       );
     }

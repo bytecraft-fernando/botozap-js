@@ -330,7 +330,7 @@ export const sendMessageResultSchema = z
  */
 export const fullSendMessageResultSchema = sendMessageResultSchema
   .extend({
-    channel: openEnum(["whatsapp", "instagram"]).optional().describe(SEND_CHANNEL_DESCRIPTION),
+    channel: openEnum(["whatsapp", "instagram", "messenger"]).optional().describe(SEND_CHANNEL_DESCRIPTION),
     status: openEnum(["sent", "delivered", "read", "failed"]).describe(SEND_STATUS_DESCRIPTION),
     type: openEnum(["reaction", "interactive", "text", "image", "video", "audio", "document"]).optional().describe(SEND_TYPE_DESCRIPTION),
     reaction: z
@@ -493,7 +493,7 @@ export const listContactsResultSchema = cursorListResultSchemaFor(contactSchema)
 
 export const contactResultSchema = itemResultSchemaFor(contactSchema);
 
-const consentChannel = openEnum(["whatsapp", "instagram", "email"]);
+const consentChannel = openEnum(["whatsapp", "instagram", "messenger", "email"]);
 const consentPurpose = openEnum(["marketing", "utility"]);
 
 /** Aviso de create_contact sobre um Consentimento inicial que não valeu. */
@@ -776,21 +776,21 @@ export const connectionBillingSchema = z
 export const setupLinkSchema = z
   .object({
     id: internalUuidSchema.describe("UUID interno do Setup Link no BotoZap."),
-    channel: openEnum(["whatsapp", "instagram"])
+    channel: openEnum(["whatsapp", "instagram", "messenger"])
       .describe("Canal que o link conecta (um canal por link)."),
     status: openEnum(["active", "expired", "revoked"]),
     whatsapp_setup_status: openEnum(["pending", "in_progress", "completed", "failed"])
       .describe(
-        "Andamento da conexão; apesar do nome, vale para os dois canais (no Instagram, completed quando a conta conecta).",
+        "Andamento da conexão; apesar do nome, vale para todos os canais (no Instagram e no Messenger, completed quando a conta ou a Página conecta).",
       ),
     url: z
       .string()
       .describe(
-        "URL pública com token opaco embutido (/whatsapp/setup/<token> ou /instagram/setup/<token>).",
+        "URL pública com token opaco embutido (/whatsapp/setup/<token>, /instagram/setup/<token> ou /messenger/setup/<token>).",
       ),
     allowed_connection_types: z
       .array(openEnum(["dedicated", "coexistence"]))
-      .describe("Modos do WhatsApp; sempre [] em links do Instagram."),
+      .describe("Modos do WhatsApp; sempre [] em links do Instagram e do Messenger."),
     language: z
       .string()
       .nullable()
@@ -1682,16 +1682,16 @@ export const teamEventSchema = z
 
 export const listTeamEventsResultSchema = cursorListResultSchemaFor(teamEventSchema);
 
-/** Conta de canal pública (GET /v1/channel_accounts): Número ou Conta do Instagram. */
+/** Conta de canal pública (GET /v1/channel_accounts): Número, Conta do Instagram ou Página do Facebook. */
 export const channelAccountSchema = z
   .object({
     id: internalUuidSchema.describe("UUID interno da Conta de canal; serve de `from` no envio."),
-    channel: z.string().describe("whatsapp ou instagram."),
+    channel: z.string().describe("whatsapp, instagram ou messenger."),
     customer_id: internalUuidSchema,
-    display: z.string().nullable().describe("Telefone formatado no WhatsApp, @username no Instagram."),
+    display: z.string().nullable().describe("Telefone formatado no WhatsApp, @username no Instagram, nome da Página no Messenger."),
     status: z.string(),
     sandbox: z.boolean(),
-    external_id: z.string().describe("Id na Meta: phone_number_id no WhatsApp, id da conta no Instagram."),
+    external_id: z.string().describe("Id na Meta: phone_number_id no WhatsApp, id da conta no Instagram, id da Página no Messenger."),
     created_at: z.string(),
     updated_at: z.string(),
     whatsapp: z

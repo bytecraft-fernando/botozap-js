@@ -48,6 +48,12 @@ describe("conversations typing e read", () => {
     expect(result.stdout).toContain("já estava valendo");
   });
 
+  it.each([["whatsapp", "WhatsApp"], ["instagram", "Instagram"], ["messenger", "Messenger"], ["canal_novo", "canal_novo"]])("typing pelo %s diz o canal", async (channel, nome) => {
+    fetch.mockImplementation(async () => Response.json({ data: { conversation_id: ID, channel, typing: true, repeated: false } }));
+    const result = await run(registerConversations, ["conversations", "typing", ID, ...base]);
+    expect(result.stdout).toContain(`enviado pelo ${nome}.`);
+  });
+
   it("typing sem mensagem recebida propaga no_inbound_message", async () => {
     fetch.mockImplementation(async () => Response.json({ error: { code: "no_inbound_message", message: "sem mensagem" } }, { status: 409 }));
     const result = await run(registerConversations, ["conversations", "typing", ID, ...base]);

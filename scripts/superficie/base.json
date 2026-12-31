@@ -3425,6 +3425,7 @@
             "valores": [
               "whatsapp",
               "instagram",
+              "messenger",
               "email"
             ],
             "exigida": true
@@ -4841,7 +4842,8 @@
             "valor": "obrigatório",
             "valores": [
               "whatsapp",
-              "instagram"
+              "instagram",
+              "messenger"
             ]
           },
           "--connection-types": {

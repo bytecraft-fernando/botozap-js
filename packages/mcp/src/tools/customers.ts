@@ -117,11 +117,11 @@ export function registerCustomerTools(register: Register): void {
 
   register(
     "create_setup_link",
-    "Cria um link de setup para um cliente; envie a `url` devolvida ao cliente. Cada link conecta um canal só: channel 'whatsapp' (padrão; Embedded Signup) ou 'instagram' (o cliente confirma que a conta é profissional e que as mensagens estão liberadas e entra com o Instagram; numa falha, a página oferece voltar para failure_redirect_url com status=cancelled). No Instagram, allowed_connection_types não vale: enviar responde 422 invalid_connection_types, e o link volta com allowed_connection_types [] e url em /instagram/setup/<token>. whatsapp_setup_status vale para os dois canais. Opções: allowed_connection_types ('dedicated'|'coexistence', só WhatsApp), redirects e theme_config ({ primary_color: '#RRGGBB' }: a cor da marca na página do link, nos temas claro e escuro; as outras chaves do formato da Kapso são aceitas e ignoradas; cor inválida responde 422 invalid_theme_config); language é aceito por compatibilidade e ignorado (a página é sempre em português). Redirects só em estado final: sucesso → success_redirect_url com setup_link_id e status=completed; link esgotado → failure_redirect_url com status=failed; cliente volta num erro recuperável → failure_redirect_url com status=cancelled (o link segue válido). A query da URL é preservada e o token nunca é enviado. URLs precisam ser https, sem usuário/senha, até 2048 caracteres (senão 422 invalid_redirect_url). Retorna { data }.",
+    "Cria um link de setup para um cliente; envie a `url` devolvida ao cliente. Cada link conecta um canal só: channel 'whatsapp' (padrão; Embedded Signup), 'instagram' (o cliente confirma que a conta é profissional e que as mensagens estão liberadas e entra com o Instagram) ou 'messenger' (quem administra a Página do Facebook entra com o Facebook e marca só a Página do cliente). Nesses dois, numa falha, a página oferece voltar para failure_redirect_url com status=cancelled, e allowed_connection_types não vale: enviar responde 422 invalid_connection_types, e o link volta com allowed_connection_types [] e url em /instagram/setup/<token> ou /messenger/setup/<token>. whatsapp_setup_status vale para todos os canais. Opções: allowed_connection_types ('dedicated'|'coexistence', só WhatsApp), redirects e theme_config ({ primary_color: '#RRGGBB' }: a cor da marca na página do link, nos temas claro e escuro; as outras chaves do formato da Kapso são aceitas e ignoradas; cor inválida responde 422 invalid_theme_config); language é aceito por compatibilidade e ignorado (a página é sempre em português). Redirects só em estado final: sucesso → success_redirect_url com setup_link_id e status=completed; link esgotado → failure_redirect_url com status=failed; cliente volta num erro recuperável → failure_redirect_url com status=cancelled (o link segue válido). A query da URL é preservada e o token nunca é enviado. URLs precisam ser https, sem usuário/senha, até 2048 caracteres (senão 422 invalid_redirect_url). Retorna { data }.",
     {
       customer_id: z.string().describe("ID do cliente (uuid interno)."),
       channel: z
-        .enum(["whatsapp", "instagram"])
+        .enum(["whatsapp", "instagram", "messenger"])
         .optional()
         .describe(
           "Canal que o link conecta (padrão: whatsapp). Cada link conecta um canal só.",
@@ -130,7 +130,7 @@ export function registerCustomerTools(register: Register): void {
         .array(z.enum(["dedicated", "coexistence"]))
         .optional()
         .describe(
-          "Só WhatsApp: modos de conexão permitidos (padrão: dedicated). Não envie com channel 'instagram' (422 invalid_connection_types).",
+          "Só WhatsApp: modos de conexão permitidos (padrão: dedicated). Não envie com channel 'instagram' ou 'messenger' (422 invalid_connection_types).",
         ),
       language: z
         .string()

@@ -67,8 +67,8 @@ it("reply no WhatsApp sai pelo Número da conversa, mesmo com Conta de canal no 
   expect(posted()).toEqual([{ to: "5511988887777", type: "text", text: { body: "Oi" }, from: "pn_1" }]);
 });
 
-it("reply no Instagram sai pela Conta de canal, não pelo Número", async () => {
-  conversation({ channel: "instagram", phone_number_id: "pn_1", channel_account: { id: "ca_ig" }, contact: { wa_id: "1789", phone: null } });
+it.each(["instagram", "messenger"])("reply no %s sai pela Conta de canal, não pelo Número", async (channel) => {
+  conversation({ channel, phone_number_id: "pn_1", channel_account: { id: "ca_ig" }, contact: { wa_id: "1789", phone: null } });
   await sdk().conversations.reply("cv_1", { text: "Oi", quick_replies: [{ title: "Sim" }], reply_to: { message_id: "mid.1" } } as never);
   expect(posted()).toEqual([{ to: "1789", type: "text", text: { body: "Oi" }, from: "ca_ig", quick_replies: [{ title: "Sim" }], reply_to: { message_id: "mid.1" } }]);
 });
@@ -97,7 +97,7 @@ it("reply sem origem do canal recusa antes de enviar, com a mensagem do canal", 
   });
   conversation({ channel: "instagram", phone_number_id: "pn_1", channel_account: null, contact: { wa_id: "1789" } });
   expect(await failure(sdk().conversations.reply("cv_1", { text: "Oi" }))).toMatchObject({
-    code: "malformed_response", status: 0, message: "Conversa do Instagram sem UUID da Conta de canal de origem.",
+    code: "malformed_response", status: 0, message: "Conversa sem UUID da Conta de canal de origem.",
   });
   expect(posted()).toEqual([]);
 });

@@ -18,11 +18,18 @@ function isSendOutcome(value: string): value is (typeof SEND_OUTCOMES)[number] {
   return (SEND_OUTCOMES as readonly string[]).includes(value);
 }
 
+const CHANNEL_LABELS: Record<string, string> = { whatsapp: "WhatsApp", instagram: "Instagram", messenger: "Messenger" };
+
+function sentThrough(channel: Conversation["channel"]): string {
+  return CHANNEL_LABELS[channel ?? "whatsapp"] ?? String(channel);
+}
+
 function pauseReason(channel: Conversation["channel"], reason: Conversation["agent_paused_reason"]): string {
   switch (reason) {
     case "app_echo":
       if (channel === "whatsapp") return "Motivo: alguém respondeu pelo app do WhatsApp Business.";
       if (channel === "instagram") return "Motivo: alguém respondeu direto pelo Instagram, fora do BotoZap.";
+      if (channel === "messenger") return "Motivo: alguém respondeu direto pela Página do Facebook, fora do BotoZap.";
       return "";
     case "panel":
       return "Motivo: uma mensagem foi enviada ou tentada pelo painel ou pela API, ou alguém pausou a IA.";
@@ -51,8 +58,8 @@ export function registerConversations(program: Command): void {
     .option("--phone-number-id <id>", "filtra por número")
     .option("--status <status>", "active | ended")
     .option("--phone-number <e164>", "filtra pelo número do contato")
-    .option("--channel <canal>", "whatsapp | instagram")
-    .option("--channel-account-id <uuid>", "filtra por Conta de canal (Número ou Conta do Instagram)")
+    .option("--channel <canal>", "whatsapp | instagram | messenger")
+    .option("--channel-account-id <uuid>", "filtra por Conta de canal (Número, Conta do Instagram ou Página)")
     .option("--limit <n>", "quantidade por página")
     .option("--after <cursor>", "cursor da próxima página")
     .option("--before <cursor>", "cursor da página anterior")
@@ -114,7 +121,7 @@ export function registerConversations(program: Command): void {
         "Vai na última mensagem recebida, que fica como lida; some quando a resposta sai ou em ~25 s. " +
         "Repetir em menos de 20 s não chama a Meta de novo. Enquanto você chama, o agente de IA da conversa espera " +
         "(até ~45 s depois da última chamada, no máximo 5 min). Só com mensagem recebida (409 no_inbound_message) " +
-        "e janela de 24h aberta (outside_window no WhatsApp, window_closed no Instagram). Scope messages:send",
+        "e janela de 24h aberta (outside_window no WhatsApp, window_closed no Instagram e no Messenger). Scope messages:send",
     )
     .action(async (id: string, _opts, cmd: Command) => {
       const { client, format } = context(cmd);
@@ -123,7 +130,7 @@ export function registerConversations(program: Command): void {
       printLine(
         data.repeated
           ? "\"Digitando…\" já estava valendo (chamada repetida em menos de 20 s; a Meta não foi chamada de novo)."
-          : `"Digitando…" enviado pelo ${data.channel === "instagram" ? "Instagram" : "WhatsApp"}.`,
+          : `"Digitando…" enviado pelo ${sentThrough(data.channel)}.`,
       );
       printDetail(data as unknown as Record<string, unknown>);
     });
@@ -132,7 +139,7 @@ export function registerConversations(program: Command): void {
     .command("read <id>")
     .description(
       "Marca a conversa como lida, como abrir no painel: grava last_read_at e a última mensagem recebida fica " +
-        "como lida para o contato (tiques azuis no WhatsApp, \"visto\" no Instagram), uma vez por mensagem e por " +
+        "como lida para o contato (tiques azuis no WhatsApp, \"visto\" no Instagram e no Messenger), uma vez por mensagem e por " +
         "melhor esforço. Scope conversations:write; aceita chave sandbox",
     )
     .action(async (id: string, _opts, cmd: Command) => {
@@ -175,8 +182,8 @@ export function registerConversations(program: Command): void {
   conv
     .command("request-consent <id>")
     .description(
-      "Envia o pedido de consentimento na conversa (botões no WhatsApp, respostas rápidas no Instagram). " +
-        "Só com a janela de 24h aberta (outside_window no WhatsApp, window_closed no Instagram). " +
+      "Envia o pedido de consentimento na conversa (botões no WhatsApp, respostas rápidas no Instagram e no Messenger). " +
+        "Só com a janela de 24h aberta (outside_window no WhatsApp, window_closed no Instagram e no Messenger). " +
         "Sai também para quem recusou marketing. Não repita um pedido de resultado incerto sem conferir a conversa",
     )
     .addOption(comValores(
@@ -197,7 +204,7 @@ export function registerConversations(program: Command): void {
         ...(opts.body !== undefined ? { body: opts.body } : {}),
       });
       if (format === "json") return printJson(data);
-      printLine(`Pedido de consentimento enviado pelo ${data.channel === "instagram" ? "Instagram" : "WhatsApp"}.`);
+      printLine(`Pedido de consentimento enviado pelo ${sentThrough(data.channel)}.`);
       printDetail(data as unknown as Record<string, unknown>);
       for (const warning of data.warnings ?? []) {
         printLine(`Aviso [${warning.code}]: ${warning.message}`);
