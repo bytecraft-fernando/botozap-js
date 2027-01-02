@@ -104,8 +104,8 @@ e atualiza versões e CHANGELOGs. Publique depois do merge, com o CI verde no co
 commit com changeset pendente: fora do modo pre, qualquer `.changeset/*.md` além do README; no modo pre,
 o changeset que não está no `.changeset/pre.json`.
 
-A `main` está na `1.2.0` (PR #190), que sai na `latest`. Antes dela, a `latest` tinha a `1.1.0` nos três
-pacotes, que saiu do PR #187. O SDK 0.32.0, a CLI 0.27.0 e o MCP 0.29.0 não foram ao npm: o que eles
+A `main` está na `1.3.0` (PR #192), que sai na `latest`. Antes dela, a `latest` tinha a `1.2.0` nos três
+pacotes, que saiu do PR #190. O SDK 0.32.0, a CLI 0.27.0 e o MCP 0.29.0 não foram ao npm: o que eles
 traziam saiu na 0.33.0, na 0.28.0 e na 0.30.0.
 
 Para uma candidata da próxima major:
@@ -256,7 +256,7 @@ Outra chave é recusada antes de qualquer pedido.
 
 O `--versao` instala os três pacotes na mesma versão, mas o `.changeset/config.json` não prende as versões
 umas às outras (`fixed` vazio). Elas só coincidem quando o PR de versão leva os três ao mesmo número, como na
-`1.0.0-rc.0` (o changeset `major` nos três, no modo pre), na `1.0.0`, na `1.1.0` e na `1.2.0`. Quando um pacote sai sozinho, como
+`1.0.0-rc.0` (o changeset `major` nos três, no modo pre), na `1.0.0`, na `1.1.0`, na `1.2.0` e na `1.3.0`. Quando um pacote sai sozinho, como
 uma 1.1.1 só da CLI, os outros dois não têm essa versão, e a instalação cai antes de qualquer conferência.
 Esse candidato fica conferido pelo `--tarballs`, antes de publicar: o publicar só envia os bytes que o
 preparar validou.
